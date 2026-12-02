@@ -1,0 +1,27 @@
+# secrets / local config
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# backend
+backend/target/
+*.class
+*.log
+
+# frontend
+frontend/node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
+
+# harness run output
+.claude/results/
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

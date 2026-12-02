@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: microfin
+  config:
+    # Local secrets (gitignored). Run from backend/ (../.env) or repo root (./.env).
+    import:
+      - optional:file:../.env[.properties]
+      - optional:file:./.env[.properties]
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: Asia/Kolkata
+  flyway:
+    schemas: sn_core,sn_business,sn_group
+    default-schema: sn_core
+    create-schemas: true
+    locations: classpath:db/migration
+server:
+  port: 8080
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+logging:
+  level:
+    root: INFO

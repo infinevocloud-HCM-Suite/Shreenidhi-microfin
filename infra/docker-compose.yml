@@ -1,0 +1,27 @@
+# Local development database only. Never point this at UAT or production.
+name: shreenidhi-microfin
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: sn-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set in .env}
+      MYSQL_USER: sn_app   # init script grants rights to this name
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set in .env}
+      TZ: Asia/Kolkata
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --lower-case-table-names=1
+      - --default-time-zone=+05:30
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - sn-mysql-data:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      retries: 20
+volumes:
+  sn-mysql-data:
