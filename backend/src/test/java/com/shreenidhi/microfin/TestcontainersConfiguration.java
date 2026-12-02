@@ -1,5 +1,6 @@
 package com.shreenidhi.microfin;
 
+import java.time.Duration;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
@@ -16,6 +17,7 @@ public class TestcontainersConfiguration {
         return new MySQLContainer(DockerImageName.parse("mysql:8.4"))
             .withDatabaseName("sn_core")
             .withUsername("root")
+            .withStartupTimeout(Duration.ofMinutes(5))
             .withCommand(
                 "--character-set-server=utf8mb4",
                 "--collation-server=utf8mb4_0900_ai_ci",

@@ -1,0 +1,10 @@
+{
+  "//": "Copy to .claude/settings.local.json (gitignored) and fix the paths for your machine. Gives Claude read access to the legacy reference.",
+  "permissions": {
+    "additionalDirectories": [
+      "D:\\Shreenidhi-Finance\\shreenidhi-microfin-Bend",
+      "D:\\Shreenidhi-Finance\\shreenidhi-microfin-fend",
+      "D:\\Shreenidhi-Finance\\docs"
+    ]
+  }
+}

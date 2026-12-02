@@ -19,7 +19,11 @@ Never merge. Commit as `InvoiceLLM` (repo-local git config). `gh` account: `gh a
 | `frontend/` | React 19, Vite, MUI, Redux Toolkit, React Router, axios. Playwright tests in `frontend/e2e/` |
 | `docs/` | `architecture.md`, `order-of-work.md`, `decisions.md`, `legacy-reference.md`, `features/T-xx-*/spec.md` |
 | `infra/` | `docker-compose.yml` (local MySQL), schema init |
-| `.claude/` | skills (design/build/test/fix/ship/docs-sync), agents, hooks, scripts |
+| `.claude/` | skills (design/build/test/fix/ship/docs-sync), agents (reviewer, test-runner), hooks (guards), scripts |
+| `.github/` | `workflows/pr-checks.yml` (backend verify, frontend lint/build, gitleaks), PR template |
+
+First-time setup: copy `.claude/settings.local.example.json` → `.claude/settings.local.json` (legacy read access)
+and `.env.example` → `.env`. Start Claude Code in this folder so the hooks and skills load.
 
 Backend packages (one app, split by area; ArchUnit test enforces the boundaries):
 `core/` (login, users, roles, actions, branches, settings, audit) · `ledger/` (5 money tables + posting service,
