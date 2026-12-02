@@ -1,10 +1,12 @@
 {
-  "//": "Copy to .claude/settings.local.json (gitignored) and fix the paths for your machine. Gives Claude read access to the legacy reference.",
+  "//": "Copy to .claude/settings.local.json (gitignored). Read access to the pinned legacy reference; docs/legacy-reference.md says how to create these folders.",
   "permissions": {
     "additionalDirectories": [
-      "D:\\Shreenidhi-Finance\\shreenidhi-microfin-Bend",
-      "D:\\Shreenidhi-Finance\\shreenidhi-microfin-fend",
-      "D:\\Shreenidhi-Finance\\docs"
+      "D:/shreenidhi-legacy-ref/be-main",
+      "D:/shreenidhi-legacy-ref/be-gl",
+      "D:/shreenidhi-legacy-ref/fe-main",
+      "D:/shreenidhi-legacy-ref/fe-gl",
+      "D:/Shreenidhi-Finance/docs"
     ]
   }
 }
