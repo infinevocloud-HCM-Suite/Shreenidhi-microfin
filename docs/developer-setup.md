@@ -109,6 +109,8 @@ owner: /review <PR#> →  small issues fixed in the session · large issues come
 owner confirms, merge to develop and main  →  /docs-sync T-xx
 ```
 
+- Read and understand the approved spec first. A ticket can be application code, a Flyway migration only, Azure
+  Bicep, or migration scripts; the spec says which, and `/deliver` builds and tests it accordingly.
 - You type one thing: `/deliver T-xx`. It creates `feature/T-xx-<slug>` from `develop`, builds in small commits,
   runs the tests, fixes failures (max 3 loops), opens the PR and ends with a short report. Paste that report to the
   owner. If it stops early (spec not approved, design change needed, tests still red), tell the owner that instead.

@@ -27,7 +27,18 @@ The developer's single keyword. It runs the four ticket skills in order and stop
    Manual checks before merge: <from the spec, one line>
    ```
 
+## Ticket kinds
+The spec says what kind of ticket it is; build and test follow it. Skip layers that do not apply.
+
+| Kind | Where the work lands | What "tests pass" means |
+|---|---|---|
+| Application code | `backend/`, `frontend/` in layer order | `./mvnw verify`, frontend lint/build, Playwright |
+| Database only (Flyway) | one new `V<n>__T-xx_<desc>.sql`, entities if the spec names them | Flyway applies on an empty DB (Testcontainers) and `ddl-auto=validate` passes |
+| Infrastructure (Bicep) | `infra/azure/*.bicep`, pipeline YAML | `az bicep build` and `what-if` against the spec's resource list; no deploy from a developer machine |
+| Data migration scripts | `.claude/skills/migrate`, `scripts/migrate/*`, `sn_legacy` staging | trial run on a local legacy dump with the reconciliation report clean |
+
 ## Rules
+- Read the whole spec before the first commit; the developer is expected to understand it, not only run it.
 - Every rule of the four skills applies unchanged; this skill only chains them.
 - Stop at a blocker; never work around one to reach the PR.
 - Never run with an unapproved spec, never merge, never push to `main` or `develop`.
