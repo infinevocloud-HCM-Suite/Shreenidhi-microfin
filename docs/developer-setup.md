@@ -83,7 +83,8 @@ Start Claude Code **in the repo root** so the project settings, hooks and skills
 - `.claude/settings.json`: allowed/denied commands (no force push, no reading `.env`). Merging and pushing to
   `main`/`develop` are blocked by the hook unless the repo owner has confirmed in the session.
 - Hooks: block edits to legacy folders, `.env` files and migrations already on `develop`; warn on rule breaks.
-- Skills: `/design`, `/build`, `/test`, `/fix`, `/ship`, `/docs-sync`.
+- Skills: `/deliver T-xx` is the one you use (it runs `/build`, `/test`, `/fix`, `/ship` in turn). `/design` and
+  `/review` are the owner's; `/docs-sync` runs after a merge.
 
 ### Using another AI tool (Antigravity, Cursor, Copilot, Codex, …)
 
@@ -102,13 +103,20 @@ honour `settings.json` deny rules, or have the `/design` … `/ship` skills. So 
 ## 7. How a ticket flows
 
 ```
-/design T-xx  →  docs/features/T-xx-<slug>/spec.md  →  human approves
-/build        →  /test  →  /fix (max 3 loops)  →  /ship (review, push, PR to develop)
-owner confirms, merge  →  /docs-sync T-xx
+owner: /design T-xx  →  spec approved  →  ticket assigned to you
+you:   /deliver T-xx →  branch, code, tests, fixes, PR to develop, CI  →  paste the "ready for review" message to the owner
+owner: /review <PR#> →  small issues fixed in the session · large issues come back to you as a PR comment
+owner confirms, merge to develop and main  →  /docs-sync T-xx
 ```
 
-- Branch from `develop`: `feature/T-xx-<slug>`. PRs target `develop`. A PR is merged only by the owner, or by
-  Claude after the owner confirms in the session. Developers do not merge.
+- Read and understand the approved spec first. A ticket can be application code, a Flyway migration only, Azure
+  Bicep, or migration scripts; the spec says which, and `/deliver` builds and tests it accordingly.
+- You type one thing: `/deliver T-xx`. It creates `feature/T-xx-<slug>` from `develop`, builds in small commits,
+  runs the tests, fixes failures (max 3 loops), opens the PR and ends with a short report. Paste that report to the
+  owner. If it stops early (spec not approved, design change needed, tests still red), tell the owner that instead.
+- If the owner sends an issue list back, fix the items on the same branch (`/fix T-xx` or by hand), run `/test`,
+  push, and report again.
+- Developers never merge. Only the owner merges, after review.
 - Pick tickets in the order in [order-of-work.md](order-of-work.md); status lives in [tracker.md](tracker.md).
 - PR checks (must pass): backend `./mvnw verify`, frontend lint + build, no edits to migrations already on
   `develop`, gitleaks secret scan.

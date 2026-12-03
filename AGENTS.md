@@ -19,7 +19,7 @@ skills.
 - Never copy real customer data (names, phones, Aadhaar/PAN, bank details, addresses) anywhere.
 
 ## Workflow without the skills
-Do by hand what `/design`, `/build`, `/test`, `/ship` do (see `.claude/skills/*/SKILL.md` for the steps):
+Do by hand what `/deliver` does, i.e. `/build`, `/test`, `/fix`, `/ship` in turn (see `.claude/skills/*/SKILL.md` for the steps):
 1. No code before an approved spec in `docs/features/T-xx-<slug>/spec.md` (template: `docs/_TEMPLATE.md`).
 2. Build in layer order: migration → entity → repository → service → controller → tests → frontend → Playwright.
 3. Run `cd backend && ./mvnw -q verify` (needs Docker) and, when the frontend exists, `npm run lint`,

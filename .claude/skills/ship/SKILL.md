@@ -51,7 +51,8 @@ No secrets, hosts, credentials or customer data in PR text.
 ## 5. After opening
 - Spec `Status: PR-OPEN` + PR URL; tracker → `PR-OPEN`.
 - Run **docs-sync** in `pending` mode.
-- Tell the user: PR link, how to try it locally, and ask whether to merge. Merge only after the owner says so
-  in the session, with `OWNER_OK=1 gh pr merge <n> --merge`; then run `/docs-sync T-xx merged`.
+- Tell the user: PR link and how to try it locally. When run by a developer (via `/deliver`), end with the
+  "ready for review" report for the owner and stop. When run by the owner, ask whether to merge; merge only
+  after the owner says so in the session, with `OWNER_OK=1 gh pr merge <n> --merge`; then `/docs-sync T-xx merged`.
 
 **Never** merge without the owner's confirmation in the session, and never force-push.
