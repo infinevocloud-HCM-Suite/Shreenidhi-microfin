@@ -25,7 +25,7 @@ otherwise). Never force-push, never commit on `main`/`develop`. Commit as `Invoi
 | `frontend/` | React 19, Vite, MUI, Redux Toolkit, React Router, axios. Playwright tests in `frontend/e2e/` |
 | `docs/` | `architecture.md`, `order-of-work.md`, `decisions.md`, `legacy-reference.md`, `features/T-xx-*/spec.md` |
 | `infra/` | `docker-compose.yml` (local MySQL), schema init |
-| `.claude/` | skills (design/build/test/fix/ship/docs-sync), agents (reviewer, test-runner), hooks (guards), scripts |
+| `.claude/` | skills (design/deliver/review + build/test/fix/ship/docs-sync), agents (reviewer, test-runner), hooks (guards), scripts |
 | `.github/` | `workflows/pr-checks.yml` (backend verify, frontend lint/build, gitleaks), PR template |
 
 First-time setup: copy `.claude/settings.local.example.json` → `.claude/settings.local.json` (legacy read access)
@@ -75,6 +75,8 @@ Each loan schema has the same five money tables: `loan_account`, `loan_installme
     human approval; prefer schema queries and counts.
 
 ## Workflow (skills in `.claude/skills/`)
-`/design T-xx` → `docs/features/T-xx-<slug>/spec.md` → **human approves** → `/build` → `/test` → `/fix`
-(max 3 loops) → `/ship` (reviewer agent, push, PR to `develop`) → owner confirms, merge → `/docs-sync T-xx`.
+`/design T-xx` → `docs/features/T-xx-<slug>/spec.md` → **owner approves** → developer runs `/deliver T-xx`
+(= `/build` → `/test` → `/fix` max 3 loops → `/ship`: reviewer agent, push, PR to `develop`, CI) → developer
+tells the owner → owner runs `/review <PR#>` (SMALL issues fixed in the session, LARGE sent back as an issue
+list) → owner confirms, merge to `develop` and `main` → `/docs-sync T-xx`.
 Ticket ids T-01..T-31 come from the System Review page; new ones continue from T-32. Order: `docs/order-of-work.md`.
