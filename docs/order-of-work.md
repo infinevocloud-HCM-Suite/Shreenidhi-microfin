@@ -8,8 +8,16 @@
 ## How work flows
 
 ```
-spec (me, /design)  →  you approve  →  build (developer, /build → /test → /fix → /ship)  →  you merge  →  /docs-sync
+spec (me, /design)  →  you approve  →  developer: /deliver T-xx (branch, code, tests, PR)  →  you: /review T-xx
+→  small issues fixed in the session, large ones sent back  →  you merge  →  /docs-sync
 ```
+
+One ticket = one spec = one branch = one PR. A ticket too big for one spec is split (T-08a, T-08b) before the
+spec is written, as T-31 was split into T-31a and T-31b.
+
+Migration tickets (T-45, T-46, T-13, T-14) are not developer work: the owner's session writes and runs the copy
+scripts on the owner's machine against a locally restored dump (decisions E2, Q9). Every run copies everything
+again from the new dump; only the owner's loan-by-loan choices from the comparison carry over, matched by loan number.
 
 Specs run one batch ahead of the build. A developer picks the next ticket in their batch whose "Depends on" are all
 MERGED. Sizes: S = 2, M = 4, L = 8, XL = 18 working days, one developer, tests included.
@@ -21,7 +29,7 @@ MERGED. Sizes: S = 2, M = 4, L = 8, XL = 18 working days, one developer, tests i
 | **A. Foundation** | Everything every feature needs: shared pieces, core tables, products, login, permissions, masters, shared screens, stage engine | T-00, T-07, T-32, T-03, T-01, T-04, T-05, T-06, T-23, T-24, T-25, T-47 | 76 | A2 (login) beside A1 (tables) |
 | **B. Money** | The ledger: schedule, posting, penalty, status and write-off, agent link, cash handover, reversal, foreclosure | T-09, T-08, T-10, T-11, T-36, T-37, T-38, T-12 | 58 | B beside A2 once T-07 is merged |
 | **C. Business loans** | Customers, application to disbursement, pipeline screen, collection screen, loan accounts, dashboard, reports | T-33, T-34, T-35, T-19, T-20, T-21, T-22, T-26 | 104 | C1 (customers, application) beside B |
-| **D. Migration and Azure** | Migration tooling and trial copies; Docker, Azure, files, pipeline | T-45, T-46, T-13, T-28, T-29, T-30 | 54 | D beside C from the start |
+| **D. Migration and Azure** | Migration tooling and trial copies (owner's session, local); Docker, Azure, files, pipeline | T-45, T-46, T-13, T-28, T-29, T-30 | 54 | **Starts early:** T-28 and T-30 from day one once the Azure account owner, admins and approver are named; T-45 right after T-07; T-46 after T-33; T-13 right after T-08. Only T-29 waits for C |
 | **E. Business go-live** | Final copy and switch for business loans | T-31a | 4 | after C and D |
 | **F. Group loans** | Members, centres, group application, group migration, group go-live | T-41, T-42, T-43, T-44, T-14, T-31b | 40 | specs during C; build after E |
 | **G. Later** | Forgot password by email, receipt share, more languages, offline | T-40, T-48, T-49, T-50 | 18 | after F |
@@ -78,14 +86,18 @@ Columns: **Covers** = feature rows in features.md. **Depends on** = tickets (mus
 | C7 | T-22 | Dashboard: cards by permission, figures by scope | L | J3 | T-11, T-36 | T-22 |
 | C8 | T-26 | Reports: Loan, Daily Collection, Overdue, Agent Efficiency; Report Schedules; download log; branded Excel and PDF; mail via outbox | XL | J4–J9, K4, L5 | T-08, T-11, T-36 | T-26 |
 
-### D. Migration and Azure (beside C)
+### D. Migration and Azure (starts during A and B, not after)
+
+Order inside D: T-28 and T-30 as soon as the Azure names are given (one person, in parallel with A); T-45 as soon as
+T-07 is merged, so the legacy dump sits in `sn_legacy` from the start; T-46 as soon as T-33 is merged; T-13 as soon as
+T-08 is merged, so the first real loan comparison happens while the money rules are fresh; T-29 after T-28 and T-33.
 
 | # | ID | Ticket | Size | Covers | Depends on | From page |
 |---|---|---|---|---|---|---|
-| D1 | T-45 | Migration tooling: `/migrate` skill, `migration-runner` agent, `tools/migration/` with restore, step runner, comparison report; trial copy of a small sample | L | M0, M1 | T-07, T-09, T-08 | **New** (replaces the nightly rebuild in T-13/T-14) |
+| D1 | T-45 | Migration tooling: `/migrate` skill, `migration-runner` agent, `tools/migration/` with restore into `sn_legacy`, step runner, comparison report; trial copy of a small sample of masters. The receipt-replay step is completed in T-13 | L | M0, M1 | T-07 | **New** (replaces the nightly rebuild in T-13/T-14) |
 | D2 | T-46 | Copy masters and people: branches, users, roles, business customers (members in T-14) | M | M2 | T-45, T-33 | **New** |
 | D3 | T-13 | Copy business loans: accounts, schedules rebuilt, receipts replayed through posting, penalties as charges, agent assignments; loan-by-loan comparison | L | M3, M5 | T-46, T-36; decision 9 | T-13, smaller (no nightly job) |
-| D4 | T-28 | Azure for the new app, production only: Docker file, Bicep in `infra/azure/`, Container Apps, MySQL Flexible Server, Key Vault, Blob, Front Door, monitoring, alerts, cost alert; temporary test environment for trials | XL | N2, N4 | T-00; decision 7, Q8–Q10, N1 | T-28, now new app only |
+| D4 | T-28 | Azure for the new app, production only: Docker file, Bicep in `infra/azure/`, Container Apps, MySQL Flexible Server, Key Vault, Blob, Front Door, monitoring, alerts, cost alert; temporary test environment for trials. Can start on day one | XL | N2, N4 | T-00; decision 7 (account owner, admins, approver names still open), Q8–Q10, N1 | T-28, now new app only |
 | D5 | T-29 | Customer files in private storage: `FileStore` on Blob, expiring links, copy of legacy files | L | D4, M6 | T-28, T-33 | T-29 |
 | D6 | T-30 | Release pipeline: image per merge, production release with approval, backup first, rollback; Flyway test on an empty and a previous-version schema | L | N3 | T-28 | T-30 |
 
