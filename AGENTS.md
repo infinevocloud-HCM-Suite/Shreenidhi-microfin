@@ -14,7 +14,8 @@ skills.
 - Never edit a Flyway migration that already exists on `develop`; add a new `V<n>__T-xx_<desc>.sql` (CI fails
   the PR otherwise).
 - Never push to `main` or `develop`, force-push, `git reset --hard`, or merge a PR. Work on
-  `feature/T-xx-<slug>` and open the PR to `develop`.
+  `feature/T-xx-<slug>` and open the PR to `develop`. Only the repo owner merges (directly, or through Claude
+  Code after confirming in that session).
 - Never copy real customer data (names, phones, Aadhaar/PAN, bank details, addresses) anywhere.
 
 ## Workflow without the skills

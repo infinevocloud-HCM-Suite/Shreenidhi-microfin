@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Review, verify and publish a tested ticket — run the reviewer agent, final test run, push feature/T-xx branch, open a PR to develop with spec summary, test evidence and a manual checklist. Use when tests pass and the user runs /ship T-xx. Never merges, never pushes to main or develop.
+description: Review, verify and publish a tested ticket — run the reviewer agent, final test run, push feature/T-xx branch, open a PR to develop with spec summary, test evidence and a manual checklist. Use when tests pass and the user runs /ship T-xx. Merges only after the owner confirms in the session.
 ---
 
 # /ship T-xx
@@ -51,6 +51,7 @@ No secrets, hosts, credentials or customer data in PR text.
 ## 5. After opening
 - Spec `Status: PR-OPEN` + PR URL; tracker → `PR-OPEN`.
 - Run **docs-sync** in `pending` mode.
-- Tell the user: PR link, how to try it locally, and "after you merge, run `/docs-sync T-xx`".
+- Tell the user: PR link, how to try it locally, and ask whether to merge. Merge only after the owner says so
+  in the session, with `OWNER_OK=1 gh pr merge <n> --merge`; then run `/docs-sync T-xx merged`.
 
-**Never** run `gh pr merge`, push to `main`/`develop`, or force-push.
+**Never** merge without the owner's confirmation in the session, and never force-push.

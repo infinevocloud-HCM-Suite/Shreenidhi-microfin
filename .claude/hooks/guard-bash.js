@@ -5,17 +5,21 @@ const cmd = ((readInput().tool_input || {}).command || '').replace(/\s+/g, ' ');
 const PROTECTED = ['main', 'master', 'develop'];
 const currentBranch = () => git('rev-parse --abbrev-ref HEAD');
 
-if (/\bgh pr merge\b/.test(cmd)) block('PRs are merged by a human, never by Claude.');
+// Merging and pushing to protected branches is allowed only after the owner confirms in the session
+// (CLAUDE.md, Branches). Claude marks that confirmation by prefixing the command with OWNER_OK=1.
+const ownerOk = /^(\S+\s*&&\s*)?OWNER_OK=1\s/.test(cmd) || /\bOWNER_OK=1\s+(gh|git)\b/.test(cmd);
+
+if (/\bgh pr merge\b/.test(cmd) && !ownerOk) block('merging needs the owner\'s confirmation in the session; then prefix the command with OWNER_OK=1.');
 
 if (/\bgit push\b/.test(cmd)) {
   if (/(--force\b|--force-with-lease|\s-f\b|\s\+\S)/.test(cmd)) block('force-push is not allowed.');
   for (const b of PROTECTED) {
-    if (new RegExp(`\\bgit push\\b.*(\\s|:)${b}(\\s|$)`).test(cmd)) {
-      block(`push to "${b}" is not allowed; push feature/T-xx-* and open a PR to develop.`);
+    if (new RegExp(`\\bgit push\\b.*(\\s|:)${b}(\\s|$)`).test(cmd) && !ownerOk) {
+      block(`push to "${b}" needs the owner's confirmation in the session; then prefix the command with OWNER_OK=1. Normal work: push feature/T-xx-* and open a PR to develop.`);
     }
   }
   const cur = currentBranch();
-  if (cur && PROTECTED.includes(cur) && !/\bfeature\//.test(cmd)) block(`you are on "${cur}"; push only feature branches.`);
+  if (cur && PROTECTED.includes(cur) && !/\bfeature\//.test(cmd) && !ownerOk) block(`you are on "${cur}"; push only feature branches.`);
 }
 
 if (/\bgit commit\b/.test(cmd)) {

@@ -15,7 +15,7 @@ Update in place, in the existing style, only what the ticket changed:
 - `docs/architecture.md`: only if modules, schemas or cross-cutting rules changed.
 Tag each changed block `<!-- T-xx pending merge -->` and a visible ` _(T-xx, PR #n, pending merge)_`.
 
-## merged (user runs it after merging)
+## merged (after the PR is merged, by the user or by Claude with the owner's confirmation)
 1. Check the merge: `git fetch origin && git branch -r --contains <last feature commit>` includes `origin/develop`.
 2. Replace the pending markers for T-xx with a short ` _(T-xx)_`.
 3. Spec `Status: MERGED`; `docs/tracker.md` → `MERGED` with date and PR.

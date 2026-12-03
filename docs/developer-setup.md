@@ -80,8 +80,8 @@ data, into this repo, tests, commits, PRs or chat.
 
 Start Claude Code **in the repo root** so the project settings, hooks and skills load:
 
-- `.claude/settings.json`: allowed/denied commands (no push to `main`/`develop`, no force push, no merge, no
-  reading `.env`).
+- `.claude/settings.json`: allowed/denied commands (no force push, no reading `.env`). Merging and pushing to
+  `main`/`develop` are blocked by the hook unless the repo owner has confirmed in the session.
 - Hooks: block edits to legacy folders, `.env` files and migrations already on `develop`; warn on rule breaks.
 - Skills: `/design`, `/build`, `/test`, `/fix`, `/ship`, `/docs-sync`.
 
@@ -104,10 +104,11 @@ honour `settings.json` deny rules, or have the `/design` … `/ship` skills. So 
 ```
 /design T-xx  →  docs/features/T-xx-<slug>/spec.md  →  human approves
 /build        →  /test  →  /fix (max 3 loops)  →  /ship (review, push, PR to develop)
-human merges  →  /docs-sync T-xx
+owner confirms, merge  →  /docs-sync T-xx
 ```
 
-- Branch from `develop`: `feature/T-xx-<slug>`. PRs target `develop`. Nobody but a human merges; `main` is human-only.
+- Branch from `develop`: `feature/T-xx-<slug>`. PRs target `develop`. A PR is merged only by the owner, or by
+  Claude after the owner confirms in the session. Developers do not merge.
 - Pick tickets in the order in [order-of-work.md](order-of-work.md); status lives in [tracker.md](tracker.md).
 - PR checks (must pass): backend `./mvnw verify`, frontend lint + build, no edits to migrations already on
   `develop`, gitleaks secret scan.

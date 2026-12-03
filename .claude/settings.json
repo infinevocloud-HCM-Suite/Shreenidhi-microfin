@@ -15,9 +15,8 @@
       "Bash(gh auth switch -u InvoiceLLM)"
     ],
     "deny": [
-      "Bash(git push origin main:*)", "Bash(git push origin develop:*)",
       "Bash(git push --force:*)", "Bash(git push -f:*)", "Bash(git push --force-with-lease:*)",
-      "Bash(git reset --hard:*)", "Bash(git clean -f:*)", "Bash(gh pr merge:*)",
+      "Bash(git reset --hard:*)", "Bash(git clean -f:*)",
       "Bash(rm -rf:*)", "Bash(rm -fr:*)",
       "Read(**/.env)", "Read(**/.env.*)", "Edit(**/.env)", "Edit(**/.env.*)",
       "Read(~/.shreenidhi-db/**)", "Edit(~/.shreenidhi-db/**)", "Write(~/.shreenidhi-db/**)"
