@@ -8,11 +8,12 @@ description: Turn a ticket (T-xx) into an approval-ready spec at docs/features/T
 Goal: a spec that /build can implement without guessing. **No code changes, no branches.**
 
 ## Steps
-1. **Pick the ticket.** Use the T-xx from `docs/tickets.md` (new work continues from the highest id). Slug = 2–4
+1. **Pick the ticket.** Use the T-xx from `docs/order-of-work.md` (new work continues from the highest id). Slug = 2–4
    kebab-case words. Check `docs/tracker.md`: every ticket in "Depends on" must be MERGED, and every decision the
    ticket needs (`docs/decisions.md`) must be DECIDED. If not, stop and tell the user which ones are missing.
 2. **Read, in this order. Stop reading once you have enough.**
-   - `docs/architecture.md` (target design) and the ticket row in `docs/tickets.md`.
+   - `docs/architecture.md` (target design), the ticket row in `docs/order-of-work.md`, the feature rows it covers in
+     `docs/base/features.md`, the tables in `docs/base/database.md`, and the ticket's questions in `docs/base/open-questions.md`.
    - `docs/legacy-reference.md` → the **legacy code** it points to for this area (backend and frontend). Record
      each business rule you take from it with `file:line`. Legacy docs are background only; legacy code wins.
    - This repo's code that the ticket touches (entities, migrations, services, pages). Code beats docs.

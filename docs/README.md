@@ -24,11 +24,14 @@ Read `architecture.md` first; `base/` holds the detailed reference the specs quo
 | [architecture.md](architecture.md) | Target solution: parts, modules, ledger, pipeline, login, Azure, migration, decisions (**draft**) |
 | [base/features.md](base/features.md) | Every feature the new app must do, with legacy source and ticket (**draft**) |
 | [base/open-questions.md](base/open-questions.md) | Decisions the legacy code made silently, with the answers given so far (**draft**) |
-| `base/database.md`, `base/api.md`, `base/screens.md` | Tables, endpoints, screens; written next and kept current by `/docs-sync` |
+| [base/database.md](base/database.md) | Every table and column in the three schemas (**draft**) |
+| `base/api.md`, `base/screens.md` | Endpoints and screens; written by `/docs-sync` as tickets land |
 
 ## Working docs
 | File | What |
 |---|---|
+| [order-of-work.md](order-of-work.md) | Ticket list in build order, batches A–G, new tickets T-32 onward (**draft**) |
+| [decisions.md](decisions.md) | Decision register: DECIDED / SUGGESTED / OPEN, read by `/design` |
 | [developer-setup.md](developer-setup.md) | New developer setup: access, install, run, Claude Code, ticket flow |
 | [tracker.md](tracker.md) | Status of every T-xx ticket, dates, developer, quality figures, blocked log, defects, performance |
 | [legacy-reference.md](legacy-reference.md) | Pinned legacy commits for business rules |
