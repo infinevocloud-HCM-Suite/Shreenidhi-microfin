@@ -55,6 +55,25 @@ jobs:
         env:
           VITE_API_BASE_URL: http://localhost:8080/api
 
+  migrations-frozen:
+    # Flyway files already on develop must never change (CLAUDE.md rule 6). Same check as the Claude hook,
+    # here so it holds for every developer and every AI tool.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: No edits to migrations already on develop
+        run: |
+          git fetch --no-tags origin develop
+          changed=$(git diff --name-status --diff-filter=MDR origin/develop...HEAD -- backend/src/main/resources/db/migration/)
+          if [ -n "$changed" ]; then
+            echo "::error::These migrations are already on develop and must not change; add a new V<n>__T-xx_<desc>.sql instead:"
+            echo "$changed"
+            exit 1
+          fi
+
   secret-scan:
     runs-on: ubuntu-latest
     steps:

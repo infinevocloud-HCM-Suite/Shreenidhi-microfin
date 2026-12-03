@@ -5,12 +5,18 @@ One repo, built straight to the target design. The legacy app is **reference onl
 | What | Where | Use |
 |---|---|---|
 | This repo | `D:\shreenidhi-microfin` → `infinevocloud-HCM-Suite/Shreenidhi-microfin` (private) | all new work |
-| Legacy backend | `D:\Shreenidhi-Finance\shreenidhi-microfin-Bend` | read business rules; never edit |
-| Legacy frontend | `D:\Shreenidhi-Finance\shreenidhi-microfin-fend` | read screens/flows; never edit |
+| Legacy, business rules | `D:\shreenidhi-legacy-ref\be-main`, `fe-main` (legacy `main`, pinned) | business-loan rules as in production |
+| Legacy, group rules | `D:\shreenidhi-legacy-ref\be-gl`, `fe-gl` (GL branch, pinned) | group-loan rules (R-16..R-21, **untested**) |
 | Legacy docs | `D:\Shreenidhi-Finance\docs` (base/, features/R-xx, KNOWN_GAPS) | background; code beats docs |
 
-Branches: `main` (human-only) ← `develop` (integration) ← `feature/T-xx-<slug>` (all work). PRs target `develop`.
-Never merge. Commit as `InvoiceLLM` (repo-local git config). `gh` account: `gh auth switch -u InvoiceLLM` before push.
+Pinned commits and how to recreate the folders: `docs/legacy-reference.md`. Cite rules as `be-main/<path>:<line>`.
+The folders are read-only worktrees; never edit them or the original clones in `D:\Shreenidhi-Finance`.
+
+Branches: `main` (production) ← `develop` (integration) ← `feature/T-xx-<slug>` (all work). PRs target `develop`.
+Merging a PR, and moving `develop` to `main`, happens **only after the owner confirms in the session** (decided
+2026-12-03). Ask first, every time; then run the command prefixed with `OWNER_OK=1` (the guard hook blocks it
+otherwise). Never force-push, never commit on `main`/`develop`. Commit as `InvoiceLLM` (repo-local git config).
+`gh` account: `gh auth switch -u InvoiceLLM` before push.
 
 ## Layout
 | Folder | Stack |
@@ -70,5 +76,5 @@ Each loan schema has the same five money tables: `loan_account`, `loan_installme
 
 ## Workflow (skills in `.claude/skills/`)
 `/design T-xx` → `docs/features/T-xx-<slug>/spec.md` → **human approves** → `/build` → `/test` → `/fix`
-(max 3 loops) → `/ship` (reviewer agent, push, PR to `develop`) → human merges → `/docs-sync T-xx`.
+(max 3 loops) → `/ship` (reviewer agent, push, PR to `develop`) → owner confirms, merge → `/docs-sync T-xx`.
 Ticket ids T-01..T-31 come from the System Review page; new ones continue from T-32. Order: `docs/order-of-work.md`.

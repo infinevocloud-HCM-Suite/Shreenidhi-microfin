@@ -1,0 +1,62 @@
+# Decisions register
+
+> One row per decision the specs depend on. `/design` refuses to start a ticket whose decisions are not DECIDED.
+> Status: **DECIDED** · **SUGGESTED** (a suggestion exists, owner has not answered) · **OPEN**.
+> Detail and legacy evidence: [base/open-questions.md](base/open-questions.md) and
+> [architecture.md section 15](architecture.md#15-open-decisions).
+
+## From the System Review page (1–9)
+
+| # | Decision | Status | Answer | Date | Blocks |
+|---|---|---|---|---|---|
+| 1 | Penalty policy | DECIDED | Configurable per loan product (rule type, slabs, grace, cap). Default products carry each loan type's current rule | 2026-12-03 | T-10 |
+| 2 | Foreclosure rebate: how calculated, who approves | DECIDED | Server computes the rebate (interest not yet earned from the settlement date); override needs a permission and stays within the product's cap, logged. Approval by anyone holding `foreclosure.approve` (branch manager or admin); agents request | 2026-12-03 | T-12 |
+| 3 | Business daily collection: every day, or skip Sundays and holidays | DECIDED | **Every calendar day, as legacy.** Sundays included; the per-product flags exist but are off | 2026-12-03 | T-09 |
+| 4 | One person across business and group | DECIDED | Staff: one login for both, workspace pick after login. Customers and members: never linked | 2026-12-03 | T-01 |
+| 5 | How roles combine for staff in both loan types | DECIDED | A role has a loan type (BUSINESS, GROUP, BOTH); a user holds any mix; the workspace pick shows the matching ones | 2026-12-03 | T-05 |
+| 6 | Auto-close when fully paid | DECIDED | Yes. A balance can be closed only by an admin write-off with a comment | 2026-12-03 | T-11 |
+| 7 | Azure: owner, payer, admins, environments | PART DECIDED | Only the new app goes to Azure (N1); one environment, production (E1); release only after a named person approves (Q8). Still open: who owns and pays the account, named admins, approver names | 2026-12-03 | T-28 |
+| 8 | Three schemas from the start | DECIDED | Done in T-00 | 2026-12-02 | T-07 |
+| 9 | Which figure wins when a copied loan differs from legacy | DECIDED | **Decide loan by loan.** The comparison lists every difference; a person picks the figure per loan and the choice is recorded with a reason before the switch | 2026-12-03 | T-13, T-14 |
+
+## From the architecture draft (N, Q)
+
+| # | Decision | Status | Answer | Date | Blocks |
+|---|---|---|---|---|---|
+| N1 | Does the legacy app also move to Azure? | DECIDED | No, only the new app | 2026-12-03 | T-28 |
+| N2 | Field agents: Android app or phone-friendly web app | DECIDED | **As legacy:** the web app wrapped with Capacitor; agents download the APK from the web portal (no Play Store). Keep the existing app id. HTTPS only | 2026-12-03 | T-06, T-20, T-30 |
+| N3 | Private file storage from the start, copy old files at the switch | DECIDED | Yes | 2026-12-03 | T-29 |
+| N4 | First release: both loan types or business first | DECIDED | Business first | 2026-12-03 | order of work |
+| N5 | How much history to copy | DECIDED | Every loan, open and closed; trim only if the trial copy proves too slow | 2026-12-03 | T-13 |
+| N6 | How many trial copies before the switch | SUGGESTED | Until two in a row are clean | | T-31a |
+| N7 | How the final copy reaches the private production database | DECIDED | A named person runs the same `/migrate` scripts from their machine over VPN or a jump box | 2026-12-03 | T-31a |
+| Q8 | Deploy on merge to develop, or only after approval | DECIDED | Only after a named person approves | 2026-12-03 | T-30 |
+| Q9 | Where staff trials and migration trials run with no UAT | DECIDED (migration) | **Migration trials on the owner's local machine:** the SQL dump is restored locally into `sn_legacy`, and `/migrate` is run from the IDE (Claude Code) against the local database. Staff trial location: open, settle at T-31a (local copy or a temporary environment) | 2026-12-03 | T-45, T-31a |
+| Q10 | How database changes are tested before production | SUGGESTED | Pipeline runs every Flyway script on an empty database and on a copy of the previous schema | | T-30 |
+| Q7 | Who may move a loan between agents | DECIDED | Branch manager only (permission); agents request | 2026-12-03 | T-36 |
+| Q8a | Can an agent see other agents' loans in the branch | DECIDED | Own loans only; managers see the branch | 2026-12-03 | T-36, T-20 |
+| Q9a | How a temporary cover ends | DECIDED | Set end date; a manager can end it earlier | 2026-12-03 | T-36 |
+| E1 | One environment only (production) | DECIDED | Yes, for now | 2026-12-03 | T-28 |
+| E2 | Migration as a skill, an agent and scripts, not app code | DECIDED | Yes | 2026-12-03 | T-45 |
+
+## From the legacy code review (D), answered 2026-12-03
+
+| # | Decision | Status | Answer | Blocks |
+|---|---|---|---|---|
+| D-01 | Interest method | DECIDED | Flat on the original amount, monthly rate × months; annual ÷ 12 (as legacy). Method stored per loan | T-09 |
+| D-02 | Rounding | DECIDED | Instalments to paise; the last instalment carries the difference | T-09 |
+| D-03 | Allocation order | DECIDED | Penalty first, then oldest instalment; "apply to EMI only" toggle kept, behind a permission | T-08 |
+| D-04 | Penalty rule | DECIDED | Configurable per product; one charge per instalment per period; start date for migrated loans | T-10 |
+| D-05 | Overdue and NPA days | DECIDED | Configurable per product | T-11 |
+| D-06 | Close with balance | DECIDED | Admin only, as a write-off with a comment | T-11 |
+| D-07 | Loan products | DECIDED | Yes; one default product per loan type carrying today's settings | T-32 |
+| D-08 | One person across loan types | DECIDED | No | T-33, T-41 |
+| D-09 | Agent allocation | DECIDED | Per loan, as legacy; default from the customer's latest loan | T-36 |
+| D-10 | Back-dating receipts | DECIDED | Limit in days on the product; agents today only | T-08 |
+| D-11 | Cash handover | DECIDED | Yes; table with the ledger, screen may follow | T-37 |
+| D-12 | Time, numbers, language | DECIDED | IST everywhere; readable `<branch>/<FY>/<seq>` numbers; English as today on an i18n base | T-00, T-07 |
+
+## Still open from the legacy review (answer at spec time)
+
+About 58 smaller questions with suggestions, grouped by area, in [base/open-questions.md](base/open-questions.md).
+The ones that gate a ticket are listed in that ticket's row in [order-of-work.md](order-of-work.md).

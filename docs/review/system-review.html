@@ -1,0 +1,1118 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Shreenidhi System Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE work: management review document, scanned not read
+   IDEA a bank's internal audit pack: finding first, then numbered schedules of tables
+   PICTURE the KPI strip (today -> target) and the three-schema map
+   COLOUR existing review palette: grey-green ground, white paper, deep green accent, red for issues
+   TYPE Source Serif 4 headings + Inter text
+   LAYOUT laptop: title, KPI strip, three summary tables, then detail sections; phone: everything stacks, tables turn into cards */
+:root{
+  --bg:#f3f5f4; --paper:#ffffff; --fg:#1c2421; --muted:#5b6762; --line:#dde3e0;
+  --accent:#0f5e4f; --accent-soft:#e3efeb;
+  --crit:#b42318; --crit-soft:#fdecea; --warn:#9a5b00; --warn-soft:#fdf2e0; --ok:#1f7a45; --ok-soft:#e6f4ec;
+  --display:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --body:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#101513; --paper:#1a211e; --fg:#e4ebe8; --muted:#9aa8a2; --line:#2c3632;
+  --accent:#5cc2aa; --accent-soft:#16302a;
+  --crit:#f0877c; --crit-soft:#3a1c19; --warn:#f0b45c; --warn-soft:#33260f; --ok:#6fcf97; --ok-soft:#14301f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101513; --paper:#1a211e; --fg:#e4ebe8; --muted:#9aa8a2; --line:#2c3632;
+  --accent:#5cc2aa; --accent-soft:#16302a;
+  --crit:#f0877c; --crit-soft:#3a1c19; --warn:#f0b45c; --warn-soft:#33260f; --ok:#6fcf97; --ok-soft:#14301f; color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 var(--body);overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding-block:20px 48px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));display:grid;gap:14px}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
+h1{font:700 clamp(26px,3.4vw,36px)/1.1 var(--display);letter-spacing:-.01em;margin:0}
+.meta{font-size:13px;color:var(--muted)}
+.lede{font-size:15.5px;max-width:78ch;margin:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px}
+.kpi{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:grid;gap:1px;align-content:start}
+.kpi .label{font-size:12px;color:var(--muted);font-weight:600}
+.kpi .fig{font:700 20px/1.15 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi .arrow{color:var(--muted);font-weight:600;padding:0 3px}
+.kpi .to{color:var(--accent)}
+.kpi .note{font-size:12px;color:var(--muted)}
+h2{font:700 22px/1.2 var(--display);margin:22px 0 0}
+h2 .n{color:var(--accent);margin-right:8px}
+h3{font:600 16px/1.3 var(--display);margin:0;padding:10px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+h3 small{font:500 12px/1.3 var(--body);color:var(--muted)}
+.sub{margin:0;color:var(--muted);max-width:80ch}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:8px}
+.panel.crit{border-top:3px solid var(--crit)}
+.panel.warn{border-top:3px solid var(--warn)}
+.panel.sec{border-top:3px solid var(--accent)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+th{font-size:12px;color:var(--muted);font-weight:600;background:var(--accent-soft)}
+td:first-child{font-weight:600}
+td.now{color:var(--muted)}
+code{font:12px/1.4 ui-monospace,Consolas,monospace;background:var(--accent-soft);padding:0 3px;border-radius:3px;overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:11.5px;font-weight:600;padding:0 6px;border-radius:9px;white-space:nowrap}
+.t-h{background:var(--crit-soft);color:var(--crit)}
+.t-m{background:var(--warn-soft);color:var(--warn)}
+.t-l{background:var(--accent-soft);color:var(--accent)}
+.t-ok{background:var(--ok-soft);color:var(--ok)}
+.schemas{display:grid;gap:10px;grid-template-columns:1fr}
+.schema{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.schema b{font:700 15px var(--display);color:var(--accent)}
+.schema p{margin:4px 0 6px;color:var(--muted);font-size:13px}
+.schema ul{margin:0;padding-left:16px;font-size:13px;display:grid;gap:2px}
+:root{--new:#1d4ed8;--new-soft:#e0e9fd}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--new:#8ab4ff;--new-soft:#172a4d}}
+:root[data-theme="dark"]{--new:#8ab4ff;--new-soft:#172a4d}
+.schema .new,.lg.new{color:var(--new);font-weight:600}
+.schema .new::after{content:"new";margin-left:5px;font-size:10.5px;background:var(--new-soft);padding:0 6px;border-radius:8px}
+.schema .same,.lg.same{color:var(--ok);font-weight:600}
+.schema .chg,.lg.chg{color:var(--warn);font-weight:600;background:var(--warn-soft);padding:0 3px;border-radius:3px}
+.lg.gone{color:var(--crit);text-decoration:line-through}
+.schema li small{color:var(--muted);font-size:12px}
+.schema .gone{color:var(--crit);text-decoration:line-through}
+.note{font-size:13px;color:var(--muted);margin:0}
+ol.dec{margin:0;padding:10px 12px 12px 30px;display:grid;gap:4px}
+@media (min-width:760px){.schemas{grid-template-columns:1fr 1fr 1fr}}
+@media (min-width:641px){.wide table{min-width:1180px}}
+.wide td b{font-weight:600}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs button{font:600 14px var(--body);color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:8px 14px;cursor:pointer;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.life{display:grid;gap:14px}
+.life h2{margin-top:8px}
+.scr{display:grid;gap:14px}
+.scr h2{margin-top:8px}
+.tkt{display:grid;gap:14px}
+.tkt h2{margin-top:8px}
+.wrap[data-tab="review"]>.tkt{display:none}
+.wrap[data-tab="tkt"]>:not(.top):not(.tabs):not(.tkt){display:none}
+.wrap[data-tab="review"]>.detx{display:none}
+.wrap[data-tab="det"]>:not(.top):not(.tabs):not(.detx){display:none}
+h2.detx{margin-top:8px}
+.iss{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;align-items:start}
+.ibox{background:var(--paper);border:1px solid var(--line);border-radius:8px;border-top:3px solid var(--accent)}
+.ibox.h{border-top-color:var(--crit)}.ibox.m{border-top-color:var(--warn)}
+.ibox header{padding:10px 12px 8px;border-bottom:1px solid var(--line);display:grid;gap:3px}
+.ibox header b{font:600 16px/1.3 var(--display)}
+.ibox header span.d{font-size:12.5px;color:var(--muted)}
+.ibox header .cnt{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px}
+.ibox ul{list-style:none;margin:0;padding:4px 12px 8px}
+.ibox li{display:grid;grid-template-columns:1fr auto;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px;align-items:start}
+.ibox li>.tk{max-width:92px;text-align:right;margin-top:2px;font-variant-numeric:tabular-nums}
+.keyline{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin:0;color:var(--muted)}
+.ibox li b{font-weight:600}
+.ibox li .tk2{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}
+.ibox header b .tag{font-family:var(--body);vertical-align:middle;margin-right:4px}
+.ibox li:last-child{border-bottom:0}
+.ibox li .tk{display:block;font-size:11.5px;color:var(--muted);margin-top:1px}
+.rep{display:grid;gap:14px}
+.rep h2{margin-top:8px}
+.wrap[data-tab="review"]>.rep{display:none}
+.wrap[data-tab="rep"]>:not(.top):not(.tabs):not(.rep){display:none}
+.wrap[data-tab="review"]>.life,.wrap[data-tab="review"]>.scr{display:none}
+.wrap[data-tab="life"]>:not(.top):not(.tabs):not(.life){display:none}
+.wrap[data-tab="scr"]>:not(.top):not(.tabs):not(.scr){display:none}
+.az{display:grid;gap:14px}
+.az h2{margin-top:8px}
+.wrap[data-tab="review"]>.az{display:none}
+.wrap[data-tab="az"]>:not(.top):not(.tabs):not(.az){display:none}
+.tiers{display:grid;gap:8px;padding:12px}
+.tier{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center}
+.tier>span{font-size:12px;font-weight:600;color:var(--muted)}
+.tier>div{display:flex;flex-wrap:wrap;gap:6px}
+.bx{flex:1 1 150px;border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:13px;background:var(--accent-soft)}
+.bx b{display:block;font-weight:600}
+.bx small{color:var(--muted);font-size:12px}
+.bx.ext{background:var(--paper);border-style:dashed}
+.bx.gate{background:var(--warn-soft)}
+.bx.live{background:var(--ok-soft)}
+.bx .no{display:inline-block;min-width:18px;height:18px;line-height:18px;text-align:center;border-radius:9px;background:var(--accent);color:var(--paper);font-size:11.5px;font-weight:600;margin-right:6px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;padding:12px}
+@media (max-width:640px){.tier{grid-template-columns:1fr;gap:3px}}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:640px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding:8px 10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:7.5em 1fr;gap:8px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:500;font-size:12px}}
+</style>
+
+<div class="wrap" data-tab="review">
+  <div class="top">
+    <h1>Loan platform review</h1>
+    <span class="meta">Shreenidhi Microfinance · re-checked against the code on 30 Nov 2026 · branch <code>feature/GL-R-01-group-loan-settings</code></span>
+  </div>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" data-t="review" aria-selected="true">Review</button>
+    <button type="button" role="tab" data-t="det" aria-selected="false">Design detail</button>
+    <button type="button" role="tab" data-t="scr" aria-selected="false">Screens and pop-ups</button>
+    <button type="button" role="tab" data-t="life" aria-selected="false">Loan life cycle</button>
+    <button type="button" role="tab" data-t="rep" aria-selected="false">Reports</button>
+    <button type="button" role="tab" data-t="tkt" aria-selected="false">Tickets: target state</button>
+    <button type="button" role="tab" data-t="az" aria-selected="false">Azure and CI/CD</button>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><span class="label">Screens</span><span class="fig">46<span class="arrow">→</span><span class="to">22</span></span><span class="note">inside the app; 6 public pages extra</span></div>
+    <div class="kpi"><span class="label">Menu items</span><span class="fig">34<span class="arrow">→</span><span class="to">19</span></span><span class="note">the two admin menus, 17 + 17</span></div>
+    <div class="kpi"><span class="label">Pop-ups</span><span class="fig">78<span class="arrow">→</span><span class="to">~22</span></span><span class="note">in 55 files; see Screens tab</span></div>
+    <div class="kpi"><span class="label">Copies of paid amount</span><span class="fig">4<span class="arrow">→</span><span class="to">1</span></span><span class="note">copies disagree</span></div>
+    <div class="kpi"><span class="label">Balance update paths</span><span class="fig">~10<span class="arrow">→</span><span class="to">1</span></span><span class="note">each can miss one</span></div>
+    <div class="kpi"><span class="label">Misleading fields</span><span class="fig">30<span class="arrow">→</span><span class="to">0</span></span><span class="note">23 replaced by the money tables, 7 corrected in place</span></div>
+    <div class="kpi"><span class="label">Redundant fields</span><span class="fig">65<span class="arrow">→</span><span class="to">0</span></span><span class="note">copies, duplicates, unused, legacy; removed</span></div>
+    <div class="kpi"><span class="label">Fields removed vs added</span><span class="fig">88<span class="arrow">→</span><span class="to">58</span></span><span class="note">95 flagged − 7 corrected in place = 88 removed; 58 new (29 per loan type); 30 fewer</span></div>
+    <div class="kpi"><span class="label">Unprotected APIs</span><span class="fig">108<span class="arrow">→</span><span class="to">0</span></span><span class="note">of 180</span></div>
+    <div class="kpi"><span class="label">Schemas</span><span class="fig">1<span class="arrow">→</span><span class="to">3</span></span><span class="note">58 tables mixed in one today; core · business · group</span></div>
+  </div>
+
+  <h2><span class="n">1</span>Summary of issues</h2>
+  <p class="keyline"><span>T = ticket</span><span>T-00 = harness and base architecture</span><span><span class="tag t-ok">Partly fixed</span> part already solved</span></p>
+
+  <div class="iss" id="iss"></div>
+
+  <h2><span class="n">2</span>Database: one schema today, three in target</h2>
+  <p class="keyline"><span><span class="lg same">Green</span> no change</span><span><span class="lg chg">Yellow</span> changed</span><span><span class="lg new">Blue</span> new</span><span><span class="lg gone">Struck red</span> removed</span></p>
+  <div class="schemas">
+    <div class="schema"><b>sn_core</b><p>Shared by both loan types</p><ul>
+      <li><span class="new">user_login</span>: one per person, password, super-admin flag</li>
+      <li><span class="chg">users</span> <small>(linked to the one login)</small>, <span class="same">user_role_mapping</span>, <span class="same">roles</span>, <span class="same">actions</span>, <span class="same">role_action_mapping</span></li>
+      <li><span class="same">branch</span>, <span class="same">region</span>, <span class="same">states</span>, <span class="same">user_branch_mapping</span></li>
+      <li><span class="chg">loan_settings</span> <small>(takes over the group settings)</small>, <span class="same">loan_amount_range</span>, <span class="same">loan_amount_range_tenure</span>, <span class="same">loan_settings_history</span></li>
+      <li><span class="new">audit_log</span>, <span class="new">job_run_log</span></li>
+      <li><span class="same">report_download_log</span>, <span class="chg">report_scheduler_config</span> <small>(one schedule table; takes over email_schedule_config)</small></li>
+      <li><span class="gone">user</span>, <span class="gone">role</span>, <span class="gone">settings</span> (group), <span class="gone">penalty_run_log</span>, <span class="gone">report_scheduler_log</span>, <span class="gone">daily_mail_logs</span>, <span class="gone">business_loan_fund_transaction</span> (no code uses it)</li>
+    </ul></div>
+    <div class="schema"><b>sn_business</b><p>Shop and business loans</p><ul>
+      <li><span class="same">customer</span> <small>(one per Aadhaar, in place from R-09)</small>, <span class="same">guarantors</span>, <span class="same">loan_files</span></li>
+      <li><span class="chg">loan_applications</span> <small>(customer copies removed; amount stored exactly)</small></li>
+      <li><span class="chg">televerification_records</span> <small>(name and contact copies removed)</small></li>
+      <li><span class="chg">processing_fee_records</span>, <span class="chg">disbursement_records</span> <small>(amounts stored exactly; payment moves to receipts)</small></li>
+      <li><span class="same">shop_verification_records</span>, <span class="same">shop_verification_files</span>, <span class="same">disbursement_files</span></li>
+      <li><span class="chg">agent_customer_assignments</span> <small>(customer copies removed; amount stored exactly)</small></li>
+      <li><span class="new">loan_account · loan_installment · loan_charge · loan_receipt · loan_allocation</span></li>
+      <li><span class="gone">loan_schedule</span>, <span class="gone">payment_collection</span>, <span class="gone">loan_transaction</span>, <span class="gone">penalty</span>, <span class="gone">penalty_history</span>, <span class="gone">penalty_payment</span></li>
+    </ul></div>
+    <div class="schema"><b>sn_group</b><p>Centre-based group loans</p><ul>
+      <li><span class="chg">members</span> <small>(income stored exactly)</small>, <span class="same">nominees</span>, <span class="same">member_files</span>, <span class="same">nominee_files</span></li>
+      <li><span class="chg">member_loans</span> <small>(application and terms only; money totals move out; numeric keys)</small></li>
+      <li><span class="chg">center</span>, <span class="chg">center_member_mapping</span>, <span class="chg">center_size_request</span> <small>(text ids become numeric keys)</small></li>
+      <li><span class="chg">loan_documents</span>, <span class="chg">loan_televerification</span>, <span class="chg">loan_disbursement</span> <small>(text ids become numeric keys)</small></li>
+      <li><span class="chg">loan_processing_fee</span>, <span class="chg">loan_foreclosure</span> <small>(numeric keys; amounts move to charges and receipts)</small></li>
+      <li><span class="new">loan_account · loan_installment · loan_charge · loan_receipt · loan_allocation</span></li>
+      <li><span class="gone">loan_emi</span>, <span class="gone">loan_collection</span>, <span class="gone">loan_collection_receipt</span>, <span class="gone">loan_penalty</span></li>
+    </ul></div>
+  </div>
+
+  <h2 class="detx">Issues in detail</h2>
+  <p class="sub detx">Where each issue sits in the system and what it causes. The Review tab lists the same issues in one line each, with their tickets.</p>
+  <section class="panel crit detx"><h3>A. Tables and fields <small>database</small></h3><div class="scroll" id="sumA2"></div></section>
+  <section class="panel warn detx"><h3>B. Code functionality and logic <small>backend + frontend</small></h3><div class="scroll" id="sumB2"></div></section>
+  <section class="panel sec detx"><h3>C. Infrastructure and security <small>hosting, access, secrets</small></h3><div class="scroll" id="sumC2"></div></section>
+  <h2 class="detx">Database detail</h2>
+  <section class="panel detx"><h3>The five shared money tables <small>same structure in both loan schemas</small></h3><div class="scroll" id="ledger"></div></section>
+  <section class="panel detx"><h3>Field changes <small>today → target</small></h3><div class="scroll" id="fields"></div></section>
+  <p class="note detx">All changes go through new Flyway scripts. Old tables are kept read-only until the new balances have been reconciled against them, loan by loan.</p>
+
+  <h2 class="detx">Misleading and redundant fields, field by field</h2>
+  <section class="panel detx"><h3>Count by loan type <small>recounted from the code</small></h3><div class="scroll" id="fldSum"></div></section>
+  <section class="panel detx"><h3>Misleading fields: 30 <small>used, but the value can be wrong or stale</small></h3><div class="scroll" id="fldMis"></div></section>
+  <section class="panel detx"><h3>Redundant fields: 65 <small>removed in the target</small></h3><div class="scroll" id="fldRed"></div></section>
+  <section class="panel detx"><h3>Saved but never read: 46 <small>kept, not counted as redundant</small></h3><div class="scroll" id="fldKeep"></div></section>
+  <p class="note detx">Net change counts only the flagged fields against the 29 new fields per loan type. It leaves out key and who-did-it columns on the new tables, and unflagged columns that go when an old table is removed. A full column count needs the table specs.</p>
+
+  <h2 class="detx">Code architecture and logic changes</h2>
+  <section class="panel detx"><div class="scroll" id="code"></div></section>
+  <section class="panel detx"><h3>Backend modules <small>one Spring Boot app, split by area</small></h3><div class="scroll" id="modules"></div></section>
+
+  <div class="scr">
+  <h2>Screens and pop-ups: what exists today and what happens to each</h2>
+  <p class="sub">Every screen inside the app is listed below with a verdict. <span class="tag t-ok">Needed</span> stays as its own screen. <span class="tag t-l">Merged</span> is needed, but becomes part of a shared screen. <span class="tag t-h">Redundant</span> is a second copy of something that already exists and is removed. The target lists are a proposal until the spec is written.</p>
+  <section class="panel"><h3>How the numbers change <small>today → target</small></h3><div class="scroll" id="chg"></div></section>
+  <section class="panel"><h3>Screens today: 46 <small>19 business · 17 group · 10 shared</small></h3><div class="scroll" id="scrToday"></div></section>
+  <section class="panel"><h3>Screens in target: 22 <small>16 shared · 2 business only · 4 group only</small></h3><div class="scroll" id="scrTarget"></div></section>
+  <section class="panel"><h3>Pop-ups: 78 today → about 22 <small>counted in 55 files</small></h3><div class="scroll" id="pop"></div></section>
+  <p class="note">Screens are counted from the routes in <code>App.jsx</code>; the 6 public website pages and the login page are not included. Pop-ups are counted from the dialog and modal tags in the frontend code. The purpose of a few unnamed pop-ups is taken from the file they sit in.</p>
+  </div>
+
+  <div class="rep">
+  <h2>Reports: what exists, what is wrong, and how the new system produces them</h2>
+  <p class="sub">There are 7 reports today. Only Agent Efficiency exists properly for both loan types. Three business reports have no group version, and the group Overdue EMI report reads business loans. In the target, each report is written once and reads the five money tables of whichever loan type is chosen.</p>
+  <section class="panel"><h3>Which report exists for which loan type <small>today → target</small></h3><div class="scroll" id="repMx"></div></section>
+  <section class="panel wide"><h3>Reports today <small>fields, source, mistakes, and the fix</small></h3><div class="scroll" id="repNow"></div></section>
+  <section class="panel wide"><h3>Group loan reports to build <small>same columns as the business report</small></h3><div class="scroll" id="repG"></div></section>
+  <section class="panel"><h3>One rule per figure in the new system <small>same for business and group</small></h3><div class="scroll" id="repRule"></div></section>
+  <p class="note">Columns, sources and mistakes are read from the report code on <code>feature/GL-R-01-group-loan-settings</code>. The group reports in the third table do not exist yet; their columns and logic are a proposal. They can be built on today's group tables first and moved to the money tables later, or built once on the money tables.</p>
+  </div>
+
+  <div class="tkt">
+  <h2>Tickets: target state</h2>
+  <p class="sub">31 tickets that build the target design. The order is: build the database, migrate and rebuild nightly, then code on top, then cut over. Same size scale: <b>S</b> up to 2 days · <b>M</b> 3 to 5 days · <b>L</b> 1 to 2 weeks · <b>XL</b> 3 to 4 weeks, for one developer, including tests and excluding UAT. Names of new tables and fields are proposals until each spec is written.</p>
+  <section class="panel"><h3>Size summary <small>target state</small></h3><div class="scroll" id="tktSum"></div></section>
+  <section class="panel"><h3>Order of work <small>database first, then migration, then code</small></h3><div class="scroll" id="phases2"></div></section>
+  <section class="panel"><h3>By priority and loan type <small>target state</small></h3><div class="scroll" id="tktX"></div></section>
+  <section class="panel wide"><h3>Target-state tickets <small>31, highest priority first, then by step</small></h3><div class="scroll" id="tktList"></div></section>
+  <p class="note">Priority: High = corrects money records or access, Medium = removes duplicate data or screens that cause errors, Low = clean-up and hosting. The list is sorted by priority, but the work still has to follow the Phase and Depends-on columns. Until cut-over (T-31) the old tables are the only place payments are written; the new tables are rebuilt from them each night, one loan at a time, so figures there are up to a day old. Decisions refer to the numbered list at the end of the Review tab. A ticket that depends on a decision cannot be specced until that decision is made.</p>
+  </div>
+
+  <div class="life">
+  <h2>Loan life cycle: screens and fields, today and target</h2>
+  <p class="sub">One table per loan type, one row per stage. Today each stage has its own screen in each loan type. In the target, <span class="tag t-ok">Same screen for both</span> marks a screen shared by business and group loans; <span class="tag t-l">Business only</span> and <span class="tag t-l">Group only</span> mark the ones that stay separate. In the target columns, <b>New</b> and <b>Existing</b> say whether a table or field is added or kept. Names of new tables and fields are proposals until the spec is written.</p>
+  <section class="panel wide"><h3>Business loan <small>application to closing</small></h3><div class="scroll" id="lifeB"></div></section>
+  <section class="panel wide"><h3>Group loan <small>member to closing</small></h3><div class="scroll" id="lifeG"></div></section>
+  <p class="note">Today's tables and fields are read from the entity classes on <code>feature/GL-R-01-group-loan-settings</code>. Screens are matched to tables by stage; each API call was not traced one by one.</p>
+  </div>
+
+  <div class="az">
+  <h2>Azure hosting and automatic releases</h2>
+  <div class="kpis">
+    <div class="kpi"><span class="label">Releases</span><span class="fig">By hand<span class="arrow">→</span><span class="to">Automatic</span></span><span class="note">a named person approves production</span></div>
+    <div class="kpi"><span class="label">Azure environments</span><span class="fig">0<span class="arrow">→</span><span class="to">2</span></span><span class="note">UAT and production; local development unchanged</span></div>
+    <div class="kpi"><span class="label">Backups</span><span class="fig">Manual<span class="arrow">→</span><span class="to">Daily</span></span><span class="note">kept 35 days; restore to any minute</span></div>
+    <div class="kpi"><span class="label">Roll back a release</span><span class="fig">Runbook<span class="arrow">→</span><span class="to">Minutes</span></span><span class="note">start the previous container image again</span></div>
+    <div class="kpi"><span class="label">Secrets</span><span class="fig">In git<span class="arrow">→</span><span class="to">Key Vault</span></span><span class="note">none in code or in GitHub</span></div>
+    <div class="kpi"><span class="label">Alerts</span><span class="fig">None<span class="arrow">→</span><span class="to">On</span></span><span class="note">system down, errors, slow pages, database full</span></div>
+    <div class="kpi"><span class="label">Effort</span><span class="fig">~26 days</span><span class="note">T-28 about 17, T-30 about 9; files move (T-29) is extra</span></div>
+  </div>
+
+  <section class="panel"><h3>How the parts fit <small>production; UAT is a smaller copy</small></h3>
+    <div class="tiers">
+      <div class="tier"><span>Users</span><div>
+        <div class="bx ext"><b>Office staff</b><small>web browser</small></div>
+        <div class="bx ext"><b>Field agents</b><small>Android app</small></div>
+      </div></div>
+      <div class="tier"><span>Front door</span><div>
+        <div class="bx"><b>Azure Front Door with firewall</b><small>HTTPS only; blocks common attacks; one entry point for web and API</small></div>
+      </div></div>
+      <div class="tier"><span>Application</span><div>
+        <div class="bx"><b>Static Web Apps</b><small>the web screens (React build)</small></div>
+        <div class="bx"><b>Container Apps</b><small>the backend API, running as a Docker container (Spring Boot, Java 17)</small></div>
+        <div class="bx"><b>Container Registry</b><small>keeps every built backend image, labelled by version</small></div>
+      </div></div>
+      <div class="tier"><span>Data, private network</span><div>
+        <div class="bx"><b>MySQL Flexible Server</b><small>one server, three schemas; not reachable from the internet</small></div>
+        <div class="bx"><b>Blob Storage</b><small>customer documents, private (after T-29)</small></div>
+        <div class="bx"><b>Key Vault</b><small>passwords and keys</small></div>
+      </div></div>
+      <div class="tier"><span>Watching</span><div>
+        <div class="bx"><b>Application Insights</b><small>errors, slow APIs, logs, alert emails</small></div>
+        <div class="bx"><b>Cost budget alert</b><small>email when the monthly spend passes a limit</small></div>
+      </div></div>
+      <div class="tier"><span>Stays outside Azure</span><div>
+        <div class="bx ext"><b>GitHub</b><small>code and the release pipeline</small></div>
+        <div class="bx ext"><b>Brevo</b><small>email sending</small></div>
+        <div class="bx ext"><b>Cloudinary</b><small>documents, until T-29 is done</small></div>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="panel wide"><h3>Where each part runs <small>today → Azure, with starting sizes</small></h3><div class="scroll" id="azure"></div></section>
+
+  <section class="panel wide"><h3>Every Azure resource <small>names are proposals; one row per resource</small></h3><div class="scroll" id="azRes"></div></section>
+
+  <section class="panel"><h3>How a change reaches production <small>GitHub Actions</small></h3>
+    <div class="flow">
+      <div class="bx"><b><span class="no">1</span>Pull request</b><small>developer opens it against the integration branch</small></div>
+      <div class="bx"><b><span class="no">2</span>Automatic checks</b><small>build, tests, database scripts, secret scan</small></div>
+      <div class="bx ext"><b><span class="no">3</span>A person merges</b><small>only when the checks pass</small></div>
+      <div class="bx"><b><span class="no">4</span>UAT updated</b><small>automatic, about 10 minutes</small></div>
+      <div class="bx ext"><b><span class="no">5</span>Staff test in UAT</b><small>as today</small></div>
+      <div class="bx gate"><b><span class="no">6</span>Approval</b><small>a named person approves the release</small></div>
+      <div class="bx"><b><span class="no">7</span>New container starts</b><small>backup first, then the tested image starts beside the live one</small></div>
+      <div class="bx live"><b><span class="no">8</span>Goes live</b><small>traffic moves when the health check passes; no downtime</small></div>
+    </div>
+    <div class="scroll" id="azPipe"></div>
+  </section>
+
+  <section class="panel"><h3>Environments and branches <small>web addresses are proposals</small></h3><div class="scroll" id="azEnv"></div></section>
+
+  <div class="iss">
+    <section class="ibox h"><header><b><span class="tag t-h">Before</span> Needed before the move</b><span class="d">The move cannot start without these</span></header><ul>
+      <li><span><b>Decide to move, and who owns the Azure account</b><span class="tk2">Owner, payment, named admins with two-step login</span></span><span class="tk">Decision 7</span></li>
+      <li><span><b>Take passwords and keys out of the code</b><span class="tk2">The app must read them from settings; all are changed on move day</span></span><span class="tk">T-00</span></li>
+      <li><span><b>Add a health check</b><span class="tk2">Azure and the pipeline use it to know the app is up</span></span><span class="tk">T-00</span></li>
+      <li><span><b>A lock on scheduled jobs</b><span class="tk2">In each release the old and new containers run together for about a minute; without a lock the 5 jobs can run twice</span></span><span class="tk">T-00</span></li>
+      <li><span><b>A Docker file for the backend</b><span class="tk2">The recipe that turns the jar into a container image; none exists today</span></span><span class="tk">T-28</span></li>
+      <li><span><b>Compare database settings with today's server</b><span class="tk2">Version, letter case of table names, collation, time zone. Letter case cannot be changed after the server is created</span></span><span class="tk">T-28</span></li>
+      <li><span><b>Frontend build must fail without an API address</b><span class="tk2">Otherwise a wrong build points at a test address</span></span><span class="tk">T-00</span></li>
+    </ul></section>
+    <section class="ibox m"><header><b><span class="tag t-m">During</span> Risks to handle in the move</b><span class="d">Each one has a simple answer</span></header><ul>
+      <li><span><b>Database scripts run before the swap</b><span class="tk2">Flyway runs when the new container starts. So approval comes first, and each script must also work with the old version</span></span><span class="tk">T-30</span></li>
+      <li><span><b>Clock change</b><span class="tk2">Azure runs on UTC. Set India time on the app and database, then check job times and "today" on reports in UAT</span></span><span class="tk">T-28</span></li>
+      <li><span><b>Detailed logging is switched on</b><span class="tk2">The main settings file logs every web request and email in detail. Lower it, or customer data lands in the log store</span></span><span class="tk">T-28</span></li>
+      <li><span><b>Read-only database checks need a new route</b><span class="tk2">The database is no longer open to the internet; staff reach it through a VPN or a jump box</span></span><span class="tk">T-28</span></li>
+      <li><span><b>Go-live needs a planned stop</b><span class="tk2">One evening: final copy, checks, switch addresses. The old server stays untouched for 2 weeks as a fallback</span></span><span class="tk">T-28</span></li>
+      <li><span><b>Rolling back does not undo database changes</b><span class="tk2">A backup is taken before every production release</span></span><span class="tk">T-30</span></li>
+    </ul></section>
+    <section class="ibox"><header><b><span class="tag t-l">After</span> Can follow after go-live</b><span class="d">Not needed on day one</span></header><ul>
+      <li><span><b>Move customer documents to Blob Storage</b><span class="tk2">Code change plus copying the old files; Cloudinary stays until then</span></span><span class="tk">T-29</span></li>
+      <li><span><b>Second copy of the backend</b><span class="tk2">A second container for busy hours, or to take over if one fails</span></span><span class="tk">T-28</span></li>
+      <li><span><b>Standby database in a second zone</b><span class="tk2">Takes over by itself if the main one fails; about doubles the database cost</span></span><span class="tk">Decision</span></li>
+      <li><span><b>Turn off plain HTTP in the Android app</b><span class="tk2">Its config still allows unencrypted traffic</span></span><span class="tk">T-30</span></li>
+      <li><span><b>Remove the HTTP and localhost origins</b><span class="tk2">Only the new HTTPS addresses stay allowed</span></span><span class="tk">T-30</span></li>
+    </ul></section>
+  </div>
+
+  <section class="panel"><h3>Order of the move <small>about 17 days for T-28 and 9 for T-30, one developer</small></h3><div class="scroll" id="azSteps"></div></section>
+
+  <section class="panel"><h3>Decisions needed for Azure <small>these expand decision 7 on the Review tab</small></h3><ol class="dec">
+    <li>Move or stay, and who owns and pays for the Azure account.</li>
+    <li>Who approves production releases. Suggested: two named people, either one can approve.</li>
+    <li>UAT data: made-up data, or a copy of real data with names and numbers masked. A copy of real customer data needs the same protection as production.</li>
+    <li>How long the system may be down, and how much data may be lost, if Azure has a failure. This decides whether to pay for the standby database.</li>
+    <li>Firewall (Front Door) from day one, as recommended, or added later.</li>
+    <li>The web addresses for production and UAT.</li>
+    <li>How staff reach the production database for read-only checks: VPN or jump box.</li>
+    <li>MySQL version: the same as today's server, or the newer long-term version after a test in UAT.</li>
+  </ol></section>
+
+  <p class="note">Checked in the code on 1 Dec 2026: backend is one Spring Boot jar on Java 17 with Flyway switched on at start-up; frontend is a Vite build that takes the API address at build time; the Android app is a Capacitor project that allows plain HTTP; uploads go through the Cloudinary library; neither repository has a pipeline, Docker file or deploy script. Not checked: how today's server is set up (version, time zone, database size, number of users); these come from whoever runs it. Only the backend runs as a container; the web screens are plain files and need none. Service sizes are starting points to adjust after a month of real use. Monthly cost is not estimated here; the sizes in the table go into the Azure pricing calculator. The production and non-prod property files were not opened.</p>
+  </div>
+
+  <h2 class="detx">Security controls</h2>
+  <section class="panel detx"><h3>Security controls <small>needed with or without Azure</small></h3><div class="scroll" id="security"></div></section>
+
+  <h2><span class="n">3</span>Order of work</h2>
+  <section class="panel"><div class="scroll" id="phases"></div></section>
+
+  <h2><span class="n">4</span>Effort</h2>
+  <section class="panel"><h3>Working days for one developer <small>includes tests, excludes UAT; rough until specs are written</small></h3><div class="scroll" id="effort"></div></section>
+  <p class="note">Ticket days use the middle of each size: M about 4, L about 8, XL about 18. Azure uses the step plan on the Azure tab. One month = about 21 working days. Login and Azure run beside the main line, so more developers shorten the elapsed time. The new repository starts with three schemas, numeric keys and exact money types, so most of the Clean-up step (about 28 of its 32 days) may not be needed. This will be confirmed when the ticket list for the new repository is written.</p>
+
+  <h2><span class="n">5</span>Decisions still needed</h2>
+  <section class="panel"><ol class="dec">
+    <li>Penalty policy for the shared money tables: keep each loan type's rules as they are, or one rule for both.</li>
+    <li>Foreclosure rebate: how it is calculated and who approves it.</li>
+    <li>Daily collection days for business loans: every calendar day as today, or skip Sundays and holidays.</li>
+    <li>Who may link one person across business and group loans.</li>
+    <li>How roles combine when a person works in both loan types.</li>
+    <li>Auto-close when fully paid. Business loans are closed by hand today, by your earlier decision.</li>
+    <li>Azure: move or stay, which environments, and who owns the Azure account and costs.</li>
+    <li>Create the business and group schemas at the start and put the new tables straight into them. This needs a technical check that the application and Flyway work across schemas, and a person to create the schemas and grant access.</li>
+    <li>Which figure is right when a migrated loan's balance differs from the old stored total.</li>
+  </ol></section>
+
+  <p class="note">In the database map, "changed" means columns are added, removed or retyped. The who-did-it columns added to every table are not counted as a change.</p>
+  <p class="note">How this was checked: every issue row, the Design detail and Loan life cycle tabs and the "Today" columns were compared with the backend and frontend code on <code>feature/GL-R-01-group-loan-settings</code> on 30 Nov 2026. That branch includes R-05, R-09 and R-17, which are not yet on the integration branch. The "about 29 new fields" is counted from the proposed columns of the five money tables (account 7, instalment 6, charge 6, receipt 5, allocation 5), not including keys and who-did-it columns; the same design is used once in each loan type. The misleading and redundant field counts were recounted from the code on 30 Nov 2026 and are listed field by field in the Design detail tab. Not re-checked: the hosting facts (hand-started jar, manual backups, where the frontend is served), which come from the deploy runbook and not from code. The production and non-prod property files were not opened.</p>
+</div>
+
+<script>
+{
+const T=(id,heads,rows)=>{const el=document.getElementById(id);if(!el)return;
+el.innerHTML='<table class="stack"><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
+rows.map(r=>'<tr>'+r.map((c,i)=>'<td data-l="'+heads[i]+'"'+(heads[i]==='Today'?' class="now"':'')+'>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>';};
+const H='<span class="tag t-h">High</span>',M='<span class="tag t-m">Medium</span>',L='<span class="tag t-l">Low</span>';
+const PF=' <span class="tag t-ok">Partly fixed</span>';
+const c=s=>'<code>'+s+'</code>';
+const cs0=a=>a.map(c).join(', ');
+const wrapEl=document.querySelector('.wrap'),tabBtns=[...document.querySelectorAll('.tabs button')];
+const showTab=t=>{wrapEl.dataset.tab=t;tabBtns.forEach(b=>b.setAttribute('aria-selected',String(b.dataset.t===t)));};
+tabBtns.forEach(b=>b.addEventListener('click',()=>{showTab(b.dataset.t);try{history.replaceState(null,'','#'+b.dataset.t)}catch(e){}}));
+if(location.hash==='#life')showTab('life');
+if(location.hash==='#det')showTab('det');
+if(location.hash==='#scr')showTab('scr');
+if(location.hash==='#rep')showTab('rep');
+if(location.hash==='#tkt')showTab('tkt');
+if(location.hash==='#az')showTab('az');
+{
+const LTAG=t=>'<span class="tag '+(t==='Both'?'t-ok':'t-l')+'">'+t+'</span>';
+const RANK=[H,M,L];
+const cross=(id,rows,lt,sev)=>{const types=['Business','Group','Both'];
+T(id,['Level','Business only','Group only','Both loan types','Total'],RANK.map(s=>{const n=types.map(t=>rows.filter(r=>sev(r)===s&&lt[r[0]]===t).length);return [s,...n.map(String),String(n[0]+n[1]+n[2])];}).concat([['Total',...types.map(t=>String(rows.filter(r=>lt[r[0]]===t).length)),String(rows.length)]]));};
+const TT=['ID','Ticket','Loan type','Priority','Phase','Size','Tables and fields','Screens, pop-ups, menu','Depends on'];
+const TLT={'T-12':'Group','T-13':'Business','T-14':'Group','T-16':'Group'};
+const TPR={'T-01':H,'T-02':H,'T-03':H,'T-04':H,'T-07':H,'T-08':H,'T-09':H,'T-10':H,'T-12':H,'T-13':H,'T-14':H,
+ 'T-05':M,'T-06':M,'T-11':M,'T-15':M,'T-16':M,'T-17':M,'T-19':M,'T-20':M,'T-21':M,'T-26':M,'T-29':M,
+ 'T-18':L,'T-22':L,'T-23':L,'T-24':L,'T-25':L,'T-27':L,'T-28':L,'T-30':L};
+T('tktSum',['Size','Tickets','Rough effort'],[
+['M (3 to 5 days)','13','about 52 days'],
+['L (1 to 2 weeks)','11','about 88 days'],
+['XL (3 to 4 weeks)','7','about 126 days'],
+['Total','31','about 265 working days for one developer; less elapsed time with two or three working in parallel']
+]);
+const TR=[
+['T-01','One login per person, then pick a workspace','2. Login','L','New: '+c('user_login')+' (password, super-admin flag). Existing: '+c('users')+' gains a link to it','Login; new Workspace pick screen; Select Role removed','Decision 4'],
+['T-02','Token carries the loan type; stop reading loan type and role from headers (25 endpoints)','2. Login','M','None','Every group screen (API calls only, no visible change)','T-01'],
+['T-03','Every API checks an action; roles to actions seeded by Flyway; no role names in code','2. Login','L',c('actions')+', '+c('role_action_mapping')+', '+c('roles'),'Role form; all menus','None'],
+['T-04','Short-lived token with refresh; revoke on logout or deactivation','2. Login','M','New: refresh-token table','Login, logout, session-expired message','T-01'],
+['T-05','Combined roles for staff who work in both loan types','2. Login','M',c('user_role_mapping')+', '+c('roles'),'User form, Workspace pick','Decision 5; T-01'],
+['T-06','One menu built from the user\'s actions','2. Login','M',c('actions'),'Menu: 34 admin items become 19','T-03'],
+['T-07','Create the five money tables, audit log, job log and stage list','3. Money','M','New: '+c('loan_account')+', '+c('loan_installment')+', '+c('loan_charge')+', '+c('loan_receipt')+', '+c('loan_allocation')+' in each loan type; '+c('audit_log')+', '+c('job_run_log')+', stage list','None','Phase 2'],
+['T-08','Posting service: save the receipt, split it, update instalments and status in one step','3. Money','XL',c('loan_receipt')+', '+c('loan_allocation')+', '+c('loan_installment')+', '+c('loan_charge')+', '+c('loan_account'),'Collection screens and pop-ups (same look, new API)','T-07'],
+['T-09','Schedule generator: instalment rows at disbursement (daily for business, by frequency for group)','3. Money','L',c('loan_account')+', '+c('loan_installment'),'Disbursement screens','T-07; decision 3'],
+['T-10','Penalty rules write charges; run once per date','3. Money','L',c('loan_charge')+', '+c('job_run_log')+', '+c('loan_settings'),'Penalty lists, Loan Settings','T-08; decision 1'],
+['T-11','Status job for OVERDUE and NPA; closing rule','3. Money','M',c('loan_account.status'),'Dashboards, loan lists (new status values)','T-08; decision 6'],
+['T-12','Foreclosure as a receipt plus a rebate charge','3. Money','M',c('loan_foreclosure')+', '+c('loan_receipt')+', '+c('loan_charge'),'Foreclosure pop-up','T-08; decision 2'],
+['T-13','Move business loans to the money tables and reconcile loan by loan','3. Money','XL','From '+c('loan_schedule')+', '+c('payment_collection')+', '+c('loan_transaction')+', '+c('penalty')+', '+c('penalty_payment')+', '+c('penalty_history'),'None; a reconciliation report for review','T-08 to T-10'],
+['T-14','Move group loans to the money tables and reconcile loan by loan','3. Money','XL','From '+c('loan_emi')+', '+c('loan_collection')+', '+c('loan_collection_receipt')+', '+c('loan_penalty')+', '+c('member_loans')+' money fields','None; a reconciliation report for review','T-08 to T-10'],
+['T-15','Remove the old money tables and copied fields after reconciliation','3. Money','L','Removed: 10 old money tables; customer copies on '+c('loan_applications')+' and '+c('loan_schedule')+'; the extra rate fields','Every screen that read them (covered by T-19 to T-26)','T-13, T-14, Phase 4'],
+['T-16','Numeric keys and foreign keys for group loans','3. Money','L',c('member_loans')+': member, centre, branch, region, state ids; '+c('center_member_mapping')+', '+c('loan_documents')+' and other group tables','None visible','T-14'],
+['T-17','One style for "who did it", plus the audit log','3. Money','M',c('created_by')+' / '+c('updated_by')+' on every table; '+c('audit_log'),'None visible','T-07'],
+['T-18','Rename misspelt columns, one collation, drop legacy tables','3. Money','M',c('miscellenous_fee')+'; removed: '+c('user')+', '+c('role')+', '+c('settings')+', 3 job-log tables','Loan Settings (group settings move here)','None'],
+['T-19','Loan Pipeline screen with a tab per stage','4. Screens','XL','Stage list; existing stage-record tables','11 stage screens become 1; 13 stage pop-ups become 2; menu: 11 items become 1','T-03, T-08'],
+['T-20','One Collection screen','4. Screens','XL',c('loan_receipt')+', '+c('loan_allocation')+', '+c('loan_installment')+', '+c('loan_charge'),'3 screens become 1; 22 pop-ups become 4; menu: 3 items become 1','T-08, T-10'],
+['T-21','Loan Accounts list and loan statement for both loan types','4. Screens','L',c('loan_account')+', '+c('loan_installment')+', '+c('loan_receipt')+', '+c('loan_charge'),'Replaces Member Loan Summary; new for business; statement replaces the Collection Sheet pop-ups','T-08'],
+['T-22','One Dashboard','4. Screens','L','Reads the money tables','3 screens become 1; 2 pop-ups become 1','T-11'],
+['T-23','Locations screen with State, Region and Branch tabs','4. Screens','M',c('states')+', '+c('region')+', '+c('branch'),'4 screens become 1; 11 master pop-ups become 2; menu: 4 items become 1','None'],
+['T-24','One form each for roles, users and members','4. Screens','M','None','Role 3 become 1, User 3 become 1, Member 2 become 1','None'],
+['T-25','Shared filter bar, document preview and message pop-ups','4. Screens','M','None','9 filter pop-ups removed; repeated preview and message pop-ups become 2','None'],
+['T-26','One report service: Loan, Daily Collection, Overdue and Agent Efficiency for both loan types; one Report Schedules screen','4. Screens','XL','Reads the money tables; '+c('report_download_log')+', '+c('job_run_log')+'; one schedule table','Reports; Report Schedules (2 screens become 1); Agent Efficiency (2 become 1)','T-08, T-13, T-14'],
+['T-27','Split the database into core, business and group schemas','5. Schema','XL','All 55 tables move to '+c('sn_core')+', '+c('sn_business')+' or '+c('sn_group'),'None visible','Phases 2 to 4'],
+['T-28','Move hosting to Azure as it is','Azure','XL','None (same database, new server)','None visible; new web addresses','Decision 7; T-00'],
+['T-29','Customer files in private company storage','Azure','L',c('loan_files')+', '+c('member_files')+', '+c('nominee_files')+', '+c('loan_documents')+', '+c('disbursement_files')+', '+c('shop_verification_files')+': file address fields','Every upload and document preview','T-28, or own storage'],
+['T-30','Automatic build, test and deploy with an approval step','Azure','L','None','None','T-28, or today\'s server'],
+['T-31','Cut-over, one loan type at a time: stop the nightly rebuild, switch payments to the posting service, make the old money tables read-only','5. Cut-over','M','Old money tables become read-only; '+c('job_run_log')+' records the switch','Collection screens move to the new API; a short planned stop while switching','T-08, T-10, T-12, T-20']
+];
+TPR['T-31']=H;
+const PO=['1. Database','2. Migration','3. Read-only screens','4. Money logic','5. Cut-over','6. Screens','7. Clean-up','Login (parallel)','Azure (parallel)'];
+const LG='Login (parallel)',AZ='Azure (parallel)',CU='7. Clean-up',SC='6. Screens',ML='4. Money logic',RO='3. Read-only screens';
+const OV={
+'T-01':{p:LG},'T-02':{p:LG},'T-03':{p:LG},'T-04':{p:LG},'T-05':{p:LG},'T-06':{p:LG},
+'T-07':{p:'1. Database',t:'Create the business and group schemas and the five money tables in each; audit log, job log and stage list',d:'Decision 8'},
+'T-09':{p:'2. Migration',t:'Schedule generator: instalment rows (daily for business, by frequency for group). Written for the migration, reused at disbursement',d:'T-07; decision 3'},
+'T-13':{p:'2. Migration',t:'Migrate business loans to the money tables, rebuild them every night and reconcile loan by loan. The old tables stay the live record',d:'T-07, T-09; decision 9'},
+'T-14':{p:'2. Migration',t:'Migrate group loans to the money tables, rebuild them every night and reconcile loan by loan. The old tables stay the live record',d:'T-07, T-09; decision 9'},
+'T-21':{p:RO,d:'T-13, T-14'},'T-22':{p:RO,d:'T-13, T-14; T-11 for the overdue figures'},'T-26':{p:RO,d:'T-13, T-14'},
+'T-08':{p:ML,d:'T-07; tested against the migrated data'},'T-10':{p:ML},'T-11':{p:ML},'T-12':{p:ML},
+'T-20':{p:'5. Cut-over',d:'T-08, T-10'},
+'T-19':{p:SC,d:'T-03, T-31'},'T-23':{p:SC},'T-24':{p:SC},'T-25':{p:SC},
+'T-15':{p:CU,d:'T-31 for both loan types; T-19 to T-26'},'T-16':{p:CU,d:'T-31'},'T-17':{p:CU},'T-18':{p:CU},
+'T-27':{p:CU,s:'L',t:'Move the kept tables into the core, business and group schemas',tb:'41 kept tables move; the money tables are already in their schemas',d:'T-15'},
+'T-28':{p:AZ},'T-29':{p:AZ},'T-30':{p:AZ}};
+const TR2=TR.map(r=>{const o=OV[r[0]]||{};return [r[0],o.t||r[1],o.p||r[2],o.s||r[3],o.tb||r[4],r[5],o.d||r[6]];});
+const TL=Object.fromEntries(TR2.map(r=>[r[0],TLT[r[0]]||'Both']));
+T('tktList',TT,TR2.slice().sort((a,b)=>(RANK.indexOf(TPR[a[0]])-RANK.indexOf(TPR[b[0]]))||(PO.indexOf(a[2])-PO.indexOf(b[2]))).map(r=>[r[0],r[1],LTAG(TL[r[0]]),TPR[r[0]],...r.slice(2)]));
+cross('tktX',TR2,TL,r=>TPR[r[0]]);
+}
+{
+const Y='<span class="tag t-ok">Yes</span>',NO='<span class="tag t-h">No</span>',WR='<span class="tag t-h">Wrong data</span>',PL='<span class="tag t-m">Placeholder</span>';
+T('repMx',['Report','Business today','Group today','Target'],[
+['Loan Report (screen, PDF, Excel)',Y,NO,'One report for both'],
+['Daily Collection Report (emailed Excel, 5 sheets)',Y,NO,'One report for both'],
+['Overdue EMI Report (scheduled email)',Y+' but uses stored totals',WR+' It is a copy of the business report and reads business loans','One report for both'],
+['Scheduled Daily, Monthly and Penalty reports',PL,PL,'Built once, or removed from the list'],
+['Agent Efficiency (screen, Excel, PDF)',Y,Y,'One screen and one export for both'],
+['Collection Sheet for one loan (screen, Excel, PDF)',NO,Y,'Loan statement for both'],
+['Loan Summary list (screen)',NO,Y+' no export','Loan Accounts list for both, with export'],
+['"Collections report" download button',NO+' The button calls an API that does not exist','None','Removed, or pointed at the Loan Report']
+]);
+T('repNow',['Report','Fields in the report','Where the numbers come from today','Mistakes','In the new system'],[
+['1. Loan Report<br>Business',
+ 'Loan ID, Customer Name, Disbursed Amount, Paid Amount, Outstanding Amount, Penalty, Overdue, Advance Paid, Status. Filter: from and to date',
+ 'Disbursed: '+c('loan_schedule.disbursed_amount')+'<br>Paid: '+c('loan_transaction.paid_amount')+' in the date range<br>Outstanding: '+c('loan_schedule.total_outstanding_amount')+'<br>Penalty: '+c('penalty_history')+'<br>Overdue and Advance: daily EMI × days, compared with paid',
+ 'Outstanding is the stored total as of now, not as of the end date. Paid includes penalty payments, so they reduce Overdue. Days are counted differently from the Daily report. Closed loans are included and their overdue keeps growing. No branch or agent limit and no permission check',
+ 'Paid = allocations to instalments up to the end date. Outstanding and Overdue worked out as of the end date from '+c('loan_installment')+'. Penalty from '+c('loan_charge')+'. Closed loans stop at their closing date. Limited to the user\'s branches'],
+['2. Daily Collection Report<br>Business',
+ 'Summary: Funds Deployed, Total Collected, Outstanding Balance, Today\'s Expected EMI, Today\'s Collection, Overdue Amount, Advance Payments, monthly to-collect / received / shortfall, efficiency %.<br>Details: Loan ID, Customer Name, Disbursed Amount, Today\'s EMI, Today Paid, Today EMI Paid, Today Penalty Paid, EMI Only, Total Paid, Outstanding Amount, Overdue, Advance Paid, Due Amount Till Date, Amount Received Till Date, Total Penalty Paid, Total Penalty Due, Status, Collection Date.<br>Plus Monthly Closer and two Defaulter sheets (one column per month)',
+ 'Funds Deployed: '+c('disbursement_records.disbursed_amount')+'<br>Collected and Today Paid: '+c('loan_transaction')+'<br>EMI and penalty split: '+c('emi_applied_amount')+', '+c('penalty_applied_amount')+'<br>Outstanding: '+c('loan_schedule.total_outstanding_amount')+'<br>Penalty: '+c('penalty_history')+'<br>Monthly dues: worked out in code, oldest first',
+ 'The headline totals ignore the report date; they are lifetime or current values. Outstanding is a stored total. Penalty paid and due are not limited by date. One query per active loan, so it slows as loans grow. The scheduled run mixes server time and UTC for "today". No branch limit and no permission check',
+ 'Every figure is as of the report date. Expected = '+c('loan_installment')+' due that day. Collected = '+c('loan_receipt')+' that day, split by '+c('loan_allocation')+'. One query for all loans. One time zone (IST). Run once per day, checked in '+c('job_run_log')],
+['3. Overdue EMI Report<br>Business, and group in name',
+ 'Loan ID, Customer Name, Loan Amount, Amount Paid Till Date, Amount Paid This Month, Penalty, Remaining EMI Pending Till Date, Cumulative Due, Today Collection, Total Collection, Days Overdue. Filter: days-overdue range, minimum due amount',
+ 'Loan Amount: '+c('loan_schedule.disbursed_amount')+'<br>Paid Till Date: '+c('loan_schedule.total_paid_amount')+'<br>Penalty: '+c('loan_schedule.penalty_amount')+'<br>Cumulative Due: '+c('loan_schedule.total_outstanding_amount')+'<br>Paid This Month: '+c('payment_collection'),
+ '"Days Overdue" is really the number of instalments left to the end of the loan, so the days filter works on the wrong number. "Today Collection" is the expected EMI, not money collected. "Total Collection" is due plus EMI. Paid, penalty and due are stored totals. The group version reads business tables, so it emails business loans. No branch limit and no permission check',
+ 'Days Overdue = report date − due date of the oldest unpaid instalment. Overdue amount = unpaid instalments due on or before the date. Columns renamed to say what they hold. The group report reads group loans'],
+['4. Agent Efficiency<br>Business',
+ 'Agents: Agent ID, Agent, Customers, Expected, Collected, Efficiency %, Advance / arrears, Penalty collected, Missed days, Missed amount, Overdue.<br>Also Summary, Day-by-day, Missed payments and Payments sheets',
+ 'Expected: daily EMI for each day the agent held the loan<br>Collected: EMI part of '+c('loan_transaction')+'<br>Missed: '+c('payment_collection')+' days not paid on time',
+ 'None found. Scope by role and branch is in place',
+ 'Same columns. Expected from '+c('loan_installment')+', collected from '+c('loan_allocation')],
+['5. Group Agent Efficiency<br>Group',
+ 'Agents: Agent ID, Agent, Centers held, Members, Loans, Expected, Collected, Efficiency %, Advance / excess, Penalty collected, Missed EMIs, Missed amount, Overdue (today), Collected for others.<br>Also Missed and Payments sheets',
+ 'Expected: '+c('loan_emi')+' due in the period<br>Collected: '+c('loan_collection')+'<br>Penalty: '+c('loan_collection_receipt.penalty_applied_amount'),
+ 'Figures are credited to whoever holds the centre today, not who held it during the period. Overdue is as of today, not the end date',
+ 'Same screen and export as business. A centre-agent history table credits the agent who held the centre at the time. Overdue as of the end date'],
+['6. Collection Sheet (one loan)<br>Group',
+ 'Header: Loan ID, Loan Amount, Total Payable Amount, Total Due, Total Collected, Outstanding Penalty.<br>Rows: Installment, EMI ID, Due Date, EMI Amount, Paid Amount, Balance, EMI Status, Penalty Amount, Penalty Paid, Penalty Status, Collected Amount, Payment Mode, Collected By, Collection Type',
+ c('member_loans')+', '+c('loan_emi')+', '+c('loan_penalty')+', '+c('loan_collection'),
+ '"Total Due" includes future instalments. An instalment with several payments or penalties shows only the latest payment and the first penalty. Excel writes amounts as floating point. No permission check',
+ 'Loan statement for both loan types: one row per instalment from '+c('loan_installment')+', with every receipt and charge listed under it. Total Due split into overdue and not yet due'],
+['7. Loan Summary list<br>Group',
+ 'Member loan ID, member, centre, loan amount, applied date, loan status, current stage. Screen only',
+ c('member_loans')+', with one member and one centre lookup per row',
+ 'Scope depends on a role name sent by the screen (checked against the user\'s roles). Slow on long lists. The closed-date filter exists but the closed date is not shown. No export',
+ 'Loan Accounts list for both loan types, with outstanding, overdue and status from '+c('loan_account')+', and an Excel export']
+]);
+T('repG',['Report to build','Columns (same as business)','Tables and fields on today\'s group tables','Tables in target','Logic'],[
+['Group Loan Report',
+ 'Member Loan ID, Member Name, Centre, Disbursed Amount, Paid Amount, Outstanding Amount, Penalty, Overdue, Advance Paid, Status',
+ c('member_loans')+': '+cs0(['member_loan_id','loan_status'])+'<br>'+c('members')+': name; '+c('center')+': name<br>'+c('loan_disbursement.disbursed_amount')+'<br>'+c('loan_emi')+': '+cs0(['due_date','emi_amount','paid_amount','emi_status'])+'<br>'+c('loan_collection')+': '+cs0(['collected_amount','collection_date'])+'<br>'+c('loan_penalty')+': '+cs0(['penalty_amount','paid_amount','penalty_status']),
+ c('loan_account')+', '+c('loan_installment')+', '+c('loan_allocation')+', '+c('loan_charge'),
+ 'Paid = collections in the date range. Outstanding = all instalments (EMI − paid). Overdue = the same for instalments due on or before the end date. Advance = paid on instalments due after the end date. Penalty = unpaid, unwaived penalties'],
+['Group Daily Collection Report',
+ 'Summary: Funds Deployed, Total Collected, Outstanding, Today\'s Expected EMI, Today\'s Collection, Overdue, Advance, efficiency %.<br>Details per member loan: Today\'s EMI, Today Paid, EMI part, Penalty part, EMI Only, Total Paid, Outstanding, Overdue, Advance, Penalty Due, Status. Grouped by branch and centre',
+ c('loan_disbursement.disbursed_amount')+'<br>'+c('loan_emi')+' due on the report date<br>'+c('loan_collection')+' on the report date<br>'+c('loan_collection_receipt')+': '+cs0(['emi_applied_amount','penalty_applied_amount','emi_only'])+'<br>'+c('center')+': branch, agent, collection day',
+ c('loan_installment')+', '+c('loan_receipt')+', '+c('loan_allocation')+', '+c('loan_charge'),
+ 'Expected today = instalments due on the report date; centres that do not collect that day show zero. Collected today = receipts dated that day. Every total is cut off at the report date. Limited to the user\'s branches'],
+['Group Overdue EMI Report (replaces the copy)',
+ 'Member Loan ID, Member Name, Centre, Agent, Mobile, Loan Amount, Paid Till Date, Paid This Month, Penalty Due, Overdue Amount, Overdue Instalments, Days Overdue. Filter: days-overdue range, minimum amount, branch, centre',
+ c('loan_emi')+': unpaid rows with '+c('due_date')+' before the report date<br>'+c('loan_collection')+': this month and till date<br>'+c('loan_penalty')+': unpaid<br>'+c('center.agent_id')+', '+c('members.phone_no'),
+ c('loan_installment')+', '+c('loan_allocation')+', '+c('loan_charge'),
+ 'Days Overdue = report date − due date of the oldest unpaid instalment. Overdue Amount = unpaid part of those instalments. Early-paid instalments count as paid'],
+['Business loan statement (business has no Collection Sheet)',
+ 'Same layout as the group Collection Sheet: one row per due day with amount due, paid, balance, status, penalty and how it was collected',
+ 'Not possible in full today: business loans have no row per due day, only '+c('payment_collection')+' rows for days with activity',
+ c('loan_installment')+', '+c('loan_receipt')+', '+c('loan_allocation')+', '+c('loan_charge'),
+ 'Becomes possible once daily instalments exist. Same statement code as group']
+]);
+T('repRule',['Figure','Rule','Tables'],[
+['Disbursed','Principal on the loan account',c('loan_account')],
+['Paid (in a period)','Sum of allocations to instalments, by receipt date',c('loan_allocation')+', '+c('loan_receipt')],
+['Outstanding (as of a date)','Amount due on all instalments − allocations up to that date',c('loan_installment')+', '+c('loan_allocation')],
+['Overdue (as of a date)','Unpaid part of instalments due on or before that date',c('loan_installment')+', '+c('loan_allocation')],
+['Advance','Allocations to instalments due after that date',c('loan_installment')+', '+c('loan_allocation')],
+['Days overdue','That date − due date of the oldest unpaid instalment',c('loan_installment')],
+['Penalty charged, paid, due','Penalty charges; allocations to them; the difference. Waivers shown separately',c('loan_charge')+', '+c('loan_allocation')],
+['Expected collection','Instalments due in the period',c('loan_installment')],
+['Collected by agent','Receipts by the collector taken from the login',c('loan_receipt')],
+['Scope','User\'s branches and loan type from the login, never from the screen',c('user_branch_mapping')]
+]);
+}
+{
+const ND='<span class="tag t-ok">Needed</span>',MG='<span class="tag t-l">Merged</span>',RD='<span class="tag t-h">Redundant</span>';
+T('chg',['Item','Today','Target','How it changes'],[
+['Screens','46','22','14 stay as they are · 23 merge into 7 shared screens · 9 redundant screens removed · 1 new (workspace pick)'],
+['Pop-ups','78','about 22','9 filter pop-ups become a filter bar · 35 stage and collection pop-ups become 6 shared ones · repeated document-preview and message pop-ups become 2 shared ones'],
+['Menu items (admin)','34 (17 business + 17 group)','19','One menu for both loan types, built from the actions the user holds'],
+['Schemas','1 (shared, business and group tables mixed)','3 (core, business, group)','Each table moves to the schema it belongs to; new money tables are created in their schema from the start'],
+['Tables','58','55 in 3 schemas','41 kept · 17 removed · 14 new (5 money tables in each loan schema, plus login, audit log, job log and stage list)'],
+['Misleading fields','30','0','23 replaced by the money tables, 7 corrected in place'],
+['Redundant fields','65','0','Copies, duplicates, unused and legacy fields removed'],
+['Flagged fields removed vs new fields added','88 removed','58 added','30 fewer. Business 23 fewer, shared 15 fewer, group 8 more'],
+['Stored copies of paid amount','4','1','Balances are added up from '+c('loan_allocation')],
+['Places that update balances','about 10','1','One posting service']
+]);
+T('scrToday',['#','Screen today','Loan type','Verdict','Becomes in target'],[
+['1','Dashboard','Business',MG,'Dashboard'],
+['2','Agent Dashboard','Business',MG,'Dashboard (agent view of the same screen)'],
+['3','Loan Application','Business',MG,'Loan Pipeline, Apply tab'],
+['4','Document Verification','Business',MG,'Loan Pipeline, Documents tab'],
+['5','Televerification','Business',MG,'Loan Pipeline, Tele-verification tab'],
+['6','Processing Fee','Business',MG,'Loan Pipeline, Fee tab'],
+['7','Shop Verification','Business',MG,'Loan Pipeline, Shop verification tab (business loans only)'],
+['8','Disbursement','Business',MG,'Loan Pipeline, Disbursement tab'],
+['9','Collections','Business',MG,'Collection'],
+['10','Agent Collection','Business',RD,'Collection. It is a second collection screen for the same loans'],
+['11','Agent Allocation','Business',ND,'Agent Allocation (business only)'],
+['12','Daily Email Config','Business',RD,'Report Schedules. It is a second mail scheduler'],
+['13','Schedule Overdue EMI Report','Business',MG,'Report Schedules'],
+['14','Profile','Business',ND,'My Profile, for all users'],
+['15','Reports','Business',ND,'Reports, opened to both loan types'],
+['16','Loan Settings','Business + group',ND,'Loan Settings (already one screen)'],
+['17','Agent Efficiency','Business',MG,'Agent Efficiency'],
+['18','Customer Accounts','Business',ND,'Customers (business only)'],
+['19','Business Branches','Business',RD,'Locations. It repeats the group Branch screen'],
+['20','Group Dashboard','Group',MG,'Dashboard'],
+['21','Group Agent Efficiency','Group',MG,'Agent Efficiency'],
+['22','State Management','Group',MG,'Locations, State tab'],
+['23','Region Management','Group',MG,'Locations, Region tab'],
+['24','Branch Management','Group',MG,'Locations, Branch tab'],
+['25','Center Management','Group',ND,'Centres (group only)'],
+['26','Member Management','Group',ND,'Members (group only)'],
+['27','Add Member','Group',ND,'Member form'],
+['28','Edit Member','Group',RD,'Member form. Same form as Add Member'],
+['29','View Member','Group',ND,'Member view'],
+['30','Member Loan Application','Group',MG,'Loan Pipeline, Apply tab'],
+['31','Member Loan Document Verification','Group',MG,'Loan Pipeline, Documents tab'],
+['32','Member Loan Televerification','Group',MG,'Loan Pipeline, Tele-verification tab'],
+['33','Member Loan Processing Fee','Group',MG,'Loan Pipeline, Fee tab'],
+['34','Member Loan Disbursement','Group',MG,'Loan Pipeline, Disbursement tab'],
+['35','Member Loan Collection','Group',MG,'Collection'],
+['36','Member Loan Summary','Group',MG,'Loan Accounts'],
+['37','Role Management','Shared',ND,'Roles'],
+['38','Create Role','Shared',ND,'Role form'],
+['39','Update Role','Shared',RD,'Role form. Same form as Create Role'],
+['40','View Role','Shared',RD,'Role form, read-only'],
+['41','User Management','Shared',ND,'Users'],
+['42','Register New User','Shared',ND,'User form'],
+['43','Update User','Shared',RD,'User form. Same form as Register'],
+['44','View User','Shared',RD,'User form, read-only'],
+['45','Select Role','Shared',RD,'Replaced by the workspace pick after login'],
+['46','Unauthorized','Shared',ND,'Unauthorized']
+]);
+T('scrTarget',['#','Screen in target','Used by','Replaces today'],[
+['1','Workspace pick (new)','Both','Select Role'],
+['2','Dashboard','Both','Dashboard, Agent Dashboard, Group Dashboard (3 → 1)'],
+['3','Loan Pipeline, one tab per stage','Both','6 business stage screens + 5 group stage screens (11 → 1)'],
+['4','Collection','Both','Collections, Agent Collection, Member Loan Collection (3 → 1)'],
+['5','Loan Accounts','Both','Member Loan Summary; new for business loans'],
+['6','Reports','Both','Reports'],
+['7','Report Schedules','Both','Daily Email Config, Schedule Overdue EMI Report (2 → 1)'],
+['8','Agent Efficiency','Both','Agent Efficiency, Group Agent Efficiency (2 → 1)'],
+['9','Loan Settings','Both','Loan Settings'],
+['10','Locations (State, Region, Branch tabs)','Both','State, Region, Branch, Business Branches (4 → 1)'],
+['11','Roles','Both','Role Management'],
+['12','Role form','Both','Create, Update, View Role (3 → 1)'],
+['13','Users','Both','User Management'],
+['14','User form','Both','Register, Update, View User (3 → 1)'],
+['15','My Profile','Both','Profile'],
+['16','Unauthorized','Both','Unauthorized'],
+['17','Customers','Business only','Customer Accounts'],
+['18','Agent Allocation','Business only','Agent Allocation'],
+['19','Members','Group only','Member Management'],
+['20','Member form','Group only','Add Member, Edit Member (2 → 1)'],
+['21','Member view','Group only','View Member'],
+['22','Centres','Group only','Center Management']
+]);
+T('pop',['Pop-up group','Today','Target','What happens'],[
+['Filter pop-ups (group screens)','9','0',RD+' Centre, member, application, document, tele-verification, fee, disbursement, collection and summary each have their own filter pop-up. They become one filter bar on the screen'],
+['Stage pop-ups','13','2',MG+' Group: apply, view application, documents, tele-verification, fee, disbursement (10). Business: document verification and tele-verification (3). Target: one apply form and one stage detail panel in the Loan Pipeline'],
+['Collection, penalty and loan detail pop-ups','22','4',MG+' Business: EMI calendars, EMI edit, history, penalty, and the pop-ups in the two collection screens (13). Group: collection sheet, collection details, full loan details, foreclosure (9). Target: collect payment, payment history, penalty waive, foreclosure'],
+['Master add and update pop-ups','11','2',MG+' State, region, branch and business branch each have separate add and update pop-ups; centre has add, update and view. Target: one location form and one centre form'],
+['Centre members and size requests','9','3',MG+' Add members, remove members, size requests, my requests, approve, reject, request increase. Target: manage members, request list, request or decide'],
+['Member pop-ups','3','0',RD+' Document preview and message pop-ups repeated inside the member form and view. They use the shared ones'],
+['Other business pop-ups','11','9',ND+' Agent allocation (3), loan settings, register user, upload source and customer review stay. The two dashboard pop-ups become one; the two report pop-ups become one'],
+['Shared pop-ups (new)','0','2','One document preview and one message or confirm pop-up, used by every screen. Today these are repeated inside many of the groups above'],
+['Total','78','about 22','']
+]);
+}
+
+const SA=[
+['No instalment list for business loans',c('loan_schedule')+' is one row per loan; the amount due is recalculated each time. Only daily '+c('payment_collection')+' rows exist','Unpaid days leave no record, so overdue cannot be listed or checked',H],
+['Paid amount kept in 4 places',c('loan_schedule.total_paid_amount')+', '+c('emi_paid_amount')+', '+c('payment_collection.paid_amount')+', '+c('loan_transaction.paid_amount')+', plus outstanding, overpay and overdue totals','Copies drift apart; screens and reports disagree; two repair routines run at every startup to fix them',H],
+['Group and business store money differently','Group: '+c('loan_emi')+' + '+c('loan_collection')+' + '+c('loan_collection_receipt')+'. Business: one schedule row + daily collection rows + '+c('loan_transaction'),'Same report or screen has to be written twice',M],
+['Customer details still copied onto loans'+PF,'Done (R-09): '+c('customer')+' table with unique Aadhaar; every application has a mandatory '+c('customer_id')+'. Left: '+c('loan_applications')+' still holds name, phone, Aadhaar, PAN and address as a copy; '+c('loan_schedule')+' copies name and phone','A corrected phone or name on the customer does not show on older loans',L],
+['Amounts and rates in floating point','7 fields are Double: '+c('loan_applications.loan_amount')+', '+c('existing_loan_amount')+', '+c('loan_schedule.interest_rate')+', allocation loan amount, disbursed amount, processing fee paid, member monthly income','Rounding errors in paise',M],
+['Three rate fields on the business schedule'+PF,'Done (R-05): rate and basis are stored as entered ('+c('interest_rate_input')+', '+c('interest_basis')+'). Left: the old '+c('loan_schedule.interest_rate')+' (Double, yearly equivalent) is still kept beside them','Unclear which rate a screen or report should read',L],
+['Text IDs in group loans',c('member_loans')+' stores member, centre, branch, region and state ids as VARCHAR with no foreign keys; business uses numbers with foreign keys','Orphan rows are possible; joins are slow',M],
+['No overdue or NPA status','Both loan types use one status list: APPLIED, ACTIVE, COMPLETED, CLOSED, FORECLOSED, REJECTED','Overdue and NPA cannot be reported',M],
+['"Who did it" stored about 10 ways','Numeric '+c('create_by')+' on business collection tables; text '+c('created_by')+', '+c('created_by_user_id')+', '+c('applied_by')+', '+c('collected_by')+', '+c('recorded_by_user_id')+', '+c('waived_by')+' and others elsewhere','No reliable audit trail',L],
+['One schema for everything','All 58 tables are in one schema; shared, business and group tables are mixed and told apart only by name or a loan-type column','No clear boundary between loan types; access cannot be limited per loan type at database level',L],
+['Legacy and duplicate tables',c('user')+' / '+c('role')+' duplicate '+c('users')+' / '+c('roles')+' but are still written at startup; group '+c('settings')+' is still read beside '+c('loan_settings')+'; three job-log tables; '+c('business_loan_fund_transaction')+' is used by no code','Confusion about which one is live',L],
+['Typos and one odd collation',c('miscellenous_fee')+' is a real column name; '+c('dailY_emi')+' and '+c('WaivedBy')+' are misspelt only in code (the columns are correct). One baseline table uses '+c('0900_ai_ci')+', the rest '+c('general_ci'),'Confusing names; collation needs care on fresh databases',L]
+];
+
+const SB=[
+['About 10 code paths update balances','Business collection, collection-status update, monthly penalty, penalty waive/settle, group collection, group penalty, foreclosure, nightly EMI job, and 2 repair routines at startup. Excel imports save rows without updating totals','When one path forgets a total, balances go wrong',H],
+['Early payment keeps group loans open','An EMI paid before its due date is marked ADVANCE and never becomes PAID; the loan completes only when every EMI is PAID','A fully paid loan stays open; the member cannot take a new loan',H],
+['Penalties are wrong','Group: penalty stays at the first-day amount (₹5) because the nightly job skips EMIs already marked DUE, and is charged again in full after a paid or waived penalty if the EMI is still partly paid. Business: runs once per month and skips closed and fully paid loans, but keeps charging unpaid loans past their end date','Customers are charged incorrectly',H],
+['Loans do not close properly','Business loans stay ACTIVE until an admin closes them; group foreclosure saves a foreclosure row but no collection or receipt','Active-loan counts and collections are misstated',H],
+['Group overdue report reads business data','The group Overdue EMI Report is a copy of the business one and reads '+c('loan_schedule')+' and '+c('payment_collection'),'Management sees wrong numbers',H],
+['Old group loans use a different interest rule'+PF,'Done (R-05, R-17): business loans and new group loans use one calculator ('+c('EmiCalculator')+'). Left: group loans made before R-17 keep their one-time amount × rate ÷ 100 interest','Two rules to explain for older group loans',L],
+['Scope decided by request headers'+PF,'Done: permissions now come from the database and are checked where an API has a check. Left: 25 older endpoints still take '+c('loanType')+' and role name from headers (checked against the user\'s role mappings); role names are written into code ('+c('LoanAccessService')+')','A header cannot reach a loan type the user does not hold, but scope rules live in two places',M],
+['User id taken from the request in one place'+PF,'Done: business and group collection use the logged-in user. Left: the collection-status update records '+c('updatedBy')+' from the request; centre create/update does the same','An edit can be recorded against the wrong user',L],
+['Six stages built twice','Application, document check, tele-verification, processing fee, disbursement and collection each have a business screen and a group screen (12 screens); dashboards are also separate','Every change is made twice and can differ',M],
+['Two accounts for staff in both loan types','One login screen, but a user record belongs to one loan type; loan type is picked at login and role after','Extra passwords; no single view of a person',L],
+['Messy code layout','Two service folders ('+c('service/impl')+' 18 files, '+c('serviceimpl')+' 55 files); duplicate user models; 6 scheduled jobs left commented out. Tests have grown to 55 classes','Slow, risky changes',L],
+['Nine redundant screens','Agent Collection, Daily Email Config, Business Branches, Edit Member, Update Role, View Role, Update User, View User and Select Role each repeat another screen','46 screens where 22 would do; the same change is made in two places and staff are unsure which screen to use',M],
+['78 pop-ups, many of them repeats','9 separate filter pop-ups; document-preview and message pop-ups repeated inside many screens; separate add and update pop-ups for each master','78 pop-ups where about 22 would do; screens behave differently for the same action',L]
+];
+
+const SC0=[
+['108 of 180 APIs have no permission check','Includes group foreclosure, loan close and reject, schedule generation, Excel import, role and user edits, and settings','Any logged-in user can call them',H],
+['Anyone logged in can create users','The user-register endpoint needs a login but no role','A user can create an admin',H],
+['Secrets stored in the code repository','DB password, email key and Cloudinary keys sit in property files in git; the JWT signing key is written directly in '+c('JwtTokenProvider'),'Anyone with repository access has the keys and can forge logins',H],
+['Seed users with fixed passwords',c('AdminInitializer')+' and '+c('AdminUserInitializer')+' run at startup in every environment','Known passwords on every environment',H],
+['Customer data in the browser console','The loan application form logs the whole form and the submitted data, including Aadhaar, PAN and phone','Exposed on shared counter PCs',M],
+['Login tokens last 24 hours and cannot be revoked','Expiry is fixed in code; no refresh token, logout or block list','A stolen token works for a day; an exited staff member keeps access',M],
+['Customer files held by a third party','All uploads go to Cloudinary; an unused disk-storage service is also in the code','KYC documents sit outside the company\'s own backups and control',M],
+['Manual deploys and backups','Jar copied by hand and started with '+c('java -jar')+'; manual '+c('mysqldump'),'No rollback plan beyond the runbook; untested restores',M],
+['No monitoring or alerts','No health or metrics endpoints; logs only on the server','Failed jobs and errors go unnoticed',M],
+['Scheduled jobs have no lock','5 active jobs, 2 of them every minute','They would run twice if two copies of the app are started',L],
+['API address falls back to localhost'+PF,'Done: the address comes from '+c('VITE_API_BASE_URL')+'. Left: a build without it silently points at '+c('localhost:3042'),'A wrong build fails only when used',L],
+['Plain-HTTP and localhost origins allowed',c('http://shreenidhifinance.com')+' and three localhost addresses are in the CORS list in every environment','Traffic can be sent unencrypted',L]
+];
+const KA=['T-09, T-13','T-08, T-15','T-07, T-08','T-15','T-07','T-15','T-16','T-11','T-00, T-17','T-07, T-27','T-00, T-01, T-18','T-18'];
+const KB=['T-08','T-08','T-10','T-11, T-12','T-26','None planned: existing loans keep their figures','T-02, T-03','T-00','T-19','T-01, T-05','T-00','T-01, T-20, T-23, T-24, T-26','T-19, T-20, T-23, T-25'];
+const KC=['T-03','T-03','T-00','T-01','T-00','T-04','T-29','T-28, T-30','T-00','T-00','T-00','T-30'];
+{
+const pf=' <span class="tag t-ok">Partly fixed</span>';
+const IS=[
+['Money accuracy','Balances, penalties and loan status that can be wrong',[
+ [H,'The paid amount is stored in 4 places that can disagree','T-08, T-15'],
+ [H,'About 10 parts of the system update balances, each in its own way','T-08'],
+ [H,'A group loan paid early stays open','T-08'],
+ [H,'Group penalty stuck at ₹5 or charged twice; business penalty runs past the loan end','T-10'],
+ [H,'Paid business loans stay active until closed by hand; group foreclosure leaves no receipt','T-11, T-12'],
+ [H,'Business loans have no day-by-day due list, so overdue cannot be checked','T-09, T-13'],
+ [M,'Some amounts are stored in a format that can lose paise','T-07']]],
+['Report accuracy','Numbers management sees that are wrong or missing',[
+ [H,'The group Overdue EMI report shows business loans','T-26'],
+ [M,'"Days overdue" on the overdue report shows the wrong number','T-26'],
+ [M,'Loan and Daily Collection reports are not as of the chosen date','T-26'],
+ [M,'Group loans have no Loan Report or Daily Collection Report','T-26'],
+ [M,'No overdue or NPA status, so neither can be reported','T-11'],
+ [L,'A report download button that does nothing','T-26'],
+ [L,'Agent efficiency credits today\'s agent, not the agent at the time','T-26']]],
+['Security and access','Who can get in and what they can do',[
+ [H,'108 of 180 system functions have no permission check','T-03'],
+ [H,'Any logged-in user can create users, including an admin','T-03'],
+ [H,'Passwords and keys are kept with the program code','T-00'],
+ [H,'Built-in users with fixed passwords','T-01'],
+ [M,'Customer Aadhaar, PAN and phone are written to the browser log','T-00'],
+ [M,'A login stays valid for 24 hours and cannot be cancelled','T-04'],
+ [M,'Older functions take loan type and role from the screen'+pf,'T-02, T-03'],
+ [L,'The acting user is taken from the screen in one place'+pf,'T-00'],
+ [L,'An unencrypted web address is allowed','T-30']]],
+['Duplicate screens and effort','The same work built or done twice',[
+ [M,'Six loan stages are built twice: 12 screens for the same work','T-19'],
+ [M,'46 screens and 78 pop-ups, many of them copies','T-19 to T-25'],
+ [M,'Business and group loans keep money records differently, so every report and screen is written twice','T-07, T-08'],
+ [L,'Two collection screens and two report-schedule screens for business loans','T-20, T-26'],
+ [L,'Staff working in both loan types need two accounts','T-01, T-05']]],
+['Duplicate and untidy data','Copies and leftovers that cause confusion',[
+ [M,'Group loans link members and centres by text, so broken links are possible','T-16'],
+ [L,'Customer details are still copied onto each loan'+pf,'T-15'],
+ [L,'Three interest-rate fields on a business loan'+pf,'T-15'],
+ [L,'"Who did it" is recorded about 10 different ways','T-00, T-17'],
+ [L,'Old and unused tables are still in the database','T-00, T-01, T-18'],
+ [L,'Misspelt field names','T-18'],
+ [L,'Older group loans use a different interest rule'+pf,'No change planned'],
+ [L,'Untidy code layout and leftover code','T-00']]],
+['Operations and hosting','Running, releasing and recovering the system',[
+ [M,'Customer documents are held by an outside service','T-29'],
+ [M,'Releases and backups are done by hand','T-28, T-30'],
+ [M,'No monitoring or alerts when something fails','T-00'],
+ [L,'Scheduled jobs can run twice','T-00'],
+ [L,'A wrongly built release points at a test address'+pf,'T-00']]]
+];
+const lab=[[H,'High','t-h'],[M,'Medium','t-m'],[L,'Low','t-l']];
+const issEl=document.getElementById('iss');
+const DA=['Overdue cannot be listed or checked','Copies disagree; screens and reports differ','Every report and screen is built twice','Corrections do not reach older loans','Rounding errors in paise','Unclear which rate is the right one','Broken links possible; slow lookups','Overdue and NPA cannot be reported','No reliable audit trail','No boundary between loan types','Confusion about which table is live','Confusing names'];
+const DB=['One missed update makes a balance wrong','The member cannot take a new loan','Customers are charged incorrectly','Active-loan counts are overstated','Management sees wrong numbers','Two rules for older group loans','Access rules live in two places','An edit can be logged against the wrong user','Every change is made twice','Extra passwords; no single view of a person','Slow, risky changes','46 screens where 22 would do','78 pop-ups where about 22 would do'];
+const DC=['Any logged-in user can call them','A user can create an admin','Keys exposed; logins can be forged','Known passwords on every environment','Aadhaar and PAN exposed on shared PCs','A stolen login works for a day','Documents outside company control','No tested rollback or restore','Failures go unnoticed','Jobs could run twice','A wrong build fails only when used','Traffic can go unencrypted'];
+const allIss=[[SA,KA,DA],[SB,KB,DB],[SC0,KC,DC]].flatMap(([rows,k,d])=>rows.map((r,i)=>({s:r[3],t:r[0],d:d[i]||r[2],k:k[i]})));
+const sevNote={High:'Wrong money or open access',Medium:'Wrong reports or extra work',Low:'Clean-up'};
+if(issEl)issEl.innerHTML=lab.map(([s,name,c])=>{const it=allIss.filter(x=>x.s===s);
+ return '<section class="ibox '+(s===H?'h':s===M?'m':'')+'"><header><b><span class="tag '+c+'">'+name+'</span> '+it.length+' issues</b><span class="d">'+sevNote[name]+'</span></header><ul>'+
+ it.map(x=>'<li><span><b>'+x.t+'</b><span class="tk2">'+x.d+'</span></span><span class="tk">'+x.k+'</span></li>').join('')+'</ul></section>';}).join('');
+}
+T('fldSum',['Kind','Business','Group','Shared','Total'],[
+['Misleading','19','11','0','30'],
+['Redundant: copy of data held elsewhere','25','4','2','31'],
+['Redundant: duplicate of another field','8','3','4','15'],
+['Redundant: never used','3','5','0','8'],
+['Redundant: legacy table','0','2','9','11'],
+['Redundant total','36','14','15','65'],
+['Removed in target (redundant + misleading that are replaced)','52','21','15','88'],
+['New fields in the five money tables','29','29','0','58'],
+['Net change','23 fewer','8 more','15 fewer','30 fewer']
+]);
+T('fldMis',['Loan type','Table','Fields','Why it misleads','In target'],[
+['Business',c('loan_schedule'),cs0(['total_paid_amount','emi_paid_amount','total_outstanding_amount','penalty_amount']),'Running totals written by many code paths and a repair routine','Removed; worked out from '+c('loan_allocation')],
+['Business',c('loan_schedule'),c('status'),'Stays ACTIVE after full payment until closed by hand',c('loan_account.status')+', set after every posting'],
+['Business',c('loan_schedule'),c('interest_rate'),'Holds the yearly equivalent, not the rate entered; floating point','One rate and basis on '+c('loan_account')],
+['Business',c('loan_schedule'),cs0(['monthly_fixed_emi','create_by','update_by']),'Always empty, always empty, always 0','Removed; who-did-it comes from the login'],
+['Business',c('payment_collection'),cs0(['over_pay_amount','over_due_amount']),'Overpay is only ever 0; overdue is set differently by different paths','Removed; worked out from instalments'],
+['Business',c('loan_transaction'),c('outstanding_amount_after_payment'),'Snapshot of a running total','Removed'],
+['Business',c('penalty'),cs0(['paid_amount','create_by']),'Running total; the penalty job records user 0',c('loan_charge')+' with allocations'],
+['Business',c('disbursement_records'),c('loan_new_status'),'Sent by the screen, yet it decides whether the schedule is created','Removed; the stage comes from the pipeline'],
+['Business',c('loan_applications')+', '+c('processing_fee_records')+', '+c('disbursement_records'),cs0(['loan_amount','existing_loan_amount','amount_paid','disbursed_amount']),'Money in floating point','Exact decimals; '+c('amount_paid')+' moves to '+c('loan_receipt')],
+['Group',c('loan_emi'),cs0(['paid_amount','emi_status']),'Foreclosure marks instalments fully paid even with a rebate; ADVANCE never becomes PAID',c('loan_installment')],
+['Group',c('loan_penalty'),cs0(['paid_amount','penalty_status','dpd']),'A waiver resets paid to 0; status says WAIVED when only part was waived; days overdue freezes',c('loan_charge')+' with allocations'],
+['Group',c('member_loans'),cs0(['loan_status','emi_amount']),'Never completes if an instalment was paid early; EMI is the figure sent by the screen, not the one calculated',c('loan_account')],
+['Group',c('member_loans'),cs0(['current_stage','processing_fee']),'Free text that says TELE_VERIFIED on a rejection; holds a percent although the name suggests an amount','Stage code from the lookup; field renamed'],
+['Group',c('loan_processing_fee'),c('payment_status'),'Set to PAID whatever amount was received','Set from the receipt'],
+['Group',c('members'),c('monthly_income'),'Money in floating point','Exact decimal']
+]);
+T('fldRed',['Loan type','Kind','Table','Fields','Count'],[
+['Business','Copy',c('loan_applications'),'Name, gender, marital status, phone, email, address, district, state, pincode, date of birth, Aadhaar, PAN, business name, business type (master: '+c('customer')+')','14'],
+['Business','Copy',c('televerification_records'),'Customer name; guarantor 1 and 2 name and contact','5'],
+['Business','Copy',c('agent_customer_assignments'),'Agent name, customer name, customer phone, loan amount','4'],
+['Business','Copy',c('loan_schedule'),'Customer name, customer phone','2'],
+['Business','Duplicate',c('loan_schedule'),cs0(['disbursed_amount','disbursed_date'])+' (also on the disbursement record)','2'],
+['Business','Duplicate',c('processing_fee_records')+', '+c('shop_verification_records')+', '+c('disbursement_records'),cs0(['agent_id','loan_new_status','collection_agent_user_id']),'3'],
+['Business','Duplicate',c('payment_collection')+', '+c('penalty_history')+', '+c('penalty_payment'),c('daily_emi')+'; '+c('loan_application_id')+' on both penalty tables','3'],
+['Business','Never used',c('loan_applications')+', '+c('loan_transaction')+', '+c('customer'),cs0(['customer_user_id','payment_collection_id','source_application_id']),'3'],
+['Group','Copy',c('member_loans')+', '+c('center'),cs0(['branch_id','region_id','state_id'])+' on the loan; '+c('region_id')+' on the centre (the centre and branch already give these)','4'],
+['Group','Duplicate',c('loan_processing_fee')+', '+c('loan_collection_receipt')+', '+c('nominees'),cs0(['processing_fee','emi_applied_amount','member_id']),'3'],
+['Group','Never used',c('member_loans')+', '+c('loan_collection_receipt')+', '+c('loan_penalty'),cs0(['loan_scheme_id','miscellenous_fee','total_installments','emi_only','remarks']),'5'],
+['Group','Legacy',c('settings'),'Key and value; only one key exists and no logic reads it','2'],
+['Shared','Copy',c('report_scheduler_log'),cs0(['loan_type','report_type'])+' (already on the schedule row)','2'],
+['Shared','Duplicate',c('user_role_mapping')+', '+c('role_action_mapping')+', '+c('daily_mail_logs'),c('loan_type')+' on both mappings (the role already has it); '+cs0(['ist_time','server_time_zone']),'4'],
+['Shared','Legacy',c('user')+', '+c('role'),'All columns; only startup code writes them','9']
+]);
+T('fldKeep',['Loan type','Table','Fields','Count','Why kept'],[
+['Business',c('televerification_records')+', '+c('processing_fee_records')+', '+c('shop_verification_records')+', '+c('disbursement_records'),'Check results, remarks, payment method, dates, reference numbers','30','They are the only proof of each step. The system saves them but never shows or uses them; the target shows them on the stage tab'],
+['Group',c('member_loans')+', '+c('loan_documents')+', '+c('loan_processing_fee'),cs0(['closed_by','verified_by','collected_by']),'3','Who-did-it stamps'],
+['Group','13 group tables','Readable ids such as '+cs0(['member_loan_id','center_id','member_id']),'13','Each repeats the numeric id with a prefix. Kept for display; no longer used to link tables']
+]);
+const FULLH=['Issue','Where','Effect','Severity'],BRH=['Issue','Severity','Tickets'];
+[['sumA',SA,KA],['sumB',SB,KB],['sumC',SC0,KC]].forEach(([id,rows,k])=>{T(id,BRH,rows.map((r,i)=>[r[0],r[3],k[i]]));T(id+'2',FULLH,rows);});
+
+T('ledger',['Table','Holds','Replaces in business','Replaces in group'],[
+[c('loan_account'),'One row per disbursed loan: principal, rate + basis, tenure, start and end dates, status (ACTIVE, OVERDUE, NPA, CLOSED, FORECLOSED)','Loan header part of '+c('loan_schedule'),'Money fields of '+c('member_loans')],
+[c('loan_installment'),'One row per due date: amount due, principal and interest split, paid so far, status','Nothing; today recalculated every time',c('loan_emi')],
+[c('loan_charge'),'Penalties, processing fee, other fees, waivers and rebates, each with a reason and who approved it',c('penalty')+', '+c('penalty_history'),c('loan_penalty')+', processing and miscellaneous fee fields'],
+[c('loan_receipt'),'Every rupee received: date, mode, reference, collected by (taken from the login)',c('payment_collection')+', '+c('loan_transaction'),c('loan_collection')+', '+c('loan_collection_receipt')+', foreclosure settlement'],
+[c('loan_allocation'),'How each receipt is split across instalments and charges (penalty first, or EMI only)',c('loan_transaction.emi_applied_amount')+' / '+c('penalty_applied_amount')+', '+c('penalty_payment'),'Single EMI link on a collection']
+]);
+
+T('fields',['Area','Today','Target','Why'],[
+['Paid and outstanding totals',c('total_paid_amount')+', '+c('emi_paid_amount')+', '+c('total_outstanding_amount')+', '+c('over_pay_amount')+', '+c('over_due_amount')+', '+c('outstanding_amount_after_payment'),'Worked out from '+c('loan_allocation')+'; at most one cached balance on '+c('loan_account')+', written only by the posting service','One source for every rupee'],
+['Customer details on loans',c('customer_id')+' is already on every application (R-09). Name, phone, Aadhaar, PAN, address are still copied on '+c('loan_applications')+'; name and phone on '+c('loan_schedule'),'Only '+c('customer_id')+' / '+c('member_id')+' on loans; read details from the customer or member','Corrections show everywhere'],
+['Money types','Double on 7 fields: loan amount, existing loan amount, schedule rate, allocation loan amount, disbursed amount, processing fee paid, member monthly income','DECIMAL(15,2) for money, DECIMAL(9,4) for rates; BigDecimal in code','No rounding errors'],
+['Interest fields','Business schedule: '+c('interest_rate')+' (Double) + '+c('interest_rate_input')+' + '+c('interest_basis')+'. Application and '+c('member_loans')+': rate + basis (R-05, R-17)','One '+c('rate')+' + '+c('rate_basis')+' + '+c('tenure_months')+' on '+c('loan_account'),'One rule, 360-day basis'],
+['Keys','Group text ids on '+c('member_loans')+' (member, centre, branch, region, state), no foreign keys; business numeric','Numeric keys with foreign keys everywhere; the readable loan number stays as a display field','Data integrity, speed'],
+['Who did it','About 10 column names, some numeric and some text',c('created_by')+' / '+c('updated_by')+' = user id on every table, plus '+c('audit_log')+' for changes to money and status','Reliable audit trail'],
+['Stage and status','Business stage text ("Document Verification"/"Pending"); group stage codes (APPLY…DISBURSED); one status list without overdue','A stage list per loan type in a lookup table; account status gains OVERDUE and NPA','One pipeline screen, overdue reports'],
+['Settings',c('settings')+' (group, still read by penalty and schedule code) and '+c('loan_settings'),'One '+c('loan_settings')+' row per loan type in '+c('sn_core'),'One admin screen'],
+['Job logs',c('penalty_run_log')+', '+c('report_scheduler_log')+', '+c('daily_mail_logs'),'One '+c('job_run_log')+' (job, date, result, rows)','Jobs run once per day, never twice'],
+['Names and collation',c('miscellenous_fee')+' column; '+c('dailY_emi')+' and '+c('WaivedBy')+' in code; one table on a different collation','Renamed through Flyway; one collation across all three schemas','Fresh installs work'],
+['Legacy',c('user')+', '+c('role')+' tables, written at startup by '+c('AdminUserInitializer')+' and '+c('RoleInitializer')+'; unused '+c('business_loan_fund_transaction'),'Removed after a read check, with the startup code','Less confusion']
+]);
+
+T('code',['Area','Today','Target'],[
+['Posting money','About 10 places change balances, each in its own way; 2 repair routines run at startup','One '+c('LoanPostingService')+': record receipt → split it (penalty first or EMI only) → update instalments and charges → set status, all in one database transaction. Repair routines are removed'],
+['Schedule','Business recalculates the due amount on every read; group creates EMIs at disbursement','One schedule generator creates '+c('loan_installment')+' rows at disbursement: daily calendar days for business, EMI frequency for group'],
+['Interest','One calculator ('+c('EmiCalculator')+') already serves business and new group loans; older group loans keep one-time interest','Same calculator: BigDecimal, scale 2, HALF_UP, 360-day basis. Existing group loans keep their original figures'],
+['Penalty','Group: stuck at the first-day amount, and charged again after a paid or waived penalty. Business: keeps charging unpaid loans past their end date','A penalty rule per loan type writes '+c('loan_charge')+' rows; runs once per date (checked in '+c('job_run_log')+'); stops when the loan closes'],
+['Status and closing','Manual close for business; early-paid group EMIs stay ADVANCE; no overdue status','Status set after every posting; a nightly job marks OVERDUE and NPA; closing follows decision 6'],
+['Foreclosure','Group foreclosure saves a foreclosure row but no collection or receipt','Settlement is a normal receipt through the posting service, plus a rebate charge if approved'],
+['Loan stages','6 stages, each with a business screen and a group screen, and separate services','One pipeline engine: stages per loan type stored as data; shared verification, fee and disbursement steps; stage permission by action (R-15)'],
+['Login','One login screen; loan type picked at login, role after; one user record per loan type; the token carries no loan type, so 25 endpoints read it from a header','One '+c('user_login')+' per person, then pick a workspace; the token carries user id and loan type; the server does not read headers for scope'],
+['Permissions','Permission checks work but are missing on 108 of 180 APIs; role names written into code','Every endpoint checks an action (e.g. '+c('loan.foreclose')+'); roles → actions seeded by Flyway and edited in Role Management'],
+['Who acted','Collections use the logged-in user; the collection-status update and centre create/update take the user id from the request','Always from the login ('+c('JwtHelper')+')'],
+['Reports','Read stale fields; group overdue report uses business data','One report service reads the money tables of the chosen schema; shared filters (branch, agent, date)'],
+['Frontend','46 screens; menus coded per role; API address from an environment variable with a localhost fallback','22 screens; Loan Pipeline with stage tabs; shared masters and reports; menu built from the user\'s actions; no localhost fallback'],
+['Tests','55 backend test classes; browser tests kept outside the repository','Add unit tests for posting, schedule and penalty; API permission tests and browser tests run on every pull request']
+]);
+
+{
+const SH='<span class="tag t-ok">Same screen for both</span><br>',BO='<span class="tag t-l">Business only</span><br>',GO='<span class="tag t-l">Group only</span><br>';
+const N='<b>New:</b> ',E='<b>Existing:</b> ',R='<b>Removed:</b> ';
+const LH=['Stage','Screen today','Tables and fields today','Screen in target','Tables in target','Fields in target'];
+const cs=a=>a.map(c).join(', ');
+
+T('lifeB',LH,[
+['1. Customer and application','Loan Application form (business only), with the Aadhaar check',
+ c('customer')+': '+cs(['aadhaar_number','name','phone','pan_number','address','business_name'])+'<br>'+c('loan_applications')+': '+cs(['customer_id','name','phone','aadhar_number','pan_number','address','loan_amount','loan_purpose','branch_id','interest_basis','interest_rate','tenure_months','rate_set_by','current_stage','stage_status','created_by_user_id'])+'<br>'+c('guarantors')+', '+c('loan_files'),
+ SH+'Loan Pipeline, Apply tab. The business form section adds shop details and guarantors',
+ E+cs(['customer','loan_applications','guarantors','loan_files']),
+ E+'customer fields, '+cs(['customer_id','loan_purpose','branch_id','interest_basis','interest_rate','tenure_months','rate_set_by'])+'<br>'+R+'copies of name, phone, Aadhaar, PAN and address on the application<br><b>Changed:</b> '+c('loan_amount')+' Double → DECIMAL; '+c('created_by')+' as user id'],
+['2. Document verification','Document Verification (business only)',
+ c('loan_files')+': '+cs(['file_type','file_url'])+'<br>'+c('loan_applications')+': '+cs(['current_stage','stage_status','rejection_reason']),
+ SH+'Loan Pipeline, Documents tab',
+ E+c('loan_files')+', '+c('loan_applications')+'<br>'+N+'stage list (lookup table)',
+ E+cs(['file_type','file_url','rejection_reason'])+'<br><b>Changed:</b> stage text becomes a stage code from the lookup'],
+['3. Tele-verification','Televerification (business only)',
+ c('televerification_records')+': '+cs(['applicant_overall_status','applicant_overall_remarks','guarantor1_name','guarantor1_contact','guarantor1_overall_status','guarantor2_…','verification_date','agent_id','customer_name','loan_new_status']),
+ SH+'Loan Pipeline, Tele-verification tab',
+ E+c('televerification_records'),
+ E+'status, remarks and date fields<br>'+R+c('customer_name')+', guarantor name and contact copies<br><b>Changed:</b> '+c('agent_id')+' taken from the login'],
+['4. Processing fee','Processing Fee (business only)',
+ c('processing_fee_records')+': '+cs(['amount_paid','payment_method','payment_date','fee_percent','calculated_fee','fee_percent_set_by','recorded_by_user_id','remarks']),
+ SH+'Loan Pipeline, Fee tab',
+ E+c('processing_fee_records')+'<br>'+N+c('loan_charge')+' (the fee), '+c('loan_receipt')+' (the payment)',
+ E+cs(['fee_percent','calculated_fee','fee_percent_set_by'])+'<br>'+N+c('loan_charge')+': type, amount, status; '+c('loan_receipt')+': amount, date, mode, reference, collected by<br>'+R+c('amount_paid')+' (Double)'],
+['5. Shop verification','Shop Verification (business only)',
+ c('shop_verification_records')+': '+cs(['shop_address_verified','business_activity_verified','shop_existence_verified','overall_status','remarks','verification_date','agent_id'])+'<br>'+c('shop_verification_files'),
+ BO+'Loan Pipeline, Shop verification tab. Shown only for business loans',
+ E+c('shop_verification_records')+', '+c('shop_verification_files'),
+ E+'all check fields<br><b>Changed:</b> '+c('agent_id')+' taken from the login'],
+['6. Disbursement','Disbursement (business only)',
+ c('disbursement_records')+': '+cs(['disbursed_amount','disbursement_date','payment_method','transaction_reference','collection_agent_user_id'])+'<br>'+c('loan_schedule')+' (one row per loan): '+cs(['disbursed_amount','disbursed_date','interest_rate','interest_rate_input','interest_basis','interest_amount','total_amount','daily_fixed_emi','loan_start_date','loan_end_date','status','customer_name','customer_phone'])+'<br>'+c('agent_customer_assignments'),
+ SH+'Loan Pipeline, Disbursement tab',
+ E+c('disbursement_records')+', '+c('agent_customer_assignments')+'<br>'+N+c('loan_account')+', '+c('loan_installment')+' (one row per day)<br>'+R+c('loan_schedule'),
+ N+c('loan_account')+': principal, rate, rate_basis, tenure_months, start_date, end_date, status; '+c('loan_installment')+': due_date, amount_due, principal_due, interest_due, paid_amount, status<br>'+R+'three rate fields, customer name and phone copies<br><b>Changed:</b> '+c('disbursed_amount')+' Double → DECIMAL'],
+['7. Collection','Two business screens: Collections (admin and managers) and Agent Collection (agents)',
+ c('payment_collection')+' (one row per day): '+cs(['collection_date','daily_emi','paid_amount','over_pay_amount','over_due_amount','collection_status'])+'<br>'+c('loan_transaction')+': '+cs(['paid_amount','emi_applied_amount','penalty_applied_amount','emi_only','payment_method','reference_number','collected_by_user_id','outstanding_amount_after_payment'])+'<br>'+c('loan_schedule')+': '+cs(['total_paid_amount','emi_paid_amount','total_outstanding_amount']),
+ SH+'One Collection screen; agents see their own customers',
+ N+c('loan_receipt')+', '+c('loan_allocation')+', '+c('loan_installment')+'<br>'+R+c('payment_collection')+', '+c('loan_transaction'),
+ N+c('loan_receipt')+': amount, receipt_date, mode, reference, collected_by; '+c('loan_allocation')+': receipt, instalment or charge, amount, rule (penalty first or EMI only)<br>'+R+'all stored paid, outstanding, overpay and overdue totals'],
+['8. Penalty','Penalty list inside the collection screens',
+ c('penalty')+': '+cs(['penalty_amount','paid_amount','penalty_period','status','reason'])+'<br>'+c('penalty_payment')+': '+c('amount_applied')+'<br>'+c('penalty_history')+', '+c('penalty_run_log'),
+ SH+'Penalty list inside the Collection screen',
+ N+c('loan_charge')+', '+c('job_run_log')+'<br>'+R+cs(['penalty','penalty_payment','penalty_history','penalty_run_log']),
+ N+c('loan_charge')+': type, amount, paid_amount, status, reason, approved_by; payments are '+c('loan_allocation')+' rows'],
+['9. Loan view and closing','Customer Accounts (business only); admin closes a paid loan by hand',
+ c('loan_schedule')+': '+c('status')+' (ACTIVE → CLOSED), totals<br>'+c('agent_customer_assignments')+': end reason',
+ SH+'Loan account view: schedule, receipts, charges and status',
+ N+c('loan_account')+', '+c('audit_log')+'<br>'+E+c('customer'),
+ N+c('loan_account.status')+' gains OVERDUE and NPA; balance worked out from '+c('loan_allocation')+'. Closing follows decision 6']
+]);
+
+T('lifeG',LH,[
+['1. Member','Member Management, Add Member, Edit Member, View Member (group only)',
+ c('members')+': '+cs(['first_name','last_name','phone_no','aadhaar_card_number','pan_card_number','monthly_income','occupation_details'])+'<br>'+c('nominees')+', '+c('member_files')+', '+c('nominee_files')+'<br>'+c('center_member_mapping')+': '+cs(['center_id','member_id','is_leader']),
+ GO+'Member screens stay as they are',
+ E+cs(['members','nominees','member_files','nominee_files','center_member_mapping']),
+ E+'all member and nominee fields<br><b>Changed:</b> '+c('monthly_income')+' Double → DECIMAL; text ids → numeric keys'],
+['2. Loan application','Member Loan Application (group only)',
+ c('member_loans')+': '+cs(['member_loan_id','member_id','center_id','branch_id','region_id','state_id','loan_amount','interest_rate','interest_basis','tenure_months','emi_frequency','total_installments','processing_fee','miscellenous_fee','emi_amount','interest_amount','total_payable_amount','loan_status','current_stage','applied_by']),
+ SH+'Loan Pipeline, Apply tab. The group form section picks the member and centre',
+ E+c('member_loans')+' (application and terms only)',
+ E+cs(['loan_amount','interest_rate','interest_basis','tenure_months','emi_frequency','current_stage'])+'<br><b>Changed:</b> member, centre and branch ids become numeric with foreign keys; '+c('miscellenous_fee')+' renamed<br><b>Moved:</b> EMI, interest and total payable to '+c('loan_account')],
+['3. Document verification','Loan Document page (group only)',
+ c('loan_documents')+': '+cs(['document_type','document_url','verification_status','verified_by','verified_at','remarks'])+'<br>'+c('member_loans.current_stage')+' (DOC_PENDING, DOC_VERIFIED)',
+ SH+'Loan Pipeline, Documents tab',
+ E+c('loan_documents')+'<br>'+N+'stage list (lookup table)',
+ E+'all fields<br><b>Changed:</b> '+c('verified_by')+' as user id'],
+['4. Tele-verification','Loan Televerification page (group only)',
+ c('loan_televerification')+': '+cs(['call_date','called_by','call_status','verification_result','attempt_no','next_scheduled_date','schedule_reason','remarks']),
+ SH+'Loan Pipeline, Tele-verification tab',
+ E+c('loan_televerification'),
+ E+'all fields<br><b>Changed:</b> '+c('called_by')+' taken from the login'],
+['5. Processing fee','Loan Processing Fee page (group only)',
+ c('loan_processing_fee')+': '+cs(['processing_fee','fee_amount','fee_amount_received','payment_mode','transaction_ref','payment_status','paid_date','collected_by'])+'<br>'+c('member_loans')+': '+cs(['processing_fee','miscellenous_fee']),
+ SH+'Loan Pipeline, Fee tab',
+ E+c('loan_processing_fee')+'<br>'+N+c('loan_charge')+' (the fees), '+c('loan_receipt')+' (the payment)',
+ E+'fee percent and status<br>'+N+c('loan_charge')+': type, amount, status; '+c('loan_receipt')+': amount, date, mode, reference, collected by<br>'+R+'fee amounts kept on '+c('member_loans')],
+['6. Shop verification','Not used in group loans','None','Tab not shown for group loans','None','None'],
+['7. Disbursement','Loan Disbursement page (group only)',
+ c('loan_disbursement')+': '+cs(['disbursed_amount','payment_mode','bank_ref_no','disbursement_date','disbursed_by'])+'<br>'+c('loan_emi')+' (one row per instalment): '+cs(['installment_no','due_date','principal_amount','interest_amount','emi_amount','paid_amount','emi_status']),
+ SH+'Loan Pipeline, Disbursement tab',
+ E+c('loan_disbursement')+'<br>'+N+c('loan_account')+', '+c('loan_installment')+'<br>'+R+c('loan_emi'),
+ N+c('loan_account')+': principal, rate, rate_basis, tenure_months, start_date, end_date, status; '+c('loan_installment')+': due_date, amount_due, principal_due, interest_due, paid_amount, status (the '+c('loan_emi')+' fields carry over)'],
+['8. Collection','Loan Collection page with a collection pop-up (group only)',
+ c('loan_collection')+': '+cs(['collected_amount','collection_type','collection_date','collected_by','payment_mode','emi_id','receipt_id'])+'<br>'+c('loan_collection_receipt')+': '+cs(['total_amount','emi_applied_amount','penalty_applied_amount','emi_only'])+'<br>'+c('loan_emi')+': '+cs(['paid_amount','emi_status']),
+ SH+'One Collection screen; group loans open it by centre',
+ N+c('loan_receipt')+', '+c('loan_allocation')+', '+c('loan_installment')+'<br>'+R+c('loan_collection')+', '+c('loan_collection_receipt'),
+ N+c('loan_receipt')+': amount, receipt_date, mode, reference, collected_by; '+c('loan_allocation')+': receipt, instalment or charge, amount, rule<br><b>Changed:</b> an early payment is an allocation to a future instalment, so it becomes PAID'],
+['9. Penalty','Penalty list inside the collection pop-up',
+ c('loan_penalty')+': '+cs(['emi_id','dpd','penalty_amount','paid_amount','penalty_status','calculated_date','waived_by','waived_reason','waived_at']),
+ SH+'Penalty list inside the Collection screen',
+ N+c('loan_charge')+', '+c('job_run_log')+'<br>'+R+c('loan_penalty'),
+ N+c('loan_charge')+': type, amount, paid_amount, status, reason, approved_by; a waiver is a charge row with who approved it'],
+['10. Foreclosure','Foreclosure action in the group loan screens',
+ c('loan_foreclosure')+': '+cs(['outstanding_amount','penalty_amount','penalty_waived_amount','rebate_amount','settlement_amount','settlement_date','payment_mode','approved_by'])+'<br>No collection or receipt row is written',
+ GO+'Foreclosure action on the loan account view (business has no foreclosure today)',
+ E+c('loan_foreclosure')+' (approval record)<br>'+N+c('loan_receipt')+' (settlement), '+c('loan_charge')+' (rebate, waiver)',
+ E+'approval fields<br>'+N+'settlement as a normal receipt; rebate and waived penalty as charge rows<br>'+R+'amount copies on the foreclosure row'],
+['11. Loan view and closing','Loan Summary page (group only)',
+ c('member_loans')+': '+cs(['loan_status','closed_date','closed_by'])+'<br>'+c('loan_emi')+' statuses',
+ SH+'Loan account view: schedule, receipts, charges and status',
+ N+c('loan_account')+', '+c('audit_log')+'<br>'+E+c('members'),
+ N+c('loan_account.status')+' gains OVERDUE and NPA; the loan closes when the last allocation clears the balance']
+]);
+}
+
+T('modules',['Module','Schema','Contains'],[
+[c('core'),c('sn_core'),'Login, users, roles, actions, branches, settings, audit, job log'],
+[c('ledger'),'both loan schemas','Five money tables, posting service, schedule generator, interest calculator, penalty rules'],
+[c('business'),c('sn_business'),'Customers, applications, stage records, agent allocation'],
+[c('group'),c('sn_group'),'Members, centres, member loans, stage records'],
+[c('reporting'),'reads all three','Dashboards, reports, Excel exports, scheduled mails'],
+['Database access','one server','One connection pool; entities name their schema; Flyway keeps one migration folder per schema. Being on one server allows joins between core and a loan schema']
+]);
+
+{
+T('azure',['Part','Today','On Azure','UAT','Production','Notes'],[
+['Backend API','Jar started by hand on a server','Azure Container Apps. The jar is packed into a Docker image and runs as a container','1 container: 1 CPU, 2 GB memory','1 container: 1 CPU, 2 GB memory; a second can be added','Azure restarts it if it fails. Scheduled jobs need a lock first (T-00)'],
+['Container images','None','Azure Container Registry, Basic. One registry for both environments','Shared','Shared','The image tested in UAT is the same one that goes to production'],
+['Web frontend','Built files served from the company server','Static Web Apps','Free plan','Standard plan','HTTPS and custom address included. Needs one small routing file in the frontend repository'],
+['Android app','Capacitor app that calls the same API','No hosting change. Built by the pipeline','UAT build','Signed release build','Only the API address changes'],
+['Database','MySQL server; manual '+c('mysqldump')+' backups','Azure Database for MySQL, Flexible Server. One server per environment, holding '+c('sn_core')+', '+c('sn_business')+', '+c('sn_group'),'Burstable B1ms; backups kept 7 days','General Purpose, 2 cores; backups kept 35 days, with a copy in South India','Restore to any minute in the backup period. Standby in a second zone is optional'],
+['Uploaded files','Cloudinary (a third party)','Blob Storage, private container; viewing through links that expire','Local copies only','Copies in two regions; deleted files recoverable for 30 days','Needs T-29. Cloudinary stays until then'],
+['Secrets','Property files in git; JWT key written in code','Key Vault, read by the app through its own Azure identity','Own vault','Own vault','No secret in code or GitHub. Every current secret is changed on move day (T-00)'],
+['Email','Brevo','Keep Brevo; its key moves to Key Vault','Same','Same',''],
+['Scheduled jobs','5 jobs inside the app, no lock','Stay inside the backend container','On','On','Needs the job lock (T-00), because two containers overlap during a release'],
+['Monitoring','Server log files','Application Insights and Log Analytics; alert emails','Logs kept 30 days','Logs kept 90 days; alerts on down, errors, slow APIs, database space','The monitoring agent is added in the Docker file, not in the code; the health check (T-00) makes it reliable'],
+['Network','Public server','HTTPS only. Database and files on a private network','No firewall service','Front Door Standard with web firewall','The backend accepts traffic only through Front Door'],
+['Set-up of servers','By hand','Templates (Bicep) kept in a new repository','Same templates','Same templates','UAT and production cannot drift apart; a rebuild takes hours, not days'],
+['Access to Azure','Not known','Named accounts with two-step login','Developers can change','Developers can only view; changes go through the pipeline','The pipeline has its own identity, limited to one environment'],
+['Region','Not known','Central India; backup copies in South India','','','Customer data stays in India']
+]);
+T('azPipe',['When','What runs','Result','Approval'],[
+['Pull request, backend','Compile, unit tests, start against an empty MySQL so every Flyway script runs, scan for secrets','Pass or fail shown on the pull request','None. Must pass before a person merges'],
+['Pull request, frontend','Install, lint, build','Pass or fail shown on the pull request','None. Must pass before a person merges'],
+['Merge to the integration branch','Build the Docker image once, label it with the commit and push it to the registry; deploy to UAT; Flyway runs at start; test that health check and login work','UAT updated in about 10 minutes','None'],
+['Release to production','Take the image already tested in UAT; back up the database; start it in production (Flyway runs here); traffic moves to it when the health check passes','Production updated with no downtime','A named person, before anything touches production'],
+['Roll back','Start the previous image again from the registry','Previous version live in minutes','The same approver. Database changes are not undone'],
+['Change to the Azure set-up','Show what would change; apply after approval','Servers match the templates','A named person'],
+['Android release','Build the signed app when a version is tagged','App file ready','A person uploads it to the Play Store']
+]);
+T('azEnv',['Environment','Branch','Database','Web addresses','Who deploys'],[
+['Local development','Feature branches','MySQL on the developer PC','localhost','Developer'],
+['UAT','Integration branches ('+c('fund-enhanchement')+' backend, '+c('fund-enhancement')+' frontend)','Azure UAT server','uat-app and uat-api under shreenidhifinance.com','Pipeline, automatically after a merge'],
+['Production',c('main')+', merged by a person only','Azure production server','app and api under shreenidhifinance.com','Pipeline, after approval']
+]);
+T('azSteps',['Step','Work','Who','Ticket','Days'],[
+['1','Decide; open the Azure account; named admins; monthly budget alert','Company','Decision 7','—'],
+['2','Code changes: secrets from settings, health check, job lock, Docker file, India time, lower logging, frontend routing file','Developer','T-00, T-28','2 for T-28'],
+['3','Automatic checks on every pull request, both repositories','Developer','T-30','2'],
+['4','Write the templates and build UAT on Azure','Developer and Azure admin','T-28','5'],
+['5','Automatic deploy to UAT with a quick test','Developer','T-30','2'],
+['6','Practice the database move into UAT: copy, compare settings, compare row counts, time it','Developer prepares; a person with database access runs it','T-28','3'],
+['7','Staff use UAT on Azure for 1 to 2 weeks','Staff','—','—'],
+['8','Build production: monitoring, alerts, firewall','Developer and Azure admin','T-28','4'],
+['9','Production release with approval; practise a roll back and a database restore','Developer and approver','T-30','3'],
+['10','Go-live on a planned evening: stop the old system, final copy, checks, switch addresses, watch for a week','Developer and Azure admin','T-28','3'],
+['11','Android app built by the pipeline and released with the new address','Developer','T-30','2'],
+['12','After go-live: documents to Blob Storage, second backend container, standby database','Developer','T-29','separate']
+]);
+{
+const B='Both',P='Production only',S='One, shared',O='<span class="tag t-m">Optional</span> ';
+T('azRes',['Group','Resource','Azure type','Name','Where','What it is for'],[
+['Shared','Resource group','Resource group',c('rg-sn-shared'),S,'Holds what both environments use'],
+['Shared','Image store','Container Registry (Basic)',c('shreenidhiacr'),S,'Keeps every backend Docker image, labelled by commit'],
+['Shared','Pipeline identity','Managed identity with GitHub sign-in',c('id-sn-github-uat')+', '+c('id-sn-github-prod'),B,'Lets GitHub Actions deploy without a stored password; each can touch only its own environment'],
+['Environment','Resource group','Resource group',c('rg-sn-uat')+', '+c('rg-sn-prod'),B,'One folder per environment, so access and cost are separate'],
+['Network','Private network','Virtual network',c('vnet-sn-uat')+', '+c('vnet-sn-prod'),B,'Keeps the database and files off the internet'],
+['Network','Container subnet','Subnet',c('snet-apps'),B,'Where the backend container runs'],
+['Network','Database subnet','Subnet, reserved for MySQL',c('snet-mysql'),B,'Where the database sits'],
+['Network','Private links subnet','Subnet',c('snet-private'),B,'Private doors to storage and Key Vault'],
+['Network','Private name lookups','Private DNS zones (MySQL, Blob, Key Vault)','3 zones',B,'Lets the backend find the private database, storage and vault by name'],
+['Network','Private doors','Private endpoints',c('pe-sn-blob-*')+', '+c('pe-sn-kv-*'),B,'Private connection from the network to storage and Key Vault'],
+['Backend','Container environment','Container Apps environment',c('cae-sn-uat')+', '+c('cae-sn-prod'),B,'The managed place where containers run; joined to the private network'],
+['Backend','Backend container','Container App',c('ca-sn-api-uat')+', '+c('ca-sn-api-prod'),B,'The Spring Boot API. 1 CPU, 2 GB, HTTPS, health check, restarts by itself'],
+['Backend','App identity','Managed identity',c('id-sn-app-uat')+', '+c('id-sn-app-prod'),B,'How the container reads Key Vault, pulls its image and reaches storage, with no password'],
+['Frontend','Web screens','Static Web App',c('swa-sn-web-uat')+', '+c('swa-sn-web-prod'),B,'Serves the React build over HTTPS. Free plan in UAT, Standard in production'],
+['Data','Database server','Azure Database for MySQL, Flexible Server',c('mysql-sn-uat')+', '+c('mysql-sn-prod'),B,'One server per environment. Automatic backups'],
+['Data','Schemas','Databases on that server',c('sn_core')+', '+c('sn_business')+', '+c('sn_group'),B,'Today it is one schema; the three come with the target design'],
+['Data','Standby database','Zone-redundant standby','part of '+c('mysql-sn-prod'),O+P,'Takes over by itself if the main database fails'],
+['Data','File storage','Storage account',c('stsndocsuat')+', '+c('stsndocsprod'),B,'Customer documents (after T-29)'],
+['Data','Document container','Blob container, private',c('loan-docs'),B,'The folder inside the storage account. This is a storage container, not a Docker container'],
+['Security','Secret store','Key Vault',c('kv-sn-uat')+', '+c('kv-sn-prod'),B,'Database password, JWT key, Brevo key, Cloudinary keys'],
+['Security','Entry point','Front Door (Standard)',c('afd-sn-prod'),P,'One HTTPS entry for web and API, with the custom addresses'],
+['Security','Web firewall','Front Door firewall policy',c('waf-sn-prod'),P,'Blocks common attacks and too many requests from one place'],
+['Security','Staff route to the database','VPN gateway, or Bastion with a small jump server',c('vpn-sn-prod'),O+P,'For read-only checks on the private database'],
+['Monitoring','Log store','Log Analytics workspace',c('log-sn-uat')+', '+c('log-sn-prod'),B,'Container and database logs. 30 days in UAT, 90 in production'],
+['Monitoring','App monitoring','Application Insights',c('appi-sn-uat')+', '+c('appi-sn-prod'),B,'Errors, slow APIs, failed calls'],
+['Monitoring','Alerts','Alert rules and an email group',c('ag-sn-prod'),P,'Emails when the system is down, errors rise, pages are slow or the database fills up'],
+['Monitoring','Cost limit','Budget',c('budget-sn'),S,'Emails when the monthly spend passes a set amount'],
+['Outside Azure','Web address records','DNS records at the current domain provider','app, api, uat-app, uat-api',B,'Point the addresses at Azure. HTTPS certificates are issued and renewed by Azure']
+]);
+}
+}
+
+T('security',['Control','What it fixes','When'],[
+['Permission check on every API, by action','108 unprotected APIs, open user register','Login (T-03)'],
+['Move secrets out of git and code, and rotate them','Keys in the repository, JWT key in code','Base architecture (T-00)'],
+['Remove seed passwords; force a reset on first login','Known default passwords','Login (T-01)'],
+['Short-lived token + refresh token; revoke on logout or deactivation','24-hour tokens that cannot be stopped','Login (T-04)'],
+['Never log personal data; mask Aadhaar and PAN on screens','Console logging of KYC data','Base architecture (T-00)'],
+['HTTPS only; drop the http and localhost origins in production','Unencrypted traffic','Azure (T-30)'],
+['audit_log for money, status and permission changes','No trail of who changed what','Step 1 and Clean-up (T-07, T-17)'],
+['Encrypted, private file storage with backups','KYC files held by a third party','Azure (T-29)'],
+['Read-only reporting account; production access through approvals','Wide database access','Now']
+]);
+
+const PHROWS=[
+['Harness and base','Development harness and the new repository skeleton (T-00)','Nothing'],
+['1. Database','Create the business and group schemas and the new tables in them. Today\'s tables are not touched','Decision 8'],
+['2. Migration','Copy business loans, then group loans, into the new tables; rebuild them every night; compare each loan with the old figures. The old tables stay the live record','Step 1; decisions 3 and 9'],
+['3. Read-only screens','Reports for both loan types, Loan Accounts with statement, and Dashboard, all reading the new tables','Step 2'],
+['4. Money logic','Posting service, penalty rules, overdue and NPA status, foreclosure. Tested against the migrated data, not yet live','Step 2; decisions 1, 2, 6'],
+['5. Cut-over','One loan type at a time: stop the nightly rebuild, switch payments to the new tables and the one Collection screen; the old tables become read-only','Steps 3 and 4'],
+['6. Screens','Loan Pipeline with tabs, Locations, shared forms and pop-ups: 46 → 22 screens','Step 5 for the pipeline; the rest at any time'],
+['7. Clean-up','Remove the old tables and copied fields, numeric keys for group loans, move the kept tables into the three schemas','Step 5 for both loan types'],
+['Login and permissions (parallel)','One login, workspace pick, token with loan type, action check on every API, one menu','Decisions 4 and 5'],
+['Azure (parallel)','Move as-is first (Container Apps, Flexible Server, Blob, Key Vault, pipeline), then continue the steps there','Decision 7; T-00']
+];
+T('phases',['Step','Work','Depends on'],PHROWS);
+T('phases2',['Step','Work','Depends on'],PHROWS);
+{
+const DN='<span class="tag t-ok">Done</span> ',PT='<span class="tag t-m">Started</span> ',NS='<span class="tag t-l">Not started</span> ',OT='<span class="tag t-h">Other developer</span> ';
+T('effort',['Step','What it covers','Tickets','Status','Days'],[
+['Development harness','Claude skills (design, build, test, fix, ship, docs-sync), reviewer and test-runner agents, safety hooks, test runner, spec template, pull-request checks in GitHub Actions. Left: browser-test set-up for the frontend, tracker files','T-00',DN+'2 Dec, about 1 day. About 2 days left','about 3'],
+['Base architecture','Done: backend skeleton (Spring Boot 4.2, Java 21), modules core / business / group / ledger / reports, exact money type with tests, module-boundary tests, local MySQL with three schemas, Flyway across them, health check. Left: frontend skeleton (React, Vite, MUI, Redux, routing, layout and menu shell), shared backend pieces (login token check, error handling, who-did-it columns, current user, API conventions, safe logging), base documents and ticket list','T-00',PT+'about 1 day done. About 12 days left','about 13'],
+['Login and permissions','One login, workspace pick, token with loan type, action check on every API, refresh token, one menu','T-01 to T-06',NS,'about 32'],
+['1. Database','Five money tables in each loan schema, audit log, job log, stage list','T-07',NS,'about 4'],
+['2. Migration','Schedule generator; move business and group loans and reconcile loan by loan','T-09, T-13, T-14',NS,'about 44'],
+['3. Read-only screens','Reports, Loan Accounts with statement, Dashboard','T-21, T-22, T-26',NS,'about 34'],
+['4. Money logic','Posting service, penalty rules, overdue and NPA status, foreclosure','T-08, T-10 to T-12',NS,'about 34'],
+['5. Cut-over','One Collection screen; switch payments one loan type at a time','T-20, T-31',NS,'about 22'],
+['6. Screens','Loan Pipeline, Locations, shared forms, filter bar and pop-ups','T-19, T-23 to T-25',NS,'about 30'],
+['7. Clean-up','Remove old tables, numeric keys, who-did-it style, renames, schema move','T-15 to T-18, T-27',NS+'mostly not needed in the new repository','about 32'],
+['Azure and CI/CD','Move to Azure (17), customer files to Blob Storage (8), automatic build and deploy (9)','T-28 to T-30',NS,'about 34'],
+['<b>Total, new build</b>','Harness + base architecture + 31 target tickets','T-00 to T-31','','<b>about 282</b> (about 13 months for one developer; about 254 if the Clean-up step drops)']
+]);
+}
+}
+</script>
+
+
+</body></html>

@@ -1,0 +1,133 @@
+# Developer setup
+
+How to get from a fresh machine to a running backend and a working Claude Code session. About an hour.
+Read [CLAUDE.md](../CLAUDE.md) first: it has the rules every change must follow.
+
+## 1. Access you need
+
+| Access | Needed for | Ask for |
+|---|---|---|
+| `infinevocloud-HCM-Suite/Shreenidhi-microfin` (write) | all work in this repo | required |
+| `infinevocloud-hrms/shreenidhi-microfin-Bend` and `-fend` (read) | reading legacy business rules for specs | only if you write specs (`/design`) |
+| Legacy UAT/live DB (read-only) | checking real data shapes | rarely; every `live` query needs human approval |
+
+The legacy code is **not** in this repo. Specs quote it as `be-main/<path>:<line>`; without legacy access you can
+still build from an approved spec, but you cannot open those citations.
+
+## 2. Install
+
+| Tool | Version | Check |
+|---|---|---|
+| Git | any recent | `git --version` |
+| JDK | 21 (Temurin, same as CI) | `java -version` |
+| Docker Desktop | running; needed for local MySQL **and** backend tests (Testcontainers) | `docker info` |
+| Node.js | 24 (same as CI) | `node -v` |
+| GitHub CLI | any recent, logged in | `gh auth status` |
+| Claude Code | latest (CLI or VS Code extension) | `claude --version` |
+
+Maven is not needed: the backend uses the wrapper (`./mvnw`). On Windows, use Git Bash for the commands below.
+
+## 3. Clone and configure
+
+```bash
+git clone https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin.git D:/shreenidhi-microfin
+cd D:/shreenidhi-microfin
+git switch develop
+cp .env.example .env            # then set your own local passwords in .env
+```
+
+`.env` is gitignored and holds only **local** values (`MYSQL_ROOT_PASSWORD`, `DB_USER`, `DB_PASSWORD`, optional
+`DB_HOST`/`DB_PORT`). Never put UAT or production credentials in it, and never commit it.
+
+## 4. Start the database and backend
+
+```bash
+docker compose -f infra/docker-compose.yml --env-file .env up -d   # MySQL 8.4: sn_core, sn_business, sn_group
+cd backend
+./mvnw -q -DskipTests compile
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev              # port 8080
+```
+
+Check: `http://localhost:8080/actuator/health` returns `UP`. Flyway creates and migrates all three schemas on start.
+
+Run the tests once to confirm Docker and Testcontainers work:
+
+```bash
+./mvnw -q verify               # unit + ArchUnit + Testcontainers MySQL
+```
+
+Stop the DB with `docker compose -f infra/docker-compose.yml down` (data stays in the `sn-mysql-data` volume).
+
+The `frontend/` app does not exist yet; when it lands: `cd frontend && npm ci && npm run dev` (http://localhost:5173)
+and `npx playwright install` once for browser tests.
+
+## 5. Legacy reference folders (only if you have legacy access)
+
+Clone the two legacy repos once, then create the pinned read-only worktrees exactly as
+[legacy-reference.md](legacy-reference.md#recreate-the-folders-needs-access-to-infinevocloud-hrms) shows. Then:
+
+```bash
+cp .claude/settings.local.example.json .claude/settings.local.json
+```
+
+If your folders are not at `D:/shreenidhi-legacy-ref/...` and `D:/Shreenidhi-Finance/docs`, edit the paths in
+`settings.local.json` (it is gitignored). Never edit the legacy folders; a hook blocks it.
+
+The legacy code contains secrets in properties files and source. Do not copy any of it, or any real customer
+data, into this repo, tests, commits, PRs or chat.
+
+## 6. Claude Code
+
+Start Claude Code **in the repo root** so the project settings, hooks and skills load:
+
+- `.claude/settings.json`: allowed/denied commands (no force push, no reading `.env`). Merging and pushing to
+  `main`/`develop` are blocked by the hook unless the repo owner has confirmed in the session.
+- Hooks: block edits to legacy folders, `.env` files and migrations already on `develop`; warn on rule breaks.
+- Skills: `/design`, `/build`, `/test`, `/fix`, `/ship`, `/docs-sync`.
+
+### Using another AI tool (Antigravity, Cursor, Copilot, Codex, …)
+
+Allowed, but the `.claude/` setup does **not** carry over: other tools do not read `CLAUDE.md`, run these hooks,
+honour `settings.json` deny rules, or have the `/design` … `/ship` skills. So with another tool:
+
+- Make sure it reads [AGENTS.md](../AGENTS.md) (many tools do automatically; otherwise point its rules file at
+  it). AGENTS.md sends it to [CLAUDE.md](../CLAUDE.md) and lists what the hooks would have enforced.
+- You are the guard the hooks would have been: no edits to legacy folders, `.env` or merged migrations; no push
+  to `main`/`develop`; no merging.
+- Follow the same ticket flow by hand: approved spec first, tests in the repo, PR to `develop` using the PR
+  template.
+- What still protects everyone, whatever tool you use: CI (`verify` incl. ArchUnit, lint/build, gitleaks),
+  branch protection, and human review of every PR.
+
+## 7. How a ticket flows
+
+```
+/design T-xx  →  docs/features/T-xx-<slug>/spec.md  →  human approves
+/build        →  /test  →  /fix (max 3 loops)  →  /ship (review, push, PR to develop)
+owner confirms, merge  →  /docs-sync T-xx
+```
+
+- Branch from `develop`: `feature/T-xx-<slug>`. PRs target `develop`. A PR is merged only by the owner, or by
+  Claude after the owner confirms in the session. Developers do not merge.
+- Pick tickets in the order in [order-of-work.md](order-of-work.md); status lives in [tracker.md](tracker.md).
+- PR checks (must pass): backend `./mvnw verify`, frontend lint + build, no edits to migrations already on
+  `develop`, gitleaks secret scan.
+
+## 8. Rules you will hit on day one
+
+- Money is `BigDecimal` (scale 2, HALF_UP), DB `DECIMAL(15,2)`. Interest uses 360 days.
+- Every endpoint has `@PreAuthorize("hasAuthority('ACTION_CODE')")`; the acting user comes from `CurrentUser`.
+- DB changes only through a new Flyway file `V<n>__T-xx_<desc>.sql`; never edit one already on `develop`.
+- All balance changes go through the ledger posting service.
+- `business` and `group` packages never import each other (ArchUnit test fails the build).
+- Test data is synthetic. Out-of-scope problems go to `docs/KNOWN_GAPS.md`.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `set in .env` error from compose | run compose with `--env-file .env` from the repo root, and fill `.env` |
+| Backend can't connect to MySQL | `docker ps` shows `sn-mysql` healthy? Port 3306 free, or set `DB_PORT` in `.env` |
+| `verify` fails with Testcontainers / Docker errors | Docker Desktop must be running |
+| `./mvnw: Permission denied` | `chmod +x backend/mvnw` (Git Bash) |
+| Claude can't read legacy files | `.claude/settings.local.json` missing or paths wrong; restart Claude Code after fixing |

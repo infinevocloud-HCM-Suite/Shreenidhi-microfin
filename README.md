@@ -14,6 +14,7 @@ cd frontend && npm ci && npm run dev                   # http://localhost:5173
 Health check: `GET http://localhost:8080/actuator/health`.
 
 ## Documents
+- [Developer setup](docs/developer-setup.md) — start here
 - [Architecture](docs/architecture.md)
 - [Order of work](docs/order-of-work.md)
 - [Decisions](docs/decisions.md)

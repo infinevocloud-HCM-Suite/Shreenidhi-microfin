@@ -8,7 +8,7 @@ const file = input.file_path || input.notebook_path || '';
 if (!file) process.exit(0);
 const p = norm(file);
 
-if (/shreenidhi-microfin-(bend|fend)\//.test(p) || p.includes('/shreenidhi-finance/')) {
+if (/shreenidhi-microfin-(bend|fend)\//.test(p) || p.includes('/shreenidhi-finance/') || p.includes('/shreenidhi-legacy-ref/')) {
   block('the legacy app is reference only; never edit it (CLAUDE.md rule 1).');
 }
 if (/\/\.env(\.[^/]*)?$/.test(p) && !p.endsWith('.env.example')) block('.env files hold secrets; edit .env.example instead.');

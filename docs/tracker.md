@@ -1,0 +1,114 @@
+# Tracker
+
+Status of every target-state ticket and how each developer is doing. Rows come from
+[review/07-tickets-target.md](review/07-tickets-target.md). Skills update it: `/design` (SPEC-DRAFT), approval (APPROVED,
+Spec approved), `/build` (IN-BUILD, Developer, Build start), `/fix` (Fix loops), `/ship` (PR-OPEN, PR, PR opened,
+Review rounds), `/docs-sync merged` (MERGED, Merged). After any change run `node .claude/scripts/tracker.js report`.
+
+Status values: NOT-STARTED · SPEC-DRAFT · APPROVED · IN-BUILD · PR-OPEN · MERGED · BLOCKED · ABANDONED. Estimates: S = 2, M = 4, L = 8, XL = 18 working days. Dates are YYYY-MM-DD.
+Working days count Monday to Saturday.
+
+<!-- summary:start -->
+## Summary _(generated 2026-12-03)_
+
+| Status | Tickets |
+| --- | --- |
+| NOT-STARTED | 44 |
+| IN-BUILD | 1 |
+| ABANDONED | 7 |
+| **Total** | **52** |
+
+Progress: 0 of 354 estimated days merged (0%).
+
+| Phase | Tickets | Merged | In progress | Est. days |
+| --- | --- | --- | --- | --- |
+| A. Foundation | 12 | 0 | 1 | 76 |
+| B. Money | 8 | 0 | 0 | 58 |
+| C. Business loans | 8 | 0 | 0 | 104 |
+| D. Migration and Azure | 6 | 0 | 0 | 54 |
+| E. Business go-live | 1 | 0 | 0 | 4 |
+| F. Group loans | 6 | 0 | 0 | 40 |
+| G. Later | 4 | 0 | 0 | 18 |
+| Dropped | 7 | 0 | 0 | 0 |
+<!-- summary:end -->
+
+## Tickets
+
+| ID | Ticket | Loan type | Priority | Phase | Size | Est. days | Depends on | Status | Developer | Reviewer | Spec approved | Build start | PR | PR opened | Merged | Fix loops | Review rounds | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| T-00 | Shared pieces: frontend shell, i18n and formatter, CurrentUser, errors, who-did-it, FileStore and Mailer interfaces, job lock, safe logging, masking | Both | High | A. Foundation | L | 8 | none | IN-BUILD |  |  |  |  |  |  |  |  |  | harness done; shared pieces left |
+| T-07 | Core tables and the ledger tables in both loan schemas; audit log, job log, outbox, number generator | Both | High | A. Foundation | L | 8 | T-00; decision 8 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-17 folded in |
+| T-32 | Loan products and settings: products, ranges, penalty rules, document checklist, app settings, holidays, financial years, lookups; Loan Settings screen | Both | High | A. Foundation | L | 8 | T-07; D-07, D-04 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-03 | Permission catalogue and check on every endpoint; data scope from the token | Both | High | A. Foundation | L | 8 | T-07 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-02 folded in |
+| T-01 | One login per person, workspace pick, first admin, password policy, lockout, login audit | Both | High | A. Foundation | L | 8 | T-07, T-03; decision 4 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-04 | Short-lived token with refresh; revoke on logout or deactivation; idle timeout | Both | High | A. Foundation | M | 4 | T-01 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-05 | Combined roles for staff in both loan types | Both | Medium | A. Foundation | M | 4 | T-01; decision 5 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-24 | Roles screen with permission tree and scope; Users screen and form with branch assignment | Both | Medium | A. Foundation | L | 8 | T-03, T-01 | NOT-STARTED |  |  |  |  |  |  |  |  |  | grown: tree picker, branches |
+| T-06 | Menu and phone bottom bar built from permissions | Both | Medium | A. Foundation | M | 4 | T-03, T-24 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-23 | Locations screen: states, regions, branches | Both | Low | A. Foundation | M | 4 | T-07 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-25 | Shared filter bar, document preview, message pop-ups, file upload with compression | Both | Low | A. Foundation | M | 4 | T-00 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-47 | Stage engine in core: stages as data, move / send back / reject, stage history | Both | High | A. Foundation | L | 8 | T-07, T-03 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; was inside T-19 |
+| T-09 | Schedule generator and interest calculator; EMI quote | Both | High | B. Money | L | 8 | T-07, T-32; decision 3 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-08 | Posting service: receipt, allocation, early payment, back-dating limit, request id, receipt number and print | Both | High | B. Money | XL | 18 | T-09 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-10 | Penalty job from the product rule; waive with limit | Both | High | B. Money | L | 8 | T-08, T-32; decision 1 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-11 | Overdue and NPA job; auto-close; write-off admin only; status history | Both | High | B. Money | M | 4 | T-08; decision 6 | NOT-STARTED |  |  |  |  |  |  |  |  |  | grown: write-off |
+| T-36 | Agent-to-loan assignment with temporary cover, history, own-scope join, nightly end job | Business | High | B. Money | L | 8 | T-07, T-03; Q7-Q9 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; spec before T-20 |
+| T-37 | Cash handover: agent daily cash vs receipts, branch confirmation, limit | Both | Medium | B. Money | M | 4 | T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-38 | Receipt reversal with approval and window; cheque bounce | Both | Medium | B. Money | M | 4 | T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-12 | Foreclosure for both loan types: preview, approval, settlement receipt, rebate charge | Both | High | B. Money | M | 4 | T-08; decision 2 | NOT-STARTED |  |  |  |  |  |  |  |  |  | now both loan types |
+| T-33 | Business customer master and profile; files; Customers screen | Business | High | C. Business loans | L | 8 | T-07, T-25, T-32 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-34 | Business application, guarantors, documents, tele-verification: rules and stage forms | Business | High | C. Business loans | XL | 18 | T-33, T-47 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-35 | Business fee, shop verification, disbursement creating the loan account | Business | High | C. Business loans | L | 8 | T-34, T-09, T-08, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-19 | Loan Pipeline screen with a tab per stage | Both | Medium | C. Business loans | XL | 18 | T-47, T-34, T-35, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-20 | Collection screen with scope, receipts, penalty list; phone layout | Both | Medium | C. Business loans | XL | 18 | T-08, T-10, T-36, T-06 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-21 | Loan Accounts list and loan statement | Both | Medium | C. Business loans | L | 8 | T-08, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-22 | Dashboard | Both | Low | C. Business loans | L | 8 | T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-26 | Reports, Report Schedules, download log, branded exports, mail via outbox | Both | Medium | C. Business loans | XL | 18 | T-08, T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-45 | Migration tooling: /migrate skill, migration-runner agent, scripts, comparison report, trial sample | Both | High | D. Migration and Azure | L | 8 | T-07, T-09, T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; replaces nightly rebuild |
+| T-46 | Copy masters and people: branches, users, roles, customers | Both | High | D. Migration and Azure | M | 4 | T-45, T-33 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-13 | Copy business loans; replay through posting; loan-by-loan comparison | Business | High | D. Migration and Azure | L | 8 | T-46, T-36; decision 9 | NOT-STARTED |  |  |  |  |  |  |  |  |  | smaller: no nightly job |
+| T-28 | Azure for the new app, production only; Docker; Bicep; monitoring; temporary test environment | Both | Medium | D. Migration and Azure | XL | 18 | T-00; decision 7, N1, Q8-Q10 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new app only |
+| T-29 | Customer files in private storage; copy legacy files | Both | Medium | D. Migration and Azure | L | 8 | T-28, T-33 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-30 | Release pipeline with approval, backup, rollback; Flyway tests | Both | Medium | D. Migration and Azure | L | 8 | T-28 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-31a | Business switch: trial, legacy read-only, final copy, checks, users move | Business | High | E. Business go-live | M | 4 | C and D complete; N4-N7 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
+| T-41 | Members and nominees: rules, validation, files, screens | Group | High | F. Group loans | L | 8 | T-33, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-42 | Centres: meeting day, agent history, members, leader, size requests | Group | High | F. Group loans | L | 8 | T-41, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-43 | Group application, documents, tele-verification with attempts | Group | High | F. Group loans | L | 8 | T-42, T-47 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-44 | Group fee and disbursement on meeting day; schedule by frequency | Group | High | F. Group loans | M | 4 | T-43, T-09, T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-14 | Copy group loans and members; comparison | Group | High | F. Group loans | L | 8 | T-45, T-42, T-44; decision 9 | NOT-STARTED |  |  |  |  |  |  |  |  |  | smaller: no nightly job |
+| T-31b | Group switch | Group | High | F. Group loans | M | 4 | T-41 to T-14 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
+| T-40 | Forgot password by email link | Both | Low | G. Later | S | 2 | T-01 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-48 | Receipt to customer by SMS or WhatsApp via outbox | Both | Low | G. Later | M | 4 | T-08, T-26 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-49 | Kannada and per-user language | Both | Low | G. Later | M | 4 | T-00 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-50 | Offline collection queue on the phone | Both | Low | G. Later | L | 8 | T-20 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-02 | Stop reading loan type and role from headers | Both | - | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | not needed in a new app; folded into T-03 |
+| T-15 | Remove old money tables and copied fields | Both | - | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | new schemas start clean |
+| T-16 | Numeric keys for group loans | Group | - | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | designed in from the start |
+| T-17 | One style for who-did-it, audit log | Both | - | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | folded into T-07 and T-00 |
+| T-18 | Rename misspelt columns, collation, drop legacy tables | Both | - | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | not needed |
+| T-27 | Move kept tables into three schemas | Both | - | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | not needed |
+| T-31 | Cut-over, one loan type at a time | Both | - | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | split into T-31a and T-31b |
+
+## Blocked log
+Every stretch a ticket could not move, and why. "Owner" is who has to act (developer, reviewer, management decision, environment).
+
+| ID | From | To | Owner | Reason |
+| --- | --- | --- | --- | --- |
+
+## Defects after merge
+Bugs found in a ticket after its PR was merged (UAT, another ticket, production).
+
+| Defect | Ticket | Found on | Found by | Severity | Description | Fixed in |
+| --- | --- | --- | --- | --- | --- | --- |
+
+<!-- perf:start -->
+## Developer performance _(generated 2026-12-03)_
+
+Counts only merged tickets for delivery figures. Actual days = working days from Build start to Merged, minus blocked
+days. On-estimate = estimated ÷ actual (100% = as estimated, above 100% = faster). Blocked days are shown separately and
+are not counted against the developer. Read the figures with the ticket mix in mind: XL tickets carry more risk.
+
+| Developer | In progress | Merged | Est. days delivered | Actual days | On-estimate | Avg fix loops | Avg review rounds | Defects after merge | Blocked days |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| _no developer assigned yet_ | | | | | | | | | |
+<!-- perf:end -->
