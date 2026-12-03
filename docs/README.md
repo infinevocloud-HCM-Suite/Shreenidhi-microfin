@@ -19,6 +19,7 @@ page so management sees the same thing.
 ## Working docs
 | File | What |
 |---|---|
+| [developer-setup.md](developer-setup.md) | New developer setup: access, install, run, Claude Code, ticket flow |
 | [tracker.md](tracker.md) | Status of every T-xx ticket, dates, developer, quality figures, blocked log, defects, performance |
 | [legacy-reference.md](legacy-reference.md) | Pinned legacy commits for business rules |
 | [_TEMPLATE.md](_TEMPLATE.md) | Spec template |
