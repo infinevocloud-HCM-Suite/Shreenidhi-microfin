@@ -8,8 +8,13 @@ description: Owner-side review of a ticket PR — checks CI, reads the diff agai
 The owner's command after a developer reports "ready for review". Read-only until the owner decides.
 
 ## 1. Gather
+The owner usually gives only the ticket id. Find the PR from it; never ask for the number:
 ```bash
 gh auth switch -u InvoiceLLM
+gh pr list --state open --json number,title,headRefName --jq '.[] | select(.headRefName | startswith("feature/T-xx-"))'
+```
+No open PR for that ticket: say so and stop (the developer has not shipped yet). Then:
+```bash
 gh pr view <n> --json number,title,headRefName,baseRefName,statusCheckRollup,mergeable,url
 git fetch origin
 git switch <headRefName>          # the feature branch; never main or develop
