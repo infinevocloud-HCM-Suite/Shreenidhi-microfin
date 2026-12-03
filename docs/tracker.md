@@ -64,7 +64,7 @@ Progress: 0 of 354 estimated days merged (0%).
 | T-21 | Loan Accounts list and loan statement | Both | Medium | C. Business loans | L | 8 | T-08, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-22 | Dashboard | Both | Low | C. Business loans | L | 8 | T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-26 | Reports, Report Schedules, download log, branded exports, mail via outbox | Both | Medium | C. Business loans | XL | 18 | T-08, T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
-| T-45 | Migration tooling: /migrate skill, migration-runner agent, scripts, comparison report, trial sample | Both | High | D. Migration and Azure | L | 8 | T-07, T-09, T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; replaces nightly rebuild |
+| T-45 | Migration tooling: /migrate skill, migration-runner agent, scripts, comparison report, trial sample (owner's session, local) | Both | High | D. Migration and Azure | L | 8 | T-07 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; replaces nightly rebuild |
 | T-46 | Copy masters and people: branches, users, roles, customers | Both | High | D. Migration and Azure | M | 4 | T-45, T-33 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-13 | Copy business loans; replay through posting; loan-by-loan comparison | Business | High | D. Migration and Azure | L | 8 | T-46, T-36; decision 9 | NOT-STARTED |  |  |  |  |  |  |  |  |  | smaller: no nightly job |
 | T-28 | Azure for the new app, production only; Docker; Bicep; monitoring; temporary test environment | Both | Medium | D. Migration and Azure | XL | 18 | T-00; decision 7, N1, Q8-Q10 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new app only |
