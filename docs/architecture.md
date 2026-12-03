@@ -223,8 +223,9 @@ approved in the agent allocation spec before the Collection screen (T-20) depend
 - A route opens only if the user holds its action; the same list hides menu items and buttons. The server still
   checks every call.
 - No customer data in the browser console. The build fails if the API address is not set.
-- **Field agents:** see decision N2. Proposed: the same web app, made to work well on a phone, wrapped as an
-  Android app only if a store app is required.
+- **Field agents (decided 2026-12-03, N2):** as legacy, the same web app wrapped with Capacitor into an Android
+  APK that agents download from the web portal. No Play Store. Same app id as today, HTTPS only, and the server
+  refuses an app version older than the minimum it allows. The pipeline builds the APK (T-30).
 - **Language and formats (decided 2026-12-03):** English screens as today, keeping the Hindi labels the business
   form already has, on an i18n framework from the first screen so Kannada or a per-user language can be added
   without code changes. One formatter: Indian grouping (₹1,00,000), `dd-MM-yyyy`, India time.
@@ -265,10 +266,11 @@ decides to add one. Consequences, each still open:
 
 | Topic | Consequence | Open question |
 |---|---|---|
-| Merges to `develop` | Nothing is deployed on merge. Only a named person's approval deploys to production | Q8 |
-| Testing before go-live | Staff trial and the migration trial copy need somewhere other than production. Options: a local or temporary test environment, or a trial inside the pipeline's test run | Q9 |
-| Test data | With no UAT, all testing is with made-up data, and the production database holds real customers from day one | Q9 |
-| Database changes | Each Flyway script runs for the first time on production, so it must be tested on a copy in the test run | Q10 |
+| Merges to `develop` | Nothing is deployed on merge. Only a named person's approval deploys to production | **Decided** (Q8) |
+| Migration trials | Run on the owner's local machine: the legacy dump is restored into a local `sn_legacy`, and `/migrate` runs from the IDE against the local database | **Decided** (Q9) |
+| Staff trial | Needs somewhere other than production: the same local copy, or a temporary environment created for the trial. Settle at T-31a | Open (Q9) |
+| Test data | With no UAT, all automated testing is with made-up data; the production database holds real customers from day one | — |
+| Database changes | Each Flyway script runs for the first time on production, so it must be tested on an empty database and on a copy of the previous schema in the pipeline | Q10 |
 
 | Topic | Design |
 |---|---|
@@ -289,8 +291,8 @@ The Docker file, templates and deploy pipeline are tickets T-28 and T-30.
 | 1. Build | The new app is built and tested with made-up data. The legacy app stays the live system |
 | 2. Dump | A person with access takes a dump of the legacy database and restores it into a separate local schema (`sn_legacy`). The live legacy database is never touched by the migration |
 | 3. Copy | The `/migrate` skill runs the migration scripts: people and masters first, then loans. Schedules are rebuilt by the schedule generator and payments are replayed through the posting service |
-| 4. Check | Every loan is compared with the legacy figures. Differences are listed loan by loan and settled by decision 9. Steps 2 to 4 are repeated with a fresh dump until the list is clean |
-| 5. Trial | Staff use the new app on a recent copy, in a place that is not production (open: Q9) |
+| 4. Check | Every loan is compared with the legacy figures. Differences are listed loan by loan; a person picks the right figure for each and the choice is recorded with a reason (decision 9). Steps 2 to 4 are repeated with a fresh dump until the list is clean |
+| 5. Trial | Staff use the new app on a recent copy, in a place that is not production (where: open, settle at T-31a) |
 | 6. Switch | One loan type at a time, on a planned evening: legacy made read-only, final dump, copy, checks, users move to the new app |
 | 7. Keep | The legacy database is kept untouched as a fallback and for audit |
 
@@ -365,14 +367,17 @@ can change without code.**
 | # | Decision | Blocks |
 |---|---|---|
 | 1 | Penalty policy | **Decided:** configurable per product; the default products carry each loan type's current rule |
-| 2 | Foreclosure rebate: how it is calculated and who approves | Foreclosure (T-12) |
-| 3 | Business daily collection: every calendar day, or skip Sundays and holidays | Schedule generator (T-09) |
-| 4 | Who may link one person across business and group loans | **Narrowed:** staff logins only (T-01); customers and members are never linked |
-| 5 | How roles combine for staff in both loan types | Combined roles (T-05) |
+| 2 | Foreclosure rebate | **Decided:** server computes; override with permission within a cap; approval by branch manager or admin |
+| 3 | Business daily collection days | **Decided:** every calendar day, as legacy |
+| 4 | One person across business and group | **Decided:** staff get one login; customers and members are never linked |
+| 5 | How roles combine for staff in both loan types | **Decided:** a role has a loan type; a user holds any mix |
 | 6 | Auto-close a loan when fully paid | **Decided:** yes; a balance can be closed only by an admin write-off |
-| 7 | Azure: owner, payer, admins, environments (expanded into 8 points in [review/08-azure.md](review/08-azure.md)) | Azure (T-28) |
-| 8 | Three schemas from the start | **Done** in this repo; record as decided |
-| 9 | Which figure is right when a copied loan differs from the legacy total | Migration (T-13, T-14) |
+| 7 | Azure: owner, payer, admins, environments | **Part decided:** new app only, production only, release after approval. Open: account owner, admins, approver names |
+| 8 | Three schemas from the start | **Done** in this repo |
+| 9 | Which figure is right when a copied loan differs from the legacy total | **Decided:** a person decides loan by loan from the difference list |
+
+All N and Q items are decided except N6 (trial copies: until two in a row are clean), Q10 (Flyway test in the
+pipeline) and the staff-trial location. Register: [decisions.md](decisions.md).
 
 The remaining smaller questions (about 58) are listed in [base/open-questions.md](base/open-questions.md) with a
 suggestion each; they are answered at spec time for the ticket they block.
@@ -381,15 +386,15 @@ suggestion each; they are answered at spec time for the ticket they block.
 
 | # | Question | Suggestion |
 |---|---|---|
-| N1 | Does the **legacy** app still move to Azure (T-28 as written), or does only the new app go there? | Only the new app. Saves about 17 days, unless today's server is a risk in itself |
-| N2 | Field agents: Android app or phone-friendly web app? Legacy is the same web app wrapped with Capacitor, with no separate mobile APIs | One web app that works on a phone; wrap it for Android only if needed |
-| N3 | Customer files: private storage from the start, and copy the old files at the switch? | Yes |
-| N4 | First release: both loan types together, or business first? | Business first. Its rules are proven in production; the group rules are untested in legacy and still changing |
-| N5 | How much history to copy: every loan ever, or open loans in full and closed loans as a summary? | Every loan, if the copy and check prove fast enough; decide after the first trial copy |
+| N1 | Does the **legacy** app still move to Azure? | **Decided:** only the new app |
+| N2 | Field agents: Android app or phone-friendly web app? | **Decided:** as legacy, Capacitor APK downloaded from the web portal |
+| N3 | Customer files: private storage from the start, copy the old files at the switch? | **Decided:** yes |
+| N4 | First release: both loan types together, or business first? | **Decided:** business first |
+| N5 | How much history to copy? | **Decided:** every loan, open and closed |
 | N6 | How many trial copies before the switch? | Until two copies in a row give a clean comparison list |
-| N7 | How does the final copy reach the production database, which is on a private network? | The named person runs the same scripts from a machine with approved access (VPN or jump box, Azure decision 7) |
-| Q8 | With one environment, should a merge to `develop` deploy to production automatically, or only after a named person approves? | Only after approval |
-| Q9 | Where do staff trials and the migration trial copy run, if not production? | A temporary test environment, created for the trial and deleted after; decide before T-13 |
+| N7 | How does the final copy reach the production database? | **Decided:** a named person runs the scripts over VPN or a jump box |
+| Q8 | Deploy on merge to `develop`, or only after approval? | **Decided:** only after a named person approves |
+| Q9 | Where do migration and staff trials run? | **Decided for migration:** the owner's local machine, dump restored locally, `/migrate` from the IDE. Staff trial: settle at T-31a |
 | Q10 | How are database changes tested before production, with no UAT? | Pipeline runs every Flyway script on an empty database and on a copy of the previous schema; kept in T-30 |
 
 ### Technical points to prove early (developer decisions)

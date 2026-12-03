@@ -30,6 +30,13 @@ first: they shape the database or the money rules.
 | O1 time | **IST everywhere** |
 | O2 numbers | **Readable receipt and loan numbers**, format `<branch>/<FY>/<seq>`, pattern kept in settings |
 | D4, D5 language and formats | **As today by default** (English screens, the existing Hindi labels on the business form, Indian number grouping), built on an i18n framework so Kannada or a per-user language can be added without code changes |
+| S1 daily collection days | **Every calendar day, as legacy** (decision 3). Product flags for Sundays and holidays exist but are off |
+| F3 foreclosure rebate | **Server computes;** override with permission within a cap; approval by branch manager or admin (decision 2) |
+| B1 agent link questions (features Q7–Q9) | Manager moves loans, agents request; agents see own loans only; temporary cover ends by date, manager can end early |
+| Migration figure (decision 9) | **Decide loan by loan** from the difference list, with the choice and reason recorded |
+| O3 Android app | **As legacy:** Capacitor wrap, APK downloaded from the web portal, same app id, HTTPS only |
+| Trials (Q9) | Migration trials on the owner's local machine from a restored dump, run from the IDE |
+| N3, N4, N5, N7, Q8 | Private files from the start; business first; copy every loan; final copy by a named person over VPN or jump box; release only after approval |
 
 ## 1. Interest, EMI and rounding
 

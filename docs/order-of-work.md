@@ -132,13 +132,17 @@ Columns: **Covers** = feature rows in features.md. **Depends on** = tickets (mus
 | Needed by | Decision | Status |
 |---|---|---|
 | T-07 | 8: three schemas | Decided |
-| T-32, T-09 | D-10 products, D-01 interest, D-02 rounding, 3: Sundays and holidays | D-xx decided; **3 open** |
-| T-08 | D-03 allocation, D-09 back-dating | Decided |
-| T-10 | 1: penalty (now configurable) | Decided |
+| T-32, T-09 | D-07 products, D-01 interest, D-02 rounding, 3: every calendar day | Decided |
+| T-08 | D-03 allocation, D-10 back-dating | Decided |
+| T-10 | 1: penalty (configurable) | Decided |
 | T-11 | 6: auto-close, D-06 write-off | Decided |
-| T-36 | Q7–Q9 agent link questions | Suggested, **open** |
-| T-12 | 2: foreclosure rebate | **Open** |
-| T-01 | 4: one login for staff | Narrowed; **confirm** |
-| T-28 | 7, N1, Q8–Q10: Azure owner, new app only, approval deploy, trial environment, Flyway test | **Open** |
+| T-36 | Q7–Q9 agent link questions | Decided |
+| T-12 | 2: foreclosure rebate and approver | Decided |
+| T-01, T-05 | 4: one staff login; 5: roles by loan type | Decided |
+| T-13, T-14 | 9: loan-by-loan choice | Decided |
+| T-28 | 7: new app only, production only, approval deploy decided; **open:** account owner, admins, approver names | Part decided |
+| T-31a | Staff trial location; N6 trial copies | **Open**, needed only at go-live |
+
+Every ticket in batches A to C can now be specced.
 
 Full register: [decisions.md](decisions.md).

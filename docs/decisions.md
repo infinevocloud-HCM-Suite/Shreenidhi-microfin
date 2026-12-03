@@ -10,29 +10,32 @@
 | # | Decision | Status | Answer | Date | Blocks |
 |---|---|---|---|---|---|
 | 1 | Penalty policy | DECIDED | Configurable per loan product (rule type, slabs, grace, cap). Default products carry each loan type's current rule | 2026-12-03 | T-10 |
-| 2 | Foreclosure rebate: how calculated, who approves | SUGGESTED | Rebate = unaccrued interest from the settlement date, computed by the server; override with a permission and a cap | | T-12 |
-| 3 | Business daily collection: every day, or skip Sundays and holidays | SUGGESTED | Skip Sundays and the holiday list; flag per product | | T-09 |
-| 4 | One person across business and group | DECIDED (narrowed) | Staff: one login for both. Customers and members: never linked | 2026-12-03 | T-01 |
-| 5 | How roles combine for staff in both loan types | SUGGESTED | A role has a loan type (BUSINESS, GROUP, BOTH); a user holds any mix; the workspace pick filters them | | T-05 |
+| 2 | Foreclosure rebate: how calculated, who approves | DECIDED | Server computes the rebate (interest not yet earned from the settlement date); override needs a permission and stays within the product's cap, logged. Approval by anyone holding `foreclosure.approve` (branch manager or admin); agents request | 2026-12-03 | T-12 |
+| 3 | Business daily collection: every day, or skip Sundays and holidays | DECIDED | **Every calendar day, as legacy.** Sundays included; the per-product flags exist but are off | 2026-12-03 | T-09 |
+| 4 | One person across business and group | DECIDED | Staff: one login for both, workspace pick after login. Customers and members: never linked | 2026-12-03 | T-01 |
+| 5 | How roles combine for staff in both loan types | DECIDED | A role has a loan type (BUSINESS, GROUP, BOTH); a user holds any mix; the workspace pick shows the matching ones | 2026-12-03 | T-05 |
 | 6 | Auto-close when fully paid | DECIDED | Yes. A balance can be closed only by an admin write-off with a comment | 2026-12-03 | T-11 |
-| 7 | Azure: owner, payer, admins, environments | OPEN | See N1, Q8–Q10 below; one environment (production) decided 2026-12-03 | | T-28 |
+| 7 | Azure: owner, payer, admins, environments | PART DECIDED | Only the new app goes to Azure (N1); one environment, production (E1); release only after a named person approves (Q8). Still open: who owns and pays the account, named admins, approver names | 2026-12-03 | T-28 |
 | 8 | Three schemas from the start | DECIDED | Done in T-00 | 2026-12-02 | T-07 |
-| 9 | Which figure wins when a copied loan differs from legacy | SUGGESTED | The replayed ledger figure; differences listed and signed off loan by loan before the switch | | T-13, T-14 |
+| 9 | Which figure wins when a copied loan differs from legacy | DECIDED | **Decide loan by loan.** The comparison lists every difference; a person picks the figure per loan and the choice is recorded with a reason before the switch | 2026-12-03 | T-13, T-14 |
 
 ## From the architecture draft (N, Q)
 
 | # | Decision | Status | Answer | Date | Blocks |
 |---|---|---|---|---|---|
-| N1 | Does the legacy app also move to Azure? | SUGGESTED | No, only the new app | | T-28 |
-| N2 | Field agents: Android app or phone-friendly web app | SUGGESTED | Web app first; wrap only if needed; keep the app id if wrapped | | T-06, T-20 |
-| N3 | Private file storage from the start, copy old files at the switch | SUGGESTED | Yes | | T-29 |
-| N4 | First release: both loan types or business first | SUGGESTED | Business first | | order of work |
-| N5 | How much history to copy | SUGGESTED | Every loan, decide after the first trial copy | | T-13 |
-| N6 | How many trial copies before the switch | SUGGESTED | Until two in a row are clean | | T-31 |
-| N7 | How the final copy reaches the private production database | SUGGESTED | Named person, approved access (VPN or jump box) | | T-31 |
-| Q8 | Deploy on merge to develop, or only after approval | SUGGESTED | Only after approval | | T-30 |
-| Q9 | Where staff trials and migration trials run with no UAT | SUGGESTED | Temporary test environment, created and deleted per trial | | T-28, T-45 |
+| N1 | Does the legacy app also move to Azure? | DECIDED | No, only the new app | 2026-12-03 | T-28 |
+| N2 | Field agents: Android app or phone-friendly web app | DECIDED | **As legacy:** the web app wrapped with Capacitor; agents download the APK from the web portal (no Play Store). Keep the existing app id. HTTPS only | 2026-12-03 | T-06, T-20, T-30 |
+| N3 | Private file storage from the start, copy old files at the switch | DECIDED | Yes | 2026-12-03 | T-29 |
+| N4 | First release: both loan types or business first | DECIDED | Business first | 2026-12-03 | order of work |
+| N5 | How much history to copy | DECIDED | Every loan, open and closed; trim only if the trial copy proves too slow | 2026-12-03 | T-13 |
+| N6 | How many trial copies before the switch | SUGGESTED | Until two in a row are clean | | T-31a |
+| N7 | How the final copy reaches the private production database | DECIDED | A named person runs the same `/migrate` scripts from their machine over VPN or a jump box | 2026-12-03 | T-31a |
+| Q8 | Deploy on merge to develop, or only after approval | DECIDED | Only after a named person approves | 2026-12-03 | T-30 |
+| Q9 | Where staff trials and migration trials run with no UAT | DECIDED (migration) | **Migration trials on the owner's local machine:** the SQL dump is restored locally into `sn_legacy`, and `/migrate` is run from the IDE (Claude Code) against the local database. Staff trial location: open, settle at T-31a (local copy or a temporary environment) | 2026-12-03 | T-45, T-31a |
 | Q10 | How database changes are tested before production | SUGGESTED | Pipeline runs every Flyway script on an empty database and on a copy of the previous schema | | T-30 |
+| Q7 | Who may move a loan between agents | DECIDED | Branch manager only (permission); agents request | 2026-12-03 | T-36 |
+| Q8a | Can an agent see other agents' loans in the branch | DECIDED | Own loans only; managers see the branch | 2026-12-03 | T-36, T-20 |
+| Q9a | How a temporary cover ends | DECIDED | Set end date; a manager can end it earlier | 2026-12-03 | T-36 |
 | E1 | One environment only (production) | DECIDED | Yes, for now | 2026-12-03 | T-28 |
 | E2 | Migration as a skill, an agent and scripts, not app code | DECIDED | Yes | 2026-12-03 | T-45 |
 

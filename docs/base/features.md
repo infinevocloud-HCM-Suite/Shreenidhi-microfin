@@ -223,11 +223,11 @@ The full list of decisions found in the legacy code, with the answers given so f
 | # | Question | Suggestion |
 |---|---|---|
 | Q1 | The 6 public website pages (home, about, contact, group loan, business loan, services) are part of the legacy frontend. Does the new app carry them, or do they stay a separate website? | Keep them separate from the loan system |
-| Q2 | Field agents use the same web app wrapped as an Android app (Capacitor). Keep an Android app? (Same as N2 in the architecture draft) | Phone-friendly web app first; wrap it only if needed |
-| Q3 | Foreclosure for business loans (H11)? | Leave out of the first release unless the business asks for it |
+| Q2 | Field agents use the same web app wrapped as an Android app (Capacitor). Keep an Android app? | **Decided:** yes, as legacy; APK downloaded from the web portal |
+| Q3 | Foreclosure for business loans (H11)? | Built with T-12 for both loan types (same code path) |
 | Q4 | Forgot-password (A6): by email link, or admin reset only? | Admin reset first; email link later |
 | Q5 | Scheduled Daily, Monthly and Penalty reports: build or drop? | Drop from the list; the four real reports cover them |
 | Q6 | Is anything used in daily work missing from this list? | Walk through sections D to J with one office user and one agent |
-| Q7 | Who may move a customer from one agent to another: the branch manager only, or the current agent too? | Branch manager only; agents request, managers approve |
-| Q8 | Can an agent see other agents' customers in the same branch, or only their own? | Own only for agents; managers see the branch |
-| Q9 | A temporary cover (for example while an agent is on leave): ends on a set date, or on a manager's word? | Set date, with a manager able to end it earlier |
+| Q7 | Who may move a loan from one agent to another? | **Decided:** branch manager only; agents request |
+| Q8 | Can an agent see other agents' loans in the same branch? | **Decided:** own loans only; managers see the branch |
+| Q9 | A temporary cover: ends on a set date, or on a manager's word? | **Decided:** set date, and a manager can end it earlier |
