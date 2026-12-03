@@ -1,6 +1,6 @@
 # Docs
 
-## Base docs: the target design
+## Source: the System Review page
 Copied from the **System Review** page (https://claude.ai/artifact/GgYKwim7TMeWqZ2mxmpJ1b), one file per tab.
 They are the source for every spec. Change them only through `/docs-sync` or an approved spec, then update the
 page so management sees the same thing.
@@ -15,6 +15,16 @@ page so management sees the same thing.
 | [review/07-tickets-target.md](review/07-tickets-target.md) | Tickets: target state | T-01..T-31: what we build, in phases |
 | [review/08-azure.md](review/08-azure.md) | Azure and CI/CD | Hosting, resources, pipeline, move order, Azure decisions |
 | [review/system-review.html](review/system-review.html) | All tabs | Source of the published page; edit this file, then republish to the same link |
+
+## Target design
+Read `architecture.md` first; `base/` holds the detailed reference the specs quote from.
+
+| File | What |
+|---|---|
+| [architecture.md](architecture.md) | Target solution: parts, modules, ledger, pipeline, login, Azure, migration, decisions (**draft**) |
+| [base/features.md](base/features.md) | Every feature the new app must do, with legacy source and ticket (**draft**) |
+| [base/open-questions.md](base/open-questions.md) | Decisions the legacy code made silently, with the answers given so far (**draft**) |
+| `base/database.md`, `base/api.md`, `base/screens.md` | Tables, endpoints, screens; written next and kept current by `/docs-sync` |
 
 ## Working docs
 | File | What |
