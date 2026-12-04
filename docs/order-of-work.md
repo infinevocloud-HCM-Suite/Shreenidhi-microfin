@@ -65,7 +65,7 @@ Columns: **Covers** = feature rows in features.md. **Depends on** = tickets (mus
 | # | ID | Ticket | Size | Covers | Depends on | From page |
 |---|---|---|---|---|---|---|
 | B1 | T-09 | Schedule generator and interest calculator: flat interest as legacy, daily and by-frequency schedules, holidays and Sundays per product, rounding on the last instalment; EMI quote | L | H2, H14, C4 | T-07, T-32; decision 3 | T-09 |
-| B2 | T-08 | Posting service: receipt, allocation (penalty first, EMI-only toggle), early payment, back-dating limit, request id, row lock, receipt number, status update, audit; receipt view and print | XL | H3, H5 | T-09 | T-08 |
+| B2 | T-08 | Posting service: receipt, allocation (penalty first, EMI-only toggle), early payment, back-dating limit, request id, row lock, receipt number, status update, audit; **double-entry journal** (`journal_entry` / `journal_line`, chart of accounts, trial balance; decision A1); domain events (A4); receipt view and print | XL | H3, H5 | T-09; decisions A1, A2, A4 | T-08, grown 2026-12-04 by the journal |
 | B3 | T-10 | Penalty job from the product's rule (slab, per instalment, monthly flat; grace, cap, start date), one charge per instalment per period; waive with reason and per-role limit | L | H7, K1 | T-08, T-32; decision 1 | T-10 |
 | B4 | T-11 | Status job for OVERDUE and NPA from product days; auto-close at zero balance; **write-off** admin only with comment; status history | M | H8, H9, H9a, K2 | T-08; decision 6 | T-11, grown: write-off |
 | B5 | T-36 | Agent-to-loan assignment: assign, move, end; temporary cover ending by date; unassigned list; history; the "own" scope join; nightly end job | L | I1, I2, K3 | T-07, T-03; decisions Q7–Q9 | **New** (legacy feature) |
@@ -145,7 +145,7 @@ T-08 is merged, so the first real loan comparison happens while the money rules 
 |---|---|---|
 | T-07 | 8: three schemas | Decided |
 | T-32, T-09 | D-07 products, D-01 interest, D-02 rounding, 3: every calendar day | Decided |
-| T-08 | D-03 allocation, D-10 back-dating | Decided |
+| T-08 | D-03 allocation, D-10 back-dating, A1 journal, A2 immutability, A4 events | Decided |
 | T-10 | 1: penalty (configurable) | Decided |
 | T-11 | 6: auto-close, D-06 write-off | Decided |
 | T-36 | Q7–Q9 agent link questions | Decided |

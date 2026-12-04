@@ -167,6 +167,34 @@ charges → set the loan status → write the audit log.
 common base classes. Each schema gets its own thin set of entity and repository classes inside `ledger`, and the
 posting service is told the loan type by the caller (`business` or `group`). No rule code is copied.
 
+### 6a. Scaling, concurrency and ledger (decided 2026-12-04)
+
+Decided by the owner on 2026-12-04 after a review of current practice for small lending platforms
+([decisions.md](decisions.md), A1–A7). The short form: a disciplined modular monolith with a proper ledger, no
+extra infrastructure until a measured need appears.
+
+| # | Decision | What it means in code | Ticket |
+|---|---|---|---|
+| A1 | **Double-entry journal under the ledger** | Every receipt, disbursement, charge, waiver, rebate, reversal and write-off writes one `journal_entry` with balanced `journal_line` rows (debit and credit, positive amounts, direction column) across the ledger accounts: cash in hand (agent), bank, loan principal, interest income, penalty income, fee income, write-off expense, suspense. `loan_allocation` stays the per-instalment view; the journal is the book of record. A trial balance query and an accounting export read it. The chart of accounts is a small `sn_core` table seeded by Flyway | **T-08** (scope grown; see below), tables in T-07 or T-08's own migration |
+| A2 | **Money tables are immutable in the database** | The application's MySQL user has no `UPDATE` or `DELETE` grant on `journal_entry`, `journal_line`, `loan_allocation`, `loan_receipt`, `loan_charge` and `audit_log`; status changes live on `loan_account` and in history tables. Corrections are reversing entries (already in section 6). Grants are a Flyway script per schema and a Testcontainers test proves an `UPDATE` fails | T-07 (grants), T-08 (test) |
+| A3 | **Read replica for reports** | `reports` gets its own read-only datasource pointing at a MySQL Flexible Server read replica in production and at the same server locally. Dashboards, reports and exports never touch the primary. An ArchUnit rule keeps `reports` on that datasource | T-26 (datasource), T-28 (replica) |
+| A4 | **Domain events in process, outbox for the outside** | The posting service, stage engine and status job publish Spring application events (`ReceiptPosted`, `LoanStatusChanged`, `StageMoved`, …) inside the transaction. Listeners write `audit_log` and `notification_outbox` rows in the same transaction; a relay job sends from the outbox. No broker. If an outside consumer ever appears, the relay publishes the same outbox rows to it, and the posting code does not change | T-08, T-47, T-11; outbox in T-07 |
+| A5 | **Observability built in** | OpenTelemetry via Micrometer tracing, the request id from T-00 as a span attribute, traces and logs to Application Insights, health probes already on. Alerts as in section 11 | T-00 (request id), T-28 (Insights), T-30 |
+| A6 | **Regulatory hygiene (RBI Digital Lending Directions 2025, NBFC directions)** | Data stays in India (Central India, backups in South India); every loan offer and sanction is kept as an immutable record (journal + `audit_log` + stored documents); a written retention policy; an auditor export (journal, trial balance, loan statements) from the read replica; any outside service touching borrower data is listed with its contract. Not legal advice: the owner confirms the applicable clauses with their compliance adviser | T-26 (export), T-28, T-29; policy document by the owner |
+| A7 | **No Redis, no message broker, no microservices** for release 1 | Concurrency is handled by the web server thread pool, database transactions, the loan-account row lock, the unique request id and the `job_run_log` lock. Token revocation and lockout state live in `sn_core`. Container Apps may run several replicas: the app is stateless and every lock is in the database. Revisit only when a measured bottleneck is recorded in [KNOWN_GAPS.md](KNOWN_GAPS.md) | — |
+
+**Why not more.** Legacy serves a few dozen staff, about 180 endpoints and a receipt rate measured per minute,
+not per second. Practitioner guidance for teams under about fifteen engineers is a modular monolith with hard
+boundaries, a read replica before any service split, and an outbox before any broker. Each extra component is
+another thing to secure, patch and pay for on a one-environment Azure account.
+
+**Change to T-08 scope (raised 2026-12-04, before its spec).** T-08 grows from "receipt + allocation" to
+"receipt + allocation + journal": the posting service writes the journal entry in the same transaction as the
+allocations, the schedule generator and disbursement (T-09, T-35, T-44) post the disbursement entry, and every
+charge in `loan_charge` has a journal line. Size stays XL; the journal is one more pair of tables and one more
+method on the posting path, not a new rule set. The T-08 spec must include the chart of accounts, the posting
+table (event → debit/credit accounts), and a trial-balance test that proves every entry nets to zero.
+
 ## 7. Loan pipeline (application to disbursement)
 
 One stage engine for both loan types; the stages are data, not code.
