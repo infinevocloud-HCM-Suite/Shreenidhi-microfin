@@ -39,6 +39,20 @@
 | E1 | One environment only (production) | DECIDED | Yes, for now | 2026-12-03 | T-28 |
 | E2 | Migration as a skill, an agent and scripts, not app code | DECIDED | Yes | 2026-12-03 | T-45 |
 
+## Architecture: scaling, concurrency and ledger (A), decided 2026-12-04
+
+Detail: [architecture.md section 6a](architecture.md#6a-scaling-concurrency-and-ledger-decided-2026-12-04).
+
+| # | Decision | Status | Answer | Date | Blocks |
+|---|---|---|---|---|---|
+| A1 | Double-entry journal under the ledger | DECIDED | Yes: `journal_entry` / `journal_line` written by the posting service in the same transaction; chart of accounts seeded. T-08 scope grown | 2026-12-04 | T-08, T-07 |
+| A2 | Money tables immutable in the database | DECIDED | Yes: no UPDATE/DELETE grants for the app user on journal, allocation, receipt, charge and audit tables; corrections by reversal | 2026-12-04 | T-07, T-08 |
+| A3 | Read replica for reports | DECIDED | Yes: `reports` on a read-only datasource; replica created in T-28 | 2026-12-04 | T-26, T-28 |
+| A4 | Domain events in process, outbox for the outside, no broker | DECIDED | Yes | 2026-12-04 | T-08, T-47, T-11 |
+| A5 | Observability: OpenTelemetry traces with the request id into Application Insights | DECIDED | Yes | 2026-12-04 | T-28, T-30 |
+| A6 | Regulatory hygiene: data in India, immutable loan records, retention policy, auditor export | DECIDED | Yes; owner confirms clauses with a compliance adviser | 2026-12-04 | T-26, T-28, T-29 |
+| A7 | No Redis, broker or microservices in release 1 | DECIDED | Yes; revisit only on a measured bottleneck | 2026-12-04 | — |
+
 ## From the legacy code review (D), answered 2026-12-03
 
 | # | Decision | Status | Answer | Blocks |

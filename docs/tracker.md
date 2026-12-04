@@ -9,12 +9,12 @@ Status values: NOT-STARTED · SPEC-DRAFT · APPROVED · IN-BUILD · PR-OPEN · M
 Working days count Monday to Saturday.
 
 <!-- summary:start -->
-## Summary _(generated 2026-12-03)_
+## Summary _(generated 2026-12-04)_
 
 | Status | Tickets |
 | --- | --- |
 | NOT-STARTED | 44 |
-| IN-BUILD | 1 |
+| APPROVED | 1 |
 | ABANDONED | 7 |
 | **Total** | **52** |
 
@@ -36,7 +36,7 @@ Progress: 0 of 354 estimated days merged (0%).
 
 | ID | Ticket | Loan type | Priority | Phase | Size | Est. days | Depends on | Status | Developer | Reviewer | Spec approved | Build start | PR | PR opened | Merged | Fix loops | Review rounds | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-00 | Shared pieces: frontend shell, i18n and formatter, CurrentUser, errors, who-did-it, FileStore and Mailer interfaces, job lock, safe logging, masking | Both | High | A. Foundation | L | 8 | none | IN-BUILD |  |  |  |  |  |  |  |  |  | harness done; shared pieces left |
+| T-00 | Shared pieces: frontend shell, i18n and formatter, CurrentUser, errors, who-did-it, FileStore and Mailer interfaces, job lock, safe logging, masking | Both | High | A. Foundation | L | 8 | none | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | harness done 2026-12-02; spec [T-00](features/T-00-shared-pieces/spec.md) approved 2026-12-04 |
 | T-07 | Core tables and the ledger tables in both loan schemas; audit log, job log, outbox, number generator | Both | High | A. Foundation | L | 8 | T-00; decision 8 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-17 folded in |
 | T-32 | Loan products and settings: products, ranges, penalty rules, document checklist, app settings, holidays, financial years, lookups; Loan Settings screen | Both | High | A. Foundation | L | 8 | T-07; D-07, D-04 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-03 | Permission catalogue and check on every endpoint; data scope from the token | Both | High | A. Foundation | L | 8 | T-07 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-02 folded in |
@@ -49,7 +49,7 @@ Progress: 0 of 354 estimated days merged (0%).
 | T-25 | Shared filter bar, document preview, message pop-ups, file upload with compression | Both | Low | A. Foundation | M | 4 | T-00 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-47 | Stage engine in core: stages as data, move / send back / reject, stage history | Both | High | A. Foundation | L | 8 | T-07, T-03 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; was inside T-19 |
 | T-09 | Schedule generator and interest calculator; EMI quote | Both | High | B. Money | L | 8 | T-07, T-32; decision 3 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
-| T-08 | Posting service: receipt, allocation, early payment, back-dating limit, request id, receipt number and print | Both | High | B. Money | XL | 18 | T-09 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-08 | Posting service: receipt, allocation, early payment, back-dating limit, request id, receipt number and print; double-entry journal and domain events | Both | High | B. Money | XL | 18 | T-09; A1, A2, A4 | NOT-STARTED |  |  |  |  |  |  |  |  |  | scope grown 2026-12-04: journal (architecture 6a) |
 | T-10 | Penalty job from the product rule; waive with limit | Both | High | B. Money | L | 8 | T-08, T-32; decision 1 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-11 | Overdue and NPA job; auto-close; write-off admin only; status history | Both | High | B. Money | M | 4 | T-08; decision 6 | NOT-STARTED |  |  |  |  |  |  |  |  |  | grown: write-off |
 | T-36 | Agent-to-loan assignment with temporary cover, history, own-scope join, nightly end job | Business | High | B. Money | L | 8 | T-07, T-03; Q7-Q9 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; spec before T-20 |
@@ -102,7 +102,7 @@ Bugs found in a ticket after its PR was merged (UAT, another ticket, production)
 | --- | --- | --- | --- | --- | --- | --- |
 
 <!-- perf:start -->
-## Developer performance _(generated 2026-12-03)_
+## Developer performance _(generated 2026-12-04)_
 
 Counts only merged tickets for delivery figures. Actual days = working days from Build start to Merged, minus blocked
 days. On-estimate = estimated ÷ actual (100% = as estimated, above 100% = faster). Blocked days are shown separately and

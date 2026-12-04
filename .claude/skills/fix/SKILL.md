@@ -1,6 +1,7 @@
 ---
 name: fix
 description: Fix failures reported by /test for a ticket, re-run tests, and loop at most 3 times; after that, stop and give a root-cause analysis instead of guessing. Use when /test reports failures or the user runs /fix T-xx.
+model: sonnet
 ---
 
 # /fix T-xx

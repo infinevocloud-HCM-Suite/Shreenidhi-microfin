@@ -139,3 +139,35 @@ owner confirms, merge to develop and main  →  /docs-sync T-xx
 | `verify` fails with Testcontainers / Docker errors | Docker Desktop must be running |
 | `./mvnw: Permission denied` | `chmod +x backend/mvnw` (Git Bash) |
 | Claude can't read legacy files | `.claude/settings.local.json` missing or paths wrong; restart Claude Code after fixing |
+
+## Repo layout and everyday commands
+
+| Folder | Stack |
+|---|---|
+| `backend/` | Spring Boot 3.5, Java 21, Maven wrapper, Flyway, MySQL 8.4, JPA. Package `com.shreenidhi.microfin` |
+| `frontend/` | React 19, Vite, MUI, Redux Toolkit, React Router, axios. Playwright tests in `frontend/e2e/` |
+| `docs/` | `architecture.md`, `order-of-work.md`, `decisions.md`, `legacy-reference.md`, `features/T-xx-*/spec.md` |
+| `infra/` | `docker-compose.yml` (local MySQL), schema init |
+| `.claude/` | skills (design/deliver/review + build/test/fix/ship/docs-sync), agents (reviewer, test-runner), hooks (guards), scripts |
+| `.github/` | `workflows/pr-checks.yml` (backend verify, frontend lint/build, gitleaks), PR template |
+
+Backend packages (one app, split by area; an ArchUnit test enforces the boundaries):
+`core/` (login, users, roles, actions, branches, settings, audit) · `ledger/` (5 money tables + posting service,
+shared by both loan types) · `business/` · `group/` · `reports/` · `common/`.
+`business` and `group` must never import each other; both may use `core`, `ledger`, `common`.
+
+Database: one MySQL server, three schemas. `sn_core` (identity, RBAC, branches, settings, audit/job logs) ·
+`sn_business` · `sn_group`. Each loan schema has the same five money tables: `loan_account`, `loan_installment`,
+`loan_charge`, `loan_receipt`, `loan_allocation`. Entities set `@Table(schema = "...")`. Flyway manages all three
+schemas (history table in `sn_core`).
+
+| What | Command (from repo root) |
+|---|---|
+| Local DB up / down | `docker compose -f infra/docker-compose.yml up -d` · `... down` |
+| BE compile | `cd backend && ./mvnw -q -DskipTests compile` |
+| BE tests (unit + ArchUnit + Testcontainers) | `cd backend && ./mvnw -q verify` |
+| BE run (dev) | `cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` (port 8080) |
+| FE install / dev / build / lint | `cd frontend && npm ci` · `npm run dev` · `npm run build` · `npm run lint` |
+| FE browser tests | `cd frontend && npx playwright test` |
+| All tests, filtered | `node .claude/scripts/run-tests.js [--be] [--fe] [--e2e]` |
+| Legacy DB, read-only | from `D:\Shreenidhi-Finance`: `node .claude/scripts/db-ro.js <uat\|live> "<SELECT…>"` |

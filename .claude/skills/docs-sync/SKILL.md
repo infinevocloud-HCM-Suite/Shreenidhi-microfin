@@ -1,6 +1,7 @@
 ---
 name: docs-sync
 description: Keep docs/architecture.md, docs/base/* (database, API, screens), docs/tracker.md, KNOWN_GAPS and CHANGELOG in sync with what a ticket actually built. Runs in "pending" mode from /ship and "merged" mode when the user runs /docs-sync T-xx after merging. Also for one-off corrections when code and docs disagree.
+model: sonnet
 ---
 
 # /docs-sync T-xx [pending|merged]

@@ -31,8 +31,8 @@ Goal: a spec that /build can implement without guessing. **No code changes, no b
 4. **Update** `docs/tracker.md`: the ticket's status → `SPEC-DRAFT`, spec link.
 5. **Report to the user** (short): spec path, a 5-line summary, tables/endpoints/screens touched, numbered
    **Assumptions**, **Open questions**, legacy differences, and "Reply `approve T-xx` (or give changes)".
-6. **STOP.** Don't start /build in the same turn. On approval: `Status: APPROVED`, approver and date in the spec,
-   tracker → `APPROVED`.
+6. **STOP.** Don't start /build in the same turn. The owner approves with `/approve T-xx`, which marks the spec
+   APPROVED, updates the tracker and puts the spec on `develop` and `main` through a docs-only PR.
 
 ## Don'ts
 - Don't edit the legacy folders (a hook blocks it).

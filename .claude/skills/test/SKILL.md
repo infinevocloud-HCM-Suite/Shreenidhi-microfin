@@ -1,6 +1,7 @@
 ---
 name: test
 description: Run the relevant test suites for a ticket via the test-runner agent and return only a pass/fail summary plus failures. Use after /build or /fix, or when the user runs /test [T-xx].
+model: sonnet
 ---
 
 # /test [T-xx]
