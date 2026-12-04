@@ -278,7 +278,7 @@ Backend, package `com.shreenidhi.microfin.common`
 | `SystemUser`, `JobActor` | `common.security` | New | `ID = 1L`; thread-local set/cleared by `JobRunner` |
 | `FileStore`, `StoredFile`, `FileCategory`, `LocalFileStore`, `FileStoreProperties` | `common.files` | New | rule 8; `@ConfigurationProperties("app.files")` |
 | `Mailer`, `MailMessage`, `MailAttachment`, `MailTemplates`, `LoggingMailer`, `MailProperties` | `common.mail` | New | rule 9; `@ConfigurationProperties("app.mail")` |
-| `JobRunner`, `JobBody`, `JobResult`, `JobRunLog` (entity), `JobRunLogRepository`, `JobProperties` | `common.jobs` | New | rule 10; `JobRunLog extends AuditedEntity`, `@Table(schema = "sn_core", name = "job_run_log")` |
+| `JobRunner`, `JobBody`, `JobResult`, `JobRunLog` (entity), `JobRunLogRepository`, `JobProperties` | `common.jobs` | New | rule 10; `JobRunLog extends AuditedEntity`, `@Table(catalog = "sn_core", name = "job_run_log")` (**catalog, not schema**: Hibernate's MySQL dialect drops `schema`, so the entity would silently resolve against the connection default) |
 | `Mask` | `common.text` | New | rule 11 |
 | `PiiMaskingConverter` | `common.logging` | New | logback `ClassicConverter` for rule 12 |
 | `ArchitectureTest` | test `architecture` | Changed | add: no `*.now()` without clock in `main`; `@Scheduled` classes depend on `JobRunner`; no `PrintStream` |
@@ -402,7 +402,7 @@ Phone: content width 100 %, bottom bar 56 px, no drawer; forms stack. Desktop: 2
 
 | ID | Call | User/action | Expected |
 |---|---|---|---|
-| I1 | Flyway on empty MySQL | — | `V1` applies; `sn_core.job_run_log` exists with the unique key; `ddl-auto: validate` passes for `JobRunLog` |
+| I1 | Flyway on empty MySQL | — | `V1` applies; `sn_core.job_run_log` exists with the unique key; `ddl-auto: validate` passes for `JobRunLog` **with the test datasource URL pointing at `sn_business`**, which proves `catalog` is honoured (an entity mapped with `schema` would fail validation here) |
 | I2 | `JobRunner.runOnce("test.job", today, body)` twice in parallel (2 threads) | system | exactly one RAN, one SKIPPED; one row, SUCCESS, `rows_affected` from the body |
 | I3 | `runOnce` with a body that throws | system | row FAILED with masked message; second call takes over (`attempts` 2) and succeeds |
 | I4 | Save a `JobRunLog` inside `runOnce` | system | `created_by = 1`, `created_at` = clock time (fixed clock in test), `updated_*` null; after update `updated_by = 1` |

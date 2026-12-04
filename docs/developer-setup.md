@@ -158,7 +158,7 @@ shared by both loan types) · `business/` · `group/` · `reports/` · `common/`
 
 Database: one MySQL server, three schemas. `sn_core` (identity, RBAC, branches, settings, audit/job logs) ·
 `sn_business` · `sn_group`. Each loan schema has the same five money tables: `loan_account`, `loan_installment`,
-`loan_charge`, `loan_receipt`, `loan_allocation`. Entities set `@Table(schema = "...")`. Flyway manages all three
+`loan_charge`, `loan_receipt`, `loan_allocation`. Entities set `@Table(catalog = "sn_core" | "sn_business" | "sn_group", name = "...")`: **`catalog`, never `schema`**; Hibernate's MySQL dialect ignores `schema` and the entity would quietly use the connection's default database. Flyway manages all three
 schemas (history table in `sn_core`).
 
 | What | Command (from repo root) |

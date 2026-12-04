@@ -429,7 +429,7 @@ suggestion each; they are answered at spec time for the ticket they block.
 
 | # | Point | When |
 |---|---|---|
-| X1 | JPA across three MySQL schemas: confirm entities resolve the right schema (MySQL treats a schema as a catalog, so the mapping may need `catalog` rather than `schema`) | First ticket that adds a table (T-07) |
+| X1 | JPA across three MySQL schemas | **Resolved 2026-12-04:** entities use `@Table(catalog = "sn_…")`, never `schema`; Hibernate's MySQL dialect drops `schema`. Rule in developer-setup; T-00 test I1 proves it |
 | X2 | The ledger in two schemas: the approach in section 6 | T-07 / T-08 spec |
 | X3 | Job lock by unique key on `job_run_log` versus a library | T-00 shared pieces |
 | X4 | Token and refresh-token storage | T-01 / T-04 spec |
