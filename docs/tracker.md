@@ -13,8 +13,8 @@ Working days count Monday to Saturday.
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 43 |
-| APPROVED | 2 |
+| NOT-STARTED | 42 |
+| APPROVED | 3 |
 | ABANDONED | 7 |
 | **Total** | **52** |
 
@@ -22,7 +22,7 @@ Progress: 0 of 354 estimated days merged (0%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
-| A. Foundation | 12 | 0 | 2 | 76 |
+| A. Foundation | 12 | 0 | 3 | 76 |
 | B. Money | 8 | 0 | 0 | 58 |
 | C. Business loans | 8 | 0 | 0 | 104 |
 | D. Migration and Azure | 6 | 0 | 0 | 54 |
@@ -38,7 +38,7 @@ Progress: 0 of 354 estimated days merged (0%).
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-00 | Shared pieces: frontend shell, i18n and formatter, CurrentUser, errors, who-did-it, FileStore and Mailer interfaces, job lock, safe logging, masking | Both | High | A. Foundation | L | 8 | none | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | harness done 2026-12-02; spec [T-00](features/T-00-shared-pieces/spec.md) approved 2026-12-04 |
 | T-07 | Core tables and the ledger tables in both loan schemas; audit log, job log, outbox, number generator | Both | High | A. Foundation | L | 8 | T-00; decision 8 | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | T-17 folded in; spec [T-07](features/T-07-core-ledger-tables/spec.md) approved 2026-12-04; build after T-00 merges |
-| T-32 | Loan products and settings: products, ranges, penalty rules, document checklist, app settings, holidays, financial years, lookups; Loan Settings screen | Both | High | A. Foundation | L | 8 | T-07; D-07, D-04 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-32 | Loan products and settings: products, ranges, penalty rules, document checklist, app settings, holidays, financial years, lookups; Loan Settings screen | Both | High | A. Foundation | L | 8 | T-07; D-07, D-04 | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | new; spec [T-32](features/T-32-loan-products-settings/spec.md) drafted and approved 2026-12-04; build waits for T-00 and T-07 to merge |
 | T-03 | Permission catalogue and check on every endpoint; data scope from the token | Both | High | A. Foundation | L | 8 | T-07 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-02 folded in |
 | T-01 | One login per person, workspace pick, first admin, password policy, lockout, login audit | Both | High | A. Foundation | L | 8 | T-07, T-03; decision 4 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-04 | Short-lived token with refresh; revoke on logout or deactivation; idle timeout | Both | High | A. Foundation | M | 4 | T-01 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
