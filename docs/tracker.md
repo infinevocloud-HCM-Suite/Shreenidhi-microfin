@@ -13,8 +13,8 @@ Working days count Monday to Saturday.
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 37 |
-| APPROVED | 8 |
+| NOT-STARTED | 36 |
+| APPROVED | 9 |
 | ABANDONED | 7 |
 | **Total** | **52** |
 
@@ -22,7 +22,7 @@ Progress: 0 of 354 estimated days merged (0%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
-| A. Foundation | 12 | 0 | 8 | 76 |
+| A. Foundation | 12 | 0 | 9 | 76 |
 | B. Money | 8 | 0 | 0 | 58 |
 | C. Business loans | 8 | 0 | 0 | 104 |
 | D. Migration and Azure | 6 | 0 | 0 | 54 |
@@ -44,7 +44,7 @@ Progress: 0 of 354 estimated days merged (0%).
 | T-04 | Short-lived token with refresh; revoke on logout or deactivation; idle timeout | Both | High | A. Foundation | M | 4 | T-01 | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | spec [T-04](features/T-04-session-refresh-revoke/spec.md) drafted and approved 2026-12-04 against the approved T-01 spec (owner OK); L2 answered with the suggestion |
 | T-05 | Combined roles for staff in both loan types | Both | Medium | A. Foundation | M | 4 | T-01; decision 5 | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | spec [T-05](features/T-05-combined-roles/spec.md) drafted and approved 2026-12-04 against the approved T-01 spec (owner OK); open questions 1-3 answered with the suggestion |
 | T-24 | Roles screen with permission tree and scope; Users screen and form with branch assignment | Both | Medium | A. Foundation | L | 8 | T-03, T-01 | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | grown: tree picker, branches; spec [T-24](features/T-24-roles-users-screens/spec.md) drafted and approved 2026-12-04 against the approved T-03/T-01 specs on main (owner OK); open questions 1-6 answered with the suggestion |
-| T-06 | Menu and phone bottom bar built from permissions | Both | Medium | A. Foundation | M | 4 | T-03, T-24 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-06 | Menu and phone bottom bar built from permissions | Both | Medium | A. Foundation | M | 4 | T-03, T-24 | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | spec [T-06](features/T-06-menu-phone-bar/spec.md) drafted and approved 2026-12-04 against the approved T-03/T-24 specs on main (owner OK); L4 and open questions 1-4 answered with the suggestion |
 | T-23 | Locations screen: states, regions, branches | Both | Low | A. Foundation | M | 4 | T-07 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-25 | Shared filter bar, document preview, message pop-ups, file upload with compression | Both | Low | A. Foundation | M | 4 | T-00 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-47 | Stage engine in core: stages as data, move / send back / reject, stage history | Both | High | A. Foundation | L | 8 | T-07, T-03 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; was inside T-19 |
