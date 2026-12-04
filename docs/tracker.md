@@ -13,8 +13,8 @@ Working days count Monday to Saturday.
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 40 |
-| APPROVED | 5 |
+| NOT-STARTED | 39 |
+| APPROVED | 6 |
 | ABANDONED | 7 |
 | **Total** | **52** |
 
@@ -22,7 +22,7 @@ Progress: 0 of 354 estimated days merged (0%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
-| A. Foundation | 12 | 0 | 5 | 76 |
+| A. Foundation | 12 | 0 | 6 | 76 |
 | B. Money | 8 | 0 | 0 | 58 |
 | C. Business loans | 8 | 0 | 0 | 104 |
 | D. Migration and Azure | 6 | 0 | 0 | 54 |
@@ -41,7 +41,7 @@ Progress: 0 of 354 estimated days merged (0%).
 | T-32 | Loan products and settings: products, ranges, penalty rules, document checklist, app settings, holidays, financial years, lookups; Loan Settings screen | Both | High | A. Foundation | L | 8 | T-07; D-07, D-04 | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | new; spec [T-32](features/T-32-loan-products-settings/spec.md) drafted and approved 2026-12-04; build waits for T-00 and T-07 to merge |
 | T-03 | Permission catalogue and check on every endpoint; data scope from the token | Both | High | A. Foundation | L | 8 | T-07 | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | T-02 folded in; spec [T-03](features/T-03-permission-catalogue/spec.md) drafted and approved 2026-12-04 ahead of T-07 merge (owner OK); build waits for T-00 and T-07 |
 | T-01 | One login per person, workspace pick, first admin, password policy, lockout, login audit | Both | High | A. Foundation | L | 8 | T-07, T-03; decision 4 | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | spec [T-01](features/T-01-login-workspace/spec.md) drafted and approved 2026-12-04 against the approved T-00/T-07/T-03 specs (owner OK); build waits for their merge |
-| T-04 | Short-lived token with refresh; revoke on logout or deactivation; idle timeout | Both | High | A. Foundation | M | 4 | T-01 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-04 | Short-lived token with refresh; revoke on logout or deactivation; idle timeout | Both | High | A. Foundation | M | 4 | T-01 | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | spec [T-04](features/T-04-session-refresh-revoke/spec.md) drafted and approved 2026-12-04 against the approved T-01 spec (owner OK); L2 answered with the suggestion |
 | T-05 | Combined roles for staff in both loan types | Both | Medium | A. Foundation | M | 4 | T-01; decision 5 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-24 | Roles screen with permission tree and scope; Users screen and form with branch assignment | Both | Medium | A. Foundation | L | 8 | T-03, T-01 | NOT-STARTED |  |  |  |  |  |  |  |  |  | grown: tree picker, branches |
 | T-06 | Menu and phone bottom bar built from permissions | Both | Medium | A. Foundation | M | 4 | T-03, T-24 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
