@@ -14,8 +14,7 @@ Working days count Monday to Saturday.
 | Status | Tickets |
 | --- | --- |
 | NOT-STARTED | 43 |
-| SPEC-DRAFT | 1 |
-| APPROVED | 1 |
+| APPROVED | 2 |
 | ABANDONED | 7 |
 | **Total** | **52** |
 
@@ -38,7 +37,7 @@ Progress: 0 of 354 estimated days merged (0%).
 | ID | Ticket | Loan type | Priority | Phase | Size | Est. days | Depends on | Status | Developer | Reviewer | Spec approved | Build start | PR | PR opened | Merged | Fix loops | Review rounds | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-00 | Shared pieces: frontend shell, i18n and formatter, CurrentUser, errors, who-did-it, FileStore and Mailer interfaces, job lock, safe logging, masking | Both | High | A. Foundation | L | 8 | none | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | harness done 2026-12-02; spec [T-00](features/T-00-shared-pieces/spec.md) approved 2026-12-04 |
-| T-07 | Core tables and the ledger tables in both loan schemas; audit log, job log, outbox, number generator | Both | High | A. Foundation | L | 8 | T-00; decision 8 | SPEC-DRAFT |  |  |  |  |  |  |  |  |  | T-17 folded in; spec [T-07](features/T-07-core-ledger-tables/spec.md) drafted 2026-12-04 |
+| T-07 | Core tables and the ledger tables in both loan schemas; audit log, job log, outbox, number generator | Both | High | A. Foundation | L | 8 | T-00; decision 8 | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | T-17 folded in; spec [T-07](features/T-07-core-ledger-tables/spec.md) approved 2026-12-04; build after T-00 merges |
 | T-32 | Loan products and settings: products, ranges, penalty rules, document checklist, app settings, holidays, financial years, lookups; Loan Settings screen | Both | High | A. Foundation | L | 8 | T-07; D-07, D-04 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-03 | Permission catalogue and check on every endpoint; data scope from the token | Both | High | A. Foundation | L | 8 | T-07 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-02 folded in |
 | T-01 | One login per person, workspace pick, first admin, password policy, lockout, login audit | Both | High | A. Foundation | L | 8 | T-07, T-03; decision 4 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |

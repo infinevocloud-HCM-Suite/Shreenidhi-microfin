@@ -2,13 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Status | DRAFT |
+| Status | APPROVED |
 | Phase | A. Foundation (A2) — `docs/order-of-work.md` |
 | Loan type | Both (ledger tables in `sn_business` and `sn_group`; identity, masters, stages, logs in `sn_core`) |
 | Branch | `feature/T-07-core-ledger-tables` (from `develop`) |
 | PR | — |
 | Depends on | T-00 (status **APPROVED, not yet MERGED** — see Assumption 1); decision 8 (DECIDED), D-12 (DECIDED), D-07/D-11 (DECIDED, shape only) |
-| Approved by / date | |
+| Approved by / date | Owner, 2026-12-04 (build and merge only after T-00 is MERGED) |
 
 T-17 (one style of who-did-it, audit log) is folded in. `job_run_log` moved to T-00 (T-00 assumption 2).
 
@@ -83,6 +83,15 @@ T-23, T-32, T-33, T-36, T-37, T-41, T-45, T-47 — all build on these tables.
     posting service (T-08). Repositories expose no custom update queries on money columns.
 15. **Every Flyway statement names its schema** (`sn_core.`, `sn_business.`, `sn_group.`); the migration runs
     with `default-schema: sn_core` and must apply on an empty server (Testcontainers) in one go.
+
+## 2a. Impact of architecture §6a (decided 2026-12-04)
+
+| 6a item | What T-07 does |
+|---|---|
+| A1 journal (`journal_entry`, `journal_line`, chart of accounts) | **Not in this ticket.** T-08's own migration creates them next to the posting service, as 6a allows ("tables in T-07 or T-08's own migration"). Nothing here blocks that |
+| A2 immutable money tables | Two database users from now on: `sn_migrate` (DDL; runs Flyway) and `sn_app` (the application). `sn_app` gets `SELECT, INSERT` only on `loan_allocation`, `loan_receipt`, `loan_charge` (both schemas) and `sn_core.audit_log`, and `SELECT, INSERT, UPDATE, DELETE` elsewhere. Grants live in `infra/mysql-init/01-schemas.sql` (local) and T-28 (Azure), **not** in a Flyway file: a MySQL user cannot revoke its own rights, and grants are server set-up, not schema. `application.yml` gets `spring.flyway.user/password` from `FLYWAY_USER`/`FLYWAY_PASSWORD`; `.env.example` gains the two names; Testcontainers runs the same init script. Test I15 proves `UPDATE sn_business.loan_receipt` as `sn_app` fails. **Consequence for T-08** (open question 6): `loan_charge.paid_amount/status` and `loan_receipt.status` cannot be updated by the app; T-08 either derives them from allocations and reversing rows or asks to move them to a history table |
+| A4 outbox | `notification_outbox` and `OutboxService.enqueue` are here as planned; the event listeners and relay job are T-08/T-47/T-11 |
+| A7 locks in the database | `lockById` on the loan account, `number_sequence` row lock and the `request_id` unique key are all here |
 
 ## 3. Legacy behaviour (reference)
 
@@ -739,6 +748,7 @@ No stage or status values change in this ticket (none exist yet).
 | I12 | `OutboxService.enqueue(EMAIL, "a@b.c", "TEST", {...}, now)` | job actor | row PENDING, `attempts 0`, `payload_json` round-trips |
 | I13 | Save `BusinessLoanInstallment` twice with same `(loanId, seqNo)` | job actor | second fails (unique) |
 | I14 | Save any `sn_core` entity with a `CurrentUser` id 7 (test principal) | user 7 | `created_by = 7`; `updated_by = 7` after update |
+| I15 | Testcontainers with the `01-schemas.sql` grants: connect as `sn_app`, `UPDATE sn_business.loan_receipt SET status=...` and `DELETE FROM sn_core.audit_log` | — | both fail with a privilege error; `INSERT` succeeds |
 
 **Playwright**: **N/A** — no screen changes (rule 10 applies to frontend changes only; there are none).
 
@@ -768,8 +778,8 @@ Data impact: none in production (no data exists before go-live); local developer
   owning tickets; DB1–DB3, DB5 resolved (no cross-schema FK, JSON, `period_key`, keep `cached_outstanding`);
   `audit_log.action` list; `user_id NOT NULL`; table counts
 - [ ] `docs/base/api.md` — N/A (no endpoints)  - [ ] `docs/base/screens.md` — N/A
-- [x] `docs/architecture.md` — §15 X1 (catalog) and X2 (ledger in two schemas) resolved
-- [x] `docs/KNOWN_GAPS.md` — T-00's `JobRunLog` uses `@Table(schema=…)`; should be `catalog` (see Assumption 2)
+- [x] `docs/architecture.md` — §15 X2 (ledger in two schemas) resolved; §6a A2 grants done here
+- [ ] `docs/KNOWN_GAPS.md` — nothing new (X1 was fixed in T-00 before approval)
 - [x] `docs/legacy-reference.md` "Where the rules live" — add the ledger/identity/master rows from section 3
 
 ## 14. Assumptions
@@ -780,7 +790,7 @@ Data impact: none in production (no data exists before go-live); local developer
 2. **`@Table(catalog = …)`, not `schema`.** Hibernate's MySQL dialect supports only catalog qualification and
    drops a `schema` attribute, so `@Table(schema = "sn_business")` would resolve against the connection's default
    database (`sn_core`) and `validate` would fail or, worse, pass against the wrong schema. Test I1/I10 prove it.
-   T-00's `JobRunLog` (`schema = "sn_core"`) works only because `sn_core` is the default; logged in KNOWN_GAPS.
+   T-00's spec was corrected to `catalog` on 2026-12-04 (X1 resolved), so no gap remains.
 3. **Flyway version V2.** T-00 ships V1 only. If T-00 lands with more files, renumber at build time.
 4. **Financial year as `fy_code CHAR(5)`** instead of a FK to `financial_year` (T-32), because the FY is a pure
    function of the date and this keeps T-07 free of year seeds. T-32 may still add a `financial_year` table for
@@ -813,5 +823,6 @@ Data impact: none in production (no data exists before go-live); local developer
    "keep forever" is acceptable for release 1.
 4. **Number format separators**: `B001/25-26/00042` as D-12 says, or hyphens (`B001-25-26-00042`) to keep numbers
    URL- and filename-safe for receipts/exports? This spec keeps the slash per D-12; a one-character change.
+6. **A2 versus cache columns**: `loan_charge.paid_amount/status` and `loan_receipt.status` (REVERSED) are UPDATE columns on tables 6a makes immutable. T-07 keeps the columns; T-08's spec must say whether they are derived, dropped, or moved to a history table.
 5. **`receipt_prefix` on `branch`** exists in `database.md`; with `<branch.code>/…` numbers it is unused. Keep for
    T-23 or drop?
