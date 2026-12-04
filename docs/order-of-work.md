@@ -1,6 +1,6 @@
 # Order of work
 
-> **Status: DRAFT, awaiting approval** (written 2026-12-03). Ticket list for the new build. T-01 to T-31 come from
+> **Status: APPROVED** by the owner on 2026-12-04 (written 2026-12-03). Ticket list for the new build. T-01 to T-31 come from
 > the System Review page ([review/07-tickets-target.md](review/07-tickets-target.md)); they were written for changing
 > the legacy app in place, so several are reshaped or dropped here. New tickets start at T-32. Status of each ticket
 > lives in [tracker.md](tracker.md). Features each ticket covers: [base/features.md](base/features.md).

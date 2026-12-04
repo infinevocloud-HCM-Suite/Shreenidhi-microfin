@@ -30,7 +30,7 @@ Read `architecture.md` first; `base/` holds the detailed reference the specs quo
 ## Working docs
 | File | What |
 |---|---|
-| [order-of-work.md](order-of-work.md) | Ticket list in build order, batches A–G, new tickets T-32 onward (**draft**) |
+| [order-of-work.md](order-of-work.md) | Ticket list in build order, batches A–G, new tickets T-32 onward (**approved 2026-12-04**) |
 | [decisions.md](decisions.md) | Decision register: DECIDED / SUGGESTED / OPEN, read by `/design` |
 | [developer-setup.md](developer-setup.md) | New developer setup: access, install, run, Claude Code, ticket flow |
 | [tracker.md](tracker.md) | Status of every T-xx ticket, dates, developer, quality figures, blocked log, defects, performance |
