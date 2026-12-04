@@ -33,6 +33,6 @@ ask every time, then prefix the command with `OWNER_OK=1` (guard hook). Never fo
 11. Legacy remote DB is read-only via `db-ro.js` only; every `live` query needs human approval.
 
 ## Workflow (skills in `.claude/skills/`)
-`/design T-xx` → spec → **owner approves** → `/deliver T-xx` (build → test → fix ×3 → ship: reviewer agent,
+`/design T-xx` → spec → **owner runs `/approve T-xx`** (spec to `main`, docs-only PR) → `/deliver T-xx` (build → test → fix ×3 → ship: reviewer agent,
 PR to `develop`) → owner runs `/review T-xx` → owner confirms merge → `/docs-sync T-xx`.
 Ticket ids T-01..T-31 from the System Review page; new ones from T-32. Order: `docs/order-of-work.md`.
