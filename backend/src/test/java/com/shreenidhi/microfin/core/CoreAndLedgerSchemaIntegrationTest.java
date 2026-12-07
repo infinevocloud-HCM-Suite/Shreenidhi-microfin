@@ -179,8 +179,8 @@ class CoreAndLedgerSchemaIntegrationTest {
             "SELECT id, username, password_hash, must_reset_password, active FROM sn_core.user_login WHERE id = 1");
         assertThat(sysLogin.get("username")).isEqualTo("system");
         assertThat(sysLogin.get("password_hash")).isEqualTo("!");
-        assertThat(((Number) sysLogin.get("must_reset_password")).intValue()).isZero();
-        assertThat(((Number) sysLogin.get("active")).intValue()).isZero();
+        assertThat(sysLogin.get("must_reset_password")).isEqualTo(false);
+        assertThat(sysLogin.get("active")).isEqualTo(false);
 
         Integer sysUserCount = jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM sn_core.users WHERE id = 1 AND login_id = 1 AND active = 0", Integer.class);

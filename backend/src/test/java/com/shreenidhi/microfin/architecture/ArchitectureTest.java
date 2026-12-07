@@ -7,10 +7,10 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shreenidhi.microfin.architecture.fixtures.ClockViolationFixture;
-import com.shreenidhi.microfin.architecture.fixtures.MissingCatalogEntityFixture;
 import com.shreenidhi.microfin.architecture.fixtures.PrintStreamViolationFixture;
 import com.shreenidhi.microfin.architecture.fixtures.ScheduledWithoutJobRunnerFixture;
 import com.shreenidhi.microfin.common.jobs.JobRunner;
+import com.shreenidhi.microfin_arch_fixtures.MissingCatalogEntityFixture;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ClassFileImporter;

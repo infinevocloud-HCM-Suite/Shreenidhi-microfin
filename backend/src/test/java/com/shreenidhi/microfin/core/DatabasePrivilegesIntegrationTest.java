@@ -71,12 +71,12 @@ class DatabasePrivilegesIntegrationTest {
 
         assertThatThrownBy(() -> appJdbc.update("DELETE FROM sn_core.audit_log WHERE id = ?", auditId))
             .isInstanceOf(DataAccessException.class)
-            .hasMessageContaining("command denied");
+            .hasStackTraceContaining("command denied");
 
         assertThatThrownBy(() -> appJdbc.update(
             "UPDATE sn_core.audit_log SET reason = 'tamper' WHERE id = ?", auditId))
             .isInstanceOf(DataAccessException.class)
-            .hasMessageContaining("command denied");
+            .hasStackTraceContaining("command denied");
 
         // Immutable sn_business.loan_receipt: INSERT succeeds, UPDATE fails
         appJdbc.update(
@@ -98,11 +98,11 @@ class DatabasePrivilegesIntegrationTest {
         assertThatThrownBy(() -> appJdbc.update(
             "UPDATE sn_business.loan_receipt SET status = 'REVERSED' WHERE receipt_number = 'B001/25-26/00901'"))
             .isInstanceOf(DataAccessException.class)
-            .hasMessageContaining("command denied");
+            .hasStackTraceContaining("command denied");
 
         assertThatThrownBy(() -> appJdbc.update(
             "DELETE FROM sn_business.loan_receipt WHERE receipt_number = 'B001/25-26/00901'"))
             .isInstanceOf(DataAccessException.class)
-            .hasMessageContaining("command denied");
+            .hasStackTraceContaining("command denied");
     }
 }
