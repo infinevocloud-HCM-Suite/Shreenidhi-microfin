@@ -14,7 +14,8 @@ Working days count Monday to Saturday.
 | Status | Tickets |
 | --- | --- |
 | NOT-STARTED | 33 |
-| APPROVED | 12 |
+| APPROVED | 11 |
+| IN-BUILD | 1 |
 | ABANDONED | 7 |
 | **Total** | **52** |
 
@@ -36,7 +37,7 @@ Progress: 0 of 354 estimated days merged (0%).
 
 | ID | Ticket | Loan type | Priority | Phase | Size | Est. days | Depends on | Status | Developer | Reviewer | Spec approved | Build start | PR | PR opened | Merged | Fix loops | Review rounds | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-00 | Shared pieces: frontend shell, i18n and formatter, CurrentUser, errors, who-did-it, FileStore and Mailer interfaces, job lock, safe logging, masking | Both | High | A. Foundation | L | 8 | none | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | harness done 2026-12-02; spec [T-00](features/T-00-shared-pieces/spec.md) approved 2026-12-04 |
+| T-00 | Shared pieces: frontend shell, i18n and formatter, CurrentUser, errors, who-did-it, FileStore and Mailer interfaces, job lock, safe logging, masking | Both | High | A. Foundation | L | 8 | none | IN-BUILD |  |  | 2026-12-04 | 2026-12-07 |  |  |  |  |  | harness done 2026-12-02; spec [T-00](features/T-00-shared-pieces/spec.md) approved 2026-12-04 |
 | T-07 | Core tables and the ledger tables in both loan schemas; audit log, job log, outbox, number generator | Both | High | A. Foundation | L | 8 | T-00; decision 8 | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | T-17 folded in; spec [T-07](features/T-07-core-ledger-tables/spec.md) approved 2026-12-04; build after T-00 merges |
 | T-32 | Loan products and settings: products, ranges, penalty rules, document checklist, app settings, holidays, financial years, lookups; Loan Settings screen | Both | High | A. Foundation | L | 8 | T-07; D-07, D-04 | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | new; spec [T-32](features/T-32-loan-products-settings/spec.md) drafted and approved 2026-12-04; build waits for T-00 and T-07 to merge |
 | T-03 | Permission catalogue and check on every endpoint; data scope from the token | Both | High | A. Foundation | L | 8 | T-07 | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | T-02 folded in; spec [T-03](features/T-03-permission-catalogue/spec.md) drafted and approved 2026-12-04 ahead of T-07 merge (owner OK); build waits for T-00 and T-07 |
