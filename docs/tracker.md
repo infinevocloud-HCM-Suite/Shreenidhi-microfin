@@ -14,7 +14,8 @@ Working days count Monday to Saturday.
 | Status | Tickets |
 | --- | --- |
 | NOT-STARTED | 31 |
-| APPROVED | 13 |
+| APPROVED | 12 |
+| IN-BUILD | 1 |
 | MERGED | 1 |
 | ABANDONED | 7 |
 | **Total** | **52** |
@@ -38,7 +39,7 @@ Progress: 8 of 354 estimated days merged (2%).
 | ID | Ticket | Loan type | Priority | Phase | Size | Est. days | Depends on | Status | Developer | Reviewer | Spec approved | Build start | PR | PR opened | Merged | Fix loops | Review rounds | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-00 | Shared pieces: frontend shell, i18n and formatter, CurrentUser, errors, who-did-it, FileStore and Mailer interfaces, job lock, safe logging, masking | Both | High | A. Foundation | L | 8 | none | MERGED | Sayeed (BE) + Sarthak (FE) | S Banerjee (owner) | 2026-12-04 | 2026-12-07 | #21 | 2026-12-07 | 2026-12-07 | 0 | 1 | harness done 2026-12-02; spec [T-00](features/T-00-shared-pieces/spec.md) approved 2026-12-04; Flyway V1; merged 2026-12-07 (PR #21) after owner review, SMALL fixes in the session |
-| T-07 | Core tables and the ledger tables in both loan schemas; audit log, outbox, number generator (job log moved to T-00) | Both | High | A. Foundation | L | 8 | T-00; decision 8 | APPROVED | Sarthak |  | 2026-12-04 |  |  |  |  |  |  | T-17 folded in; spec [T-07](features/T-07-core-ledger-tables/spec.md) approved 2026-12-04; build after T-00 merges; Flyway V2; merge after T-00 |
+| T-07 | Core tables and the ledger tables in both loan schemas; audit log, outbox, number generator (job log moved to T-00) | Both | High | A. Foundation | L | 8 | T-00; decision 8 | IN-BUILD | Sarthak |  | 2026-12-04 | 2026-12-07 |  |  |  |  |  | T-17 folded in; spec [T-07](features/T-07-core-ledger-tables/spec.md) approved 2026-12-04; build after T-00 merges; Flyway V2; merge after T-00 |
 | T-32 | Loan products and settings: products, ranges, penalty rules, document checklist, app settings, holidays, financial years, lookups; Loan Settings screen | Both | High | A. Foundation | L | 8 | T-07; D-07, D-04 | APPROVED | Aishwariya |  | 2026-12-04 |  |  |  |  |  |  | new; spec [T-32](features/T-32-loan-products-settings/spec.md) drafted and approved 2026-12-04; build waits for T-00 and T-07 to merge; Flyway V3; merge after T-00, T-07 |
 | T-03 | Permission catalogue and check on every endpoint; data scope from the token | Both | High | A. Foundation | L | 8 | T-07 | APPROVED | Sayeed |  | 2026-12-04 |  |  |  |  |  |  | T-02 folded in; spec [T-03](features/T-03-permission-catalogue/spec.md) drafted and approved 2026-12-04 ahead of T-07 merge (owner OK); build waits for T-00 and T-07; catalogue seed must include `home.view` (T-00); Flyway V4; merge after T-07 |
 | T-01 | One login per person, workspace pick, first admin, password policy, lockout, login audit | Both | High | A. Foundation | L | 8 | T-07, T-03; decision 4 | APPROVED | Sarthak |  | 2026-12-04 |  |  |  |  |  |  | spec [T-01](features/T-01-login-workspace/spec.md) drafted and approved 2026-12-04 against the approved T-00/T-07/T-03 specs (owner OK); build waits for their merge; open questions 1-5 answered (Q3: stats plug-in added); Flyway V5; merge after T-07, T-03 |
