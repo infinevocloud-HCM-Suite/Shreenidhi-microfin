@@ -13,8 +13,8 @@ Working days count Monday to Saturday.
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 34 |
-| APPROVED | 11 |
+| NOT-STARTED | 33 |
+| APPROVED | 12 |
 | ABANDONED | 7 |
 | **Total** | **52** |
 
@@ -22,7 +22,7 @@ Progress: 0 of 354 estimated days merged (0%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
-| A. Foundation | 12 | 0 | 11 | 76 |
+| A. Foundation | 12 | 0 | 12 | 76 |
 | B. Money | 8 | 0 | 0 | 58 |
 | C. Business loans | 8 | 0 | 0 | 104 |
 | D. Migration and Azure | 6 | 0 | 0 | 54 |
@@ -47,7 +47,7 @@ Progress: 0 of 354 estimated days merged (0%).
 | T-06 | Menu and phone bottom bar built from permissions | Both | Medium | A. Foundation | M | 4 | T-03, T-24 | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | spec [T-06](features/T-06-menu-phone-bar/spec.md) drafted and approved 2026-12-04 against the approved T-03/T-24 specs on main (owner OK); L4 and open questions 1-4 answered with the suggestion |
 | T-23 | Locations screen: states, regions, branches | Both | Low | A. Foundation | M | 4 | T-07 | APPROVED |  |  | 2026-12-04 |  |  |  |  |  |  | spec [T-23](features/T-23-locations-screen/spec.md) drafted and approved 2026-12-04 against the approved T-07/T-03/T-24/T-06 specs on main (owner OK); build waits for their merge; open questions 1-5 answered (Q3: stats plug-in added) |
 | T-25 | Shared filter bar, document preview, message pop-ups, file upload with compression | Both | Low | A. Foundation | M | 4 | T-00 | APPROVED |  |  | 2026-12-07 |  |  |  |  |  |  | spec [T-25](features/T-25-shared-ui-files/spec.md) drafted 2026-12-04, approved 2026-12-07 against the approved T-00/T-07/T-03/T-01/T-23 specs on main (owner OK); build waits for their merge; D2 and open questions 1-5 open (suggestions used) |
-| T-47 | Stage engine in core: stages as data, move / send back / reject, stage history | Both | High | A. Foundation | L | 8 | T-07, T-03 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; was inside T-19 |
+| T-47 | Stage engine in core: stages as data, move / send back / reject, stage history | Both | High | A. Foundation | L | 8 | T-07, T-03 | APPROVED |  |  | 2026-12-07 |  |  |  |  |  |  | new; was inside T-19; spec [T-47](features/T-47-stage-engine/spec.md) drafted and approved 2026-12-07 against the approved T-07/T-03 specs (owner OK); build waits for their merge; F5 suggestion used; open questions 1-6 answered with the suggestion |
 | T-09 | Schedule generator and interest calculator; EMI quote | Both | High | B. Money | L | 8 | T-07, T-32; decision 3 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-08 | Posting service: receipt, allocation, early payment, back-dating limit, request id, receipt number and print; double-entry journal and domain events | Both | High | B. Money | XL | 18 | T-09; A1, A2, A4 | NOT-STARTED |  |  |  |  |  |  |  |  |  | scope grown 2026-12-04: journal (architecture 6a) |
 | T-10 | Penalty job from the product rule; waive with limit | Both | High | B. Money | L | 8 | T-08, T-32; decision 1 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
