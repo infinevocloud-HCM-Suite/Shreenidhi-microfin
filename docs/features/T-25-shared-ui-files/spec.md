@@ -7,8 +7,8 @@
 | Loan type | Both (`common`, `core`, frontend `shared`) |
 | Branch | `feature/T-25-shared-ui-files` (from `develop`) |
 | PR | — |
-| Depends on | T-00 (spec APPROVED and on `main`; code not yet built — Assumption 1). Uses the approved specs of T-07 (`AuditLogService`, `FILE_VIEW`), T-03 (catalogue, `DataScopes`), T-01 (`ImplicitGrants`, `AccountPermissions`), T-23 (`branch` table, `BranchRepository`). Open question D2 (file types and sizes) is **not yet decided**: this spec uses its suggestion (Open question 1) |
-| Approved by / date | Owner, 2026-12-07 (approved before T-00, T-07, T-03, T-01 and T-23 are built; build waits for them. D2 and open questions 1-5 not yet answered: the spec's suggestions stand until the owner says otherwise) |
+| Depends on | T-00 (spec APPROVED and on `main`; code not yet built — Assumption 1). Uses the approved specs of T-07 (`AuditLogService`, `FILE_VIEW`), T-03 (catalogue, `DataScopes`), T-01 (`ImplicitGrants`, `AccountPermissions`), T-23 (`branch` table, `BranchRepository`). Open question D2 (file types and sizes) answered by the owner 2026-12-07 (section 15) |
+| Approved by / date | Owner, 2026-12-07 (approved before T-00, T-07, T-03, T-01 and T-23 are built; build waits for them. D2 and open questions 1-5 answered by the owner 2026-12-07, section 15) |
 
 ## 1. Requirement
 
@@ -45,7 +45,7 @@ Not in this ticket:
   `loan_document` T-42): each feature owns its table and its own upload / link endpoints;
 - Azure Blob and SAS links (T-29); copying legacy Cloudinary files (T-29);
 - Excel/PDF export (T-26);
-- state → region cascade pickers in the filter bar (Open question 3);
+- state → region cascade pickers in the filter bar (owner 2026-12-07: not in T-25; `KNOWN_GAPS.md`);
 - thumbnails (Edge cases: every view is audited, so lists show type icons only).
 
 ## 2. Business rules
@@ -58,7 +58,7 @@ Not in this ticket:
 2. **Size limits** (`app.files.upload.*`, env-overridable, defaults from open question D2's suggestion):
    - image as received: at most **15 MB** (`max-image-input-bytes`, phone cameras), else `413 FILE_TOO_LARGE`;
    - image as stored: at most **1 MB** (`max-image-stored-bytes`);
-   - PDF: at most **5 MB** (`max-pdf-bytes`) as received and stored; PDFs are **not** recompressed, else
+   - PDF: at most **10 MB** (`max-pdf-bytes`; owner, D2, 2026-12-07) as received and stored; PDFs are **not** recompressed, else
      `413 FILE_TOO_LARGE`;
    - image pixel count at most **50 megapixels**, read from the header before decoding (`max-image-pixels`), else
      `400 IMAGE_TOO_LARGE_DIMENSIONS` (guards against decompression bombs).
@@ -160,7 +160,14 @@ Not in this ticket:
       the authority.
     - Shows a local preview (image thumbnail from an object URL, PDF icon) and "Remove"; an `ExistingFile`
       (`{id, fileName, contentType, getLink}`) opens the document preview on click.
-    - No compression in the browser (rule 3 does it on the server; Open question 2).
+    - **Browser pre-shrink** (owner 2026-12-07, saves agents' mobile data), `shared/files/preShrink.ts`, run
+      before the size check: a JPEG or PNG larger than 2 MB **or** with a longest side over 2500 px is decoded with
+      `createImageBitmap(file, {imageOrientation: 'from-image'})` (orientation applied), drawn on a white canvas
+      with the longest side at most 2500 px (never scaled up), and written as JPEG quality 0.9
+      (`<name>.jpg`). The original is sent unchanged when the browser cannot decode it, when the result is not
+      smaller than the original, or when shrinking throws. PDFs are never touched. The field shows "Preparing…"
+      while it runs. The server still checks and re-encodes every image (rule 3); the browser step only saves
+      data.
 21. **Upload helper** (`uploadFiles(url, parts, {onProgress})` in `shared/api/upload.ts`): multipart POST through
     the T-00 client with progress (0–100) for the form's progress bar; errors become `ApiError` as usual.
 
@@ -170,7 +177,7 @@ Backend paths under `be-main/src/main/java/sreenidhi/microfinanceSystem/`, front
 
 | # | Rule as the legacy app does it | Legacy code (`file:line`) | Kept? |
 |---|---|---|---|
-| 1 | Images shrunk in the browser to ≤ 100 KB: scale to 1200 px, JPEG quality from 0.90 down by 0.15; below 0.15 → error "retake the photo" | `fe-main/src/utils/imageCompressor.js:10-76` | Idea kept, moved to the server, ≤ 1 MB and 2000 px (rule 3) |
+| 1 | Images shrunk in the browser to ≤ 100 KB: scale to 1200 px, JPEG quality from 0.90 down by 0.15; below 0.15 → error "retake the photo" | `fe-main/src/utils/imageCompressor.js:10-76` | Changed: light browser pre-shrink (2500 px, q 0.9, rule 20) only to save data; the real limit is enforced on the server, ≤ 1 MB and 2000 px (rule 3) |
 | 2 | PDFs and small images pass through unchanged | `fe-main/src/utils/imageCompressor.js:13-20` | PDFs yes; images are always re-encoded (orientation, no GPS) |
 | 3 | Business form fields compress every image at 100 KB | `fe-main/src/LoanApplication/BusinessDetails.jsx:36-52`, `GuarantorInfo.jsx:178`, `LoanDetails.jsx:482,526` | Changed (rule 3) |
 | 4 | Group upload: JPG, PNG, PDF only; max 5 MB; type from the browser's `file.type`; errors via `alert` | `fe-main/src/GroupLoanComponents/Admin/Member/FileUploadBlock.jsx:7-47` | Types kept; type from file bytes; field error, no alert |
@@ -187,7 +194,7 @@ Backend paths under `be-main/src/main/java/sreenidhi/microfinanceSystem/`, front
 
 | # | Legacy | New | Why (issue / decision) |
 |---|---|---|---|
-| 1 | Browser compression to 100 KB, server trusts the upload | Server checks bytes and size and compresses to ≤ 1 MB, 2000 px | D2 suggestion; 100 KB makes Aadhaar/PAN scans unreadable; the server cannot trust the browser |
+| 1 | Browser compression to 100 KB, server trusts the upload | Browser pre-shrinks to 2500 px (data saving only); server checks bytes and size and compresses to ≤ 1 MB, 2000 px; PDFs up to 10 MB (legacy 5 MB) | D2 answered 2026-12-07; 100 KB makes Aadhaar/PAN scans unreadable; the server cannot trust the browser; colour bank-statement scans exceed 5 MB |
 | 2 | Type from file name / browser type | Type from magic bytes | A renamed `.exe` or HTML file must not be stored or served |
 | 3 | EXIF kept (Cloudinary), photos may lie sideways | Orientation applied, all metadata dropped | Privacy (GPS of the customer's house) and readability |
 | 4 | Public Cloudinary URLs | Signed 5-minute links, login required, every opening audited | N3 (private storage); L5 (file views audited) |
@@ -237,7 +244,7 @@ Backend, package root `com.shreenidhi.microfin`.
 
 | Class | Package | New/Changed | Fields |
 |---|---|---|---|
-| `FileUploadProperties` | `common.files` | New | `@ConfigurationProperties("app.files.upload")`: `maxImageInputBytes` (15 MB), `maxImageStoredBytes` (1 MB), `maxPdfBytes` (5 MB), `maxImagePixels` (50 000 000), `maxImageSidePx` (2000), `fallbackImageSidePx` (1400) |
+| `FileUploadProperties` | `common.files` | New | `@ConfigurationProperties("app.files.upload")`: `maxImageInputBytes` (15 MB), `maxImageStoredBytes` (1 MB), `maxPdfBytes` (10 MB), `maxImagePixels` (50 000 000), `maxImageSidePx` (2000), `fallbackImageSidePx` (1400) |
 | `FileStoreProperties` | `common.files` | Changed (T-00) | + `viewTtl` (`Duration`, default `PT5M`) |
 | `DetectedType` | `common.files` | New | enum `JPEG("image/jpeg", "jpg")`, `PNG("image/png", "png")`, `PDF("application/pdf", "pdf")` |
 | `FileTypeSniffer` | `common.files` | New | `Optional<DetectedType> sniff(byte[] head)` (first 16 bytes; rule 1) |
@@ -272,7 +279,7 @@ app.files:
   upload:
     max-image-input-bytes: ${FILE_MAX_IMAGE_INPUT_BYTES:15728640}
     max-image-stored-bytes: ${FILE_MAX_IMAGE_STORED_BYTES:1048576}
-    max-pdf-bytes: ${FILE_MAX_PDF_BYTES:5242880}
+    max-pdf-bytes: ${FILE_MAX_PDF_BYTES:10485760}
     max-image-pixels: 50000000
     max-image-side-px: 2000
     fallback-image-side-px: 1400
@@ -285,7 +292,7 @@ Frontend, `frontend/src`
 | Filter bar | `shared/filters/FilterBar.tsx`, `FilterDrawer.tsx`, `fields/*.tsx`, `useFilterParams.ts`, `types.ts` | new (rule 15). `FilterField = {name, type: 'search'\|'select'\|'branch'\|'dateRange'\|'custom', labelKey, options?, multiple?, permission?, maxSpanDays?, render?}` |
 | My branches | `shared/filters/useMyBranches.ts` | new: RTK Query `GET /api/me/branches?permission=` |
 | Preview | `shared/files/DocumentPreviewDialog.tsx`, `useDocumentPreview.ts`, `PreviewProvider.tsx` | new (rule 16) |
-| Upload | `shared/files/FileUploadField.tsx`, `limits.ts`, `types.ts` (`ExistingFile`, `FileViewLink`) | new (rule 20) |
+| Upload | `shared/files/FileUploadField.tsx`, `limits.ts`, `preShrink.ts`, `types.ts` (`ExistingFile`, `FileViewLink`) | new (rule 20) |
 | Upload helper | `shared/api/upload.ts` | new (rule 21) |
 | Messages | `shared/feedback/NotifyProvider.tsx`, `useNotify.ts`, `ConfirmProvider.tsx`, `useConfirm.ts` | new (rules 17, 18); providers mounted in `app/App.tsx` |
 | T-00 forbidden snackbar | `shared/api/client.ts` | changed: calls `notify.apiError` |
@@ -364,7 +371,9 @@ Layout sketches (phone first):
 
 - Phone photo 12 MB, 4000×3000, EXIF orientation 6 → stored ≤ 1 MB, 2000×1500 **portrait** (1500×2000), no EXIF.
 - PNG screenshot with transparency, 300 KB → stored JPEG on white, `.jpg`, smaller or similar size.
-- 10 MB "image" whose first bytes are `%PDF-` → treated as PDF → 413 (over 5 MB).
+- 12 MB "image" whose first bytes are `%PDF-` → treated as PDF → 413 (over 10 MB).
+- Browser cannot decode the picked image (e.g. HEIC on desktop Chrome) → pre-shrink sends the original; the server
+  answers `FILE_TYPE_NOT_ALLOWED` if it is not JPEG/PNG.
 - File named `photo.jpg` that is HTML (`<html`) → `FILE_TYPE_NOT_ALLOWED`.
 - JPEG header claiming 30000×30000 (900 MP) → `IMAGE_TOO_LARGE_DIMENSIONS` before decoding.
 - Noisy 2000×2000 image that stays > 1 MB at 0.55 → 1400 px pass → if still > 1 MB → `IMAGE_NOT_COMPRESSIBLE`.
@@ -438,8 +447,10 @@ Layout sketches (phone first):
 | P13 | user | upload field: pick a small JPEG | thumbnail, name and size shown; Remove clears it |
 | P14 | user | `uploadFiles` to a mocked endpoint with a delayed response | progress bar reaches 100; mocked 413 `FILE_TOO_LARGE` → error snackbar with the i18n text |
 | P15 | user | phone viewport, tap Upload | choice sheet with Camera and Files |
+| P16 | user | upload field: pick a synthetic 4000×3000 PNG (generated in the test) | "Preparing…" shown; the file handed to `onChange` is `image/jpeg`, name ends `.jpg`, longest side 2500, smaller than the original |
+| P17 | user | upload field: pick a 300 KB 800×600 JPEG | file handed to `onChange` is the original (not re-encoded) |
 
-**Frontend unit (Vitest)**: `useFilterParams` (parse/serialise, page reset), `limits.ts` checks, `ConfirmProvider`
+**Frontend unit (Vitest)**: `preShrink` decision rule (size/side thresholds, PDF skipped, larger result → original), `useFilterParams` (parse/serialise, page reset), `limits.ts` checks, `ConfirmProvider`
 single-open rule.
 
 **Manual** (only what can't be automated)
@@ -469,7 +480,7 @@ feature uses this before T-33.
 - [ ] `docs/base/screens.md` — shared components (filter bar, preview, upload field, notify/confirm)
 - [ ] `docs/architecture.md` — "Files" row: upload checks and compression on the server; mark **Proposed** → built
 - [ ] `docs/base/open-questions.md` — D2 answered (whatever the owner decides)
-- [ ] `docs/KNOWN_GAPS.md` — state/region cascade in the filter bar if Open question 3 says "later"
+- [x] `docs/KNOWN_GAPS.md` — state/region cascade in the filter bar (added with the owner's answer, 2026-12-07)
 
 ## 14. Assumptions
 
@@ -479,8 +490,8 @@ feature uses this before T-33.
 2. **Flyway V11**, after T-23's V10. Renumber at build time if the order changes.
 3. **Thumbnailator** added as a backend dependency for EXIF orientation and scaling (small, MIT). Plain `ImageIO`
    writes the JPEG with a quality setting.
-4. **Limits from open question D2's suggestion** (images ≤ 1 MB stored, PDF ≤ 5 MB, JPEG/PNG/PDF only), plus a
-   15 MB raw-image input limit and 2000 px longest side that this spec adds so phone photos are accepted.
+4. **Limits as the owner answered D2** (2026-12-07): JPEG/PNG/PDF only, images ≤ 1 MB stored (2000 px), PDF ≤ 10 MB,
+   15 MB raw-image input.
 5. **Signed link needs the login token too** (`account.file.view`), keeping CLAUDE.md rule 5 (every endpoint has an
    action) without a `permitAll` exception. The preview therefore fetches the bytes with the token and shows them
    from a blob URL.
@@ -497,13 +508,12 @@ feature uses this before T-33.
 
 ## 15. Open questions
 
-1. **D2: file types and sizes** (open-questions D2, not yet decided). This spec uses the suggestion: JPEG, PNG,
-   PDF; images ≤ 1 MB after server compression (2000 px longest side); PDF ≤ 5 MB; plus 15 MB raw-image input.
-   Confirm, or give other numbers (they are settings, so any number is a config change).
-2. **Shrink in the browser too?** Field agents on slow mobile data would upload 5–12 MB photos. A light browser
-   pre-shrink (to 2500 px, quality 0.9, about 1–2 MB) before upload would save data; the server still checks and
-   compresses. Suggestion: **not now**; add if agents complain (one helper in `FileUploadField`).
-3. **State → region → branch cascade** in the filter bar (legacy group filter modals). Suggestion: **not in T-25**;
-   the `branch` field is enough for business lists; T-41/T-19 add a `custom` field if group lists need it.
-4. **Link life of 5 minutes**: enough? (The preview gets a new link on "Try again" and on every opening.)
-5. **Audit on issue vs. on serve** (Assumption 6): fine to log "opened" when the link is issued?
+All answered by the owner on 2026-12-07:
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | D2: file types and sizes | **Larger PDFs**: JPEG, PNG, PDF; images ≤ 1 MB after server compression (2000 px longest side); 15 MB raw-image input; **PDF ≤ 10 MB** (rule 2) |
+| 2 | Shrink in the browser too? | **Yes, now**: pre-shrink to 2500 px, JPEG 0.9, before upload; server still checks and compresses (rule 20) |
+| 3 | State → region → branch cascade in the filter bar | **Not in T-25**: branch picker only; group screens add a `custom` field if needed (`KNOWN_GAPS.md`) |
+| 4 | Signed link life | **5 minutes** (rule 9) |
+| 5 | Audit on issue or on serve | **On issue**, as written (rule 9, Assumption 6) |
