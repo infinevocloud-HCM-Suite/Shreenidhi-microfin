@@ -6,6 +6,10 @@ spring:
     import:
       - optional:file:../.env[.properties]
       - optional:file:./.env[.properties]
+  jackson:
+    time-zone: Asia/Kolkata
+  thymeleaf:
+    check-template-location: false
   jpa:
     open-in-view: false
     hibernate:
@@ -31,3 +35,14 @@ management:
 logging:
   level:
     root: INFO
+
+app:
+  files:
+    dir: ${FILE_STORE_DIR:./data/files}
+    signing-key: ${FILE_STORE_SIGNING_KEY:}
+  mail:
+    provider: ${MAIL_PROVIDER:log}
+    from-address: ${MAIL_FROM_ADDRESS:no-reply@shreenidhi.local}
+    from-name: ${MAIL_FROM_NAME:Shreenidhi Finance}
+  jobs:
+    stale-after: ${JOB_STALE_AFTER:PT6H}

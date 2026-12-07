@@ -1,0 +1,18 @@
+{
+  "appName": "Shreenidhi Microfinance",
+  "loading": "Loading...",
+  "save": "Save",
+  "cancel": "Cancel",
+  "confirm": "Confirm",
+  "close": "Close",
+  "retry": "Retry",
+  "yes": "Yes",
+  "no": "No",
+  "workspaces": {
+    "BUSINESS": "Business",
+    "GROUP": "Group"
+  },
+  "languages": {
+    "en": "English"
+  }
+}

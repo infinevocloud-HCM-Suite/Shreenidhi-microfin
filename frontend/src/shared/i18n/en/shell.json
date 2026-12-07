@@ -1,0 +1,51 @@
+{
+  "menu": {
+    "groups": {
+      "home": "Home"
+    },
+    "items": {
+      "home": "Home",
+      "more": "More"
+    }
+  },
+  "topbar": {
+    "switchWorkspace": "Switch workspace",
+    "language": "Language",
+    "logout": "Log out"
+  },
+  "login": {
+    "title": "Sign in",
+    "subtitle": "Sign in to Shreenidhi Microfinance",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in..."
+  },
+  "workspace": {
+    "title": "Select workspace",
+    "subtitle": "Choose the loan workspace you want to open",
+    "businessDescription": "Shop and small-business daily loans",
+    "groupDescription": "Centre-based group loans"
+  },
+  "home": {
+    "title": "Home",
+    "greeting": "Welcome, {{name}}",
+    "workspaceLabel": "Active workspace",
+    "sampleAmountLabel": "Sample formatted amount",
+    "sampleDateLabel": "Sample formatted date",
+    "placeholderNote": "Platform shell is ready. Modules will appear here as features are delivered.",
+    "checkConnection": "Check connection"
+  },
+  "unauthorized": {
+    "title": "Access denied",
+    "message": "You do not have permission to view this page.",
+    "backHome": "Go to home",
+    "switchWorkspace": "Switch workspace",
+    "logout": "Log out"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "message": "The page you requested does not exist.",
+    "backHome": "Go to home"
+  }
+}

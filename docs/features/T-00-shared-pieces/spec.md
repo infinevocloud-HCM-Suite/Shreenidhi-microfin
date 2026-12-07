@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | A. Foundation (A1) — `docs/order-of-work.md` |
 | Loan type | Core (used by both) |
 | Branch | `feature/T-00-shared-pieces` (from `develop`) |

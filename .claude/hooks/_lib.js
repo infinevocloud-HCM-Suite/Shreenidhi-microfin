@@ -9,8 +9,8 @@ function readInput() {
 function block(reason) { process.stderr.write(`BLOCKED by harness: ${reason}\n`); process.exit(2); }
 function warn(msg) { process.stderr.write(`HARNESS WARNING: ${msg}\n`); process.exit(2); }
 function repoRoot() { return process.env.CLAUDE_PROJECT_DIR || process.cwd(); }
-function git(args) {
-  try { return execSync(`git ${args}`, { cwd: repoRoot(), stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); }
+function git(args, cwd) {
+  try { return execSync(`git ${args}`, { cwd: cwd || repoRoot(), stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); }
   catch { return null; }
 }
 const norm = p => path.resolve(p || '').replace(/\\/g, '/').toLowerCase();

@@ -25,3 +25,7 @@ frontend/blob-report/
 *.iml
 .DS_Store
 Thumbs.db
+
+# Local FileStore (FILE_STORE_DIR default ./data/files)
+data/
+backend/data/

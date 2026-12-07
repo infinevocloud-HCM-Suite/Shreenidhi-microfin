@@ -1,0 +1,3 @@
+# Not secrets. Each line: commit:file:rule:line, with the reason above it.
+# T-00: LocalFileStoreTest VALID_KEY is the test-only HMAC key 0123456789abcdef x2 (owner review 2026-12-07)
+20558ed35deb5221d63a6f8bb1871b41d630b328:backend/src/test/java/com/shreenidhi/microfin/common/files/LocalFileStoreTest.java:generic-api-key:25

@@ -1,0 +1,57 @@
+import i18n from 'i18next';
+import { initReactI18next } from 'react-i18next';
+import commonEn from './en/common.json';
+import shellEn from './en/shell.json';
+import errorsEn from './en/errors.json';
+import validationEn from './en/validation.json';
+
+export const LANG_STORAGE_KEY = 'sn.lang';
+export const SUPPORTED_LANGUAGES = ['en'] as const;
+export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
+
+export function readStoredLanguage(): SupportedLanguage {
+  if (typeof localStorage === 'undefined') return 'en';
+  const stored = localStorage.getItem(LANG_STORAGE_KEY);
+  return stored === 'en' ? 'en' : 'en';
+}
+
+export function applyDocumentLanguage(lang: SupportedLanguage): void {
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = lang;
+  }
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(LANG_STORAGE_KEY, lang);
+  }
+}
+
+export async function initI18n(): Promise<typeof i18n> {
+  const initialLang = readStoredLanguage();
+  applyDocumentLanguage(initialLang);
+
+  await i18n.use(initReactI18next).init({
+    lng: initialLang,
+    fallbackLng: 'en',
+    defaultNS: 'common',
+    ns: ['common', 'shell', 'errors', 'validation'],
+    resources: {
+      en: {
+        common: commonEn,
+        shell: shellEn,
+        errors: errorsEn,
+        validation: validationEn,
+      },
+    },
+    interpolation: {
+      escapeValue: false,
+    },
+  });
+
+  i18n.on('languageChanged', (lng) => {
+    const valid: SupportedLanguage = lng === 'en' ? 'en' : 'en';
+    applyDocumentLanguage(valid);
+  });
+
+  return i18n;
+}
+
+export default i18n;
