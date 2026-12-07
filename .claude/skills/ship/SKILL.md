@@ -11,11 +11,12 @@ description: Review, verify and publish a tested ticket — run the reviewer age
 
 ## 2. Review
 ```bash
+node .claude/scripts/check-harness.js
 mkdir -p .claude/results
 git diff origin/develop...HEAD > .claude/results/T-xx.diff
 git diff --stat origin/develop...HEAD
 ```
-Delegate to the **reviewer** agent with: spec path, diff path, changed files.
+`check-harness.js` must exit 0 before calling the reviewer. Delegate to the **reviewer** agent with: spec path, diff path, changed files.
 - **BLOCKING** → fix (commit `T-xx: review — <what>`), re-run `/test`, review again. Max 2 rounds, then report.
 - **WARNINGS** → fix the cheap ones; list the rest in the PR body.
 

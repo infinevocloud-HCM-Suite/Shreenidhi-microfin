@@ -7,6 +7,7 @@ description: Implement an APPROVED spec on a feature/T-xx-<slug> branch in layer
 
 ## 0. Preconditions (stop and report if any fail)
 - `docs/features/T-xx-*/spec.md` has `Status: APPROVED`.
+- Check internal consistency across spec §2 rules, §5 DDL, §8 logic, and §11 test counts/expectations; stop and flag any contradiction to the owner before coding.
 - Every ticket in "Depends on" is MERGED (`docs/tracker.md`).
 - Clean tree and up-to-date develop:
   ```bash
@@ -26,14 +27,15 @@ Commit message: `T-xx: <layer> — <what>`. Skip layers the spec doesn't need.
 **Backend** (`backend/`, package `com.shreenidhi.microfin.<module>`)
 1. Migration `src/main/resources/db/migration/V<n>__T-xx_<desc>.sql`: schema-qualified names
    (`sn_core.users`), action seeds, never edit an existing file.
-2. Entities in `<module>/domain/` with `@Table(schema = "...", name = "...")`; BigDecimal for money.
-3. Repositories in `<module>/repository/`.
+2. Entities in `<module>/domain/` with `@Table(catalog = "...", name = "...")` (never `schema =`); BigDecimal for money.
+3. Repositories in `<module>/repository/` or `<module>/domain/`.
 4. DTOs (records) in `<module>/api/dto/`. Request DTOs never carry the acting user.
 5. Services in `<module>/service/`. Acting user via `CurrentUser`. `@Transactional` on writes. Money only through
-   `ledger` posting.
+   `ledger` posting. JSON/PII redactors must mask scalars, nested objects, and array elements; lock acquisition order
+   must match spec §8 (or take parent locks consistently on every call path).
 6. Controllers in `<module>/api/`, each method `@PreAuthorize("hasAuthority('<ACTION>')")`.
-7. Tests in `src/test/java/...`: unit (Mockito) for rules, `@SpringBootTest` + `TestcontainersConfiguration` for
-   repositories/migrations/endpoints including a 403 per refused action.
+7. Tests in `src/test/java/...`: unit (Mockito) for rules (including array PII cases), `@SpringBootTest` + `TestcontainersConfiguration` (exercising real DB user/role splits, never hardcoded password literals, full reverse-FK `@BeforeEach` cleanup for standalone runs, positive + negative assertions, all restricted tables looped, and exact seed codes/order checks).
+8. Docs/config sync: document new DB users and required env vars in `docs/developer-setup.md`; add only variable names (empty values) to `.env.example`, with no silent credential fallbacks in `application*.yml`.
 
 **Frontend** (`frontend/src/`)
 8. API calls in `api/` via the shared axios client (no hosts in code).
@@ -42,8 +44,7 @@ Commit message: `T-xx: <layer> — <what>`. Skip layers the spec doesn't need.
     errors or 5xx.
 
 ## 3. If the design must change
-Stop coding. Update the spec (`> CHANGED during build: …`) and tell the user what changed and why. Continue only
-if the change is trivial; otherwise wait for approval.
+Stop coding immediately—do **not** invent unapproved workarounds (e.g. moving grants out of `01-schemas.sql`, changing locking strategy, or adding `WITH GRANT OPTION`) to force tests green. Update the spec draft notes (`> CHANGED during build: …`) and ask the owner; continue only if the change is trivial formatting, otherwise wait for explicit owner approval.
 
 ## 4. Finish
-Hand off to `/test T-xx`. Report `git log --oneline origin/develop..HEAD`. Never push in /build.
+Run `node .claude/scripts/check-harness.js` cleanly (0 findings), then hand off to `/test T-xx`. Report `git log --oneline origin/develop..HEAD`. Never push in /build.

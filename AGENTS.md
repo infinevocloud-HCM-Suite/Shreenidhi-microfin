@@ -20,10 +20,13 @@ skills.
 
 ## Workflow without the skills
 Do by hand what `/deliver` does, i.e. `/build`, `/test`, `/fix`, `/ship` in turn (see `.claude/skills/*/SKILL.md` for the steps):
-1. No code before an approved spec in `docs/features/T-xx-<slug>/spec.md` (template: `docs/_TEMPLATE.md`).
-2. Build in layer order: migration → entity → repository → service → controller → tests → frontend → Playwright.
-3. Run `cd backend && ./mvnw -q verify` (needs Docker) and, when the frontend exists, `npm run lint`,
-   `npm run build`, `npx playwright test`. All must pass before a PR.
-4. Fill in `.github/pull_request_template.md`. A human reviews and merges.
+1. No code before an approved spec in `docs/features/T-xx-<slug>/spec.md` (template: `docs/_TEMPLATE.md`). Check spec §2 rules vs §5 DDL vs §11 test assertions for mismatches before coding.
+2. **Stop before shipping if the design must change**: never improvise unapproved workarounds (e.g. changing DB grant mechanism, adding `WITH GRANT OPTION`, or altering lock order) to force tests green — report the blocker and wait for the owner's spec decision.
+3. Build in layer order: migration → entity (`@Table(catalog = ...)`) → repository → service → controller → tests → frontend → Playwright.
+   - Never hardcode password literals in `.sql` or tests (`CLAUDE.md` rule 8); add only empty variable names to `.env.example` and document new required env vars / DB users in `docs/developer-setup.md` (with no silent fallbacks).
+   - Keep grants fail-closed (explicit allowlists, config-driven grantee, exclude `flyway_schema_history`, log/fail on missing users) and PII JSON redactors recursive over arrays as well as objects.
+   - Write standalone tests (full reverse-FK cleanup in `@BeforeEach`, real DB role split in Testcontainers, positive + negative assertions, loop all restricted tables, check seed codes and order).
+4. Run `node .claude/scripts/check-harness.js`, `cd backend && ./mvnw -q verify` (needs Docker) and, when the frontend exists, `npm run lint`, `npm run build`, `npx playwright test`. All must pass before a PR.
+5. Fill in `.github/pull_request_template.md`. A human reviews and merges.
 
 Setup for people: [docs/developer-setup.md](docs/developer-setup.md).
