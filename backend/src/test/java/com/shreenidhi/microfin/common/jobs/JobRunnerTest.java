@@ -53,6 +53,7 @@ class JobRunnerTest {
         });
 
         assertThat(result.isSkipped()).isTrue();
+        assertThat(result.reason()).isEqualTo("already-success");
         assertThat(ran).isFalse();
         assertThat(JobActor.get()).isEmpty();
         verify(repository, never()).tryTakeOver(any(), any(), any(), any());
@@ -67,6 +68,7 @@ class JobRunnerTest {
         JobResult result = runner.runOnce("penalty.job", RUN_DATE, () -> 1);
 
         assertThat(result.isSkipped()).isTrue();
+        assertThat(result.reason()).isEqualTo("already-running");
         assertThat(JobActor.get()).isEmpty();
         verify(repository, never()).tryTakeOver(any(), any(), any(), any());
     }
@@ -109,6 +111,51 @@ class JobRunnerTest {
 
         assertThat(created.getStatus()).isEqualTo(JobRunStatus.FAILED);
         assertThat(created.getMessage()).contains("••••••••9012").doesNotContain("123456789012");
+        assertThat(JobActor.get()).isEmpty();
+    }
+
+    @Test
+    void skipsWithTakeoverLostWhenAnotherCopyWinsTheUpdate() {
+        when(repository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("dup"));
+        JobRunLog failed = row(14L, JobRunStatus.FAILED, AppTime.now(CLOCK).minusMinutes(10));
+        when(repository.findByJobNameAndRunDate("penalty.job", RUN_DATE)).thenReturn(Optional.of(failed));
+        when(repository.tryTakeOver(14L, JobRunStatus.FAILED, AppTime.now(CLOCK), SystemUser.ID)).thenReturn(0);
+
+        JobResult result = runner.runOnce("penalty.job", RUN_DATE, () -> 1);
+
+        assertThat(result.isSkipped()).isTrue();
+        assertThat(result.reason()).isEqualTo("takeover-lost");
+    }
+
+    @Test
+    void integrityErrorThatIsNotADuplicateIsRethrownNotSkipped() {
+        DataIntegrityViolationException tooLong = new DataIntegrityViolationException("Data too long for column 'job_name'");
+        when(repository.saveAndFlush(any())).thenThrow(tooLong);
+        when(repository.findByJobNameAndRunDate(any(), any())).thenReturn(Optional.empty());
+
+        AtomicBoolean ran = new AtomicBoolean(false);
+        assertThatThrownBy(() -> runner.runOnce("x".repeat(81), RUN_DATE, () -> {
+            ran.set(true);
+            return 1;
+        })).isSameAs(tooLong);
+
+        assertThat(ran).isFalse();
+        assertThat(JobActor.get()).isEmpty();
+    }
+
+    @Test
+    void bodyExceptionSurvivesWhenFailedStatusCannotBeWritten() {
+        JobRunLog created = row(21L, JobRunStatus.RUNNING, AppTime.now(CLOCK));
+        when(repository.saveAndFlush(any())).thenReturn(created);
+        when(repository.findById(21L)).thenThrow(new IllegalStateException("db down"));
+        IllegalArgumentException bodyFailure = new IllegalArgumentException("body failed");
+
+        assertThatThrownBy(() -> runner.runOnce("broken.job", RUN_DATE, () -> {
+            throw bodyFailure;
+        }))
+            .isSameAs(bodyFailure)
+            .satisfies(ex -> assertThat(ex.getSuppressed()).hasSize(1));
+
         assertThat(JobActor.get()).isEmpty();
     }
 

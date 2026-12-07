@@ -25,6 +25,16 @@ export function getAllowedMenuItems(actions: readonly string[]): MenuItem[] {
   return MENU_ITEMS.filter((item) => actions.includes(item.requiredAction));
 }
 
+/** Phone bottom bar (rule 18): up to 5 entries, the rest behind "More". */
+export const BOTTOM_NAV_MAX = 5;
+
+export function splitBottomNav<T>(items: readonly T[]): { main: T[]; overflow: T[] } {
+  return {
+    main: items.slice(0, BOTTOM_NAV_MAX),
+    overflow: items.slice(BOTTOM_NAV_MAX),
+  };
+}
+
 export function getFirstAllowedPath(actions: readonly string[]): string | null {
   const first = getAllowedMenuItems(actions)[0];
   return first ? first.path : null;

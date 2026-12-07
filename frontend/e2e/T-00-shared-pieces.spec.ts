@@ -190,7 +190,9 @@ test.describe('T-00 shared frontend shell', () => {
     await seedSession(page, { actions: [] });
     await page.goto('/app/home');
     await expect(page).toHaveURL(/\/unauthorized$/);
-    await expect(page.getByTestId('desktop-drawer')).toBeHidden();
+    // No Home entry anywhere for this user; the registry filter itself is unit-tested in src/app/menu.test.ts.
+    await expect(page.getByRole('link', { name: 'Home' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Home' })).toHaveCount(0);
   });
 
   test('P6: Home page displays formatted sample amount and date and Home menu entry', async ({

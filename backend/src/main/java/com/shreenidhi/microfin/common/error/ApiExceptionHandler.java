@@ -1,5 +1,6 @@
 package com.shreenidhi.microfin.common.error;
 
+import com.shreenidhi.microfin.common.security.CurrentUsers;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.util.ArrayList;
@@ -59,6 +60,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ProblemDetail> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
+        if (CurrentUsers.find().isEmpty()) {
+            // @PreAuthorize refused a caller with no logged-in user: that is 401, not 403 (rule 3).
+            log.debug("Access denied without an authenticated user: {}", ex.getMessage());
+            return respond(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "Authentication required",
+                ProblemDetails.pathOf(request), null);
+        }
         log.debug("Access denied: {}", ex.getMessage());
         return respond(HttpStatus.FORBIDDEN, "FORBIDDEN", "Access denied", ProblemDetails.pathOf(request), null);
     }

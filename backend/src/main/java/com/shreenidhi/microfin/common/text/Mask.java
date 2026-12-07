@@ -6,13 +6,9 @@ public final class Mask {
     private Mask() {
     }
 
-    /** Masks an Aadhaar number as {@code •••• •••• 9012}. */
+    /** Masks an Aadhaar number as {@code •••• •••• 9012}; same output as {@link #last4}, as legacy MaskUtil. */
     public static String aadhaar(String value) {
-        String cleaned = clean(value);
-        if (cleaned == null) {
-            return null;
-        }
-        return "•••• •••• " + cleaned.substring(cleaned.length() - 4);
+        return last4(value);
     }
 
     /** Masks a PAN keeping the last 4 characters. */
@@ -25,13 +21,20 @@ public final class Mask {
         return last4(value);
     }
 
-    /** Masks any identifier keeping the last 4 characters; returns null for null, blank, masked, or <= 4 chars. */
+    /**
+     * Masks any identifier keeping the last 4 characters; a 12-digit value is grouped {@code •••• •••• 9012}
+     * (legacy {@code MaskUtil.last4}). Returns null for null, blank, masked, or <= 4 chars.
+     */
     public static String last4(String value) {
         String cleaned = clean(value);
         if (cleaned == null) {
             return null;
         }
-        return "•".repeat(cleaned.length() - 4) + cleaned.substring(cleaned.length() - 4);
+        String tail = cleaned.substring(cleaned.length() - 4);
+        if (cleaned.length() == 12 && cleaned.chars().allMatch(Character::isDigit)) {
+            return "•••• •••• " + tail;
+        }
+        return "•".repeat(cleaned.length() - 4) + tail;
     }
 
     private static String clean(String value) {

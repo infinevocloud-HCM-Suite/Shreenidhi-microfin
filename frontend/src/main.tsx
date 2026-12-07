@@ -13,6 +13,7 @@ import { router } from './app/routes';
 import { store } from './app/store';
 import { appTheme } from './app/theme';
 import { setApiClientHooks } from './shared/api/client';
+import { PICKER_DATE_FORMATS } from './shared/format/date';
 import { initI18n } from './shared/i18n';
 import { NotificationSnackbar } from './shared/notifications/NotificationSnackbar';
 
@@ -34,7 +35,7 @@ async function bootstrap() {
       <Provider store={store}>
         <ThemeProvider theme={appTheme}>
           <CssBaseline />
-          <LocalizationProvider dateAdapter={AdapterDayjs}>
+          <LocalizationProvider dateAdapter={AdapterDayjs} dateFormats={PICKER_DATE_FORMATS}>
             <NotificationSnackbar />
             <RouterProvider router={router} />
           </LocalizationProvider>

@@ -33,7 +33,7 @@ import {
   type SupportedLanguage,
 } from '../../shared/i18n';
 import { loggedOut } from '../../features/core/auth/authSlice';
-import { getAllowedMenuItems, type MenuItem } from '../menu';
+import { getAllowedMenuItems, splitBottomNav, type MenuItem } from '../menu';
 import type { AppDispatch, RootState } from '../store';
 
 const DRAWER_WIDTH = 240;
@@ -68,8 +68,7 @@ export function AppLayout() {
     ? t(`common:workspaces.${auth.workspace}`)
     : '';
 
-  const mobileMainItems = allowedItems.length > 5 ? allowedItems.slice(0, 4) : allowedItems;
-  const mobileOverflowItems = allowedItems.length > 5 ? allowedItems.slice(4) : [];
+  const { main: mobileMainItems, overflow: mobileOverflowItems } = splitBottomNav(allowedItems);
   const activeNavPath =
     allowedItems.find((item) => location.pathname.startsWith(item.path))?.path ?? false;
 

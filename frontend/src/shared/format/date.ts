@@ -48,4 +48,7 @@ export function toApiDate(value: Date | Dayjs | null | undefined): string | null
   return d.isValid() ? d.format('YYYY-MM-DD') : null;
 }
 
+/** MUI date pickers show dates as dd-MM-yyyy (rule 20); passed to LocalizationProvider in main.tsx. */
+export const PICKER_DATE_FORMATS = { keyboardDate: 'DD-MM-YYYY' } as const;
+
 export { dayjs };

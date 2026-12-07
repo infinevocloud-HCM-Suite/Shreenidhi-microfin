@@ -44,5 +44,24 @@ class PiiMaskingConverterTest {
 
         assertThat(converter.convert(event)).isEqualTo("customer aadhaar ••••••••9012");
     }
+
+    @Test
+    void masksExceptionMessagesInTheStackTracePart() {
+        Logger logger = (Logger) LoggerFactory.getLogger("test.logger");
+        PiiMaskingThrowableConverter converter = new PiiMaskingThrowableConverter();
+        converter.setContext(logger.getLoggerContext());
+        converter.start();
+        LoggingEvent event = new LoggingEvent("fqcn", logger, Level.ERROR, "insert failed",
+            new IllegalStateException("Duplicate entry '9876543210' for key uk_phone, aadhaar 123456789012"), null);
+
+        String out = converter.convert(event);
+
+        assertThat(out)
+            .contains("IllegalStateException")
+            .contains("••••••3210")
+            .contains("••••••••9012")
+            .doesNotContain("9876543210")
+            .doesNotContain("123456789012");
+    }
 }
 

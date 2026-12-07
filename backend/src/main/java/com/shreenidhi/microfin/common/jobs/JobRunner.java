@@ -66,18 +66,23 @@ public class JobRunner {
     public JobResult runOnce(String jobName, LocalDate runDate, JobBody body) {
         JobActor.set(SystemUser.ID);
         try {
-            Optional<Long> lockId = acquireLock(jobName, runDate);
-            if (lockId.isEmpty()) {
-                return JobResult.skipped("already succeeded or currently running");
+            Lock lock = acquireLock(jobName, runDate);
+            if (lock.id() == null) {
+                return JobResult.skipped(lock.skipReason());
             }
 
             try {
                 Integer rows = requiresNewTx.execute(status -> body.run());
                 int rowsAffected = rows == null ? 0 : rows;
-                markSuccess(lockId.get(), jobName, runDate, rowsAffected);
+                markSuccess(lock.id(), jobName, runDate, rowsAffected);
                 return JobResult.ran(rowsAffected);
             } catch (RuntimeException | Error ex) {
-                markFailed(lockId.get(), jobName, runDate, ex);
+                try {
+                    markFailed(lock.id(), jobName, runDate, ex);
+                } catch (RuntimeException statusWriteFailure) {
+                    // keep the job's own exception as the one the caller sees
+                    ex.addSuppressed(statusWriteFailure);
+                }
                 throw ex;
             }
         } finally {
@@ -85,7 +90,18 @@ public class JobRunner {
         }
     }
 
-    private Optional<Long> acquireLock(String jobName, LocalDate runDate) {
+    /** Lock outcome: {@code id} of the job_run_log row this run owns, or null with the reason for skipping. */
+    private record Lock(Long id, String skipReason) {
+        static Lock owned(Long id) {
+            return new Lock(id, null);
+        }
+
+        static Lock skipped(String reason) {
+            return new Lock(null, reason);
+        }
+    }
+
+    private Lock acquireLock(String jobName, LocalDate runDate) {
         LocalDateTime now = AppTime.now(clock);
         try {
             JobRunLog created = requiresNewTx.execute(status -> {
@@ -97,37 +113,47 @@ public class JobRunner {
                 entry.setAttempts(1);
                 return repository.saveAndFlush(entry);
             });
-            return Optional.ofNullable(created == null ? null : created.getId());
-        } catch (DataIntegrityViolationException duplicate) {
-            return tryTakeOverExisting(jobName, runDate, now);
+            if (created == null || created.getId() == null) {
+                throw new IllegalStateException("job_run_log insert returned no id for " + jobName);
+            }
+            return Lock.owned(created.getId());
+        } catch (DataIntegrityViolationException insertFailure) {
+            return tryTakeOverExisting(jobName, runDate, now, insertFailure);
         }
     }
 
-    private Optional<Long> tryTakeOverExisting(String jobName, LocalDate runDate, LocalDateTime now) {
+    private Lock tryTakeOverExisting(
+        String jobName,
+        LocalDate runDate,
+        LocalDateTime now,
+        DataIntegrityViolationException insertFailure
+    ) {
         return requiresNewTx.execute(status -> {
             Optional<JobRunLog> found = repository.findByJobNameAndRunDate(jobName, runDate);
             if (found.isEmpty()) {
-                log.info("Skipping job={} date={} reason=missing-after-conflict", jobName, runDate);
-                return Optional.empty();
+                // not a duplicate key (e.g. job name too long): a real error, never a silent skip
+                throw insertFailure;
             }
             JobRunLog existing = found.get();
             if (existing.getStatus() == JobRunStatus.SUCCESS) {
-                log.info("Skipping job={} date={} reason=already-success", jobName, runDate);
-                return Optional.empty();
+                return skip(jobName, runDate, "already-success");
             }
             if (existing.getStatus() == JobRunStatus.RUNNING
                 && existing.getStartedAt().isAfter(now.minus(properties.getStaleAfter()))) {
-                log.info("Skipping job={} date={} reason=already-running", jobName, runDate);
-                return Optional.empty();
+                return skip(jobName, runDate, "already-running");
             }
             int updated = repository.tryTakeOver(
                 existing.getId(), existing.getStatus(), now, SystemUser.ID);
             if (updated == 0) {
-                log.info("Skipping job={} date={} reason=takeover-lost", jobName, runDate);
-                return Optional.empty();
+                return skip(jobName, runDate, "takeover-lost");
             }
-            return Optional.of(existing.getId());
+            return Lock.owned(existing.getId());
         });
+    }
+
+    private static Lock skip(String jobName, LocalDate runDate, String reason) {
+        log.info("Skipping job={} date={} reason={}", jobName, runDate, reason);
+        return Lock.skipped(reason);
     }
 
     private void markSuccess(Long id, String jobName, LocalDate runDate, int rowsAffected) {

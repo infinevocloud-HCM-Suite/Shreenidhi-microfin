@@ -14,6 +14,9 @@ class MaskTest {
         assertThat(Mask.pan("ABCDE1234F")).isEqualTo("••••••234F");
         assertThat(Mask.phone("9876543210")).isEqualTo("••••••3210");
         assertThat(Mask.last4("12345678")).isEqualTo("••••5678");
+        // legacy MaskUtil.last4 groups any 12-digit value; a PAN through aadhaar() is not grouped
+        assertThat(Mask.last4("123456789012")).isEqualTo("•••• •••• 9012");
+        assertThat(Mask.aadhaar("ABCDE1234F")).isEqualTo("••••••234F");
     }
 
     @Test

@@ -9,14 +9,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.security.CurrentUser;
 import com.shreenidhi.microfin.common.web.RequestIdFilter;
 import com.shreenidhi.microfin.common.web.TestEchoController;
+import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.http.converter.json.ProblemDetailJacksonMixin;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.DeserializationFeature;
@@ -59,9 +65,15 @@ class ApiExceptionHandlerTest {
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
-        mockMvc.perform(get("/api/test/boom/denied"))
-            .andExpect(status().isForbidden())
-            .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+            new CurrentUser(7L, "user7", "User Seven", LoanType.BUSINESS, Set.of(3L), Set.of()), null, List.of()));
+        try {
+            mockMvc.perform(get("/api/test/boom/denied"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
 
         mockMvc.perform(get("/api/test/boom/not-found"))
             .andExpect(status().isNotFound())
@@ -83,6 +95,15 @@ class ApiExceptionHandlerTest {
             .andExpect(jsonPath("$.detail").value(ApiExceptionHandler.INTERNAL_ERROR_DETAIL))
             .andExpect(content().string(not(containsString("IllegalStateException"))))
             .andExpect(content().string(not(containsString("SELECT"))));
+    }
+
+    @Test
+    void accessDeniedWithoutAuthenticatedUserIs401NotForbidden() throws Exception {
+        SecurityContextHolder.clearContext();
+        mockMvc.perform(get("/api/test/boom/denied"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     }
 
     @Test

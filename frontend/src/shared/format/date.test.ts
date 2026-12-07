@@ -18,4 +18,9 @@ describe('date formatting in non-IST browser timezone', () => {
     expect(formatTime('2026-12-31T09:05:00')).toBe('09:05 am');
     expect(toApiDate(new Date('2026-12-31T20:00:00Z'))).toBe('2027-01-01');
   });
+
+  it('gives MUI pickers the dd-MM-yyyy keyboard format', async () => {
+    const { PICKER_DATE_FORMATS, dayjs } = await import('./date');
+    expect(dayjs('2026-12-31').format(PICKER_DATE_FORMATS.keyboardDate)).toBe('31-12-2026');
+  });
 });

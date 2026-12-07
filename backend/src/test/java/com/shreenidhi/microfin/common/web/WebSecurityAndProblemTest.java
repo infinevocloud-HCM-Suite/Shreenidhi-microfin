@@ -60,6 +60,23 @@ class WebSecurityAndProblemTest {
     }
 
     @Test
+    @WithCurrentUser(id = 7, actions = {"test.me"})
+    void returns403OnValidateAndBoomWithoutTheirActions() throws Exception {
+        mockMvc.perform(post("/api/test/validate")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"amount": 100.00, "reference": "REF1"}
+                    """))
+            .andExpect(status().isForbidden())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+            .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        mockMvc.perform(get("/api/test/boom/runtime"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
     void returns401ViaEntryPointWhenUnauthenticated() throws Exception {
         mockMvc.perform(get("/api/test/me").header("X-Request-Id", "req-401-1"))
             .andExpect(status().isUnauthorized())
