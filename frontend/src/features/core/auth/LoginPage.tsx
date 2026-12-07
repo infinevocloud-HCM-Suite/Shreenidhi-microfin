@@ -1,0 +1,152 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Container,
+  TextField,
+  Typography,
+} from '@mui/material';
+import { useTranslation } from 'react-i18next';
+import { useDispatch, useSelector } from 'react-redux';
+import { Navigate, useNavigate, useSearchParams } from 'react-router';
+import { apiClient, toApiError } from '../../../shared/api/client';
+import { resolveErrorMessage } from '../../../shared/api/errorMessage';
+import type { Session } from '../../../shared/api/types';
+import type { AppDispatch, RootState } from '../../../app/store';
+import { clearSkipReturnTo, sessionStarted } from './authSlice';
+
+function sanitizeReturnTo(raw: string | null): string {
+  if (!raw || !raw.startsWith('/app')) return '/app';
+  return raw;
+}
+
+export function LoginPage() {
+  const { t } = useTranslation(['common', 'shell', 'errors']);
+  const dispatch = useDispatch<AppDispatch>();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const auth = useSelector((state: RootState) => state.auth);
+
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const returnTo = sanitizeReturnTo(searchParams.get('returnTo'));
+
+  useEffect(() => {
+    clearSkipReturnTo();
+  }, []);
+
+  if (auth.status === 'authenticated' && auth.user) {
+    if (!auth.workspace) {
+      if (auth.user.workspaces.length === 0) {
+        return <Navigate to="/unauthorized" replace />;
+      }
+      return (
+        <Navigate
+          to={`/select-workspace?returnTo=${encodeURIComponent(returnTo)}`}
+          replace
+        />
+      );
+    }
+    return <Navigate to={returnTo} replace />;
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setSubmitting(true);
+    setErrorMessage(null);
+    try {
+      const response = await apiClient.post<Session>('/auth/login', {
+        username: username.trim(),
+        password,
+      });
+      const session = response.data;
+      dispatch(sessionStarted(session));
+
+      const hasSingleOrChosen =
+        session.workspace !== null || session.user.workspaces.length === 1;
+      if (session.user.workspaces.length === 0) {
+        navigate('/unauthorized', { replace: true });
+      } else if (!hasSingleOrChosen) {
+        navigate(`/select-workspace?returnTo=${encodeURIComponent(returnTo)}`, {
+          replace: true,
+        });
+      } else {
+        navigate(returnTo, { replace: true });
+      }
+    } catch (err) {
+      const apiError = toApiError(err);
+      setErrorMessage(resolveErrorMessage(apiError, t));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Box
+      sx={{
+        minHeight: '100vh',
+        display: 'flex',
+        alignItems: 'center',
+        bgcolor: 'background.default',
+        py: 4,
+      }}
+    >
+      <Container maxWidth="xs">
+        <Card>
+          <CardContent sx={{ p: 3 }}>
+            <Typography variant="h5" component="h1" gutterBottom>
+              {t('shell:login.title')}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+              {t('shell:login.subtitle')}
+            </Typography>
+
+            {errorMessage ? (
+              <Alert severity="error" sx={{ mb: 2 }}>
+                {errorMessage}
+              </Alert>
+            ) : null}
+
+            <Box component="form" onSubmit={(e) => void handleSubmit(e)} noValidate>
+              <TextField
+                fullWidth
+                margin="normal"
+                label={t('shell:login.username')}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="username"
+                required
+              />
+              <TextField
+                fullWidth
+                margin="normal"
+                type="password"
+                label={t('shell:login.password')}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                required
+              />
+              <Button
+                type="submit"
+                fullWidth
+                variant="contained"
+                size="large"
+                disabled={submitting}
+                sx={{ mt: 2 }}
+              >
+                {submitting ? t('shell:login.submitting') : t('shell:login.submit')}
+              </Button>
+            </Box>
+          </CardContent>
+        </Card>
+      </Container>
+    </Box>
+  );
+}

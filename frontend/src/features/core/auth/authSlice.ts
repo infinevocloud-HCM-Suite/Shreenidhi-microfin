@@ -1,0 +1,140 @@
+import { createSlice, type Middleware, type PayloadAction } from '@reduxjs/toolkit';
+import type { LoanType, Session, SessionUser } from '../../../shared/api/types';
+
+export const SESSION_STORAGE_KEY = 'sn.session';
+
+export interface AuthState {
+  status: 'anonymous' | 'authenticated';
+  accessToken: string | null;
+  user: SessionUser | null;
+  workspace: LoanType | null;
+  actions: string[];
+}
+
+export const ANONYMOUS_AUTH_STATE: AuthState = {
+  status: 'anonymous',
+  accessToken: null,
+  user: null,
+  workspace: null,
+  actions: [],
+};
+
+function isLoanType(value: unknown): value is LoanType {
+  return value === 'BUSINESS' || value === 'GROUP';
+}
+
+function isValidSessionUser(value: unknown): value is SessionUser {
+  if (!value || typeof value !== 'object') return false;
+  const u = value as Record<string, unknown>;
+  return (
+    typeof u.id === 'number' &&
+    Number.isFinite(u.id) &&
+    typeof u.username === 'string' &&
+    typeof u.displayName === 'string' &&
+    Array.isArray(u.workspaces) &&
+    u.workspaces.every(isLoanType) &&
+    Array.isArray(u.branchIds) &&
+    u.branchIds.every((b) => typeof b === 'number' && Number.isFinite(b))
+  );
+}
+
+export function isValidStoredAuthState(value: unknown): value is AuthState {
+  if (!value || typeof value !== 'object') return false;
+  const s = value as Record<string, unknown>;
+  if (s.status !== 'authenticated') return false;
+  if (typeof s.accessToken !== 'string' || s.accessToken.length === 0) return false;
+  if (!isValidSessionUser(s.user)) return false;
+  if (s.workspace !== null && !isLoanType(s.workspace)) return false;
+  if (!Array.isArray(s.actions) || !s.actions.every((a) => typeof a === 'string')) return false;
+  return true;
+}
+
+export function loadAuthState(storage: Pick<Storage, 'getItem' | 'removeItem'> | undefined =
+  typeof localStorage !== 'undefined' ? localStorage : undefined): AuthState {
+  if (!storage) return ANONYMOUS_AUTH_STATE;
+  const raw = storage.getItem(SESSION_STORAGE_KEY);
+  if (!raw) return ANONYMOUS_AUTH_STATE;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (isValidStoredAuthState(parsed)) {
+      return parsed;
+    }
+  } catch {
+    // Discard malformed session
+  }
+  storage.removeItem(SESSION_STORAGE_KEY);
+  return ANONYMOUS_AUTH_STATE;
+}
+
+let skipReturnToOnRedirect = false;
+
+export function shouldSkipReturnTo(): boolean {
+  return skipReturnToOnRedirect;
+}
+
+export function clearSkipReturnTo(): void {
+  skipReturnToOnRedirect = false;
+}
+
+const authSlice = createSlice({
+  name: 'auth',
+  initialState: (): AuthState => loadAuthState(),
+  reducers: {
+    sessionStarted(state, action: PayloadAction<Session>) {
+      skipReturnToOnRedirect = false;
+      const { accessToken, user, workspace, actions } = action.payload;
+      const resolvedWorkspace =
+        workspace ?? (user.workspaces.length === 1 ? user.workspaces[0] : null);
+      state.status = 'authenticated';
+      state.accessToken = accessToken;
+      state.user = user;
+      state.workspace = resolvedWorkspace;
+      state.actions = actions;
+    },
+    workspacePicked: {
+      reducer(state, action: PayloadAction<{ workspace: LoanType; actions: string[] }>) {
+        if (state.status !== 'authenticated') return;
+        state.workspace = action.payload.workspace;
+        state.actions = action.payload.actions;
+      },
+      prepare(workspace: LoanType, actions: string[]) {
+        return { payload: { workspace, actions } };
+      },
+    },
+    loggedOut: {
+      reducer() {
+        return ANONYMOUS_AUTH_STATE;
+      },
+      prepare(opts?: { preserveReturnTo?: boolean }) {
+        skipReturnToOnRedirect = !opts?.preserveReturnTo;
+        return { payload: undefined };
+      },
+    },
+  },
+});
+
+export const { sessionStarted, workspacePicked, loggedOut } = authSlice.actions;
+export default authSlice.reducer;
+
+export function createAuthPersistenceMiddleware(
+  storage: Pick<Storage, 'setItem' | 'removeItem'> | undefined =
+    typeof localStorage !== 'undefined' ? localStorage : undefined,
+): Middleware {
+  return (storeApi) => (next) => (action) => {
+    const result = next(action);
+    if (
+      storage &&
+      (sessionStarted.match(action) ||
+        workspacePicked.match(action) ||
+        loggedOut.match(action))
+    ) {
+      const state = (storeApi.getState() as { auth: AuthState }).auth;
+      if (state.status === 'authenticated') {
+        storage.setItem(SESSION_STORAGE_KEY, JSON.stringify(state));
+      } else {
+        storage.removeItem(SESSION_STORAGE_KEY);
+      }
+    }
+    return result;
+  };
+}

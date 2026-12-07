@@ -1,0 +1,127 @@
+import { useState } from 'react';
+import {
+  Alert,
+  Box,
+  Card,
+  CardActionArea,
+  CardContent,
+  Container,
+  Grid,
+  Typography,
+} from '@mui/material';
+import BusinessCenterIcon from '@mui/icons-material/BusinessCenter';
+import GroupsIcon from '@mui/icons-material/Groups';
+import { useTranslation } from 'react-i18next';
+import { useDispatch, useSelector } from 'react-redux';
+import { Navigate, useNavigate, useSearchParams } from 'react-router';
+import { apiClient, toApiError } from '../../../shared/api/client';
+import { resolveErrorMessage } from '../../../shared/api/errorMessage';
+import type { LoanType, Session } from '../../../shared/api/types';
+import type { AppDispatch, RootState } from '../../../app/store';
+import { sessionStarted, workspacePicked } from './authSlice';
+
+function sanitizeReturnTo(raw: string | null): string {
+  if (!raw || !raw.startsWith('/app')) return '/app';
+  return raw;
+}
+
+export function SelectWorkspacePage() {
+  const { t } = useTranslation(['common', 'shell', 'errors']);
+  const dispatch = useDispatch<AppDispatch>();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const auth = useSelector((state: RootState) => state.auth);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  if (auth.status !== 'authenticated' || !auth.user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (auth.user.workspaces.length === 0) {
+    return <Navigate to="/unauthorized" replace />;
+  }
+
+  const returnTo = sanitizeReturnTo(searchParams.get('returnTo'));
+
+  async function handleSelect(loanType: LoanType) {
+    if (submitting) return;
+    setSubmitting(true);
+    setErrorMessage(null);
+    try {
+      const response = await apiClient.post<Session>('/auth/workspace', {
+        loanType,
+      });
+      const data = response.data;
+      if (data && typeof data.accessToken === 'string' && data.user) {
+        dispatch(sessionStarted({ ...data, workspace: data.workspace ?? loanType }));
+      } else {
+        dispatch(workspacePicked(loanType, data?.actions ?? []));
+      }
+      navigate(returnTo, { replace: true });
+    } catch (err) {
+      const apiError = toApiError(err);
+      setErrorMessage(resolveErrorMessage(apiError, t));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Box
+      sx={{
+        minHeight: '100vh',
+        display: 'flex',
+        alignItems: 'center',
+        bgcolor: 'background.default',
+        py: 4,
+      }}
+    >
+      <Container maxWidth="sm">
+        <Typography variant="h5" component="h1" gutterBottom align="center">
+          {t('shell:workspace.title')}
+        </Typography>
+        <Typography variant="body2" color="text.secondary" align="center" sx={{ mb: 3 }}>
+          {t('shell:workspace.subtitle')}
+        </Typography>
+
+        {errorMessage ? (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {errorMessage}
+          </Alert>
+        ) : null}
+
+        <Grid container spacing={2}>
+          {auth.user.workspaces.map((ws) => (
+            <Grid size={{ xs: 12, sm: 6 }} key={ws}>
+              <Card>
+                <CardActionArea
+                  disabled={submitting}
+                  onClick={() => void handleSelect(ws)}
+                  sx={{ p: 2 }}
+                >
+                  <CardContent sx={{ textAlign: 'center' }}>
+                    {ws === 'BUSINESS' ? (
+                      <BusinessCenterIcon color="primary" sx={{ fontSize: 40, mb: 1 }} />
+                    ) : (
+                      <GroupsIcon color="primary" sx={{ fontSize: 40, mb: 1 }} />
+                    )}
+                    <Typography variant="h6">
+                      {t(`common:workspaces.${ws}`)}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {ws === 'BUSINESS'
+                        ? t('shell:workspace.businessDescription')
+                        : t('shell:workspace.groupDescription')}
+                    </Typography>
+                  </CardContent>
+                </CardActionArea>
+              </Card>
+            </Grid>
+          ))}
+        </Grid>
+      </Container>
+    </Box>
+  );
+}
