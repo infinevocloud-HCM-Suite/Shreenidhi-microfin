@@ -91,6 +91,8 @@ output; controllers return records.
 
 ### Shared building blocks (finish in T-00, before feature tickets)
 
+Delivered in T-00 (`common` package, see [T-00 spec](features/T-00-shared-pieces/spec.md)): `CurrentUser`, errors, who-did-it columns (`AuditedEntity`), time (IST `Clock`), logging (`PiiMaskingConverter` on message and stack), masking (`Mask`), job lock and log (`JobRunner` + `sn_core.job_run_log`), `FileStore` / `Mailer` with dev implementations, request id. Permission catalogue, data scope and `audit_log` come with T-03 / T-07. _(T-00)_
+
 | Block | Rule |
 |---|---|
 | `CurrentUser` | The only source of user id, loan type (workspace), branches and actions. Filled from the token |
@@ -104,7 +106,7 @@ output; controllers return records.
 | API style | `/api/<module>/...`, JSON, ISO dates, paging with `page` / `size` / `sort`. Money goes out as a number with 2 decimals; the frontend never calculates money |
 | Time | India time everywhere (app, database, jobs). Code asks an injected clock for "today", so tests can set the date |
 | Logging | No personal data (name, phone, Aadhaar, PAN, address) and no secrets in logs. Aadhaar and PAN are masked on screens unless the user holds a "view full" action |
-| Job lock and log | A job writes `job_run_log` (job, run date, result, rows) with a unique key on job + date. The key is both the lock and the "run once per date" guarantee (**Proposed**) |
+| Job lock and log | A job writes `job_run_log` (job, run date, result, rows) with a unique key on job + date. The key is both the lock and the "run once per date" guarantee. Every `@Scheduled` method calls `JobRunner.runOnce` (ArchUnit rule); a FAILED or stale (> `JOB_STALE_AFTER`, 6 h) row is taken over _(T-00)_ |
 | Configuration | Environment variables only; `.env` locally, Key Vault on Azure |
 
 ## 5. Database
@@ -258,6 +260,7 @@ approved in the agent allocation spec before the Collection screen (T-20) depend
   form already has, on an i18n framework from the first screen so Kannada or a per-user language can be added
   without code changes. One formatter: Indian grouping (₹1,00,000), `dd-MM-yyyy`, India time.
 - Every screen change ships with a Playwright test.
+- **Stack (T-00):** TypeScript, Vite, React 19, MUI with the dayjs date adapter, Redux Toolkit (session in `localStorage` key `sn.session`), React Router data router, axios, dayjs (`utc` + `timezone`), i18next + react-i18next (`src/shared/i18n/<lang>/`), Vitest for units, Playwright for screens. Menu registry in `src/app/menu.tsx` until T-06 sends it from the server. _(T-00)_
 
 ## 10. Reports
 
