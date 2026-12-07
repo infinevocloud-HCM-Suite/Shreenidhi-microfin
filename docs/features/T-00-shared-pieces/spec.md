@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | A. Foundation (A1) — `docs/order-of-work.md` |
 | Loan type | Core (used by both) |
 | Branch | `feature/T-00-shared-pieces` (from `develop`) |
-| PR | — |
+| PR | [#21](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/21), merged 2026-12-07 · Developers: Sayeed (backend), Sarthak (frontend) |
 | Depends on | none (first ticket). Decisions used: D-12 (IST, English on an i18n base), 8 (three schemas, done), N2 (Capacitor later) |
 | Approved by / date | Owner (S Banerjee), 2026-12-04 |
 
@@ -152,7 +152,7 @@ Frontend
     Roboto). Desktop (≥ `md`): top bar + permanent 240 px drawer with grouped menu. Phone (< `md`): top bar with
     title and a bottom navigation bar of up to 5 entries plus "More". The top bar shows display name, workspace chip
     (switch when the user has both), language menu, logout. Menu items come from a typed static registry
-    `src/app/menu.ts` (`{key, labelKey, path, icon, requiredAction, group}`), filtered by `actions`; **T-06
+    `src/app/menu.tsx` _(corrected 2026-12-07: `.tsx` for the JSX icons, verified in frontend/src/app/menu.tsx:1)_ (`{key, labelKey, path, icon, requiredAction, group}`), filtered by `actions`; **T-06
     replaces the registry with the server-sent tree** and keeps the same item shape. T-00 ships one real entry
     (`home`, path `/app/home`, action `home.view`) and the placeholder Home page; it is a placeholder action for the
     shell only, listed here so T-03's catalogue includes it.
@@ -219,6 +219,8 @@ Frontend
 | 9 | Public marketing pages (Home, About, Contact, Services) inside the app | Not built | Out of scope for a loan system; see open question 2 |
 | 10 | JavaScript | TypeScript | Playwright specs are `.ts` in CLAUDE.md; typed session and API shapes stop guessing |
 | 11 | Capacitor shell in the FE repo from the start | Web shell only in T-00; Capacitor wrap in T-30 (N2) | order-of-work: N2 blocks T-06, T-20, T-30 |
+| 12 | — | Home placeholder has a "check connection" button calling `GET /api/test/ping` (no backend); Playwright P7/P8 use it to trigger 401/403 _(added 2026-12-07, owner review)_ | Test hook for the shell; T-22 replaces the Home page |
+| 13 | `MaskUtil.last4` re-masks an already-masked value | `Mask.*` returns null for a value containing `•` _(added 2026-12-07, owner review)_ | Nothing safe to reveal; avoids double masking |
 
 ## 5. Database
 
@@ -291,7 +293,7 @@ Frontend, `frontend/src`
 | `Session` | `shared/api/types.ts` | `{accessToken: string; user: {id: number; username: string; displayName: string; workspaces: LoanType[]; branchIds: number[]}; workspace: LoanType \| null; actions: string[]}` |
 | `ApiError` | `shared/api/types.ts` | `{status: number; code: string; title: string; detail: string; errors?: {field: string; code: string; message: string}[]; requestId?: string}` |
 | `authSlice` | `features/core/auth/authSlice.ts` | state per rule 16; actions `sessionStarted(Session)`, `workspacePicked(LoanType, actions)`, `loggedOut()`; persistence middleware to `sn.session` |
-| `MenuItem` | `app/menu.ts` | `{key: string; labelKey: string; path: string; icon: ReactNode; requiredAction: string; group?: string}` |
+| `MenuItem` | `app/menu.tsx` | `{key: string; labelKey: string; path: string; icon: ReactNode; requiredAction: string; group?: string}` |
 | `client` | `shared/api/client.ts` | axios instance, interceptors (rule 15) |
 | `format` | `shared/format/money.ts`, `date.ts`, `number.ts` | rule 20 |
 | `i18n` | `shared/i18n/index.ts`, `en/{common,shell,errors,validation}.json` | rule 19 |
@@ -352,7 +354,7 @@ No stage or loan status values are touched in this ticket.
 |---|---|
 | Screens | `frontend/src/features/core/auth/LoginPage.tsx` (username, password, error banner, loading), `SelectWorkspacePage.tsx` (two cards: Business, Group), `app/layout/AppLayout.tsx` (top bar, drawer / bottom bar, content outlet), `features/core/home/HomePage.tsx` (placeholder: greeting, workspace, formatted sample date and amount for the smoke test), `shared/pages/UnauthorizedPage.tsx`, `NotFoundPage.tsx` |
 | Route + required action | `/login`, `/select-workspace`, `/unauthorized`, `/not-found`: none. `/app/home`: `home.view` |
-| Menu entry | `home` (group "Home"); every later ticket adds its entries to `app/menu.ts` until T-06 moves them to the server |
+| Menu entry | `home` (group "Home"); every later ticket adds its entries to `app/menu.tsx` until T-06 moves them to the server |
 | Replaces legacy screens | `WebLogin.jsx` / `NativeLogin.jsx` / `LoginForm.jsx` (login, same fields), `SelectRole*.jsx` (becomes workspace pick), `MainLayout.jsx` + `MobileAppBar.jsx` (layout), `Unauthorized.jsx`. Public pages `Home/About/Contact/Services/GroupLoan/BusinessLoan.jsx` not replaced (open question 2) |
 
 Phone: content width 100 %, bottom bar 56 px, no drawer; forms stack. Desktop: 240 px drawer, content max 1400 px.
@@ -367,7 +369,7 @@ Phone: content width 100 %, bottom bar 56 px, no drawer; forms stack. Desktop: 2
 - A request arrives with an `X-Request-Id` longer than 64 chars or with other characters: it is ignored and a UUID
   is generated.
 - Validation error with a nested field (`guarantors[1].phone`): `field` keeps the full path.
-- `Mask.aadhaar` on an already masked or short value: returns null (nothing safe to reveal), as legacy.
+- `Mask.aadhaar` on an already masked or short value: returns null (nothing safe to reveal). _(corrected 2026-12-07: legacy `MaskUtil.last4` returns null only for null, blank or ≤ 4 chars; an already-masked value is re-masked. The new null for masked input is a deliberate difference, Differs row 13; verified in `be-main/src/main/java/sreenidhi/microfinanceSystem/util/MaskUtil.java:13-30`)_
 - `PiiMaskingConverter` must not mask amounts such as `100000000000.00` (12 digits followed by `.`): only runs
   bounded by non-digits and not followed by `.` + digit are treated as Aadhaar.
 - `formatMoney("1000.5")` → `₹1,000.50` (two decimals once paise are non-zero); `formatMoney("0")` → `₹0`;

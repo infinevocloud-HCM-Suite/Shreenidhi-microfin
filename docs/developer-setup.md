@@ -58,8 +58,25 @@ Run the tests once to confirm Docker and Testcontainers work:
 
 Stop the DB with `docker compose -f infra/docker-compose.yml down` (data stays in the `sn-mysql-data` volume).
 
-The `frontend/` app does not exist yet; when it lands: `cd frontend && npm ci && npm run dev` (http://localhost:5173)
-and `npx playwright install` once for browser tests.
+## 4a. Frontend _(T-00)_
+
+```bash
+cd frontend
+npm ci
+npx playwright install chromium   # once, for the browser tests
+npm run dev                       # http://localhost:5173, API defaults to http://localhost:8080/api
+npm run lint && npm run test      # ESLint + Vitest (formatter, session, API client, menu)
+npm run test:e2e                  # Playwright, API mocked with page.route
+```
+
+`npm run build` needs `VITE_API_BASE_URL` (the build refuses to run without it); `run-tests.js` and CI set
+`http://localhost:8080/api`. Login works end to end only once T-01 adds `/api/auth/*`; until then the Playwright tests
+mock it.
+
+Backend settings added in T-00 (all optional locally, listed in `.env.example`): `FILE_STORE_DIR` (default
+`./data/files`, gitignored), `FILE_STORE_SIGNING_KEY` (required, ≥ 32 chars, outside `dev`/`test`), `MAIL_PROVIDER`
+(`log`), `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `JOB_STALE_AFTER` (`PT6H`). Backend tests run with
+`-Duser.timezone=Asia/Kolkata` (surefire), the same zone the app sets at start-up.
 
 ## 5. Legacy reference folders (only if you have legacy access)
 
@@ -149,7 +166,7 @@ owner confirms, merge to develop and main  →  /docs-sync T-xx
 | `docs/` | `architecture.md`, `order-of-work.md`, `decisions.md`, `legacy-reference.md`, `features/T-xx-*/spec.md` |
 | `infra/` | `docker-compose.yml` (local MySQL), schema init |
 | `.claude/` | skills (design/deliver/review + build/test/fix/ship/docs-sync), agents (reviewer, test-runner), hooks (guards), scripts |
-| `.github/` | `workflows/pr-checks.yml` (backend verify, frontend lint/build, gitleaks), PR template |
+| `.github/` | `workflows/pr-checks.yml` (backend verify, frontend lint/Vitest/build/Playwright, frozen migrations, gitleaks; known non-secrets in `.gitleaksignore`), PR template |
 
 Backend packages (one app, split by area; an ArchUnit test enforces the boundaries):
 `core/` (login, users, roles, actions, branches, settings, audit) · `ledger/` (5 money tables + posting service,
@@ -168,6 +185,7 @@ schemas (history table in `sn_core`).
 | BE tests (unit + ArchUnit + Testcontainers) | `cd backend && ./mvnw -q verify` |
 | BE run (dev) | `cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` (port 8080) |
 | FE install / dev / build / lint | `cd frontend && npm ci` · `npm run dev` · `npm run build` · `npm run lint` |
-| FE browser tests | `cd frontend && npx playwright test` |
+| FE unit tests | `cd frontend && npm run test` (Vitest) |
+| FE browser tests | `cd frontend && npm run test:e2e` |
 | All tests, filtered | `node .claude/scripts/run-tests.js [--be] [--fe] [--e2e]` |
 | Legacy DB, read-only | from `D:\Shreenidhi-Finance`: `node .claude/scripts/db-ro.js <uat\|live> "<SELECT…>"` |

@@ -128,9 +128,11 @@ Progress: ${estDone} of ${estAll} estimated days merged (${estAll ? Math.round((
 ${phases.map(p => { const ts = tickets.filter(t => t.Phase === p);
     return `| ${p} | ${ts.length} | ${ts.filter(t => t.Status === 'MERGED').length} | ${ts.filter(t => ['SPEC-DRAFT', 'APPROVED', 'IN-BUILD', 'PR-OPEN', 'BLOCKED'].includes(t.Status)).length} | ${ts.reduce((s, t) => s + num(t['Est. days']), 0)} |`; }).join('\n')}`;
 
-  const devs = [...new Set(tickets.map(t => t.Developer).filter(Boolean))].sort();
+  // A shared ticket names several people: "Sayeed (BE) + Sarthak (FE)" counts for each of them.
+  const devNames = t => (t.Developer || '').split(/[+,]/).map(s => s.replace(/\([^)]*\)/g, '').trim()).filter(Boolean);
+  const devs = [...new Set(tickets.flatMap(devNames))].sort();
   const perfRows = devs.map(d => {
-    const mine = tickets.filter(t => t.Developer === d);
+    const mine = tickets.filter(t => devNames(t).includes(d));
     const done = mine.filter(t => t.Status === 'MERGED' && t['Build start'] && t.Merged);
     const est = done.reduce((s, t) => s + num(t['Est. days']), 0);
     const bl = done.reduce((s, t) => s + blockedDays(t.ID), 0);
