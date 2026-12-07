@@ -15,7 +15,7 @@
 | 4 | One person across business and group | DECIDED | Staff: one login for both, workspace pick after login. Customers and members: never linked | 2026-12-03 | T-01 |
 | 5 | How roles combine for staff in both loan types | DECIDED | A role has a loan type (BUSINESS, GROUP, BOTH); a user holds any mix; the workspace pick shows the matching ones | 2026-12-03 | T-05 |
 | 6 | Auto-close when fully paid | DECIDED | Yes. A balance can be closed only by an admin write-off with a comment | 2026-12-03 | T-11 |
-| 7 | Azure: owner, payer, admins, environments | PART DECIDED | Only the new app goes to Azure (N1); one environment, production (E1); release only after a named person approves (Q8). Still open: who owns and pays the account, named admins, approver names | 2026-12-03 | T-28 |
+| 7 | Azure: owner, payer, admins, environments | DECIDED | Only the new app goes to Azure (N1); one environment, production (E1); release only after a named person approves (Q8). **Account:** the existing HCM Suite subscription (InvoiceLLM), own resource group for Shreenidhi; owner and payer as for that subscription. **Admins and release approvers:** the same people as the HCM Suite, referenced as Entra groups passed as deploy parameters (no names in the repo) | 2026-12-07 | T-28 |
 | 8 | Three schemas from the start | DECIDED | Done in T-00 | 2026-12-02 | T-07 |
 | 9 | Which figure wins when a copied loan differs from legacy | DECIDED | **Decide loan by loan.** The comparison lists every difference; a person picks the figure per loan and the choice is recorded with a reason before the switch | 2026-12-03 | T-13, T-14 |
 
@@ -31,12 +31,13 @@
 | N6 | How many trial copies before the switch | SUGGESTED | Until two in a row are clean | | T-31a |
 | N7 | How the final copy reaches the private production database | DECIDED | A named person runs the same `/migrate` scripts from their machine over VPN or a jump box | 2026-12-03 | T-31a |
 | Q8 | Deploy on merge to develop, or only after approval | DECIDED | Only after a named person approves | 2026-12-03 | T-30 |
-| Q9 | Where staff trials and migration trials run with no UAT | DECIDED (migration) | **Migration trials on the owner's local machine:** the SQL dump is restored locally into `sn_legacy`, and `/migrate` is run from the IDE (Claude Code) against the local database. Staff trial location: open, settle at T-31a (local copy or a temporary environment) | 2026-12-03 | T-45, T-31a |
-| Q10 | How database changes are tested before production | SUGGESTED | Pipeline runs every Flyway script on an empty database and on a copy of the previous schema | | T-30 |
+| Q9 | Where staff trials and migration trials run with no UAT | DECIDED (migration) | **Migration trials on the owner's local machine:** the SQL dump is restored locally into `sn_legacy`, and `/migrate` is run from the IDE (Claude Code) against the local database. Staff trial location: open, settle at T-31a (local copy or a temporary environment); **T-28 builds production only**, its templates parameterised so T-31a can stand up a temporary copy (2026-12-07) | 2026-12-03 | T-45, T-31a |
+| Q10 | How database changes are tested before production | DECIDED | Pipeline runs every Flyway script on an empty database and on a copy of the previous production schema (no data); deploy blocked if either fails | 2026-12-07 | T-30 |
 | Q7 | Who may move a loan between agents | DECIDED | Branch manager only (permission); agents request | 2026-12-03 | T-36 |
 | Q8a | Can an agent see other agents' loans in the branch | DECIDED | Own loans only; managers see the branch | 2026-12-03 | T-36, T-20 |
 | Q9a | How a temporary cover ends | DECIDED | Set end date; a manager can end it earlier | 2026-12-03 | T-36 |
 | E1 | One environment only (production) | DECIDED | Yes, for now | 2026-12-03 | T-28 |
+| O5 | Backups, restore test, support access to production data | DECIDED | Daily automatic MySQL backups kept 35 days, geo-redundant copy in South India; restore test monthly; production data access for support only with approval | 2026-12-07 | T-28 |
 | E2 | Migration as a skill, an agent and scripts, not app code | DECIDED | Yes | 2026-12-03 | T-45 |
 
 ## Architecture: scaling, concurrency and ledger (A), decided 2026-12-04
