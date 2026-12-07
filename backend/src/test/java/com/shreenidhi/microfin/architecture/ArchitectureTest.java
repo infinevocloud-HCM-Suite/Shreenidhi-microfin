@@ -7,6 +7,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shreenidhi.microfin.architecture.fixtures.ClockViolationFixture;
+import com.shreenidhi.microfin.architecture.fixtures.MissingCatalogEntityFixture;
 import com.shreenidhi.microfin.architecture.fixtures.PrintStreamViolationFixture;
 import com.shreenidhi.microfin.architecture.fixtures.ScheduledWithoutJobRunnerFixture;
 import com.shreenidhi.microfin.common.jobs.JobRunner;
@@ -16,7 +17,12 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
 import java.io.PrintStream;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -87,6 +93,21 @@ class ArchitectureTest {
         .because("use SLF4J logging instead of System.out/System.err (T-00 rule 12)")
         .allowEmptyShould(true);
 
+    @ArchTest
+    static final ArchRule entitiesDeclareNonEmptyCatalog = classes()
+        .that().areAnnotatedWith(Entity.class)
+        .should(haveTableWithNonEmptyCatalog())
+        .because("Hibernate MySQL dialect ignores @Table.schema and requires @Table(catalog = ...) (X1)")
+        .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule ledgerBaseClassesDoNotReferenceConcreteSchemas = fields()
+        .that().areDeclaredInClassesThat().resideInAPackage("..ledger.domain")
+        .should().notHaveRawType(JavaClass.Predicates.resideInAnyPackage(
+            "..ledger.domain.business..", "..ledger.domain.group..", "..microfin.business..", "..microfin.group.."))
+        .because("mapped-superclass ledger bases must stay schema-agnostic (T-07 rule 6)")
+        .allowEmptyShould(true);
+
     @Test
     void negativeFixturesTriggerArchitectureRules() {
         ClassFileImporter importer = new ClassFileImporter();
@@ -98,6 +119,26 @@ class ArchitectureTest {
             .isInstanceOf(AssertionError.class);
         assertThatThrownBy(() -> noPrintStreamInMain.check(importer.importClasses(PrintStreamViolationFixture.class)))
             .isInstanceOf(AssertionError.class);
+        assertThatThrownBy(() -> entitiesDeclareNonEmptyCatalog.check(
+            importer.importClasses(MissingCatalogEntityFixture.class)))
+            .isInstanceOf(AssertionError.class);
+    }
+
+    private static ArchCondition<JavaClass> haveTableWithNonEmptyCatalog() {
+        return new ArchCondition<>("be annotated with @Table(catalog = \"...\")") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                var table = javaClass.tryGetAnnotationOfType(Table.class);
+                boolean ok = table.isPresent()
+                    && table.get().catalog() != null
+                    && !table.get().catalog().isBlank();
+                if (!ok) {
+                    events.add(SimpleConditionEvent.violated(
+                        javaClass,
+                        javaClass.getName() + " must declare @Table with a non-empty catalog"));
+                }
+            }
+        };
     }
 
     private static DescribedPredicate<JavaClass> haveScheduledMethod() {

@@ -1,0 +1,67 @@
+package com.shreenidhi.microfin.ledger;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+
+import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessCashHandoverRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccountRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAllocationRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanChargeRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanInstallmentRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceiptRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanStatusHistoryRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupCashHandoverRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAccountRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAllocationRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanChargeRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanInstallmentRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanReceiptRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanStatusHistoryRepository;
+import org.junit.jupiter.api.Test;
+
+class LedgerRepositoriesTest {
+
+    @Test
+    void returnsDistinctSchemaSpecificSetsPerLoanType() {
+        BusinessLoanAccountRepository bizAccounts = mock(BusinessLoanAccountRepository.class);
+        BusinessLoanInstallmentRepository bizInstallments = mock(BusinessLoanInstallmentRepository.class);
+        BusinessLoanChargeRepository bizCharges = mock(BusinessLoanChargeRepository.class);
+        BusinessLoanReceiptRepository bizReceipts = mock(BusinessLoanReceiptRepository.class);
+        BusinessLoanAllocationRepository bizAllocations = mock(BusinessLoanAllocationRepository.class);
+        BusinessCashHandoverRepository bizHandovers = mock(BusinessCashHandoverRepository.class);
+        BusinessLoanStatusHistoryRepository bizHistory = mock(BusinessLoanStatusHistoryRepository.class);
+
+        GroupLoanAccountRepository grpAccounts = mock(GroupLoanAccountRepository.class);
+        GroupLoanInstallmentRepository grpInstallments = mock(GroupLoanInstallmentRepository.class);
+        GroupLoanChargeRepository grpCharges = mock(GroupLoanChargeRepository.class);
+        GroupLoanReceiptRepository grpReceipts = mock(GroupLoanReceiptRepository.class);
+        GroupLoanAllocationRepository grpAllocations = mock(GroupLoanAllocationRepository.class);
+        GroupCashHandoverRepository grpHandovers = mock(GroupCashHandoverRepository.class);
+        GroupLoanStatusHistoryRepository grpHistory = mock(GroupLoanStatusHistoryRepository.class);
+
+        LedgerRepositories lookup = new LedgerRepositories(
+            bizAccounts, bizInstallments, bizCharges, bizReceipts, bizAllocations, bizHandovers, bizHistory,
+            grpAccounts, grpInstallments, grpCharges, grpReceipts, grpAllocations, grpHandovers, grpHistory);
+
+        LedgerRepositorySet businessSet = lookup.forType(LoanType.BUSINESS);
+        LedgerRepositorySet groupSet = lookup.forType(LoanType.GROUP);
+
+        assertThat(businessSet).isNotSameAs(groupSet);
+        assertThat(businessSet.accounts()).isSameAs(bizAccounts);
+        assertThat(businessSet.installments()).isSameAs(bizInstallments);
+        assertThat(businessSet.charges()).isSameAs(bizCharges);
+        assertThat(businessSet.receipts()).isSameAs(bizReceipts);
+        assertThat(businessSet.allocations()).isSameAs(bizAllocations);
+        assertThat(businessSet.handovers()).isSameAs(bizHandovers);
+        assertThat(businessSet.statusHistory()).isSameAs(bizHistory);
+
+        assertThat(groupSet.accounts()).isSameAs(grpAccounts);
+        assertThat(groupSet.installments()).isSameAs(grpInstallments);
+        assertThat(groupSet.charges()).isSameAs(grpCharges);
+        assertThat(groupSet.receipts()).isSameAs(grpReceipts);
+        assertThat(groupSet.allocations()).isSameAs(grpAllocations);
+        assertThat(groupSet.handovers()).isSameAs(grpHandovers);
+        assertThat(groupSet.statusHistory()).isSameAs(grpHistory);
+    }
+}
