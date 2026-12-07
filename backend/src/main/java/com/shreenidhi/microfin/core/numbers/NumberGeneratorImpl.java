@@ -36,18 +36,13 @@ public class NumberGeneratorImpl implements NumberGenerator {
         Objects.requireNonNull(on, "on must not be null");
 
         String fy = FinancialYears.fyCode(on);
-        Branch branch = branchRepository.findById(branchId)
+        // Always lock the parent branch row first so concurrent threads and multiple NumberKinds share one
+        // deterministic lock order (branch -> number_sequence) and cannot deadlock on InnoDB gap locks.
+        Branch branch = branchRepository.lockById(branchId)
             .orElseThrow(() -> new NotFoundException("branch", branchId));
 
-        // Check existence via non-locking count query first so InnoDB never acquires conflicting gap locks
-        // across concurrent callers before the initial sequence row exists.
-        NumberSequence sequence;
-        if (numberSequenceRepository.existsByKindAndLoanTypeAndBranchIdAndFyCode(kind, loanType, branchId, fy)) {
-            sequence = numberSequenceRepository.lockFor(kind, loanType, branchId, fy)
-                .orElseGet(() -> createUnderBranchLock(kind, loanType, branchId, fy));
-        } else {
-            sequence = createUnderBranchLock(kind, loanType, branchId, fy);
-        }
+        NumberSequence sequence = numberSequenceRepository.lockFor(kind, loanType, branchId, fy)
+            .orElseGet(() -> createNewSequence(kind, loanType, branchId, fy));
 
         long current = sequence.getNextValue();
         sequence.setNextValue(current + 1);
@@ -56,18 +51,14 @@ public class NumberGeneratorImpl implements NumberGenerator {
         return branch.getCode() + "/" + fy + "/" + String.format("%05d", current);
     }
 
-    private NumberSequence createUnderBranchLock(NumberKind kind, LoanType loanType, Long branchId, String fy) {
-        branchRepository.lockById(branchId)
-            .orElseThrow(() -> new NotFoundException("branch", branchId));
-        return numberSequenceRepository.lockFor(kind, loanType, branchId, fy)
-            .orElseGet(() -> {
-                NumberSequence fresh = new NumberSequence();
-                fresh.setKind(kind);
-                fresh.setLoanType(loanType);
-                fresh.setBranchId(branchId);
-                fresh.setFyCode(fy);
-                fresh.setNextValue(1L);
-                return fresh;
-            });
+    private static NumberSequence createNewSequence(
+        NumberKind kind, LoanType loanType, Long branchId, String fy) {
+        NumberSequence fresh = new NumberSequence();
+        fresh.setKind(kind);
+        fresh.setLoanType(loanType);
+        fresh.setBranchId(branchId);
+        fresh.setFyCode(fy);
+        fresh.setNextValue(1L);
+        return fresh;
     }
 }

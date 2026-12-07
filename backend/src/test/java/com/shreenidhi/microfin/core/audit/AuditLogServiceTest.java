@@ -17,6 +17,7 @@ import com.shreenidhi.microfin.core.audit.domain.AuditLog;
 import com.shreenidhi.microfin.core.audit.domain.AuditLogRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
@@ -44,7 +45,7 @@ class AuditLogServiceTest {
     }
 
     @Test
-    void masksSensitiveKeysRecursivelyAndPreservesContext() {
+    void masksSensitiveKeysRecursivelyIncludingArraysAndPreservesContext() {
         CurrentUser principal = new CurrentUser(7L, "sarthak", "Sarthak", LoanType.BUSINESS, Set.of(1L), Set.of());
         SecurityContextHolder.getContext()
             .setAuthentication(new UsernamePasswordAuthenticationToken(principal, "n/a", Set.of()));
@@ -56,7 +57,11 @@ class AuditLogServiceTest {
             "aadhaarNumber", "123456789012",
             "panCard", "ABCDE1234F",
             "passwordHash", "secret-val",
-            "nested", Map.of("phone", "9876543210", "mobileAlt", "9123456780")
+            "phones", List.of("9876543210", "9123456780"),
+            "nested", Map.of(
+                "phone", "9876543210",
+                "mobileAlt", "9123456780",
+                "aadhaarList", List.of("123456789012"))
         );
 
         auditLogService.record(new AuditEvent(
@@ -77,8 +82,11 @@ class AuditLogServiceTest {
         assertThat(tree.get("aadhaarNumber").asString()).isEqualTo("•••• •••• 9012");
         assertThat(tree.get("panCard").asString()).isEqualTo("••••••234F");
         assertThat(tree.get("passwordHash").asString()).isEqualTo("***");
+        assertThat(tree.get("phones").get(0).asString()).isEqualTo("••••••3210");
+        assertThat(tree.get("phones").get(1).asString()).isEqualTo("••••••6780");
         assertThat(tree.get("nested").get("phone").asString()).isEqualTo("••••••3210");
         assertThat(tree.get("nested").get("mobileAlt").asString()).isEqualTo("••••••6780");
+        assertThat(tree.get("nested").get("aadhaarList").get(0).asString()).isEqualTo("•••• •••• 9012");
     }
 
     @Test

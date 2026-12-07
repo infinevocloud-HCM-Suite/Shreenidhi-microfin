@@ -14,11 +14,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.mysql.MySQLContainer;
 
-/** Verifies least-privilege grants from {@code infra/mysql-init/01-schemas.sql} (architecture §6a A2, test I15). */
+/**
+ * Verifies fail-closed least-privilege grants applied via {@code 01-schemas.sql}, {@code 02-users.sh}, and
+ * {@code AppGrantsFlywayCallback} (architecture §6a A2, test I15).
+ */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
@@ -28,80 +30,124 @@ class DatabasePrivilegesIntegrationTest {
     MySQLContainer mysqlContainer;
 
     @Autowired
-    JdbcTemplate rootJdbc;
-
-    private JdbcTemplate appJdbc;
+    JdbcTemplate appJdbc;
 
     @BeforeEach
     void setup() {
-        DriverManagerDataSource appDs = new DriverManagerDataSource(
-            mysqlContainer.getJdbcUrl(), "sn_app", "change-me-app");
-        this.appJdbc = new JdbcTemplate(appDs);
-
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         for (String schema : List.of("sn_business", "sn_group")) {
-            rootJdbc.update("DELETE FROM " + schema + ".loan_allocation");
-            rootJdbc.update("DELETE FROM " + schema + ".loan_receipt");
-            rootJdbc.update("DELETE FROM " + schema + ".cash_handover");
-            rootJdbc.update("DELETE FROM " + schema + ".loan_charge");
-            rootJdbc.update("DELETE FROM " + schema + ".loan_installment");
-            rootJdbc.update("DELETE FROM " + schema + ".loan_status_history");
-            rootJdbc.update("DELETE FROM " + schema + ".loan_account");
+            migrateJdbc.update("DELETE FROM " + schema + ".loan_allocation");
+            migrateJdbc.update("DELETE FROM " + schema + ".loan_receipt");
+            migrateJdbc.update("DELETE FROM " + schema + ".cash_handover");
+            migrateJdbc.update("DELETE FROM " + schema + ".loan_charge");
+            migrateJdbc.update("DELETE FROM " + schema + ".loan_installment");
+            migrateJdbc.update("DELETE FROM " + schema + ".loan_status_history");
+            migrateJdbc.update("DELETE FROM " + schema + ".loan_account");
         }
-        rootJdbc.update("DELETE FROM sn_core.audit_log");
-        rootJdbc.update("DELETE FROM sn_core.state");
+        migrateJdbc.update("DELETE FROM sn_core.notification_outbox");
+        migrateJdbc.update("DELETE FROM sn_core.audit_log");
+        migrateJdbc.update("DELETE FROM sn_core.number_sequence");
+        migrateJdbc.update("DELETE FROM sn_core.user_branch");
+        migrateJdbc.update("DELETE FROM sn_core.branch");
+        migrateJdbc.update("DELETE FROM sn_core.region");
+        migrateJdbc.update("DELETE FROM sn_core.state");
     }
 
     @Test // I15
-    void snAppCanInsertImmutableTablesAndUpdateMutableTablesButCannotUpdateOrDeleteImmutableTables() {
+    void snAppEnforcesAppendOnlyAcrossAllSevenImmutableTablesAndProtectsFlywayHistory() {
+        String currentUser = appJdbc.queryForObject(
+            "SELECT SUBSTRING_INDEX(CURRENT_USER(), '@', 1)", String.class);
+        assertThat(currentUser).isEqualTo(TestcontainersConfiguration.APP_USER);
+
         Timestamp now = Timestamp.from(Instant.parse("2026-01-20T09:00:00Z"));
 
-        // Mutable table INSERT + UPDATE as sn_app succeeds
+        // Mutable table INSERT + UPDATE + DELETE as sn_app succeeds
         appJdbc.update(
             "INSERT INTO sn_core.state (code, name, active, created_at, created_by) VALUES (?, ?, 1, ?, 1)",
             "MH", "Maharashtra", now);
         appJdbc.update("UPDATE sn_core.state SET name = 'Maharashtra Updated' WHERE code = 'MH'");
 
-        // Immutable sn_core.audit_log: INSERT succeeds, DELETE/UPDATE fail
+        // 1/7: sn_core.audit_log
         appJdbc.update(
             "INSERT INTO sn_core.audit_log (at, user_id, schema_name, table_name, row_id, action, created_at, created_by) "
                 + "VALUES (?, 1, 'sn_core', 'state', 1, 'INSERT', ?, 1)",
             now, now);
         Long auditId = appJdbc.queryForObject("SELECT MAX(id) FROM sn_core.audit_log", Long.class);
-        assertThat(auditId).isNotNull();
+        assertUpdateAndDeleteDenied("sn_core.audit_log", "reason = 'tamper'", "id = " + auditId);
 
-        assertThatThrownBy(() -> appJdbc.update("DELETE FROM sn_core.audit_log WHERE id = ?", auditId))
+        // 2..7/7: loan_charge, loan_receipt, loan_allocation in both sn_business and sn_group
+        for (String schema : List.of("sn_business", "sn_group")) {
+            long appId = schema.equals("sn_business") ? 3001L : 3002L;
+            String prefix = schema.equals("sn_business") ? "B001" : "G001";
+
+            appJdbc.update(
+                "INSERT INTO " + schema + ".loan_account (application_id, loan_number, borrower_id, branch_id, product_id, "
+                    + "principal, interest_rate, rate_basis, tenure_months, repayment_frequency, total_interest, total_receivable, "
+                    + "instalment_amount, instalment_count, disbursed_on, start_date, end_date, status, status_changed_at, "
+                    + "created_at, created_by) "
+                    + "VALUES (?, ?, 1, 1, 1, 10000.00, 2.0000, 'MONTHLY', 12, 'MONTHLY', "
+                    + "2400.00, 12400.00, 1033.33, 12, '2026-01-01', '2026-02-01', '2027-01-01', 'ACTIVE', ?, ?, 1)",
+                appId, prefix + "/25-26/00301", now, now);
+            Long loanId = appJdbc.queryForObject(
+                "SELECT id FROM " + schema + ".loan_account WHERE application_id = ?", Long.class, appId);
+
+            appJdbc.update(
+                "INSERT INTO " + schema + ".loan_installment (loan_id, seq_no, due_date, principal_due, interest_due, "
+                    + "amount_due, paid_amount, status, created_at, created_by) "
+                    + "VALUES (?, 1, '2026-02-01', 800.00, 200.00, 1000.00, 0.00, 'PENDING', ?, 1)",
+                loanId, now);
+            Long instId = appJdbc.queryForObject(
+                "SELECT id FROM " + schema + ".loan_installment WHERE loan_id = ? AND seq_no = 1", Long.class, loanId);
+
+            // loan_charge
+            appJdbc.update(
+                "INSERT INTO " + schema + ".loan_charge (loan_id, charge_type, amount, paid_amount, status, charged_on, "
+                    + "created_at, created_by) VALUES (?, 'PROCESSING_FEE', 250.00, 0.00, 'OPEN', '2026-01-01', ?, 1)",
+                loanId, now);
+            Long chargeId = appJdbc.queryForObject(
+                "SELECT id FROM " + schema + ".loan_charge WHERE loan_id = ?", Long.class, loanId);
+            assertUpdateAndDeleteDenied(schema + ".loan_charge", "status = 'WAIVED'", "id = " + chargeId);
+
+            // loan_receipt
+            String receiptNumber = prefix + "/25-26/00901";
+            appJdbc.update(
+                "INSERT INTO " + schema + ".loan_receipt (loan_id, receipt_number, request_id, receipt_date, amount, mode, "
+                    + "collected_by, recorded_by, recorded_at, status, created_at, created_by) "
+                    + "VALUES (?, ?, ?, '2026-01-20', 1000.00, 'CASH', 1, 1, ?, 'POSTED', ?, 1)",
+                loanId, receiptNumber, "req-i15-" + schema, now, now);
+            Long receiptId = appJdbc.queryForObject(
+                "SELECT id FROM " + schema + ".loan_receipt WHERE receipt_number = ?", Long.class, receiptNumber);
+            assertUpdateAndDeleteDenied(schema + ".loan_receipt", "status = 'REVERSED'", "id = " + receiptId);
+
+            // loan_allocation
+            appJdbc.update(
+                "INSERT INTO " + schema + ".loan_allocation (receipt_id, installment_id, charge_id, amount, kind, "
+                    + "created_at, created_by) VALUES (?, ?, NULL, 1000.00, 'PRINCIPAL', ?, 1)",
+                receiptId, instId, now);
+            Long allocationId = appJdbc.queryForObject(
+                "SELECT id FROM " + schema + ".loan_allocation WHERE receipt_id = ?", Long.class, receiptId);
+            assertUpdateAndDeleteDenied(schema + ".loan_allocation", "amount = 999.00", "id = " + allocationId);
+        }
+
+        // flyway_schema_history: SELECT allowed, INSERT / UPDATE / DELETE all denied for sn_app
+        assertThat(appJdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.flyway_schema_history WHERE success = 1", Integer.class))
+            .isEqualTo(2);
+        assertThatThrownBy(() -> appJdbc.update(
+            "INSERT INTO sn_core.flyway_schema_history "
+                + "(installed_rank, version, description, type, script, checksum, installed_by, installed_on, execution_time, success) "
+                + "VALUES (99, '99', 'rogue', 'SQL', 'V99__rogue.sql', 0, 'sn_app', ?, 1, 1)",
+            now))
             .isInstanceOf(DataAccessException.class)
             .hasStackTraceContaining("command denied");
+        assertUpdateAndDeleteDenied("sn_core.flyway_schema_history", "description = 'tamper'", "installed_rank = 1");
+    }
 
-        assertThatThrownBy(() -> appJdbc.update(
-            "UPDATE sn_core.audit_log SET reason = 'tamper' WHERE id = ?", auditId))
+    private void assertUpdateAndDeleteDenied(String qualifiedTable, String setClause, String whereClause) {
+        assertThatThrownBy(() -> appJdbc.update("UPDATE " + qualifiedTable + " SET " + setClause + " WHERE " + whereClause))
             .isInstanceOf(DataAccessException.class)
             .hasStackTraceContaining("command denied");
-
-        // Immutable sn_business.loan_receipt: INSERT succeeds, UPDATE fails
-        appJdbc.update(
-            "INSERT INTO sn_business.loan_account (application_id, loan_number, borrower_id, branch_id, product_id, "
-                + "principal, interest_rate, rate_basis, tenure_months, repayment_frequency, total_interest, total_receivable, "
-                + "instalment_amount, instalment_count, disbursed_on, start_date, end_date, status, status_changed_at, "
-                + "created_at, created_by) "
-                + "VALUES (3001, 'B001/25-26/00301', 1, 1, 1, 10000.00, 2.0000, 'MONTHLY', 12, 'MONTHLY', "
-                + "2400.00, 12400.00, 1033.33, 12, '2026-01-01', '2026-02-01', '2027-01-01', 'ACTIVE', ?, ?, 1)",
-            now, now);
-        Long loanId = appJdbc.queryForObject("SELECT id FROM sn_business.loan_account WHERE application_id = 3001", Long.class);
-
-        appJdbc.update(
-            "INSERT INTO sn_business.loan_receipt (loan_id, receipt_number, request_id, receipt_date, amount, mode, "
-                + "collected_by, recorded_by, recorded_at, status, created_at, created_by) "
-                + "VALUES (?, 'B001/25-26/00901', 'req-i15-1', '2026-01-20', 1000.00, 'CASH', 1, 1, ?, 'POSTED', ?, 1)",
-            loanId, now, now);
-
-        assertThatThrownBy(() -> appJdbc.update(
-            "UPDATE sn_business.loan_receipt SET status = 'REVERSED' WHERE receipt_number = 'B001/25-26/00901'"))
-            .isInstanceOf(DataAccessException.class)
-            .hasStackTraceContaining("command denied");
-
-        assertThatThrownBy(() -> appJdbc.update(
-            "DELETE FROM sn_business.loan_receipt WHERE receipt_number = 'B001/25-26/00901'"))
+        assertThatThrownBy(() -> appJdbc.update("DELETE FROM " + qualifiedTable + " WHERE " + whereClause))
             .isInstanceOf(DataAccessException.class)
             .hasStackTraceContaining("command denied");
     }

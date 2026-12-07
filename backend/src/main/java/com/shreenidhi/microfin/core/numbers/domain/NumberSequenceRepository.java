@@ -11,9 +11,6 @@ import org.springframework.data.repository.query.Param;
 /** Repository for {@link NumberSequence}. */
 public interface NumberSequenceRepository extends JpaRepository<NumberSequence, Long> {
 
-    boolean existsByKindAndLoanTypeAndBranchIdAndFyCode(
-        NumberKind kind, LoanType loanType, Long branchId, String fyCode);
-
     Optional<NumberSequence> findByKindAndLoanTypeAndBranchIdAndFyCode(
         NumberKind kind, LoanType loanType, Long branchId, String fyCode);
 

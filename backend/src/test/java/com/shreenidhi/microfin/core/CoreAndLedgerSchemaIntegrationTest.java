@@ -11,6 +11,7 @@ import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.core.audit.AuditEvent;
 import com.shreenidhi.microfin.core.audit.AuditLogService;
 import com.shreenidhi.microfin.core.audit.domain.AuditAction;
+import com.shreenidhi.microfin.core.audit.domain.AuditLog;
 import com.shreenidhi.microfin.core.audit.domain.AuditLogRepository;
 import com.shreenidhi.microfin.core.identity.domain.RoleLoanType;
 import com.shreenidhi.microfin.core.masters.domain.Branch;
@@ -28,6 +29,8 @@ import com.shreenidhi.microfin.core.numbers.NumberGenerator;
 import com.shreenidhi.microfin.core.numbers.domain.NumberKind;
 import com.shreenidhi.microfin.core.numbers.domain.NumberSequence;
 import com.shreenidhi.microfin.core.numbers.domain.NumberSequenceRepository;
+import com.shreenidhi.microfin.core.pipeline.domain.Stage;
+import com.shreenidhi.microfin.core.pipeline.domain.StageRepository;
 import com.shreenidhi.microfin.ledger.LedgerRepositories;
 import com.shreenidhi.microfin.ledger.domain.AllocationKind;
 import com.shreenidhi.microfin.ledger.domain.InstallmentStatus;
@@ -72,11 +75,15 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.testcontainers.mysql.MySQLContainer;
 
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 class CoreAndLedgerSchemaIntegrationTest {
+
+    @Autowired
+    MySQLContainer mysqlContainer;
 
     @Autowired
     JdbcTemplate jdbcTemplate;
@@ -92,6 +99,9 @@ class CoreAndLedgerSchemaIntegrationTest {
 
     @Autowired
     BranchRepository branchRepository;
+
+    @Autowired
+    StageRepository stageRepository;
 
     @Autowired
     NumberSequenceRepository numberSequenceRepository;
@@ -131,22 +141,23 @@ class CoreAndLedgerSchemaIntegrationTest {
 
     @BeforeEach
     void cleanNonSeedRows() {
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         for (String schema : List.of("sn_business", "sn_group")) {
-            jdbcTemplate.update("DELETE FROM " + schema + ".loan_allocation");
-            jdbcTemplate.update("DELETE FROM " + schema + ".loan_receipt");
-            jdbcTemplate.update("DELETE FROM " + schema + ".cash_handover");
-            jdbcTemplate.update("DELETE FROM " + schema + ".loan_charge");
-            jdbcTemplate.update("DELETE FROM " + schema + ".loan_installment");
-            jdbcTemplate.update("DELETE FROM " + schema + ".loan_status_history");
-            jdbcTemplate.update("DELETE FROM " + schema + ".loan_account");
+            migrateJdbc.update("DELETE FROM " + schema + ".loan_allocation");
+            migrateJdbc.update("DELETE FROM " + schema + ".loan_receipt");
+            migrateJdbc.update("DELETE FROM " + schema + ".cash_handover");
+            migrateJdbc.update("DELETE FROM " + schema + ".loan_charge");
+            migrateJdbc.update("DELETE FROM " + schema + ".loan_installment");
+            migrateJdbc.update("DELETE FROM " + schema + ".loan_status_history");
+            migrateJdbc.update("DELETE FROM " + schema + ".loan_account");
         }
-        jdbcTemplate.update("DELETE FROM sn_core.notification_outbox");
-        jdbcTemplate.update("DELETE FROM sn_core.audit_log");
-        jdbcTemplate.update("DELETE FROM sn_core.number_sequence");
-        jdbcTemplate.update("DELETE FROM sn_core.user_branch");
-        jdbcTemplate.update("DELETE FROM sn_core.branch");
-        jdbcTemplate.update("DELETE FROM sn_core.region");
-        jdbcTemplate.update("DELETE FROM sn_core.state");
+        migrateJdbc.update("DELETE FROM sn_core.notification_outbox");
+        migrateJdbc.update("DELETE FROM sn_core.audit_log");
+        migrateJdbc.update("DELETE FROM sn_core.number_sequence");
+        migrateJdbc.update("DELETE FROM sn_core.user_branch");
+        migrateJdbc.update("DELETE FROM sn_core.branch");
+        migrateJdbc.update("DELETE FROM sn_core.region");
+        migrateJdbc.update("DELETE FROM sn_core.state");
         JobActor.set(SystemUser.ID);
     }
 
@@ -158,9 +169,14 @@ class CoreAndLedgerSchemaIntegrationTest {
 
     @Test // I1, I2, I3, I4
     void flywayTableCountsParityAndSeedsMatchSpec() {
-        Integer flywayRows = jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM sn_core.flyway_schema_history WHERE success = 1", Integer.class);
-        assertThat(flywayRows).isEqualTo(2);
+        String currentUser = jdbcTemplate.queryForObject(
+            "SELECT SUBSTRING_INDEX(CURRENT_USER(), '@', 1)", String.class);
+        assertThat(currentUser).isEqualTo(TestcontainersConfiguration.APP_USER);
+
+        List<String> installedBy = jdbcTemplate.queryForList(
+            "SELECT installed_by FROM sn_core.flyway_schema_history WHERE success = 1 ORDER BY installed_rank",
+            String.class);
+        assertThat(installedBy).hasSize(2).containsOnly(TestcontainersConfiguration.MIGRATE_USER);
 
         // 16 T-07 tables + V1 job_run_log + flyway_schema_history = 18 in sn_core; 7 each in loan schemas.
         assertThat(tableCount("sn_core")).isEqualTo(18);
@@ -186,9 +202,27 @@ class CoreAndLedgerSchemaIntegrationTest {
             "SELECT COUNT(*) FROM sn_core.users WHERE id = 1 AND login_id = 1 AND active = 0", Integer.class);
         assertThat(sysUserCount).isEqualTo(1);
 
-        Integer stageCount = jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM sn_core.stage WHERE permission_code IS NULL", Integer.class);
-        assertThat(stageCount).isEqualTo(11);
+        List<Stage> businessStages = stageRepository.findByLoanTypeOrderBySortOrderAsc(LoanType.BUSINESS);
+        assertThat(businessStages)
+            .extracting(Stage::getCode, Stage::getSortOrder, Stage::getPermissionCode, Stage::isActive)
+            .containsExactly(
+                org.assertj.core.groups.Tuple.tuple("APPLY", 10, null, true),
+                org.assertj.core.groups.Tuple.tuple("DOCUMENTS", 20, null, true),
+                org.assertj.core.groups.Tuple.tuple("TELE_VERIFICATION", 30, null, true),
+                org.assertj.core.groups.Tuple.tuple("FEE", 40, null, true),
+                org.assertj.core.groups.Tuple.tuple("SHOP_VERIFICATION", 50, null, true),
+                org.assertj.core.groups.Tuple.tuple("DISBURSEMENT", 60, null, true));
+
+        List<Stage> groupStages = stageRepository.findByLoanTypeOrderBySortOrderAsc(LoanType.GROUP);
+        assertThat(groupStages)
+            .extracting(Stage::getCode, Stage::getSortOrder, Stage::getPermissionCode, Stage::isActive)
+            .containsExactly(
+                org.assertj.core.groups.Tuple.tuple("APPLY", 10, null, true),
+                org.assertj.core.groups.Tuple.tuple("DOCUMENTS", 20, null, true),
+                org.assertj.core.groups.Tuple.tuple("TELE_VERIFICATION", 30, null, true),
+                org.assertj.core.groups.Tuple.tuple("FEE", 40, null, true),
+                org.assertj.core.groups.Tuple.tuple("DISBURSEMENT", 60, null, true));
+        assertThat(groupStages).extracting(Stage::getCode).doesNotContain("SHOP_VERIFICATION");
 
         Integer permCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM sn_core.permission", Integer.class);
         assertThat(permCount).isZero();
@@ -346,13 +380,31 @@ class CoreAndLedgerSchemaIntegrationTest {
     }
 
     @Test // I11, I12
-    void rollsBackAuditWithCallerTxAndRoundTripsOutboxJson() {
+    void persistsCommittedAuditRollsBackAbortedAuditAndRoundTripsOutboxJson() {
+        transactionTemplate.executeWithoutResult(status -> auditLogService.record(new AuditEvent(
+            "sn_core",
+            "branch",
+            42L,
+            AuditAction.INSERT,
+            null,
+            Map.of("code", "B042", "phones", List.of("9876543210")),
+            "committed audit test")));
+
+        List<AuditLog> committed = auditLogRepository
+            .findBySchemaNameAndTableNameAndRowIdOrderByAtAsc("sn_core", "branch", 42L);
+        assertThat(committed).hasSize(1);
+        assertThat(committed.get(0).getUserId()).isEqualTo(SystemUser.ID);
+        assertThat(committed.get(0).getAction()).isEqualTo(AuditAction.INSERT);
+        assertThat(committed.get(0).getReason()).isEqualTo("committed audit test");
+        assertThat(committed.get(0).getAfterJson()).contains("B042").contains("••••••3210");
+
         transactionTemplate.executeWithoutResult(status -> {
             auditLogService.record(new AuditEvent(
                 "sn_core", "branch", 99L, AuditAction.INSERT, null, Map.of("code", "B999"), "rollback test"));
             status.setRollbackOnly();
         });
-        assertThat(auditLogRepository.count()).isZero();
+        assertThat(auditLogRepository.findBySchemaNameAndTableNameAndRowIdOrderByAtAsc("sn_core", "branch", 99L))
+            .isEmpty();
 
         LocalDateTime sendAfter = LocalDateTime.of(2026, 4, 1, 10, 30, 0);
         Long outboxId = transactionTemplate.execute(status -> outboxService.enqueue(

@@ -36,8 +36,18 @@ git switch develop
 cp .env.example .env            # then set your own local passwords in .env
 ```
 
-`.env` is gitignored and holds only **local** values (`MYSQL_ROOT_PASSWORD`, `DB_USER`, `DB_PASSWORD`, optional
-`DB_HOST`/`DB_PORT`). Never put UAT or production credentials in it, and never commit it.
+`.env` is gitignored and holds only **local** values (`MYSQL_ROOT_PASSWORD`, `DB_USER`, `DB_PASSWORD`,
+`FLYWAY_USER`, `FLYWAY_PASSWORD`, optional `DB_HOST`/`DB_PORT`). Never put UAT or production credentials in it, and
+never commit it.
+
+The database uses two users (`infra/mysql-init/01-schemas.sql` and `02-users.sh`, run on an empty volume):
+- `sn_migrate` (`FLYWAY_USER` / `FLYWAY_PASSWORD`): schema/DDL owner used by Flyway; **required at startup** (without
+  `FLYWAY_USER` / `FLYWAY_PASSWORD` the backend refuses to start — there is no fallback to `DB_USER`).
+- `sn_app` (`DB_USER` / `DB_PASSWORD`): least-privilege runtime user used by the app; has `SELECT` on `flyway_schema_history`,
+  append-only `SELECT, INSERT` on `sn_core.audit_log` and both schemas' `loan_charge`, `loan_receipt`, `loan_allocation`,
+  and `SELECT, INSERT, UPDATE, DELETE` on allowlisted mutable tables (applied after migrations via
+  `AppGrantsFlywayCallback`). If upgrading an older local `sn-mysql-data` volume created before `T-07`, recreate the
+  volume (`docker compose -f infra/docker-compose.yml down -v`) so `02-users.sh` initializes `sn_migrate` and `sn_app`.
 
 ## 4. Start the database and backend
 

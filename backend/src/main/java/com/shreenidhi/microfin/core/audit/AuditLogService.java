@@ -81,9 +81,14 @@ public class AuditLogService {
                 if (child == null || child.isNull()) {
                     continue;
                 }
-                if (SENSITIVE_KEY.matcher(key).matches() && (child.isString() || child.isNumber())) {
-                    String raw = child.isString() ? child.stringValue() : child.asString();
-                    entry.setValue(obj.stringNode(maskValue(key, raw)));
+                if (SENSITIVE_KEY.matcher(key).matches()) {
+                    if (child.isString() || child.isNumber()) {
+                        entry.setValue(obj.stringNode(maskValue(key, scalarText(child))));
+                    } else if (child instanceof ArrayNode array) {
+                        maskSensitiveArray(key, array, obj);
+                    } else {
+                        maskTree(child);
+                    }
                 } else {
                     maskTree(child);
                 }
@@ -93,6 +98,26 @@ public class AuditLogService {
                 maskTree(item);
             }
         }
+    }
+
+    private void maskSensitiveArray(String key, ArrayNode array, ObjectNode factoryOwner) {
+        for (int i = 0; i < array.size(); i++) {
+            JsonNode elem = array.get(i);
+            if (elem == null || elem.isNull()) {
+                continue;
+            }
+            if (elem.isString() || elem.isNumber()) {
+                array.set(i, factoryOwner.stringNode(maskValue(key, scalarText(elem))));
+            } else if (elem instanceof ArrayNode nestedArray) {
+                maskSensitiveArray(key, nestedArray, factoryOwner);
+            } else {
+                maskTree(elem);
+            }
+        }
+    }
+
+    private static String scalarText(JsonNode node) {
+        return node.isString() ? node.stringValue() : node.asString();
     }
 
     private static String maskValue(String key, String raw) {

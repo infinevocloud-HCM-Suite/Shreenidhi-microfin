@@ -5,33 +5,61 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+import lombok.extern.slf4j.Slf4j;
 import org.flywaydb.core.api.callback.Callback;
 import org.flywaydb.core.api.callback.Context;
 import org.flywaydb.core.api.callback.Event;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.jdbc.autoconfigure.JdbcConnectionDetails;
 import org.springframework.stereotype.Component;
 
 /**
- * Grants {@code UPDATE, DELETE} to {@code sn_app} on every non-immutable table after Flyway creates/updates tables,
- * leaving {@code sn_core.audit_log} and both schemas' {@code loan_charge}, {@code loan_receipt}, and
- * {@code loan_allocation} strictly append-only ({@code SELECT, INSERT}).
+ * Applies fail-closed, allowlist-based table privileges to the configured runtime application user right after
+ * Flyway migrations execute ({@code architecture.md} §6a A2). Any unclassified table or missing app user fails startup.
  */
+@Slf4j
 @Component
 public class AppGrantsFlywayCallback implements Callback {
 
-    private static final int MYSQL_ERR_CANT_CREATE_USER_WITH_GRANT = 1410;
+    private static final Pattern SAFE_USER = Pattern.compile("^[A-Za-z0-9_.-]+$");
+    private static final Pattern SAFE_HOST = Pattern.compile("^[A-Za-z0-9_.%-]+$");
 
-    private static final String MUTABLE_TABLES_SQL = """
+    private static final Map<String, Set<String>> MUTABLE_TABLES = Map.of(
+        "sn_core", Set.of(
+            "job_run_log", "user_login", "users", "roles", "permission", "role_permission",
+            "user_role", "user_branch", "refresh_token", "login_audit", "state", "region",
+            "branch", "number_sequence", "stage", "notification_outbox"),
+        "sn_business", Set.of("loan_account", "loan_installment", "cash_handover", "loan_status_history"),
+        "sn_group", Set.of("loan_account", "loan_installment", "cash_handover", "loan_status_history"));
+
+    private static final Map<String, Set<String>> IMMUTABLE_TABLES = Map.of(
+        "sn_core", Set.of("audit_log"),
+        "sn_business", Set.of("loan_charge", "loan_receipt", "loan_allocation"),
+        "sn_group", Set.of("loan_charge", "loan_receipt", "loan_allocation"));
+
+    private static final String FLYWAY_HISTORY_SCHEMA = "sn_core";
+    private static final String FLYWAY_HISTORY_TABLE = "flyway_schema_history";
+
+    private static final String LIST_TABLES_SQL = """
         SELECT table_schema, table_name
         FROM information_schema.tables
         WHERE table_schema IN ('sn_core', 'sn_business', 'sn_group')
           AND table_type = 'BASE TABLE'
-          AND NOT (table_schema = 'sn_core'     AND table_name IN ('audit_log', 'flyway_schema_history'))
-          AND NOT (table_schema = 'sn_business' AND table_name IN ('loan_charge', 'loan_receipt', 'loan_allocation'))
-          AND NOT (table_schema = 'sn_group'    AND table_name IN ('loan_charge', 'loan_receipt', 'loan_allocation'))
         ORDER BY table_schema, table_name
         """;
+
+    private final JdbcConnectionDetails jdbcConnectionDetails;
+    private final String granteeHost;
+
+    public AppGrantsFlywayCallback(
+        JdbcConnectionDetails jdbcConnectionDetails,
+        @Value("${app.db.grantee-host:%}") String granteeHost) {
+        this.jdbcConnectionDetails = jdbcConnectionDetails;
+        this.granteeHost = granteeHost;
+    }
 
     @Override
     public boolean supports(Event event, Context context) {
@@ -45,36 +73,71 @@ public class AppGrantsFlywayCallback implements Callback {
 
     @Override
     public void handle(Event event, Context context) {
-        Connection connection = context.getConnection();
-        List<String[]> tables = new ArrayList<>();
-        try (PreparedStatement ps = connection.prepareStatement(MUTABLE_TABLES_SQL);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                tables.add(new String[] { rs.getString(1), rs.getString(2) });
-            }
-        } catch (SQLException ex) {
-            throw new IllegalStateException("Failed to list mutable tables for sn_app grants", ex);
+        String appUser = jdbcConnectionDetails.getUsername();
+        if (appUser == null || appUser.isBlank() || !SAFE_USER.matcher(appUser).matches()) {
+            throw new IllegalStateException("Configured datasource username is missing or invalid: " + appUser);
+        }
+        if (granteeHost == null || granteeHost.isBlank() || !SAFE_HOST.matcher(granteeHost).matches()) {
+            throw new IllegalStateException("Configured grantee host is missing or invalid: " + granteeHost);
         }
 
-        if (tables.isEmpty()) {
+        Connection connection = context.getConnection();
+        String migrationUser = extractUserOnly(connection);
+        if (appUser.equalsIgnoreCase(migrationUser)) {
+            log.warn("Skipping per-table app grants because runtime user '{}' equals migration user '{}'",
+                appUser, migrationUser);
             return;
         }
 
-        try (Statement stmt = connection.createStatement()) {
-            for (String[] pair : tables) {
-                String grant = "GRANT UPDATE, DELETE ON `" + pair[0] + "`.`" + pair[1] + "` TO 'sn_app'@'%'";
-                try {
-                    stmt.execute(grant);
-                } catch (SQLException ex) {
-                    if (ex.getErrorCode() == MYSQL_ERR_CANT_CREATE_USER_WITH_GRANT) {
-                        // Tests that bypass 01-schemas.sql (e.g. JobRunLogCatalogValidationTest) do not create sn_app.
-                        return;
-                    }
-                    throw ex;
+        String grantee = "'" + appUser + "'@'" + granteeHost + "'";
+        int mutableCount = 0;
+        int immutableCount = 0;
+
+        try (PreparedStatement ps = connection.prepareStatement(LIST_TABLES_SQL);
+             ResultSet rs = ps.executeQuery();
+             Statement stmt = connection.createStatement()) {
+            while (rs.next()) {
+                String schema = rs.getString(1);
+                String table = rs.getString(2);
+
+                if (FLYWAY_HISTORY_SCHEMA.equals(schema) && FLYWAY_HISTORY_TABLE.equals(table)) {
+                    continue;
+                }
+
+                if (IMMUTABLE_TABLES.getOrDefault(schema, Set.of()).contains(table)) {
+                    stmt.execute("GRANT SELECT, INSERT ON `" + schema + "`.`" + table + "` TO " + grantee);
+                    immutableCount++;
+                } else if (MUTABLE_TABLES.getOrDefault(schema, Set.of()).contains(table)) {
+                    stmt.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON `" + schema + "`.`" + table + "` TO " + grantee);
+                    mutableCount++;
+                } else {
+                    log.error("Unclassified table {}.{} found during Flyway post-migrate grant assignment", schema, table);
+                    throw new IllegalStateException(
+                        "Unclassified table " + schema + "." + table
+                            + " — add it to MUTABLE_TABLES or IMMUTABLE_TABLES in AppGrantsFlywayCallback");
                 }
             }
         } catch (SQLException ex) {
-            throw new IllegalStateException("Failed to apply sn_app mutable-table grants after migration", ex);
+            log.error("Failed to apply allowlisted table grants for {} (errorCode={}, sqlState={})",
+                grantee, ex.getErrorCode(), ex.getSQLState(), ex);
+            throw new IllegalStateException("Failed to apply allowlisted table grants for " + grantee, ex);
+        }
+
+        log.info("Applied allowlisted table grants for {} ({} mutable, {} immutable; {} excluded)",
+            grantee, mutableCount, immutableCount, FLYWAY_HISTORY_TABLE);
+    }
+
+    private static String extractUserOnly(Connection connection) {
+        try {
+            String raw = connection.getMetaData().getUserName();
+            if (raw == null) {
+                return "";
+            }
+            int at = raw.indexOf('@');
+            return at >= 0 ? raw.substring(0, at) : raw;
+        } catch (SQLException ex) {
+            log.warn("Unable to inspect migration connection username", ex);
+            return "";
         }
     }
 
