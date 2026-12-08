@@ -563,7 +563,16 @@ class AuthIntegrationTest {
                     """.formatted(USER_PASS)))
             .andExpect(status().isOk())
             .andReturn();
-        String adminJwt = objectMapper.readTree(adminLogin.getResponse().getContentAsString()).get("accessToken").asString();
+        String adminWsJwt = objectMapper.readTree(adminLogin.getResponse().getContentAsString()).get("accessToken").asString();
+        MvcResult adminFull = mockMvc.perform(post("/api/auth/workspace")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminWsJwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"choice":"BUSINESS"}
+                    """))
+            .andExpect(status().isOk())
+            .andReturn();
+        String adminJwt = objectMapper.readTree(adminFull.getResponse().getContentAsString()).get("accessToken").asString();
 
         MvcResult resetRes = mockMvc.perform(post("/api/users/" + target.getId() + "/password-reset")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt))
@@ -669,6 +678,7 @@ class AuthIntegrationTest {
         boolean loginActive,
         boolean userActive
     ) {
+        JobActor.set(SystemUser.ID);
         UserLogin ul = new UserLogin();
         ul.setUsername(username);
         ul.setEmail(email);
@@ -686,6 +696,7 @@ class AuthIntegrationTest {
     }
 
     private Role createRole(String code, RoleLoanType loanType, boolean active) {
+        JobActor.set(SystemUser.ID);
         Role r = new Role();
         r.setCode(code);
         r.setName(code);
@@ -695,6 +706,7 @@ class AuthIntegrationTest {
     }
 
     private void assignRole(Long userId, Long roleId) {
+        JobActor.set(SystemUser.ID);
         UserRole ur = new UserRole();
         ur.setUserId(userId);
         ur.setRoleId(roleId);
@@ -702,6 +714,7 @@ class AuthIntegrationTest {
     }
 
     private Branch createBranch(Long regionId, String code, RoleLoanType loanType) {
+        JobActor.set(SystemUser.ID);
         Branch b = new Branch();
         b.setRegionId(regionId);
         b.setCode(code);
@@ -712,6 +725,7 @@ class AuthIntegrationTest {
     }
 
     private void assignBranch(Long userId, Long branchId) {
+        JobActor.set(SystemUser.ID);
         UserBranch ub = new UserBranch();
         ub.setUserId(userId);
         ub.setBranchId(branchId);

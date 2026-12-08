@@ -152,6 +152,7 @@ class FirstAdminBootstrapIntegrationTest {
     void contextFailsWithoutAppJwtSecret() {
         // I20: Startup without APP_JWT_SECRET fails with message naming app.auth.token.secret
         SpringApplication app = new SpringApplicationBuilder(MicrofinApplication.class)
+            .profiles("test")
             .web(WebApplicationType.NONE)
             .properties(
                 "test.require-explicit-jwt-secret=true",
