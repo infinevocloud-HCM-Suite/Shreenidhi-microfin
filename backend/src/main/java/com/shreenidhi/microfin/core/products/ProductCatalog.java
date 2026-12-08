@@ -1,0 +1,74 @@
+package com.shreenidhi.microfin.core.products;
+
+import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.core.products.domain.DocumentAppliesTo;
+import com.shreenidhi.microfin.core.products.domain.InterestMethod;
+import com.shreenidhi.microfin.core.products.domain.PenaltyRuleType;
+import com.shreenidhi.microfin.core.products.domain.RateBasis;
+import com.shreenidhi.microfin.core.products.domain.RepaymentFrequency;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Set;
+
+/** Read-only loan product contract exposed to ledger, business, and group modules. */
+public interface ProductCatalog {
+
+    ProductTerms termsOf(Long productId);
+
+    List<Integer> tenuresFor(Long productId, BigDecimal amount);
+
+    PenaltyRuleView penaltyRuleOf(Long productId);
+
+    List<DocumentRequirement> documentsFor(Long productId, String stageCode);
+
+    record ProductTerms(
+        Long productId,
+        LoanType loanType,
+        String code,
+        String name,
+        BigDecimal interestRate,
+        RateBasis rateBasis,
+        InterestMethod interestMethod,
+        Set<RepaymentFrequency> allowedFrequencies,
+        BigDecimal minAmount,
+        BigDecimal maxAmount,
+        BigDecimal processingFeePercent,
+        BigDecimal feeGstPercent,
+        int graceDays,
+        int overdueAfterDays,
+        int npaAfterDays,
+        int backdateLimitDays,
+        int maxActiveLoansPerPerson,
+        boolean skipSundays,
+        boolean skipHolidays,
+        boolean allowRateOverride
+    ) {
+    }
+
+    record PenaltyRuleView(
+        PenaltyRuleType ruleType,
+        BigDecimal amount,
+        int graceDays,
+        BigDecimal capAmount,
+        BigDecimal capPercentOfEmi,
+        boolean stopAtEndDate,
+        List<PenaltySlabView> slabs
+    ) {
+    }
+
+    record PenaltySlabView(
+        int fromDay,
+        Integer toDay,
+        BigDecimal amountPerDay,
+        BigDecimal flatAmount
+    ) {
+    }
+
+    record DocumentRequirement(
+        String stageCode,
+        String documentType,
+        DocumentAppliesTo appliesTo,
+        boolean mandatory
+    ) {
+    }
+}
