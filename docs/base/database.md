@@ -55,7 +55,7 @@ Legacy sources: `users`, `roles`, `actions`, `role_action_mapping`, `user_role_m
 | `financial_year` | April to March | `id` PK · `code` U (e.g. `25-26`) · `start_date` · `end_date` · `current` TINYINT |
 | `lookup_type` | Admin-editable lists (business type, proof type, relation, occupation, payment mode) | `id` PK · `code` U · `name` · `editable` TINYINT |
 | `lookup_value` | | `id` PK · `lookup_type_id` FK→lookup_type · `code` · `label` · `sort_order` INT · `active` · U(lookup_type_id, code) |
-| `number_sequence` | Readable numbers per branch and year | `id` PK · `kind` (LOAN, RECEIPT, MEMBER, CENTRE, APPLICATION) · `loan_type` · `branch_id` FK→branch · `fy_code` CHAR(5) (e.g. `25-26`, computed from the date; no FK to `financial_year`) · `next_value` BIGINT · U(kind, loan_type, branch_id, fy_code) _(T-07, PR #24, pending merge)_ |
+| `number_sequence` | Readable numbers per branch and year | `id` PK · `kind` (LOAN, RECEIPT, MEMBER, CENTRE, APPLICATION) · `loan_type` · `branch_id` FK→branch · `fy_code` CHAR(5) (e.g. `25-26`, computed from the date; no FK to `financial_year`) · `next_value` BIGINT · U(kind, loan_type, branch_id, fy_code) _(T-07)_ |
 
 ### Loan products and settings (decided 2026-12-03)
 
@@ -171,8 +171,7 @@ the `migration-runner` agent reads; it holds no names or identity numbers.
 Legacy had 58 tables in one schema. The rise comes from products, lookups, histories and the outbox, each of which
 replaces something hard-coded or missing; the ten legacy money tables shrink to seven per loan type with one shape.
 
-<!-- T-07 pending merge -->
-## Open points for the first schema spec (T-07) — resolved in T-07 _(T-07, PR #24, pending merge)_
+## Open points for the first schema spec (T-07) — resolved in T-07 _(T-07)_
 
 | # | Point | Suggestion | Resolved |
 |---|---|---|---|

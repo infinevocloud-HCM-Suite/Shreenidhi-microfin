@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | PR-OPEN |
+| Status | MERGED |
 | Phase | A. Foundation (A2) — `docs/order-of-work.md` |
 | Loan type | Both (ledger tables in `sn_business` and `sn_group`; identity, masters, stages, logs in `sn_core`) |
 | Branch | `feature/T-07-core-ledger-tables` |
-| PR | [#24](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/24) |
+| PR | [#24](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/24) — merged 2026-12-08 |
 | Depends on | T-00 (status **APPROVED, not yet MERGED** — see Assumption 1); decision 8 (DECIDED), D-12 (DECIDED), D-07/D-11 (DECIDED, shape only) |
 | Approved by / date | Owner, 2026-12-04 (build and merge only after T-00 is MERGED) |
 
