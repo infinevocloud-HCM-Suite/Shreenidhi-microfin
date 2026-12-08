@@ -6,17 +6,21 @@ export const SESSION_STORAGE_KEY = 'sn.session';
 export interface AuthState {
   status: 'anonymous' | 'authenticated';
   accessToken: string | null;
+  expiresAt?: string | null;
   user: SessionUser | null;
   workspace: LoanType | null;
   actions: string[];
+  mustResetPassword?: boolean;
 }
 
 export const ANONYMOUS_AUTH_STATE: AuthState = {
   status: 'anonymous',
   accessToken: null,
+  expiresAt: null,
   user: null,
   workspace: null,
   actions: [],
+  mustResetPassword: false,
 };
 
 function isLoanType(value: unknown): value is LoanType {
@@ -46,6 +50,8 @@ export function isValidStoredAuthState(value: unknown): value is AuthState {
   if (!isValidSessionUser(s.user)) return false;
   if (s.workspace !== null && !isLoanType(s.workspace)) return false;
   if (!Array.isArray(s.actions) || !s.actions.every((a) => typeof a === 'string')) return false;
+  if (s.mustResetPassword !== undefined && typeof s.mustResetPassword !== 'boolean') return false;
+  if (s.expiresAt !== undefined && s.expiresAt !== null && typeof s.expiresAt !== 'string') return false;
   return true;
 }
 
@@ -82,14 +88,17 @@ const authSlice = createSlice({
   reducers: {
     sessionStarted(state, action: PayloadAction<Session>) {
       skipReturnToOnRedirect = false;
-      const { accessToken, user, workspace, actions } = action.payload;
+      const { accessToken, expiresAt, user, workspace, actions, mustResetPassword } = action.payload;
+      const mustReset = Boolean(mustResetPassword);
       const resolvedWorkspace =
-        workspace ?? (user.workspaces.length === 1 ? user.workspaces[0] : null);
+        workspace ?? (!mustReset && user.workspaces.length === 1 ? user.workspaces[0] : null);
       state.status = 'authenticated';
       state.accessToken = accessToken;
+      state.expiresAt = expiresAt ?? null;
       state.user = user;
       state.workspace = resolvedWorkspace;
       state.actions = actions;
+      state.mustResetPassword = mustReset;
     },
     workspacePicked: {
       reducer(state, action: PayloadAction<{ workspace: LoanType; actions: string[] }>) {

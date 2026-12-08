@@ -1,0 +1,17 @@
+{
+  "title": "My account",
+  "profileTitle": "Profile",
+  "username": "User name",
+  "email": "Email",
+  "phone": "Phone",
+  "employeeCode": "Employee code",
+  "designation": "Designation",
+  "workspace": "Active workspace",
+  "roles": "Roles",
+  "branches": "Branches",
+  "lastLoginAt": "Last login",
+  "none": "—",
+  "switchWorkspace": "Switch workspace",
+  "changePasswordTitle": "Change password",
+  "passwordUpdated": "Password updated."
+}

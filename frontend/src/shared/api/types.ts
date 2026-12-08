@@ -8,11 +8,44 @@ export interface SessionUser {
   branchIds: number[];
 }
 
+export type RoleLoanType = 'BUSINESS' | 'GROUP' | 'BOTH';
+
 export interface Session {
   accessToken: string;
+  expiresAt?: string;
   user: SessionUser;
   workspace: LoanType | null;
   actions: string[];
+  mustResetPassword?: boolean;
+}
+
+export interface RoleRef {
+  code: string;
+  name: string;
+  loanType: RoleLoanType;
+}
+
+export interface BranchRef {
+  id: number;
+  code: string;
+  name: string;
+}
+
+export interface ProfileView {
+  id: number;
+  username: string;
+  firstName: string;
+  lastName: string | null;
+  displayName: string;
+  email: string | null;
+  phoneMasked: string | null;
+  employeeCode: string | null;
+  designation: string | null;
+  workspaces: LoanType[];
+  workspace: LoanType | null;
+  roles: RoleRef[];
+  branches: BranchRef[];
+  lastLoginAt: string | null;
 }
 
 export interface ApiFieldError {

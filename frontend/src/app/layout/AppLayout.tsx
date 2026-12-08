@@ -20,18 +20,20 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
+import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import LanguageIcon from '@mui/icons-material/Language';
 import LogoutIcon from '@mui/icons-material/Logout';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
+import PersonIcon from '@mui/icons-material/Person';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import { Outlet, useLocation, useNavigate } from 'react-router';
-import { apiClient } from '../../shared/api/client';
 import {
   SUPPORTED_LANGUAGES,
   type SupportedLanguage,
 } from '../../shared/i18n';
+import { authApi } from '../../features/core/auth/authApi';
 import { loggedOut } from '../../features/core/auth/authSlice';
 import { getAllowedMenuItems, splitBottomNav, type MenuItem } from '../menu';
 import type { AppDispatch, RootState } from '../store';
@@ -47,6 +49,7 @@ export function AppLayout() {
   const auth = useSelector((state: RootState) => state.auth);
 
   const [langAnchor, setLangAnchor] = useState<HTMLElement | null>(null);
+  const [userMenuAnchor, setUserMenuAnchor] = useState<HTMLElement | null>(null);
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
 
   const allowedItems = getAllowedMenuItems(auth.actions);
@@ -73,8 +76,9 @@ export function AppLayout() {
     allowedItems.find((item) => location.pathname.startsWith(item.path))?.path ?? false;
 
   async function handleLogout() {
+    setUserMenuAnchor(null);
     try {
-      await apiClient.post('/auth/logout');
+      await authApi.logout();
     } catch {
       // Ignore server errors during logout
     } finally {
@@ -186,15 +190,51 @@ export function AppLayout() {
             ))}
           </Menu>
 
-          <Tooltip title={t('shell:topbar.logout')}>
+          <Tooltip title={t('shell:topbar.accountMenu')}>
             <IconButton
               color="inherit"
-              aria-label={t('shell:topbar.logout')}
-              onClick={() => void handleLogout()}
+              aria-label={t('shell:topbar.accountMenu')}
+              onClick={(e) => setUserMenuAnchor(e.currentTarget)}
             >
-              <LogoutIcon />
+              <AccountCircleIcon />
             </IconButton>
           </Tooltip>
+          <Menu
+            anchorEl={userMenuAnchor}
+            open={Boolean(userMenuAnchor)}
+            onClose={() => setUserMenuAnchor(null)}
+          >
+            <MuiMenuItem
+              onClick={() => {
+                setUserMenuAnchor(null);
+                navigate('/app/account');
+              }}
+            >
+              <ListItemIcon>
+                <PersonIcon fontSize="small" />
+              </ListItemIcon>
+              <ListItemText>{t('shell:topbar.myAccount')}</ListItemText>
+            </MuiMenuItem>
+            {hasMultipleWorkspaces ? (
+              <MuiMenuItem
+                onClick={() => {
+                  setUserMenuAnchor(null);
+                  navigate('/select-workspace');
+                }}
+              >
+                <ListItemIcon>
+                  <SwapHorizIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText>{t('shell:topbar.switchWorkspace')}</ListItemText>
+              </MuiMenuItem>
+            ) : null}
+            <MuiMenuItem onClick={() => void handleLogout()}>
+              <ListItemIcon>
+                <LogoutIcon fontSize="small" />
+              </ListItemIcon>
+              <ListItemText>{t('shell:topbar.logout')}</ListItemText>
+            </MuiMenuItem>
+          </Menu>
         </Toolbar>
       </AppBar>
 

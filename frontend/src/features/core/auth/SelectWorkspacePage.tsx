@@ -14,10 +14,11 @@ import GroupsIcon from '@mui/icons-material/Groups';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
-import { apiClient, toApiError } from '../../../shared/api/client';
+import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
-import type { LoanType, Session } from '../../../shared/api/types';
+import type { LoanType } from '../../../shared/api/types';
 import type { AppDispatch, RootState } from '../../../app/store';
+import { authApi } from './authApi';
 import { sessionStarted, workspacePicked } from './authSlice';
 
 function sanitizeReturnTo(raw: string | null): string {
@@ -39,25 +40,26 @@ export function SelectWorkspacePage() {
     return <Navigate to="/login" replace />;
   }
 
+  if (auth.mustResetPassword) {
+    return <Navigate to="/change-password" replace />;
+  }
+
   if (auth.user.workspaces.length === 0) {
     return <Navigate to="/unauthorized" replace />;
   }
 
   const returnTo = sanitizeReturnTo(searchParams.get('returnTo'));
 
-  async function handleSelect(loanType: LoanType) {
+  async function handleSelect(choice: LoanType) {
     if (submitting) return;
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      const response = await apiClient.post<Session>('/auth/workspace', {
-        loanType,
-      });
-      const data = response.data;
+      const data = await authApi.pickWorkspace(choice);
       if (data && typeof data.accessToken === 'string' && data.user) {
-        dispatch(sessionStarted({ ...data, workspace: data.workspace ?? loanType }));
+        dispatch(sessionStarted({ ...data, workspace: data.workspace ?? choice }));
       } else {
-        dispatch(workspacePicked(loanType, data?.actions ?? []));
+        dispatch(workspacePicked(choice, data?.actions ?? []));
       }
       navigate(returnTo, { replace: true });
     } catch (err) {

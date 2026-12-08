@@ -102,4 +102,36 @@ describe('authSlice and persistence', () => {
     expect(hasAnyAction(['home.view'], ['other.edit', 'home.view'])).toBe(true);
     expect(hasAnyAction(['home.view'], ['other.edit'])).toBe(false);
   });
+
+  it('keeps workspace null when mustResetPassword is true and persists expiresAt', () => {
+    const storage = createMemoryStorage();
+    const store = configureStore({
+      reducer: { auth: authReducer },
+      preloadedState: { auth: ANONYMOUS_AUTH_STATE },
+      middleware: (getDefault) =>
+        getDefault().concat(createAuthPersistenceMiddleware(storage)),
+    });
+
+    store.dispatch(
+      sessionStarted({
+        accessToken: 'tok-pwd',
+        expiresAt: '2026-12-05T09:45:00+05:30',
+        user: {
+          id: 10,
+          username: 'new.user',
+          displayName: 'New User',
+          workspaces: ['BUSINESS'],
+          branchIds: [],
+        },
+        workspace: null,
+        actions: ['account.logout', 'account.password.change', 'account.view'],
+        mustResetPassword: true,
+      }),
+    );
+
+    expect(store.getState().auth.mustResetPassword).toBe(true);
+    expect(store.getState().auth.workspace).toBeNull();
+    expect(store.getState().auth.expiresAt).toBe('2026-12-05T09:45:00+05:30');
+    expect(loadAuthState(storage)).toEqual(store.getState().auth);
+  });
 });
