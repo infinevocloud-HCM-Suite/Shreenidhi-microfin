@@ -10,7 +10,11 @@ import com.shreenidhi.microfin.core.auth.PasswordService;
 import com.shreenidhi.microfin.core.auth.ProfileService;
 import com.shreenidhi.microfin.core.auth.SessionService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
+import jakarta.validation.Validator;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +35,7 @@ public class AuthController {
     private final SessionService sessionService;
     private final PasswordService passwordService;
     private final ProfileService profileService;
+    private final Validator validator;
 
     @PostMapping("/login")
     public ResponseEntity<SessionView> login(
@@ -54,7 +59,8 @@ public class AuthController {
 
     @PreAuthorize("hasAuthority('" + AccountPermissions.ACCOUNT_WORKSPACE_PICK + "')")
     @PostMapping("/workspace")
-    public ResponseEntity<SessionView> workspace(@Valid @RequestBody WorkspacePickRequest request) {
+    public ResponseEntity<SessionView> workspace(@RequestBody WorkspacePickRequest request) {
+        validate(request);
         SessionView view = sessionService.pick(CurrentUsers.require().userId(), request.choice());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(view);
     }
@@ -62,9 +68,10 @@ public class AuthController {
     @PreAuthorize("hasAuthority('" + AccountPermissions.ACCOUNT_PASSWORD_CHANGE + "')")
     @PostMapping("/password")
     public ResponseEntity<SessionView> password(
-        @Valid @RequestBody ChangePasswordRequest request,
+        @RequestBody ChangePasswordRequest request,
         HttpServletRequest httpRequest
     ) {
+        validate(request);
         SessionView view = passwordService.changeOwn(
             CurrentUsers.require(),
             request.currentPassword(),
@@ -86,5 +93,12 @@ public class AuthController {
     public ResponseEntity<Void> logout(HttpServletRequest httpRequest) {
         loginService.logout(CurrentUsers.require(), httpRequest.getRemoteAddr());
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
+
+    private <T> void validate(T body) {
+        Set<ConstraintViolation<T>> violations = validator.validate(body);
+        if (!violations.isEmpty()) {
+            throw new ConstraintViolationException(violations);
+        }
     }
 }

@@ -25,7 +25,7 @@ class PasswordPolicyTest {
         assertThat(codes("asha.k2026x", "Asha.K", null, null))
             .containsExactly(PasswordPolicy.CODE_HAS_USERNAME);
 
-        assertThat(codes("Asha.K@Example.TEST", "other", "asha.k@example.test", null))
+        assertThat(codes("Asha.K9@Example.TEST", "other", "asha.k9@example.test", null))
             .containsExactly(PasswordPolicy.CODE_HAS_USERNAME);
 
         String current = "Tulip2026river";

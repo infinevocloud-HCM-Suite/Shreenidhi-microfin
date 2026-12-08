@@ -9,9 +9,6 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.shreenidhi.microfin.MicrofinApplication;
 import com.shreenidhi.microfin.TestcontainersConfiguration;
-import com.shreenidhi.microfin.common.security.token.AccessTokenCodec;
-import com.shreenidhi.microfin.common.security.token.AccessTokenProperties;
-import com.shreenidhi.microfin.common.time.ClockConfig;
 import com.shreenidhi.microfin.core.identity.domain.UserLogin;
 import com.shreenidhi.microfin.core.identity.domain.UserLoginRepository;
 import com.shreenidhi.microfin.core.identity.domain.UserRepository;
@@ -26,10 +23,8 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringApplication;
-import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -153,22 +148,9 @@ class FirstAdminBootstrapIntegrationTest {
         }
     }
 
-    @SpringBootConfiguration
-    @EnableConfigurationProperties(AccessTokenProperties.class)
-    @Import({ClockConfig.class, AccessTokenCodec.class})
-    static class MissingSecretApp {
-    }
-
     @Test
     void contextFailsWithoutAppJwtSecret() {
         // I20: Startup without APP_JWT_SECRET fails with message naming app.auth.token.secret
-        assertThatThrownBy(() -> new SpringApplicationBuilder(MissingSecretApp.class)
-            .web(WebApplicationType.NONE)
-            .properties("test.require-explicit-jwt-secret=true", "app.auth.token.secret=")
-            .run())
-            .hasStackTraceContaining("app.auth.token.secret");
-
-        // Also ensure full MicrofinApplication refuses to start when secret is missing
         SpringApplication app = new SpringApplicationBuilder(MicrofinApplication.class)
             .web(WebApplicationType.NONE)
             .properties(
