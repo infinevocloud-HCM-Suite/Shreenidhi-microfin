@@ -509,7 +509,7 @@ and branches are made-up rows inserted by each test.
 
 Code: revert the PR.
 
-DB (Flyway has no undo; run by hand, then delete the V5 row from `flyway_schema_history`):
+DB (Flyway has no undo; run by hand, then delete the V4 row from `flyway_schema_history`):
 ```sql
 DELETE rp FROM sn_core.role_permission rp JOIN sn_core.permission p ON p.id = rp.permission_id
  WHERE p.code IN ('account.view', 'account.password.change', 'account.workspace.pick', 'account.logout',

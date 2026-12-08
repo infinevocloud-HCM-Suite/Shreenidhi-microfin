@@ -8,6 +8,11 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.common.security.JobActor;
+import com.shreenidhi.microfin.common.security.SystemUser;
+import com.shreenidhi.microfin.core.identity.domain.Role;
+import com.shreenidhi.microfin.core.identity.domain.RoleRepository;
+import com.shreenidhi.microfin.core.identity.domain.User;
 import com.shreenidhi.microfin.core.identity.domain.UserLogin;
 import com.shreenidhi.microfin.core.identity.domain.UserLoginRepository;
 import com.shreenidhi.microfin.core.identity.domain.UserRepository;
@@ -27,6 +32,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -58,6 +64,8 @@ class FirstAdminBootstrapIntegrationTest {
     @Autowired UserLoginRepository userLoginRepository;
     @Autowired UserRepository userRepository;
     @Autowired UserRoleRepository userRoleRepository;
+    @Autowired RoleRepository roleRepository;
+    @Autowired PasswordEncoder passwordEncoder;
 
     private ListAppender<ILoggingEvent> logAppender;
     private Logger bootstrapLogger;
@@ -144,6 +152,60 @@ class FirstAdminBootstrapIntegrationTest {
 
         for (ILoggingEvent ev : logAppender.list) {
             assertThat(ev.getFormattedMessage()).doesNotContain(BOOTSTRAP_PASS);
+        }
+    }
+
+    @Test
+    void skipsBootstrapWithWarnWhenUsernameOrEmailAlreadyTaken() throws Exception {
+        JobActor.set(SystemUser.ID);
+        try {
+            UserLogin existingLogin = new UserLogin();
+            existingLogin.setUsername("taken.user");
+            existingLogin.setEmail("taken@example.test");
+            existingLogin.setPasswordHash(passwordEncoder.encode(BOOTSTRAP_PASS));
+            existingLogin.setMustResetPassword(false);
+            existingLogin.setActive(true);
+            existingLogin = userLoginRepository.save(existingLogin);
+
+            User existingUser = new User();
+            existingUser.setLoginId(existingLogin.getId());
+            existingUser.setFirstName("Existing");
+            existingUser.setActive(true);
+            userRepository.save(existingUser);
+        } finally {
+            JobActor.clear();
+        }
+
+        // Verify no active system admin exists yet (existing user has no ADMIN role)
+        Role adminRole = roleRepository.findByCode("ADMIN").orElseThrow();
+        assertThat(adminRole.isSystemRole()).isTrue();
+        assertThat(userRoleRepository.existsActiveSystemAdmin()).isFalse();
+
+        authProperties.getBootstrapAdmin().setUsername("taken.user");
+        authProperties.getBootstrapAdmin().setEmail("fresh@example.test");
+        authProperties.getBootstrapAdmin().setPassword(BOOTSTRAP_PASS);
+        bootstrap.run(null);
+
+        assertThat(logAppender.list).anySatisfy(ev -> {
+            assertThat(ev.getLevel()).isEqualTo(Level.WARN);
+            assertThat(ev.getFormattedMessage()).contains("taken.user").contains("already taken");
+        });
+        assertThat(userRoleRepository.existsActiveSystemAdmin()).isFalse();
+        assertThat(userLoginRepository.findByEmail("fresh@example.test")).isEmpty();
+
+        // Also check email collision with a different username
+        logAppender.list.clear();
+        authProperties.getBootstrapAdmin().setUsername("other.admin");
+        authProperties.getBootstrapAdmin().setEmail("taken@example.test");
+        bootstrap.run(null);
+
+        assertThat(logAppender.list).anySatisfy(ev -> {
+            assertThat(ev.getLevel()).isEqualTo(Level.WARN);
+            assertThat(ev.getFormattedMessage()).contains("other.admin").contains("already taken");
+        });
+        assertThat(userLoginRepository.findByUsername("other.admin")).isEmpty();
+        for (ILoggingEvent ev : logAppender.list) {
+            assertThat(ev.getFormattedMessage()).doesNotContain("taken@example.test").doesNotContain(BOOTSTRAP_PASS);
         }
     }
 

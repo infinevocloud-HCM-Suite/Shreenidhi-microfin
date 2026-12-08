@@ -317,6 +317,7 @@ test.describe('T-01 login, workspace pick, password change, and account', () => 
     await page.getByRole('menuitem', { name: 'My account' }).click();
 
     await expect(page).toHaveURL(/\/app\/account$/);
+    await expect(page.getByText('Asha K')).toBeVisible();
     await expect(page.getByTestId('account-phone')).toHaveText('••••••2345');
     await expect(page.getByText('Business Officer')).toBeVisible();
 

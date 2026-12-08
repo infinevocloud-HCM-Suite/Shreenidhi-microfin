@@ -100,6 +100,12 @@ export function AccountPage() {
             <Grid container spacing={2}>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <Typography variant="caption" color="text.secondary">
+                  {t('account:name')}
+                </Typography>
+                <Typography variant="body1">{profile.displayName}</Typography>
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <Typography variant="caption" color="text.secondary">
                   {t('account:username')}
                 </Typography>
                 <Typography variant="body1">{profile.username}</Typography>
