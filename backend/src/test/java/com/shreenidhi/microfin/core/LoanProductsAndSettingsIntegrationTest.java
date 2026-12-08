@@ -124,9 +124,9 @@ class LoanProductsAndSettingsIntegrationTest {
         mig.update("UPDATE sn_core.loan_product SET is_default = 1, active = 1 WHERE code IN ('BL-STD', 'GL-STD')");
 
         mig.update("DELETE FROM sn_core.holiday");
-        mig.update("UPDATE sn_core.financial_year SET current_year = CASE WHEN code = '26-27' THEN 1 ELSE 0 END "
-            + "WHERE code IN ('25-26', '26-27')");
         mig.update("DELETE FROM sn_core.financial_year WHERE code NOT IN ('25-26', '26-27')");
+        mig.update("UPDATE sn_core.financial_year SET current_year = 0");
+        mig.update("UPDATE sn_core.financial_year SET current_year = 1 WHERE code = '26-27'");
         mig.update("DELETE FROM sn_core.lookup_value WHERE code = 'TAILOR'");
         mig.update("UPDATE sn_core.app_setting SET setting_value = '0.00' WHERE setting_key = 'cash.limit_per_agent'");
         mig.update("DELETE FROM sn_core.users WHERE id = 7");

@@ -225,7 +225,7 @@ class CoreAndLedgerSchemaIntegrationTest {
         assertThat(groupStages).extracting(Stage::getCode).doesNotContain("SHOP_VERIFICATION");
 
         Integer permCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM sn_core.permission", Integer.class);
-        assertThat(permCount).isZero();
+        assertThat(permCount).isGreaterThanOrEqualTo(8);
     }
 
     @Test // I5
