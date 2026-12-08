@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | A. Foundation (A3) — `docs/order-of-work.md` |
 | Loan type | Both (all tables in `sn_core`) |
 | Branch | `feature/T-32-loan-products-settings` (from `develop`) |
@@ -12,6 +12,10 @@
 
 Legacy paths: `BE` = `be-main/src/main/java/sreenidhi/microfinanceSystem`, `GL` = `be-gl/src/main/java/sreenidhi/microfinanceSystem`,
 `FE` = `fe-main/src`, `FEGL` = `fe-gl/src`. Rules from `GL`/`FEGL` are **untested in legacy**.
+
+> **CHANGED during build (2026-12-08, owner-approved):**
+> 1. `RuleViolationException` keeps `T-00`'s HTTP `400 BAD_REQUEST` (`T-00` rule 3 / `ApiExceptionHandlerTest`), extended with optional `List<FieldValidationError>` so field/row errors populate `errors[]`. All `422` status references in sections 2, 7, 8, 10, and 11 map to `400` with the same `code`.
+> 2. All 10 new `sn_core` tables in `V3` are added to `MUTABLE_TABLES` in `AppGrantsFlywayCallback` (`T-07` fail-closed DB grants).
 
 ## 1. Requirement
 
