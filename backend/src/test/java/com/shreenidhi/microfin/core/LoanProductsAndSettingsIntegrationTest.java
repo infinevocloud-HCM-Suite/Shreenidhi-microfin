@@ -13,8 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.shreenidhi.microfin.TestcontainersConfiguration;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.CurrentUser;
-import com.shreenidhi.microfin.common.security.ProblemAccessDeniedHandler;
-import com.shreenidhi.microfin.common.security.ProblemAuthEntryPoint;
 import com.shreenidhi.microfin.common.security.WithCurrentUser;
 import com.shreenidhi.microfin.common.time.AppTime;
 import java.time.Clock;
@@ -34,17 +32,12 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
-import org.springframework.core.Ordered;
-import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
-import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -71,26 +64,6 @@ class LoanProductsAndSettingsIntegrationTest {
         Clock fixedSettingsClock() {
             return Clock.fixed(Instant.parse("2026-12-04T04:30:00Z"), AppTime.IST);
         }
-
-        @Bean
-        @Order(Ordered.HIGHEST_PRECEDENCE)
-        SecurityFilterChain settingsTestSecurity(
-            HttpSecurity http,
-            ProblemAuthEntryPoint authEntryPoint,
-            ProblemAccessDeniedHandler accessDeniedHandler
-        ) throws Exception {
-            http
-                .securityMatcher("/api/settings/**", "/api/products/**", "/api/lookups/**")
-                .csrf(csrf -> csrf.disable())
-                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .httpBasic(b -> b.disable())
-                .formLogin(f -> f.disable())
-                .exceptionHandling(ex -> ex
-                    .authenticationEntryPoint(authEntryPoint)
-                    .accessDeniedHandler(accessDeniedHandler))
-                .authorizeHttpRequests(auth -> auth.anyRequest().authenticated());
-            return http.build();
-        }
     }
 
     @Autowired
@@ -106,7 +79,7 @@ class LoanProductsAndSettingsIntegrationTest {
     ObjectMapper objectMapper;
 
     @BeforeEach
-    void resetToV3SeedBaseline() {
+    void resetToV5SeedBaseline() {
         JdbcTemplate mig = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         mig.update("DELETE FROM sn_core.audit_log WHERE table_name IN "
             + "('loan_product','loan_product_range','penalty_rule','penalty_slab','product_document',"
@@ -138,7 +111,7 @@ class LoanProductsAndSettingsIntegrationTest {
     }
 
     @Test // I1
-    void flywayV3SeedsAllTablesAndPermissionsCorrectly() {
+    void flywayV5SeedsAllTablesAndPermissionsCorrectly() {
         assertThat(count("SELECT COUNT(*) FROM sn_core.loan_product")).isEqualTo(2);
         assertThat(count("SELECT COUNT(*) FROM sn_core.loan_product_range")).isEqualTo(10);
         assertThat(count("SELECT COUNT(*) FROM sn_core.penalty_rule")).isEqualTo(2);
@@ -187,11 +160,12 @@ class LoanProductsAndSettingsIntegrationTest {
 
     @Test // I4, I5, I6, I7, I8, I9, I15
     void productLifecycleDefaultSwitchAuditLocksValidationAndHistory() throws Exception {
-        // I4: create BL-GOLD
+        // I4: create BL-GOLD (max 3,00,000 with 4 ranges)
         MvcResult created = mockMvc.perform(post("/api/settings/products")
                 .with(authUser(7, LoanType.BUSINESS, "settings.product.edit"))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(productPayload("BL-GOLD", "Business gold", "2.0000", "200000", false, true, 0L, true)))
+                .content(productPayload("BL-GOLD", "Business gold", "2.0000", "300000", false, true, 0L,
+                    RANGE_300K_4_ITEMS)))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.code").value("BL-GOLD"))
             .andReturn();
@@ -214,13 +188,25 @@ class LoanProductsAndSettingsIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.content", hasSize(1)))
             .andExpect(jsonPath("$.content[0].userName").value("Asha Patel"))
-            .andExpect(jsonPath("$.content[0].after.ranges", hasSize(2)));
+            .andExpect(jsonPath("$.content[0].after.ranges", hasSize(4)));
 
-        // I5: make BL-GOLD default -> BL-STD cleared
+        // I5: create a product with isDefault=true -> BL-STD cleared, only one default for BUSINESS
+        mockMvc.perform(post("/api/settings/products")
+                .with(authUser(7, LoanType.BUSINESS, "settings.product.edit"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(productPayload("BL-PREM", "Business premium", "1.7500", "200000", true, true, 0L,
+                    RANGE_200K_3_ITEMS)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.isDefault").value(true));
+        assertThat(count("SELECT is_default FROM sn_core.loan_product WHERE code = 'BL-STD'")).isEqualTo(0);
+        assertThat(count("SELECT COUNT(*) FROM sn_core.loan_product WHERE loan_type = 'BUSINESS' AND is_default = 1"))
+            .isEqualTo(1);
+
+        // Make BL-GOLD default via PUT -> BL-PREM cleared, still one default for BUSINESS
         mockMvc.perform(put("/api/settings/products/" + goldId)
                 .with(authUser(7, LoanType.BUSINESS, "settings.product.edit"))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(productPayload("BL-GOLD", "Business gold", "2.0000", "200000", true, true, goldVersion, false)))
+                .content(productPayload("BL-GOLD", "Business gold", "2.0000", "300000", true, true, goldVersion, null)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.isDefault").value(true));
         assertThat(count("SELECT COUNT(*) FROM sn_core.loan_product WHERE loan_type = 'BUSINESS' AND is_default = 1"))
@@ -232,7 +218,7 @@ class LoanProductsAndSettingsIntegrationTest {
         mockMvc.perform(put("/api/settings/products/" + goldId)
                 .with(authUser(7, LoanType.BUSINESS, "settings.product.edit"))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(productPayload("BL-GOLD", "Business gold", "2.0000", "200000", true, false, updatedVersion, false)))
+                .content(productPayload("BL-GOLD", "Business gold", "2.0000", "300000", true, false, updatedVersion, null)))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("DEFAULT_PRODUCT"));
 
@@ -241,28 +227,30 @@ class LoanProductsAndSettingsIntegrationTest {
         mockMvc.perform(put("/api/settings/products/" + goldId)
                 .with(authUser(7, LoanType.BUSINESS, "settings.product.edit"))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(productPayload("BL-GOLD", "Business gold", "2.0000", "200000", true, true, 0L, false)))
+                .content(productPayload("BL-GOLD", "Business gold", "2.0000", "300000", true, true, 0L, null)))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("CONFLICT"));
         assertThat(count("SELECT COUNT(*) FROM sn_core.audit_log WHERE table_name = 'loan_product'"))
             .isEqualTo(auditBeforeConflict);
 
-        // I8: lowering maxAmount on BL-GOLD without ranges fails RANGES_MISMATCH; with matching ranges succeeds
+        // I8: lowering maxAmount to 2,00,000 without ranges fails RANGES_MISMATCH; with 3 matching ranges succeeds
         long goldVerNow = jdbcTemplate.queryForObject(
             "SELECT version FROM sn_core.loan_product WHERE id = ?", Long.class, goldId);
         mockMvc.perform(put("/api/settings/products/" + goldId)
                 .with(authUser(7, LoanType.BUSINESS, "settings.product.edit"))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(productPayload("BL-GOLD", "Business gold", "2.0000", "150000", true, true, goldVerNow, false)))
+                .content(productPayload("BL-GOLD", "Business gold", "2.0000", "200000", true, true, goldVerNow, null)))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("RANGES_MISMATCH"));
 
         mockMvc.perform(put("/api/settings/products/" + goldId)
                 .with(authUser(7, LoanType.BUSINESS, "settings.product.edit"))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(productPayload("BL-GOLD", "Business gold", "2.0000", "150000", true, true, goldVerNow, true)))
+                .content(productPayload("BL-GOLD", "Business gold", "2.0000", "200000", true, true, goldVerNow,
+                    RANGE_200K_3_ITEMS)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.ranges", hasSize(2)));
+            .andExpect(jsonPath("$.maxAmount").value(200000.0))
+            .andExpect(jsonPath("$.ranges", hasSize(3)));
 
         // I9: cross-workspace GET -> 404
         long glStdId = jdbcTemplate.queryForObject(
@@ -436,7 +424,7 @@ class LoanProductsAndSettingsIntegrationTest {
     }
 
     static Stream<Arguments> allEndpoints() {
-        String validProduct = productPayload("BL-X", "X", "1.5", "200000", false, true, 0L, true);
+        String validProduct = productPayload("BL-X", "X", "1.5", "200000", false, true, 0L, RANGE_200K_3_ITEMS);
         return Stream.of(
             Arguments.of(HttpMethod.GET, "/api/settings/products", null),
             Arguments.of(HttpMethod.GET, "/api/settings/products/1", null),
@@ -484,6 +472,23 @@ class LoanProductsAndSettingsIntegrationTest {
             new UsernamePasswordAuthenticationToken(principal, null, authorities));
     }
 
+    private static final String RANGE_200K_3_ITEMS = """
+        [
+          {"minAmount": 1, "maxAmount": 100000, "tenuresMonths": [12]},
+          {"minAmount": 100001, "maxAmount": 150000, "tenuresMonths": [12, 15]},
+          {"minAmount": 150001, "maxAmount": 200000, "tenuresMonths": [12, 15, 18]}
+        ]
+        """;
+
+    private static final String RANGE_300K_4_ITEMS = """
+        [
+          {"minAmount": 1, "maxAmount": 100000, "tenuresMonths": [12]},
+          {"minAmount": 100001, "maxAmount": 150000, "tenuresMonths": [12, 15]},
+          {"minAmount": 150001, "maxAmount": 200000, "tenuresMonths": [12, 15, 18]},
+          {"minAmount": 200001, "maxAmount": 300000, "tenuresMonths": [12, 15, 18, 21]}
+        ]
+        """;
+
     private static String productPayload(
         String code,
         String name,
@@ -492,15 +497,10 @@ class LoanProductsAndSettingsIntegrationTest {
         boolean isDefault,
         boolean active,
         long version,
-        boolean includeRanges
+        String rangesArrayJson
     ) {
-        String rangesJson = includeRanges
-            ? """
-              "ranges": [
-                {"minAmount": 1, "maxAmount": 100000, "tenuresMonths": [12]},
-                {"minAmount": 100001, "maxAmount": %s, "tenuresMonths": [12, 15]}
-              ],
-              """.formatted(maxAmount)
+        String rangesJson = rangesArrayJson != null
+            ? "\"ranges\": " + rangesArrayJson + ","
             : "";
         return """
             {

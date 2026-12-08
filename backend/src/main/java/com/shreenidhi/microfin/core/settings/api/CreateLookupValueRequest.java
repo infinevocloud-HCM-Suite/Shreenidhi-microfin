@@ -7,6 +7,6 @@ import jakarta.validation.constraints.Size;
 public record CreateLookupValueRequest(
     @NotBlank @Size(max = 40) String code,
     @NotBlank @Size(max = 120) String label,
-    int sortOrder
+    Integer sortOrder
 ) {
 }

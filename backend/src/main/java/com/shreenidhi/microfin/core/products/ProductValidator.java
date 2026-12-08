@@ -6,16 +6,16 @@ import com.shreenidhi.microfin.common.error.RuleViolationException;
 import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.core.pipeline.domain.Stage;
 import com.shreenidhi.microfin.core.pipeline.domain.StageRepository;
+import com.shreenidhi.microfin.core.products.api.DocumentAppliesTo;
 import com.shreenidhi.microfin.core.products.api.DocumentDto;
+import com.shreenidhi.microfin.core.products.api.InterestMethod;
 import com.shreenidhi.microfin.core.products.api.PenaltyRuleDto;
+import com.shreenidhi.microfin.core.products.api.PenaltyRuleType;
 import com.shreenidhi.microfin.core.products.api.ProductRequest;
 import com.shreenidhi.microfin.core.products.api.RangeDto;
+import com.shreenidhi.microfin.core.products.api.RateBasis;
+import com.shreenidhi.microfin.core.products.api.RepaymentFrequency;
 import com.shreenidhi.microfin.core.products.api.SlabDto;
-import com.shreenidhi.microfin.core.products.domain.DocumentAppliesTo;
-import com.shreenidhi.microfin.core.products.domain.InterestMethod;
-import com.shreenidhi.microfin.core.products.domain.PenaltyRuleType;
-import com.shreenidhi.microfin.core.products.domain.RateBasis;
-import com.shreenidhi.microfin.core.products.domain.RepaymentFrequency;
 import com.shreenidhi.microfin.core.settings.LookupService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -157,21 +157,22 @@ public class ProductValidator {
                 "feeGstPercent", "INVALID_FEE", "Fee GST percent must be between 0 and 100"));
         }
 
-        if (req.graceDays() < 0 || req.graceDays() > MAX_GRACE_DAYS) {
+        if (req.graceDays() == null || req.graceDays() < 0 || req.graceDays() > MAX_GRACE_DAYS) {
             errors.add(new FieldValidationError("graceDays", "INVALID_DAYS", "Grace days must be 0..28"));
         }
-        if (req.overdueAfterDays() < 1) {
+        if (req.overdueAfterDays() == null || req.overdueAfterDays() < 1) {
             errors.add(new FieldValidationError("overdueAfterDays", "INVALID_DAYS", "Overdue days must be >= 1"));
         }
-        if (req.npaAfterDays() <= req.overdueAfterDays()) {
+        if (req.npaAfterDays() == null
+            || (req.overdueAfterDays() != null && req.npaAfterDays() <= req.overdueAfterDays())) {
             errors.add(new FieldValidationError(
                 "npaAfterDays", "INVALID_DAYS", "NPA days must be greater than overdue days"));
         }
-        if (req.backdateLimitDays() < 0) {
+        if (req.backdateLimitDays() == null || req.backdateLimitDays() < 0) {
             errors.add(new FieldValidationError(
                 "backdateLimitDays", "INVALID_DAYS", "Back-date limit must be >= 0"));
         }
-        if (req.maxActiveLoansPerPerson() < 1) {
+        if (req.maxActiveLoansPerPerson() == null || req.maxActiveLoansPerPerson() < 1) {
             errors.add(new FieldValidationError(
                 "maxActiveLoansPerPerson", "INVALID_LIMIT", "Max active loans per person must be >= 1"));
         }

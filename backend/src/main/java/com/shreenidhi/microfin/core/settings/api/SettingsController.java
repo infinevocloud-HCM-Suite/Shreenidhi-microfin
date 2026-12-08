@@ -4,8 +4,12 @@ import com.shreenidhi.microfin.core.settings.AppSettings;
 import com.shreenidhi.microfin.core.settings.CalendarService;
 import com.shreenidhi.microfin.core.settings.LookupService;
 import com.shreenidhi.microfin.core.settings.SettingsHistoryService;
-import jakarta.validation.Valid;
+import com.shreenidhi.microfin.core.settings.SettingsPermissions;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validator;
 import java.util.List;
+import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -31,106 +35,121 @@ public class SettingsController {
     private final CalendarService calendarService;
     private final LookupService lookupService;
     private final SettingsHistoryService settingsHistoryService;
+    private final Validator validator;
 
     public SettingsController(
         AppSettings appSettings,
         CalendarService calendarService,
         LookupService lookupService,
-        SettingsHistoryService settingsHistoryService
+        SettingsHistoryService settingsHistoryService,
+        Validator validator
     ) {
         this.appSettings = appSettings;
         this.calendarService = calendarService;
         this.lookupService = lookupService;
         this.settingsHistoryService = settingsHistoryService;
+        this.validator = validator;
     }
 
     @GetMapping("/app")
-    @PreAuthorize("hasAuthority('settings.view')")
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.SETTINGS_VIEW + "')")
     public List<AppSettingDto> listAppSettings() {
         return appSettings.listAll();
     }
 
     @PutMapping("/app/{key}")
-    @PreAuthorize("hasAuthority('settings.app.edit')")
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.SETTINGS_APP_EDIT + "')")
     public AppSettingDto updateAppSetting(
         @PathVariable String key,
-        @Valid @RequestBody UpdateAppSettingRequest request
+        @RequestBody UpdateAppSettingRequest request
     ) {
+        validate(request);
         return appSettings.update(key, request);
     }
 
     @GetMapping("/holidays")
-    @PreAuthorize("hasAuthority('settings.view')")
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.SETTINGS_VIEW + "')")
     public List<HolidayDto> listHolidays(@RequestParam(required = false) Integer year) {
         return calendarService.listHolidays(year);
     }
 
     @PostMapping("/holidays")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('settings.calendar.edit')")
-    public HolidayDto addHoliday(@Valid @RequestBody CreateHolidayRequest request) {
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.SETTINGS_CALENDAR_EDIT + "')")
+    public HolidayDto addHoliday(@RequestBody CreateHolidayRequest request) {
+        validate(request);
         return calendarService.addHoliday(request);
     }
 
     @DeleteMapping("/holidays/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAuthority('settings.calendar.edit')")
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.SETTINGS_CALENDAR_EDIT + "')")
     public void removeHoliday(@PathVariable Long id) {
         calendarService.removeHoliday(id);
     }
 
     @GetMapping("/financial-years")
-    @PreAuthorize("hasAuthority('settings.view')")
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.SETTINGS_VIEW + "')")
     public List<FinancialYearDto> listFinancialYears() {
         return calendarService.listFinancialYears();
     }
 
     @PostMapping("/financial-years")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('settings.calendar.edit')")
-    public FinancialYearDto addFinancialYear(@Valid @RequestBody CreateFinancialYearRequest request) {
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.SETTINGS_CALENDAR_EDIT + "')")
+    public FinancialYearDto addFinancialYear(@RequestBody CreateFinancialYearRequest request) {
+        validate(request);
         return calendarService.addFinancialYear(request);
     }
 
     @PutMapping("/financial-years/{id}/current")
-    @PreAuthorize("hasAuthority('settings.calendar.edit')")
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.SETTINGS_CALENDAR_EDIT + "')")
     public FinancialYearDto setCurrentFinancialYear(@PathVariable Long id) {
         return calendarService.setCurrentFinancialYear(id);
     }
 
     @GetMapping("/lookups")
-    @PreAuthorize("hasAuthority('settings.view')")
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.SETTINGS_VIEW + "')")
     public List<LookupTypeDto> listLookupTypes() {
         return lookupService.listAllTypesWithValues();
     }
 
     @PostMapping("/lookups/{typeCode}/values")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('settings.lookup.edit')")
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.SETTINGS_LOOKUP_EDIT + "')")
     public LookupValueDto addLookupValue(
         @PathVariable String typeCode,
-        @Valid @RequestBody CreateLookupValueRequest request
+        @RequestBody CreateLookupValueRequest request
     ) {
+        validate(request);
         return lookupService.add(typeCode, request);
     }
 
     @PutMapping("/lookups/{typeCode}/values/{id}")
-    @PreAuthorize("hasAuthority('settings.lookup.edit')")
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.SETTINGS_LOOKUP_EDIT + "')")
     public LookupValueDto updateLookupValue(
         @PathVariable String typeCode,
         @PathVariable Long id,
-        @Valid @RequestBody UpdateLookupValueRequest request
+        @RequestBody UpdateLookupValueRequest request
     ) {
+        validate(request);
         return lookupService.update(typeCode, id, request);
     }
 
     @GetMapping("/history")
-    @PreAuthorize("hasAuthority('settings.history.view')")
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.SETTINGS_HISTORY_VIEW + "')")
     public Page<SettingsHistoryEntry> history(
         @RequestParam(required = false) String table,
         @RequestParam(required = false) Long rowId,
         @PageableDefault(size = 20) Pageable pageable
     ) {
         return settingsHistoryService.history(table, rowId, pageable);
+    }
+
+    private <T> void validate(T payload) {
+        Set<ConstraintViolation<T>> violations = validator.validate(payload);
+        if (!violations.isEmpty()) {
+            throw new ConstraintViolationException(violations);
+        }
     }
 }

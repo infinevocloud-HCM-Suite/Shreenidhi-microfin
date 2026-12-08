@@ -1,8 +1,12 @@
 package com.shreenidhi.microfin.core.products.api;
 
 import com.shreenidhi.microfin.core.products.ProductService;
-import jakarta.validation.Valid;
+import com.shreenidhi.microfin.core.settings.SettingsPermissions;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validator;
 import java.util.List;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,51 +25,64 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProductController {
 
     private final ProductService productService;
+    private final Validator validator;
 
-    public ProductController(ProductService productService) {
+    public ProductController(ProductService productService, Validator validator) {
         this.productService = productService;
+        this.validator = validator;
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('settings.view')")
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.SETTINGS_VIEW + "')")
     public List<ProductResponse> list(@RequestParam(defaultValue = "false") boolean includeInactive) {
         return productService.list(includeInactive);
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('settings.view')")
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.SETTINGS_VIEW + "')")
     public ProductResponse get(@PathVariable Long id) {
         return productService.get(id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('settings.product.edit')")
-    public ProductResponse create(@Valid @RequestBody ProductRequest request) {
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.SETTINGS_PRODUCT_EDIT + "')")
+    public ProductResponse create(@RequestBody ProductRequest request) {
+        validate(request);
         return productService.create(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('settings.product.edit')")
-    public ProductResponse update(@PathVariable Long id, @Valid @RequestBody ProductRequest request) {
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.SETTINGS_PRODUCT_EDIT + "')")
+    public ProductResponse update(@PathVariable Long id, @RequestBody ProductRequest request) {
+        validate(request);
         return productService.update(id, request);
     }
 
     @PutMapping("/{id}/ranges")
-    @PreAuthorize("hasAuthority('settings.product.edit')")
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.SETTINGS_PRODUCT_EDIT + "')")
     public ProductResponse replaceRanges(
         @PathVariable Long id,
-        @Valid @RequestBody ReplaceRangesRequest request
+        @RequestBody ReplaceRangesRequest request
     ) {
+        validate(request);
         return productService.replaceRanges(id, request);
     }
 
     @PutMapping("/{id}/documents")
-    @PreAuthorize("hasAuthority('settings.product.edit')")
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.SETTINGS_PRODUCT_EDIT + "')")
     public ProductResponse replaceDocuments(
         @PathVariable Long id,
-        @Valid @RequestBody ReplaceDocumentsRequest request
+        @RequestBody ReplaceDocumentsRequest request
     ) {
+        validate(request);
         return productService.replaceDocuments(id, request);
+    }
+
+    private <T> void validate(T payload) {
+        Set<ConstraintViolation<T>> violations = validator.validate(payload);
+        if (!violations.isEmpty()) {
+            throw new ConstraintViolationException(violations);
+        }
     }
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   Button,
+  LinearProgress,
   Stack,
   Table,
   TableBody,
@@ -15,19 +16,22 @@ import { useTranslation } from 'react-i18next';
 import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
 import { formatDate, toApiDate } from '../../../shared/format';
+import { APP_TIMEZONE, dayjs } from '../../../shared/format/date';
 import { Can } from '../auth/Can';
 import { settingsApi, type HolidayDto } from './api';
 
 export function HolidaysTab() {
   const { t } = useTranslation(['settings', 'errors']);
-  const [year, setYear] = useState('2026');
+  const [year, setYear] = useState(() => String(dayjs().tz(APP_TIMEZONE).year()));
   const [holidays, setHolidays] = useState<HolidayDto[]>([]);
+  const [loading, setLoading] = useState(true);
   const [date, setDate] = useState('');
   const [name, setName] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setErrorMsg(null);
+    setLoading(true);
     const parsedYear = Number(year);
     try {
       const data = await settingsApi.listHolidays(
@@ -36,6 +40,8 @@ export function HolidaysTab() {
       setHolidays(data);
     } catch (err) {
       setErrorMsg(resolveErrorMessage(toApiError(err), t));
+    } finally {
+      setLoading(false);
     }
   }, [year, t]);
 
@@ -69,6 +75,7 @@ export function HolidaysTab() {
 
   return (
     <Stack spacing={2}>
+      {loading && <LinearProgress />}
       {errorMsg && <Alert severity="error">{errorMsg}</Alert>}
 
       <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap" useFlexGap>

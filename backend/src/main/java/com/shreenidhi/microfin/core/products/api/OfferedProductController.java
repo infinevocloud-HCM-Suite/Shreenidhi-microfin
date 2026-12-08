@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.core.products.api;
 
 import com.shreenidhi.microfin.core.products.ProductService;
+import com.shreenidhi.microfin.core.settings.SettingsPermissions;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,7 +20,7 @@ public class OfferedProductController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('product.read')")
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.PRODUCT_READ + "')")
     public List<OfferedProduct> listOffered() {
         return productService.listOffered();
     }

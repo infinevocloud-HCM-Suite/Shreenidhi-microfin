@@ -15,7 +15,9 @@ Legacy paths: `BE` = `be-main/src/main/java/sreenidhi/microfinanceSystem`, `GL` 
 
 > **CHANGED during build (2026-12-08, owner-approved):**
 > 1. `RuleViolationException` keeps `T-00`'s HTTP `400 BAD_REQUEST` (`T-00` rule 3 / `ApiExceptionHandlerTest`), extended with optional `List<FieldValidationError>` so field/row errors populate `errors[]`. All `422` status references in sections 2, 7, 8, 10, and 11 map to `400` with the same `code`.
-> 2. All 10 new `sn_core` tables in `V3` are added to `MUTABLE_TABLES` in `AppGrantsFlywayCallback` (`T-07` fail-closed DB grants).
+> 2. All 10 new `sn_core` tables in `V5` are added to `MUTABLE_TABLES` in `AppGrantsFlywayCallback` (`T-07` fail-closed DB grants).
+> 3. Renumbered migration from `V3` to `V5` after `T-03` (`V3`) and `T-47` (`V4`) merged on `develop`; added `SettingsPermissions` (`@PermissionDef`) and `ADMIN` `role_permission` grants (`scope = 'ALL'`) in `V5`.
+> 4. Read-API enums (`RateBasis`, `InterestMethod`, `RepaymentFrequency`, `PenaltyRuleType`, `DocumentAppliesTo`) live in `core.products.api` so external modules can import `ProductCatalog` without violating `productDomainEncapsulated`.
 
 ## 1. Requirement
 
@@ -166,7 +168,7 @@ All tables in `sn_core`, who-did-it columns as T-07 rule 3, collation `utf8mb4_0
 | `sn_business.loan_account`, `sn_group.loan_account` | Unchanged | `product_id` stays a plain cross-schema column (T-07 rule 7) |
 
 ```sql
--- backend/src/main/resources/db/migration/V3__T-32_loan_products_and_settings.sql
+-- backend/src/main/resources/db/migration/V5__T-32_loan_products_and_settings.sql
 -- Loan products, penalty rules, document checklist, app settings, holidays, financial years, lookup lists.
 -- Seeds: one default product per loan type with the legacy seed values, ranges, penalty rules, document
 -- checklist, lists, financial years, settings keys and the settings permissions. created_by = 1 (system user, T-07).
@@ -610,7 +612,7 @@ No stage or loan status values change in this ticket. No money moves; the ledger
 **Backend integration (Testcontainers)**: including a 403 per endpoint for a user without the action
 | ID | Call | User/action | Expected |
 |---|---|---|---|
-| I1 | Flyway V1..V3 on empty MySQL | — | applies; `ddl-auto=validate` passes; 2 products, 10 ranges, 2 penalty rules, 3 slabs, 10 documents, 6 lookup types, 30 values, 2 FYs (26-27 current), 3 settings, 8 permissions with 5 children of `settings.view` |
+| I1 | Flyway V1..V5 on empty MySQL | — | applies; `ddl-auto=validate` passes; 2 products, 10 ranges, 2 penalty rules, 3 slabs, 10 documents, 6 lookup types, 30 values, 2 FYs (26-27 current), 3 settings, 8 permissions with 5 children of `settings.view` granted to `ADMIN` |
 | I2 | `GET /api/settings/products` | BUSINESS user, `settings.view` | only BL-STD; rate `1.5000`, max `300000.00`, 5 ranges, penalty MONTHLY_FLAT `500.00` |
 | I3 | same | GROUP user | only GL-STD with 3 slabs and frequencies DAILY, WEEKLY, MONTHLY |
 | I4 | `POST /api/settings/products` valid "BL-GOLD" | `settings.product.edit`, user 7 | 201; `created_by = 7`; one `audit_log` row, action SETTING, after JSON with ranges |
@@ -654,7 +656,7 @@ DELETE FROM sn_core.permission WHERE code IN ('settings.view', 'product.read', '
 DROP TABLE IF EXISTS sn_core.lookup_value, sn_core.lookup_type, sn_core.financial_year, sn_core.holiday,
   sn_core.app_setting, sn_core.product_document, sn_core.penalty_slab, sn_core.penalty_rule,
   sn_core.loan_product_range, sn_core.loan_product;
-DELETE FROM sn_core.flyway_schema_history WHERE version = '3';
+DELETE FROM sn_core.flyway_schema_history WHERE version = '5';
 ```
 Data impact: none until T-34 / T-41 store `product_id` on applications; after that a rollback needs those
 tickets rolled back first. Any `role_permission` rows granting these codes (T-03/T-24) must be deleted first.
@@ -669,9 +671,9 @@ tickets rolled back first. Any `role_permission` rows granting these codes (T-03
 ## 14. Assumptions
 
 1. **T-07 and T-00 are APPROVED; neither is MERGED.** This spec is written ahead, as T-07 was written
-   ahead of T-00. `/build T-32` must not start until both are on `develop` (V3 follows V1 and V2; it needs the
+   ahead of T-00. `/build T-32` must not start until both are on `develop` (V5 follows V1..V4; it needs the
    `state` and `permission` tables, `stage` seed, `AuditedEntity`, `AuditLogService`, `FinancialYears`).
-2. **Migration version V3.** Renumber at build time if T-00 / T-07 ship more files.
+2. **Migration version V5.** Renumbered at build time after `T-03` (`V3`) and `T-47` (`V4`) shipped on `develop`.
 3. **Catalogue rows here, grants later.** T-07 leaves `permission` empty for T-03; this ticket inserts its own 8
    codes so its endpoints can be guarded. Code style `area.thing.verb` follows `database.md` (`collection.record`).
    Grants wait for T-03's admin role (Open question 1).

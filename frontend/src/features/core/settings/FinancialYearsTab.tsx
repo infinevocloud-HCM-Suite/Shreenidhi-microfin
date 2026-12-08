@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   Chip,
+  LinearProgress,
   Stack,
   Table,
   TableBody,
@@ -22,6 +23,7 @@ import { settingsApi, type FinancialYearDto } from './api';
 export function FinancialYearsTab() {
   const { t } = useTranslation(['settings', 'errors']);
   const [items, setItems] = useState<FinancialYearDto[]>([]);
+  const [loading, setLoading] = useState(true);
   const [code, setCode] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -29,10 +31,13 @@ export function FinancialYearsTab() {
 
   const load = useCallback(async () => {
     setErrorMsg(null);
+    setLoading(true);
     try {
       setItems(await settingsApi.listFinancialYears());
     } catch (err) {
       setErrorMsg(resolveErrorMessage(toApiError(err), t));
+    } finally {
+      setLoading(false);
     }
   }, [t]);
 
@@ -70,6 +75,7 @@ export function FinancialYearsTab() {
 
   return (
     <Stack spacing={2}>
+      {loading && <LinearProgress />}
       {errorMsg && <Alert severity="error">{errorMsg}</Alert>}
 
       <Can action="settings.calendar.edit">

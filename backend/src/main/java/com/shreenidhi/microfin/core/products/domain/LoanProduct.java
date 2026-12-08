@@ -2,6 +2,9 @@ package com.shreenidhi.microfin.core.products.domain;
 
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.persistence.AuditedEntity;
+import com.shreenidhi.microfin.core.products.api.InterestMethod;
+import com.shreenidhi.microfin.core.products.api.RateBasis;
+import com.shreenidhi.microfin.core.products.api.RepaymentFrequency;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;

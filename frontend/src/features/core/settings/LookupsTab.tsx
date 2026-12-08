@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   Chip,
+  LinearProgress,
   List,
   ListItemButton,
   ListItemIcon,
@@ -32,6 +33,7 @@ export function LookupsTab() {
   const canEdit = useCan('settings.lookup.edit');
 
   const [types, setTypes] = useState<LookupTypeDto[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedCode, setSelectedCode] = useState<string>('');
   const [newCode, setNewCode] = useState('');
   const [newLabel, setNewLabel] = useState('');
@@ -43,6 +45,7 @@ export function LookupsTab() {
 
   const load = useCallback(async () => {
     setErrorMsg(null);
+    setLoading(true);
     try {
       const data = await settingsApi.listLookups();
       setTypes(data);
@@ -60,6 +63,8 @@ export function LookupsTab() {
       setDrafts(nextDrafts);
     } catch (err) {
       setErrorMsg(resolveErrorMessage(toApiError(err), t));
+    } finally {
+      setLoading(false);
     }
   }, [t]);
 
@@ -108,6 +113,7 @@ export function LookupsTab() {
 
   return (
     <Stack spacing={2}>
+      {loading && <LinearProgress />}
       {errorMsg && <Alert severity="error">{errorMsg}</Alert>}
 
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems="flex-start">

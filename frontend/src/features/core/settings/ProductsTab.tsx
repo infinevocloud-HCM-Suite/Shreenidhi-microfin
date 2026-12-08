@@ -5,6 +5,7 @@ import {
   Button,
   Chip,
   FormControlLabel,
+  LinearProgress,
   Stack,
   Switch,
   Table,
@@ -31,6 +32,7 @@ export function ProductsTab() {
   const canEdit = useCan('settings.product.edit');
 
   const [products, setProducts] = useState<ProductResponse[]>([]);
+  const [loading, setLoading] = useState(true);
   const [includeInactive, setIncludeInactive] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{
@@ -40,11 +42,14 @@ export function ProductsTab() {
 
   const load = useCallback(async () => {
     setErrorMsg(null);
+    setLoading(true);
     try {
       const data = await settingsApi.listProducts(includeInactive);
       setProducts(data);
     } catch (err) {
       setErrorMsg(resolveErrorMessage(toApiError(err), t));
+    } finally {
+      setLoading(false);
     }
   }, [includeInactive, t]);
 
@@ -59,6 +64,7 @@ export function ProductsTab() {
 
   return (
     <Stack spacing={2}>
+      {loading && <LinearProgress />}
       {errorMsg && <Alert severity="error">{errorMsg}</Alert>}
 
       <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>

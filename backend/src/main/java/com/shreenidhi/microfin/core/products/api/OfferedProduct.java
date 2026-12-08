@@ -1,7 +1,5 @@
 package com.shreenidhi.microfin.core.products.api;
 
-import com.shreenidhi.microfin.core.products.domain.RateBasis;
-import com.shreenidhi.microfin.core.products.domain.RepaymentFrequency;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;

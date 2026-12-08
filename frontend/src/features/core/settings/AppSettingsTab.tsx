@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   Button,
+  LinearProgress,
   Stack,
   Table,
   TableBody,
@@ -23,12 +24,14 @@ export function AppSettingsTab() {
   const canEdit = useCan('settings.app.edit');
 
   const [rows, setRows] = useState<AppSettingDto[]>([]);
+  const [loading, setLoading] = useState(true);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setErrorMsg(null);
+    setLoading(true);
     try {
       const data = await settingsApi.listAppSettings();
       setRows(data);
@@ -39,6 +42,8 @@ export function AppSettingsTab() {
       setDrafts(nextDrafts);
     } catch (err) {
       setErrorMsg(resolveErrorMessage(toApiError(err), t));
+    } finally {
+      setLoading(false);
     }
   }, [t]);
 
@@ -62,6 +67,7 @@ export function AppSettingsTab() {
 
   return (
     <Stack spacing={2}>
+      {loading && <LinearProgress />}
       {errorMsg && <Alert severity="error">{errorMsg}</Alert>}
       {savedMsg && <Alert severity="success">{savedMsg}</Alert>}
 

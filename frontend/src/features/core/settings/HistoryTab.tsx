@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   Box,
+  LinearProgress,
   Stack,
   Table,
   TableBody,
@@ -20,18 +21,22 @@ import { settingsApi, type SettingsHistoryEntry } from './api';
 export function HistoryTab() {
   const { t } = useTranslation(['settings', 'errors']);
   const [entries, setEntries] = useState<SettingsHistoryEntry[]>([]);
+  const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const load = useCallback(async (pageIndex: number) => {
     setErrorMsg(null);
+    setLoading(true);
     try {
       const res = await settingsApi.listHistory(pageIndex, 20);
       setEntries(res.content);
       setTotal(res.totalElements);
     } catch (err) {
       setErrorMsg(resolveErrorMessage(toApiError(err), t));
+    } finally {
+      setLoading(false);
     }
   }, [t]);
 
@@ -41,6 +46,7 @@ export function HistoryTab() {
 
   return (
     <Stack spacing={2}>
+      {loading && <LinearProgress />}
       {errorMsg && <Alert severity="error">{errorMsg}</Alert>}
 
       <TableContainer>

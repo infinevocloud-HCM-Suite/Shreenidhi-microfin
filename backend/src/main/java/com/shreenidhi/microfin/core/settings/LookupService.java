@@ -95,7 +95,7 @@ public class LookupService {
         value.setLookupType(type);
         value.setCode(code);
         value.setLabel(request.label().trim());
-        value.setSortOrder(request.sortOrder());
+        value.setSortOrder(request.sortOrder() == null ? 0 : request.sortOrder());
         value.setActive(true);
         LookupValue saved = lookupValueRepository.saveAndFlush(value);
 
@@ -117,7 +117,8 @@ public class LookupService {
         if (!Objects.equals(request.version(), value.getVersion())) {
             throw new ConflictException("Lookup value has changed; reload and try again");
         }
-        if (!type.isEditable() && !request.active()) {
+        boolean active = Boolean.TRUE.equals(request.active());
+        if (!type.isEditable() && !active) {
             throw new RuleViolationException(
                 "LOOKUP_NOT_EDITABLE", "Lookup type " + typeCode + " values cannot be deactivated");
         }
@@ -126,8 +127,8 @@ public class LookupService {
             type.getCode(), value.getCode(), value.getLabel(), value.getSortOrder(), value.isActive());
 
         value.setLabel(request.label().trim());
-        value.setSortOrder(request.sortOrder());
-        value.setActive(request.active());
+        value.setSortOrder(request.sortOrder() == null ? 0 : request.sortOrder());
+        value.setActive(active);
         LookupValue saved = lookupValueRepository.saveAndFlush(value);
 
         LookupSnapshot after = new LookupSnapshot(

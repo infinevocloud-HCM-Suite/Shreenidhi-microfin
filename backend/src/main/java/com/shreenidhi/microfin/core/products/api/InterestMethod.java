@@ -1,4 +1,4 @@
-package com.shreenidhi.microfin.core.products.domain;
+package com.shreenidhi.microfin.core.products.api;
 
 /** Interest computation method for a loan product. */
 public enum InterestMethod {

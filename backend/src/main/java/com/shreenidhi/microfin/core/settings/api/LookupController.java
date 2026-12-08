@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.core.settings.api;
 
 import com.shreenidhi.microfin.core.settings.LookupService;
+import com.shreenidhi.microfin.core.settings.SettingsPermissions;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,7 +22,7 @@ public class LookupController {
     }
 
     @GetMapping("/{typeCode}")
-    @PreAuthorize("hasAuthority('lookup.read')")
+    @PreAuthorize("hasAuthority('" + SettingsPermissions.LOOKUP_READ + "')")
     public List<LookupValueDto> values(
         @PathVariable String typeCode,
         @RequestParam(defaultValue = "false") boolean includeInactive

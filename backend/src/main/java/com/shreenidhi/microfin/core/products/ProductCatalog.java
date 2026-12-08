@@ -1,11 +1,11 @@
 package com.shreenidhi.microfin.core.products;
 
 import com.shreenidhi.microfin.common.LoanType;
-import com.shreenidhi.microfin.core.products.domain.DocumentAppliesTo;
-import com.shreenidhi.microfin.core.products.domain.InterestMethod;
-import com.shreenidhi.microfin.core.products.domain.PenaltyRuleType;
-import com.shreenidhi.microfin.core.products.domain.RateBasis;
-import com.shreenidhi.microfin.core.products.domain.RepaymentFrequency;
+import com.shreenidhi.microfin.core.products.api.DocumentAppliesTo;
+import com.shreenidhi.microfin.core.products.api.InterestMethod;
+import com.shreenidhi.microfin.core.products.api.PenaltyRuleType;
+import com.shreenidhi.microfin.core.products.api.RateBasis;
+import com.shreenidhi.microfin.core.products.api.RepaymentFrequency;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;

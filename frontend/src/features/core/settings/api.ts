@@ -157,6 +157,14 @@ export interface LookupTypeDto {
   values: LookupValueDto[];
 }
 
+export interface StageInfo {
+  code: string;
+  name: string;
+  sortOrder: number;
+  sendBackBarrier: boolean;
+  permissionCode: string;
+}
+
 export interface SettingsHistoryEntry {
   at: string;
   userName: string;
@@ -246,4 +254,7 @@ export const settingsApi = {
     apiClient
       .get<PageResponse<SettingsHistoryEntry>>('/settings/history', { params: { page, size } })
       .then((r) => r.data),
+
+  listStages: () =>
+    apiClient.get<StageInfo[]>('/pipeline/stages').then((r) => r.data),
 };

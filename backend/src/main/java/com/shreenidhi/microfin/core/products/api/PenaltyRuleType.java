@@ -1,4 +1,4 @@
-package com.shreenidhi.microfin.core.products.domain;
+package com.shreenidhi.microfin.core.products.api;
 
 /** Penalty calculation rule type configured per loan product. */
 public enum PenaltyRuleType {

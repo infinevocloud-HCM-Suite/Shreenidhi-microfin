@@ -16,6 +16,7 @@ import com.shreenidhi.microfin.core.audit.domain.AuditAction;
 import com.shreenidhi.microfin.core.identity.domain.User;
 import com.shreenidhi.microfin.core.identity.domain.UserRepository;
 import com.shreenidhi.microfin.core.products.api.DocumentDto;
+import com.shreenidhi.microfin.core.products.api.InterestMethod;
 import com.shreenidhi.microfin.core.products.api.OfferedProduct;
 import com.shreenidhi.microfin.core.products.api.PenaltyRuleDto;
 import com.shreenidhi.microfin.core.products.api.ProductRequest;
@@ -24,7 +25,6 @@ import com.shreenidhi.microfin.core.products.api.RangeDto;
 import com.shreenidhi.microfin.core.products.api.ReplaceDocumentsRequest;
 import com.shreenidhi.microfin.core.products.api.ReplaceRangesRequest;
 import com.shreenidhi.microfin.core.products.api.SlabDto;
-import com.shreenidhi.microfin.core.products.domain.InterestMethod;
 import com.shreenidhi.microfin.core.products.domain.LoanProduct;
 import com.shreenidhi.microfin.core.products.domain.LoanProductRange;
 import com.shreenidhi.microfin.core.products.domain.LoanProductRepository;
@@ -107,7 +107,9 @@ public class ProductService {
             throw new ConflictException("Product code already exists: " + code);
         }
 
-        if (req.isDefault()) {
+        boolean makeDefault = Boolean.TRUE.equals(req.isDefault());
+        boolean makeActive = Boolean.TRUE.equals(req.active());
+        if (makeDefault) {
             validateDefaultConstraints(req);
             clearExistingDefault(loanType);
         }
@@ -115,8 +117,8 @@ public class ProductService {
         LoanProduct product = new LoanProduct();
         product.setLoanType(loanType);
         applyScalarFields(product, req, code);
-        product.setDefault(req.isDefault());
-        product.setActive(req.active());
+        product.setDefault(makeDefault);
+        product.setActive(makeActive);
 
         attachRanges(product, ranges);
         attachPenaltyRule(product, req.penalty());
@@ -143,14 +145,16 @@ public class ProductService {
             throw new ConflictException("Product code already exists: " + code);
         }
 
-        if (product.isDefault() && !req.active()) {
+        boolean makeDefault = Boolean.TRUE.equals(req.isDefault());
+        boolean makeActive = Boolean.TRUE.equals(req.active());
+        if (product.isDefault() && !makeActive) {
             throw new ConflictException("DEFAULT_PRODUCT", "The default product cannot be deactivated");
         }
-        if (product.isDefault() && !req.isDefault()) {
+        if (product.isDefault() && !makeDefault) {
             throw new RuleViolationException(
                 "DEFAULT_REQUIRED", "Make another product the default instead of clearing the default flag");
         }
-        if (req.isDefault()) {
+        if (makeDefault) {
             validateDefaultConstraints(req);
         }
 
@@ -161,13 +165,13 @@ public class ProductService {
 
         ProductSnapshot before = snapshot(product);
 
-        if (req.isDefault() && !product.isDefault()) {
+        if (makeDefault && !product.isDefault()) {
             clearExistingDefault(loanType);
         }
 
         applyScalarFields(product, req, code);
-        product.setDefault(req.isDefault());
-        product.setActive(req.active());
+        product.setDefault(makeDefault);
+        product.setActive(makeActive);
 
         if (req.ranges() != null) {
             product.getRanges().clear();
@@ -238,7 +242,7 @@ public class ProductService {
     }
 
     private void validateDefaultConstraints(ProductRequest req) {
-        if (!req.active()) {
+        if (!Boolean.TRUE.equals(req.active())) {
             throw new ConflictException("DEFAULT_PRODUCT", "The default product must be active");
         }
         if (req.effectiveFrom().isAfter(AppTime.today(clock))) {
@@ -272,9 +276,9 @@ public class ProductService {
         product.setNpaAfterDays(req.npaAfterDays());
         product.setBackdateLimitDays(req.backdateLimitDays());
         product.setMaxActiveLoansPerPerson(req.maxActiveLoansPerPerson());
-        product.setSkipSundays(req.skipSundays());
-        product.setSkipHolidays(req.skipHolidays());
-        product.setAllowRateOverride(req.allowRateOverride());
+        product.setSkipSundays(Boolean.TRUE.equals(req.skipSundays()));
+        product.setSkipHolidays(Boolean.TRUE.equals(req.skipHolidays()));
+        product.setAllowRateOverride(Boolean.TRUE.equals(req.allowRateOverride()));
         product.setEffectiveFrom(req.effectiveFrom());
     }
 
@@ -318,7 +322,7 @@ public class ProductService {
         rule.setGraceDays(dto.graceDays());
         rule.setCapAmount(dto.capAmount() == null ? null : Money.scale(dto.capAmount()));
         rule.setCapPercentOfEmi(dto.capPercentOfEmi());
-        rule.setStopAtEndDate(dto.stopAtEndDate());
+        rule.setStopAtEndDate(Boolean.TRUE.equals(dto.stopAtEndDate()));
         if (dto.slabs() != null) {
             List<SlabDto> sortedSlabs = dto.slabs().stream()
                 .sorted(Comparator.comparingInt(SlabDto::fromDay))
@@ -342,7 +346,7 @@ public class ProductService {
             doc.setStageCode(dto.stageCode());
             doc.setDocumentType(dto.documentType());
             doc.setAppliesTo(dto.appliesTo());
-            doc.setMandatory(dto.mandatory());
+            doc.setMandatory(Boolean.TRUE.equals(dto.mandatory()));
             product.getDocuments().add(doc);
         }
     }

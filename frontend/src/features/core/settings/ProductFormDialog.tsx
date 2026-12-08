@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Box,
@@ -68,6 +68,39 @@ const ALL_FREQUENCIES: readonly RepaymentFrequency[] = [
 ];
 
 const QUICK_TENURES = [3, 6, 9, 12, 15, 18, 21, 24, 30, 36, 48, 60];
+
+interface SelectOption {
+  code: string;
+  label: string;
+}
+
+const FALLBACK_STAGES: Record<LoanType, SelectOption[]> = {
+  BUSINESS: [
+    { code: 'APPLY', label: 'APPLY' },
+    { code: 'DOCUMENTS', label: 'DOCUMENTS' },
+    { code: 'TELE_VERIFICATION', label: 'TELE_VERIFICATION' },
+    { code: 'FEE', label: 'FEE' },
+    { code: 'SHOP_VERIFICATION', label: 'SHOP_VERIFICATION' },
+    { code: 'DISBURSEMENT', label: 'DISBURSEMENT' },
+  ],
+  GROUP: [
+    { code: 'APPLY', label: 'APPLY' },
+    { code: 'DOCUMENTS', label: 'DOCUMENTS' },
+    { code: 'TELE_VERIFICATION', label: 'TELE_VERIFICATION' },
+    { code: 'FEE', label: 'FEE' },
+    { code: 'DISBURSEMENT', label: 'DISBURSEMENT' },
+  ],
+};
+
+const FALLBACK_DOC_TYPES: SelectOption[] = [
+  { code: 'PHOTO', label: 'Photo' },
+  { code: 'AADHAAR', label: 'Aadhaar' },
+  { code: 'PAN', label: 'PAN' },
+  { code: 'ADDRESS_PROOF', label: 'Address proof' },
+  { code: 'BANK_STATEMENT', label: 'Bank statement' },
+  { code: 'CHEQUE', label: 'Cheque' },
+  { code: 'SHOP_FRONT', label: 'Shop front photo' },
+];
 
 function toWholeInput(n: number | string | null | undefined): string {
   if (n === null || n === undefined) return '';
@@ -185,6 +218,46 @@ export function ProductFormDialog({
 
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [stageOptions, setStageOptions] = useState<SelectOption[]>(() => FALLBACK_STAGES[workspace]);
+  const [docTypeOptions, setDocTypeOptions] = useState<SelectOption[]>(FALLBACK_DOC_TYPES);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setStageOptions(FALLBACK_STAGES[workspace]);
+
+    void settingsApi
+      .listStages()
+      .then((stages) => {
+        if (cancelled || stages.length === 0) return;
+        const sorted = [...stages].sort((a, b) => a.sortOrder - b.sortOrder);
+        setStageOptions(sorted.map((s) => ({ code: s.code, label: `${s.name} (${s.code})` })));
+      })
+      .catch(() => {
+        // Keep workspace fallback stages if pipeline.stage.view is absent
+      });
+
+    void settingsApi
+      .listLookups()
+      .then((types) => {
+        if (cancelled) return;
+        const fileType = types.find((lt) => lt.code === 'FILE_TYPE');
+        const activeDocs = (fileType?.values ?? [])
+          .filter((v) => v.active)
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+          .map((v) => ({ code: v.code, label: `${v.label} (${v.code})` }));
+        if (activeDocs.length > 0) {
+          setDocTypeOptions(activeDocs);
+        }
+      })
+      .catch(() => {
+        // Keep default FILE_TYPE fallback options
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, workspace]);
 
   const rangeErrors = useMemo(
     () => validateRangesClient(minAmount, maxAmount, ranges),
@@ -900,9 +973,9 @@ export function ProductFormDialog({
                     setDocuments((prev) => [
                       ...prev,
                       {
-                        stageCode: 'APPLY',
-                        documentType: 'AADHAAR',
-                        appliesTo: 'APPLICANT',
+                        stageCode: stageOptions[0]?.code ?? 'APPLY',
+                        documentType: docTypeOptions[0]?.code ?? 'AADHAAR',
+                        appliesTo: appliesToOptions[0],
                         mandatory: true,
                       },
                     ])
@@ -913,39 +986,66 @@ export function ProductFormDialog({
               )}
             </Stack>
             <Stack spacing={1}>
-              {documents.map((doc, idx) => (
+              {documents.map((doc, idx) => {
+                const rowStageOptions = stageOptions.some((o) => o.code === doc.stageCode)
+                  ? stageOptions
+                  : [...stageOptions, { code: doc.stageCode, label: doc.stageCode }];
+                const rowDocTypeOptions = docTypeOptions.some((o) => o.code === doc.documentType)
+                  ? docTypeOptions
+                  : [...docTypeOptions, { code: doc.documentType, label: doc.documentType }];
+                return (
                 <Grid container spacing={1} key={idx} alignItems="center">
                   <Grid size={{ xs: 6, sm: 3 }}>
-                    <TextField
-                      size="small"
-                      fullWidth
-                      label={t('settings:products.docStage')}
-                      value={doc.stageCode}
-                      disabled={readOnly}
-                      onChange={(e) =>
-                        setDocuments((prev) =>
-                          prev.map((d, i) =>
-                            i === idx ? { ...d, stageCode: e.target.value } : d,
-                          ),
-                        )
-                      }
-                    />
+                    <FormControl fullWidth size="small" disabled={readOnly}>
+                      <InputLabel id={`doc-stage-label-${idx}`}>
+                        {t('settings:products.docStage')}
+                      </InputLabel>
+                      <Select
+                        labelId={`doc-stage-label-${idx}`}
+                        label={t('settings:products.docStage')}
+                        value={doc.stageCode}
+                        data-testid={`doc-${idx}-stage`}
+                        onChange={(e) =>
+                          setDocuments((prev) =>
+                            prev.map((d, i) =>
+                              i === idx ? { ...d, stageCode: e.target.value } : d,
+                            ),
+                          )
+                        }
+                      >
+                        {rowStageOptions.map((opt) => (
+                          <MenuItem key={opt.code} value={opt.code}>
+                            {opt.label}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
                   </Grid>
                   <Grid size={{ xs: 6, sm: 3 }}>
-                    <TextField
-                      size="small"
-                      fullWidth
-                      label={t('settings:products.docType')}
-                      value={doc.documentType}
-                      disabled={readOnly}
-                      onChange={(e) =>
-                        setDocuments((prev) =>
-                          prev.map((d, i) =>
-                            i === idx ? { ...d, documentType: e.target.value } : d,
-                          ),
-                        )
-                      }
-                    />
+                    <FormControl fullWidth size="small" disabled={readOnly}>
+                      <InputLabel id={`doc-type-label-${idx}`}>
+                        {t('settings:products.docType')}
+                      </InputLabel>
+                      <Select
+                        labelId={`doc-type-label-${idx}`}
+                        label={t('settings:products.docType')}
+                        value={doc.documentType}
+                        data-testid={`doc-${idx}-type`}
+                        onChange={(e) =>
+                          setDocuments((prev) =>
+                            prev.map((d, i) =>
+                              i === idx ? { ...d, documentType: e.target.value } : d,
+                            ),
+                          )
+                        }
+                      >
+                        {rowDocTypeOptions.map((opt) => (
+                          <MenuItem key={opt.code} value={opt.code}>
+                            {opt.label}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
                   </Grid>
                   <Grid size={{ xs: 6, sm: 3 }}>
                     <FormControl fullWidth size="small" disabled={readOnly}>
@@ -1000,7 +1100,8 @@ export function ProductFormDialog({
                     )}
                   </Grid>
                 </Grid>
-              ))}
+                );
+              })}
             </Stack>
           </Box>
         </Stack>

@@ -1,5 +1,6 @@
 package com.shreenidhi.microfin.core.products.domain;
 
+import com.shreenidhi.microfin.core.products.api.RepaymentFrequency;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 import java.util.Arrays;

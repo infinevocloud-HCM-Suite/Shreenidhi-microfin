@@ -1,8 +1,5 @@
 package com.shreenidhi.microfin.core.products.api;
 
-import com.shreenidhi.microfin.core.products.domain.InterestMethod;
-import com.shreenidhi.microfin.core.products.domain.RateBasis;
-import com.shreenidhi.microfin.core.products.domain.RepaymentFrequency;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -28,17 +25,17 @@ public record ProductRequest(
     @NotNull BigDecimal maxAmount,
     @NotNull BigDecimal processingFeePercent,
     BigDecimal feeGstPercent,
-    @Min(0) @Max(28) int graceDays,
-    @Min(1) int overdueAfterDays,
-    @Min(2) int npaAfterDays,
-    @Min(0) int backdateLimitDays,
-    @Min(1) int maxActiveLoansPerPerson,
-    boolean skipSundays,
-    boolean skipHolidays,
-    boolean allowRateOverride,
+    @NotNull @Min(0) @Max(28) Integer graceDays,
+    @NotNull @Min(1) Integer overdueAfterDays,
+    @NotNull @Min(2) Integer npaAfterDays,
+    @NotNull @Min(0) Integer backdateLimitDays,
+    @NotNull @Min(1) Integer maxActiveLoansPerPerson,
+    Boolean skipSundays,
+    Boolean skipHolidays,
+    Boolean allowRateOverride,
     @NotNull LocalDate effectiveFrom,
-    boolean isDefault,
-    boolean active,
+    Boolean isDefault,
+    Boolean active,
     Long version,
     @NotNull @Valid PenaltyRuleDto penalty,
     @Valid List<RangeDto> ranges,

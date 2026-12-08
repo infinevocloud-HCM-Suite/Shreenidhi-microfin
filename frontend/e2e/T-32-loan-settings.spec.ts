@@ -189,6 +189,25 @@ async function mockBaseApis(page: Page) {
           editable: false,
           values: [{ id: 2, code: 'CASH', label: 'Cash', sortOrder: 1, active: true, version: 0 }],
         },
+        {
+          id: 3,
+          code: 'FILE_TYPE',
+          name: 'Document types',
+          editable: true,
+          values: [
+            { id: 3, code: 'AADHAAR', label: 'Aadhaar', sortOrder: 1, active: true, version: 0 },
+            { id: 4, code: 'SHOP_FRONT', label: 'Shop front photo', sortOrder: 2, active: true, version: 0 },
+          ],
+        },
+      ],
+    });
+  });
+
+  await page.route('**/api/pipeline/stages**', async (route) => {
+    await route.fulfill({
+      json: [
+        { code: 'APPLY', name: 'Application', sortOrder: 10, sendBackBarrier: false, permissionCode: 'pipeline.apply.act' },
+        { code: 'SHOP_VERIFICATION', name: 'Shop verification', sortOrder: 50, sendBackBarrier: false, permissionCode: 'pipeline.shop_verification.act' },
       ],
     });
   });
@@ -237,6 +256,14 @@ test.describe('T-32 Loan Settings UI', () => {
     await dialog.getByLabel('Code').fill('BL-GOLD');
     await dialog.getByLabel('Name').fill('Business gold');
     await dialog.getByLabel('Amount (₹)', { exact: true }).fill('300');
+
+    // Add a document checklist row via dropdowns
+    await dialog.getByRole('button', { name: 'Add row' }).last().click();
+    await dialog.getByTestId('doc-0-stage').click();
+    await page.getByRole('option', { name: 'Shop verification (SHOP_VERIFICATION)' }).click();
+    await dialog.getByTestId('doc-0-type').click();
+    await page.getByRole('option', { name: 'Shop front photo (SHOP_FRONT)' }).click();
+
     const [postReq] = await Promise.all([
       page.waitForRequest(
         (req) => req.url().endsWith('/api/settings/products') && req.method() === 'POST',
@@ -252,6 +279,14 @@ test.describe('T-32 Loan Settings UI', () => {
     expect(typeof capturedPost.interestRate).toBe('string');
     expect(capturedPost).not.toHaveProperty('loanType');
     expect(capturedPost).not.toHaveProperty('userId');
+    expect(capturedPost.documents).toEqual([
+      {
+        stageCode: 'SHOP_VERIFICATION',
+        documentType: 'SHOP_FRONT',
+        appliesTo: 'APPLICANT',
+        mandatory: true,
+      },
+    ]);
   });
 
   test('P4: edit penalty to PER_DAY_SLAB with 3 slabs sends slabs in PUT body', async ({ page }) => {

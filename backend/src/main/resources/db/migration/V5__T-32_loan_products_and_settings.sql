@@ -1,4 +1,4 @@
--- backend/src/main/resources/db/migration/V3__T-32_loan_products_and_settings.sql
+-- backend/src/main/resources/db/migration/V5__T-32_loan_products_and_settings.sql
 -- Loan products, penalty rules, document checklist, app settings, holidays, financial years, lookup lists.
 -- Seeds: one default product per loan type with the legacy seed values, ranges, penalty rules, document
 -- checklist, lists, financial years, settings keys and the settings permissions. created_by = 1 (system user, T-07).
@@ -275,3 +275,16 @@ UPDATE sn_core.permission c
 JOIN (SELECT id FROM sn_core.permission WHERE code = 'settings.view') p
    SET c.parent_id = p.id
  WHERE c.code LIKE 'settings.%' AND c.code <> 'settings.view';
+
+INSERT INTO sn_core.role_permission (role_id, permission_id, scope, created_at, created_by)
+SELECT r.id, p.id, 'ALL', @now, 1
+  FROM sn_core.roles r
+  JOIN sn_core.permission p
+ WHERE r.code = 'ADMIN'
+   AND p.code IN (
+       'settings.view', 'settings.product.edit', 'settings.app.edit', 'settings.calendar.edit',
+       'settings.lookup.edit', 'settings.history.view', 'product.read', 'lookup.read'
+   )
+   AND NOT EXISTS (
+       SELECT 1 FROM sn_core.role_permission x WHERE x.role_id = r.id AND x.permission_id = p.id
+   );

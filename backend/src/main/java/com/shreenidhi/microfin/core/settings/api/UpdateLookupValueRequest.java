@@ -7,8 +7,8 @@ import jakarta.validation.constraints.Size;
 /** Payload for updating a lookup value. */
 public record UpdateLookupValueRequest(
     @NotBlank @Size(max = 120) String label,
-    int sortOrder,
-    boolean active,
+    Integer sortOrder,
+    Boolean active,
     @NotNull Long version
 ) {
 }

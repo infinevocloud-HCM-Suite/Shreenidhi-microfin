@@ -1,9 +1,6 @@
 package com.shreenidhi.microfin.core.products.api;
 
 import com.shreenidhi.microfin.common.LoanType;
-import com.shreenidhi.microfin.core.products.domain.InterestMethod;
-import com.shreenidhi.microfin.core.products.domain.RateBasis;
-import com.shreenidhi.microfin.core.products.domain.RepaymentFrequency;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;

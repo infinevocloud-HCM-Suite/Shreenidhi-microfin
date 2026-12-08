@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.core.products.domain;
 
 import com.shreenidhi.microfin.common.persistence.AuditedEntity;
+import com.shreenidhi.microfin.core.products.api.PenaltyRuleType;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
