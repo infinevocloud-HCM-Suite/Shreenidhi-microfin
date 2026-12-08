@@ -10,9 +10,14 @@ import com.shreenidhi.microfin.architecture.fixtures.ClockViolationFixture;
 import com.shreenidhi.microfin.architecture.fixtures.PrintStreamViolationFixture;
 import com.shreenidhi.microfin.architecture.fixtures.ScheduledWithoutJobRunnerFixture;
 import com.shreenidhi.microfin.common.jobs.JobRunner;
+import com.shreenidhi.microfin_arch_fixtures.BadControllerRulesFixture;
+import com.shreenidhi.microfin_arch_fixtures.ClassLevelRoleFixture;
 import com.shreenidhi.microfin_arch_fixtures.MissingCatalogEntityFixture;
+import com.shreenidhi.microfin_arch_fixtures.SecuredAnnotationFixture;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.JavaParameter;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
@@ -29,12 +34,19 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RestController;
 
-/** Guards the CLAUDE.md and T-00 rules that code review alone tends to miss. */
+/** Guards the CLAUDE.md, T-00, T-07, and T-03 rules that code review alone tends to miss. */
 @AnalyzeClasses(packages = "com.shreenidhi.microfin", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
+
+    private static final List<String> FORBIDDEN_PREAUTHORIZE_FRAGMENTS = List.of(
+        "hasRole", "hasAnyRole", "ROLE_", "permitAll", "isAuthenticated");
 
     @ArchTest
     static final ArchRule businessDoesNotUseGroup = noClasses()
@@ -63,11 +75,39 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule controllerMethodsArePermissionGuarded = methods()
-        .that().areDeclaredInClassesThat().areAnnotatedWith(org.springframework.web.bind.annotation.RestController.class)
+        .that().areDeclaredInClassesThat().areAnnotatedWith(RestController.class)
         .and().arePublic()
-        .should().beAnnotatedWith(org.springframework.security.access.prepost.PreAuthorize.class)
-        .orShould().beDeclaredInClassesThat().areAnnotatedWith(org.springframework.security.access.prepost.PreAuthorize.class)
+        .should().beAnnotatedWith(PreAuthorize.class)
+        .orShould().beDeclaredInClassesThat().areAnnotatedWith(PreAuthorize.class)
         .because("every endpoint checks an action (CLAUDE.md rule 5)")
+        .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule noRoleNamesInPreAuthorize = methods()
+        .that().areAnnotatedWith(PreAuthorize.class)
+        .should(useActionAuthoritiesOnlyInPreAuthorize())
+        .because("endpoints must use permission codes, never role names or permitAll (T-03 rule 5)")
+        .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule noRoleNamesInClassLevelPreAuthorize = classes()
+        .that().areAnnotatedWith(PreAuthorize.class)
+        .should(useActionAuthoritiesOnlyInClassPreAuthorize())
+        .because("class-level @PreAuthorize must also use permission codes only (T-03 rule 5)")
+        .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule noSecuredOrRolesAllowed = noClasses()
+        .should().dependOnClassesThat().haveFullyQualifiedName("org.springframework.security.access.annotation.Secured")
+        .orShould().dependOnClassesThat().haveFullyQualifiedName("jakarta.annotation.security.RolesAllowed")
+        .because("use @PreAuthorize with permission codes only (T-03 rule 5)")
+        .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule noRequestHeaderInControllers = methods()
+        .that().areDeclaredInClassesThat().areAnnotatedWith(RestController.class)
+        .should(notHaveRequestHeaderParameter())
+        .because("identity and workspace come from the security context, never headers (T-03 rule 12)")
         .allowEmptyShould(true);
 
     @ArchTest
@@ -122,6 +162,69 @@ class ArchitectureTest {
         assertThatThrownBy(() -> entitiesDeclareNonEmptyCatalog.check(
             importer.importClasses(MissingCatalogEntityFixture.class)))
             .isInstanceOf(AssertionError.class);
+        assertThatThrownBy(() -> noSecuredOrRolesAllowed.check(
+            importer.importClasses(SecuredAnnotationFixture.class)))
+            .isInstanceOf(AssertionError.class);
+        assertThatThrownBy(() -> noRoleNamesInPreAuthorize.check(
+            importer.importClasses(BadControllerRulesFixture.class)))
+            .isInstanceOf(AssertionError.class);
+        assertThatThrownBy(() -> noRequestHeaderInControllers.check(
+            importer.importClasses(BadControllerRulesFixture.class)))
+            .isInstanceOf(AssertionError.class);
+        assertThatThrownBy(() -> noRoleNamesInClassLevelPreAuthorize.check(
+            importer.importClasses(ClassLevelRoleFixture.class)))
+            .isInstanceOf(AssertionError.class);
+    }
+
+    private static ArchCondition<JavaMethod> useActionAuthoritiesOnlyInPreAuthorize() {
+        return new ArchCondition<>("use only hasAuthority/hasAnyAuthority in @PreAuthorize") {
+            @Override
+            public void check(JavaMethod method, ConditionEvents events) {
+                method.tryGetAnnotationOfType(PreAuthorize.class).ifPresent(ann -> {
+                    String expr = ann.value();
+                    for (String bad : FORBIDDEN_PREAUTHORIZE_FRAGMENTS) {
+                        if (expr.contains(bad)) {
+                            events.add(SimpleConditionEvent.violated(
+                                method,
+                                method.getFullName() + " has forbidden @PreAuthorize expression: " + expr));
+                        }
+                    }
+                });
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> useActionAuthoritiesOnlyInClassPreAuthorize() {
+        return new ArchCondition<>("use only hasAuthority/hasAnyAuthority in class-level @PreAuthorize") {
+            @Override
+            public void check(JavaClass clazz, ConditionEvents events) {
+                clazz.tryGetAnnotationOfType(PreAuthorize.class).ifPresent(ann -> {
+                    String expr = ann.value();
+                    for (String bad : FORBIDDEN_PREAUTHORIZE_FRAGMENTS) {
+                        if (expr.contains(bad)) {
+                            events.add(SimpleConditionEvent.violated(
+                                clazz,
+                                clazz.getName() + " has forbidden class-level @PreAuthorize expression: " + expr));
+                        }
+                    }
+                });
+            }
+        };
+    }
+
+    private static ArchCondition<JavaMethod> notHaveRequestHeaderParameter() {
+        return new ArchCondition<>("not accept @RequestHeader parameters") {
+            @Override
+            public void check(JavaMethod method, ConditionEvents events) {
+                for (JavaParameter param : method.getParameters()) {
+                    if (param.isAnnotatedWith(RequestHeader.class)) {
+                        events.add(SimpleConditionEvent.violated(
+                            method,
+                            method.getFullName() + " uses forbidden @RequestHeader"));
+                    }
+                }
+            }
+        };
     }
 
     private static ArchCondition<JavaClass> haveTableWithNonEmptyCatalog() {

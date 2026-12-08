@@ -1,7 +1,7 @@
 package com.shreenidhi.microfin.core.masters.domain;
 
 import com.shreenidhi.microfin.common.persistence.AuditedEntity;
-import com.shreenidhi.microfin.core.identity.domain.RoleLoanType;
+import com.shreenidhi.microfin.common.security.RoleLoanType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

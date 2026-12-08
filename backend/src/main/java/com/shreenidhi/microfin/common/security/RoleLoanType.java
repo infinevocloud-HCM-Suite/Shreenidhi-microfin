@@ -1,4 +1,4 @@
-package com.shreenidhi.microfin.core.identity.domain;
+package com.shreenidhi.microfin.common.security;
 
 /** Loan workspace applicability for roles, permissions, and branches. */
 public enum RoleLoanType {
@@ -6,3 +6,4 @@ public enum RoleLoanType {
     GROUP,
     BOTH
 }
+
