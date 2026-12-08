@@ -10,8 +10,8 @@ The developer's single keyword. It runs the four ticket skills in order and stop
 ## Steps
 1. **Check** exactly as `/build` step 0: spec `Status: APPROVED`, dependencies MERGED, clean tree. If not, stop and
    say what is missing. The developer must not approve a spec themselves; only the owner does.
-2. **Build**: follow `.claude/skills/build/SKILL.md` fully (branch from `origin/develop`, layer-order commits).
-   If the design must change (build step 3), stop and report; do not continue to ship.
+2. **Build**: follow `.claude/skills/build/SKILL.md` fully (branch from `origin/develop`, layer-order commits, run `node .claude/scripts/check-harness.js`).
+   If the design must change—including DB grants, locking strategy, schema/DDL mismatches, or fail-open vs fail-closed behavior (build step 3)—stop and report to the owner immediately; do **not** proceed to `/ship` until the owner approves the spec change.
 3. **Test**: follow `.claude/skills/test/SKILL.md`.
 4. **Fix**: on failures follow `.claude/skills/fix/SKILL.md`, at most 3 loops. Still failing: stop with the
    root-cause analysis. Do not ship a red build.

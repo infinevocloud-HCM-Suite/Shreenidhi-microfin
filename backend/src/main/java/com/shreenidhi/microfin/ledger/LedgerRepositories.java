@@ -1,0 +1,69 @@
+package com.shreenidhi.microfin.ledger;
+
+import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessCashHandoverRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccountRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAllocationRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanChargeRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanInstallmentRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceiptRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanStatusHistoryRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupCashHandoverRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAccountRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAllocationRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanChargeRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanInstallmentRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanReceiptRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanStatusHistoryRepository;
+import java.util.Objects;
+import org.springframework.stereotype.Component;
+
+/** Single lookup point resolving the schema-specific repository set for a {@link LoanType}. */
+@Component
+public class LedgerRepositories {
+
+    private final LedgerRepositorySet business;
+    private final LedgerRepositorySet group;
+
+    public LedgerRepositories(
+        BusinessLoanAccountRepository businessAccounts,
+        BusinessLoanInstallmentRepository businessInstallments,
+        BusinessLoanChargeRepository businessCharges,
+        BusinessLoanReceiptRepository businessReceipts,
+        BusinessLoanAllocationRepository businessAllocations,
+        BusinessCashHandoverRepository businessHandovers,
+        BusinessLoanStatusHistoryRepository businessStatusHistory,
+        GroupLoanAccountRepository groupAccounts,
+        GroupLoanInstallmentRepository groupInstallments,
+        GroupLoanChargeRepository groupCharges,
+        GroupLoanReceiptRepository groupReceipts,
+        GroupLoanAllocationRepository groupAllocations,
+        GroupCashHandoverRepository groupHandovers,
+        GroupLoanStatusHistoryRepository groupStatusHistory) {
+        this.business = new LedgerRepositorySet(
+            businessAccounts,
+            businessInstallments,
+            businessCharges,
+            businessReceipts,
+            businessAllocations,
+            businessHandovers,
+            businessStatusHistory);
+        this.group = new LedgerRepositorySet(
+            groupAccounts,
+            groupInstallments,
+            groupCharges,
+            groupReceipts,
+            groupAllocations,
+            groupHandovers,
+            groupStatusHistory);
+    }
+
+    /** Returns the repository bundle bound to the schema for {@code loanType}. */
+    public LedgerRepositorySet forType(LoanType loanType) {
+        Objects.requireNonNull(loanType, "loanType must not be null");
+        return switch (loanType) {
+            case BUSINESS -> business;
+            case GROUP -> group;
+        };
+    }
+}

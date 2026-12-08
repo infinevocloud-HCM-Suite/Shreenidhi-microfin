@@ -21,6 +21,8 @@ spring:
     default-schema: sn_core
     create-schemas: true
     locations: classpath:db/migration
+    user: ${FLYWAY_USER}
+    password: ${FLYWAY_PASSWORD}
 server:
   port: 8080
 management:

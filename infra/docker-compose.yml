@@ -6,8 +6,12 @@ services:
     container_name: sn-mysql
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set in .env}
-      MYSQL_USER: sn_app   # init script grants rights to this name
+      MYSQL_USER: ${DB_USER:-sn_app}
       MYSQL_PASSWORD: ${DB_PASSWORD:?set in .env}
+      DB_USER: ${DB_USER:-sn_app}
+      DB_PASSWORD: ${DB_PASSWORD:?set in .env}
+      FLYWAY_USER: ${FLYWAY_USER:?set in .env}
+      FLYWAY_PASSWORD: ${FLYWAY_PASSWORD:?set in .env}
       TZ: Asia/Kolkata
     command:
       - --character-set-server=utf8mb4

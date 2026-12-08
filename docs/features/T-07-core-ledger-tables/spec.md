@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | PR-OPEN |
 | Phase | A. Foundation (A2) — `docs/order-of-work.md` |
 | Loan type | Both (ledger tables in `sn_business` and `sn_group`; identity, masters, stages, logs in `sn_core`) |
-| Branch | `feature/T-07-core-ledger-tables` (from `develop`) |
-| PR | — |
+| Branch | `feature/T-07-core-ledger-tables` |
+| PR | [#24](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/24) |
 | Depends on | T-00 (status **APPROVED, not yet MERGED** — see Assumption 1); decision 8 (DECIDED), D-12 (DECIDED), D-07/D-11 (DECIDED, shape only) |
 | Approved by / date | Owner, 2026-12-04 (build and merge only after T-00 is MERGED) |
 
@@ -42,8 +42,10 @@ T-23, T-32, T-33, T-36, T-37, T-41, T-45, T-47 — all build on these tables.
 3. **Who-did-it** on every table: `created_at DATETIME(3) NOT NULL, created_by BIGINT NOT NULL, updated_at
    DATETIME(3) NULL, updated_by BIGINT NULL`, filled by `AuditedEntity` (T-00). `created_by`/`updated_by` carry
    `users.id`, **no FK** (audit rows outlive users; T-00 assumption 12).
-4. **Money columns** are `DECIMAL(15,2) NOT NULL DEFAULT 0`; rates `DECIMAL(9,4)`; Java `BigDecimal` only.
-   ArchUnit's `noFloatingPointFields` already enforces the Java side.
+4. **Money columns** are `DECIMAL(15,2) NOT NULL DEFAULT 0` except `loan_receipt.amount` and `loan_allocation.amount`
+   (which are `DECIMAL(15,2) NOT NULL` with no `DEFAULT 0` so callers must supply an amount) and
+   `loan_account.cached_outstanding` (which is `DECIMAL(15,2) NULL`); rates are `DECIMAL(9,4)`; Java `BigDecimal`
+   only. ArchUnit's `noFloatingPointFields` already enforces the Java side.
 5. **Ledger shape identical in both schemas**: the seven ledger tables in `sn_business` and `sn_group` have the
    same columns, keys and indexes (`borrower_id` means `customer.id` in business, `member.id` in group).
 6. **Ledger entities written once**: abstract `@MappedSuperclass` per table in `ledger.domain` holds every column;
@@ -89,7 +91,7 @@ T-23, T-32, T-33, T-36, T-37, T-41, T-45, T-47 — all build on these tables.
 | 6a item | What T-07 does |
 |---|---|
 | A1 journal (`journal_entry`, `journal_line`, chart of accounts) | **Not in this ticket.** T-08's own migration creates them next to the posting service, as 6a allows ("tables in T-07 or T-08's own migration"). Nothing here blocks that |
-| A2 immutable money tables | Two database users from now on: `sn_migrate` (DDL; runs Flyway) and `sn_app` (the application). `sn_app` gets `SELECT, INSERT` only on `loan_allocation`, `loan_receipt`, `loan_charge` (both schemas) and `sn_core.audit_log`, and `SELECT, INSERT, UPDATE, DELETE` elsewhere. Grants live in `infra/mysql-init/01-schemas.sql` (local) and T-28 (Azure), **not** in a Flyway file: a MySQL user cannot revoke its own rights, and grants are server set-up, not schema. `application.yml` gets `spring.flyway.user/password` from `FLYWAY_USER`/`FLYWAY_PASSWORD`; `.env.example` gains the two names; Testcontainers runs the same init script. Test I15 proves `UPDATE sn_business.loan_receipt` as `sn_app` fails. **Consequence for T-08** (open question 6): `loan_charge.paid_amount/status` and `loan_receipt.status` cannot be updated by the app; T-08 either derives them from allocations and reversing rows or asks to move them to a history table |
+| A2 immutable money tables | **> CHANGED during build (owner-approved 2026-12-07, Option A):** grants moved from `01-schemas.sql` to `02-users.sh` + `AppGrantsFlywayCallback`; see the italic note. Two database users from now on: `sn_migrate` (DDL; runs Flyway) and `sn_app` (the application). `sn_app` gets `SELECT, INSERT` only on `loan_allocation`, `loan_receipt`, `loan_charge` (both schemas) and `sn_core.audit_log`, `SELECT` only on `sn_core.flyway_schema_history`, and `SELECT, INSERT, UPDATE, DELETE` elsewhere. *(Owner-approved Option A, 2026-12-07: MySQL 8.4 rejects table-level `GRANT` before Flyway creates tables and forbids table-level `REVOKE` from `db.*`. Therefore `infra/mysql-init/01-schemas.sql` + `02-users.sh` create schemas/users from env vars with schema-wide `SELECT` for `sn_app` and `ALL PRIVILEGES ... WITH GRANT OPTION` for `sn_migrate`; `AppGrantsFlywayCallback` runs on Flyway `AFTER_MIGRATE` with an explicit allowlist of known mutable/immutable tables, excluding `flyway_schema_history`, failing closed on unknown tables or missing configured `sn_app` user.)* `application.yml` requires `FLYWAY_USER`/`FLYWAY_PASSWORD` with no silent fallback; the callback refuses to start when the runtime user equals the migration user unless `app.db.allow-same-user=true` (throwaway local DB only; review 2026-12-08); `.env.example` gains the two empty variable names; `TestcontainersConfiguration` exercises the same `sn_migrate`/`sn_app` split. Test I15 proves all 7 immutable tables reject `UPDATE`/`DELETE` as `sn_app`. **Consequence for T-08** (open question 6): `loan_charge.paid_amount/status` and `loan_receipt.status` cannot be updated by the app; T-08 either derives them from allocations and reversing rows or asks to move them to a history table |
 | A4 outbox | `notification_outbox` and `OutboxService.enqueue` are here as planned; the event listeners and relay job are T-08/T-47/T-11 |
 | A7 locks in the database | `lockById` on the loan account, `number_sequence` row lock and the `request_id` unique key are all here |
 
@@ -674,10 +676,12 @@ context in `AuditLogService` and `AuditedEntity` only.
 caller's transaction so the number and the row it labels commit or roll back together.
 1. `fy = FinancialYears.fyCode(on)`: if `on.month >= APRIL` then `yy(on.year)-yy(on.year+1)` else
    `yy(on.year-1)-yy(on.year)`. Example 2026-03-31 → `25-26`; 2026-04-01 → `26-27`.
-2. `branchCode = branchRepository.findById(branchId).code` else `NotFoundException("branch", id)`.
+2. **> CHANGED during build (owner-approved 2026-12-07):** branch-first lock instead of insert-and-retry on the unique key.
+   `branch = branchRepository.lockById(branchId)` (`SELECT … FOR UPDATE` on the parent branch row, acquired first on
+   every call so concurrent threads and multiple `NumberKind`s share one lock order and cannot deadlock on InnoDB gap
+   locks) else `NotFoundException("branch", id)`.
 3. `seq = numberSequenceRepository.lockFor(kind, loanType, branchId, fy)` (`SELECT … FOR UPDATE`). If absent,
-   insert `(…, next_value = 1)` and retry the lock once (a concurrent inserter wins the unique key; `ConflictException`
-   from the duplicate is swallowed on this first retry only).
+   create a new `NumberSequence(…, next_value = 1)` under the held branch lock.
 4. `n = seq.nextValue; seq.nextValue = n + 1; save`.
 5. Return `branchCode + "/" + fy + "/" + String.format("%05d", n)`. Above 99999 the number simply grows to 6 digits
    (no reset, no error).
@@ -705,8 +709,8 @@ No stage or status values change in this ticket (none exist yet).
 
 ## 10. Edge cases
 
-- Two threads ask for the first number of a new `(kind, branch, FY)` at once: one inserts, the other hits the
-  unique key, retries the lock, gets `00002`. Test I6.
+- Two threads ask for the first number of a new `(kind, branch, FY)` at once: both lock the branch row first, so the
+  second waits, then finds the sequence the first created and gets `00002`. Test I6.
 - Caller rolls back after `next()`: the increment rolls back too; the next caller gets the same number. No gaps.
 - `AuditedEntity` save with no `CurrentUser` and no `JobActor` → `IllegalStateException` (T-00 I5); the seeds in
   the migration bypass JPA, so they carry `created_by = 1` literally.
@@ -732,23 +736,26 @@ No stage or status values change in this ticket (none exist yet).
 | U5 | `ArchitectureTest` additions | every class in `..ledger.domain.business..` and `..ledger.domain.group..` annotated `@Entity` has `@Table` with non-empty `catalog` (negative fixture under `src/test`); classes in `..ledger.domain..` (base) have no field of a type from `..business..`/`..group..` packages (already covered by `sharedModulesDoNotUseLoanTypes`, kept) |
 
 **Backend integration (Testcontainers)**: 403 per endpoint — **N/A, no endpoints.**
+
+> CHANGED during build (owner-approved 2026-12-07): I2 count 17 → 18; I4 asserts stage codes and order; I11 adds the
+> committed case; I15 loops all 7 immutable tables plus `flyway_schema_history` through the `02-users.sh` + callback grants.
 | ID | Call | User/action | Expected |
 |---|---|---|---|
-| I1 | Start context on empty MySQL (`MicrofinApplicationTests`) | — | V1 and V2 applied; `ddl-auto: validate` passes for all 30 entities across three catalogs; `flyway_schema_history` in `sn_core` has 2 rows |
-| I2 | `SELECT COUNT(*)` on `information_schema.tables` per schema | — | `sn_core` 17 (incl. `job_run_log`, `flyway_schema_history`), `sn_business` 7, `sn_group` 7 |
+| I1 | Start context on empty MySQL (`MicrofinApplicationTests`) | — | V1 and V2 applied; `ddl-auto: validate` passes for all 31 entities (30 from T-07 + `JobRunLog` from T-00) across three catalogs; `flyway_schema_history` in `sn_core` has 2 rows |
+| I2 | `SELECT COUNT(*)` on `information_schema.tables` per schema | — | `sn_core` 18 (16 in V2 + `job_run_log` + `flyway_schema_history`), `sn_business` 7, `sn_group` 7 |
 | I3 | Compare `information_schema.columns` (name, type, nullable, default) and `statistics` (indexes) for the 7 tables between `sn_business` and `sn_group` | — | identical sets |
-| I4 | Seeds | — | `user_login` id 1 `system` inactive with hash `!`; `users` id 1; 11 `stage` rows, `permission_code` NULL; `permission` empty |
+| I4 | Seeds | — | `user_login` id 1 `system` inactive with hash `!`; `users` id 1; 11 `stage` rows asserting codes, sort order, `permission_code` NULL, and no `SHOP_VERIFICATION` for `GROUP`; `permission` empty |
 | I5 | Insert two `BusinessLoanReceipt` CASH with `reference` NULL; then two UPI with the same `reference` | job actor | first pair OK; second pair `DataIntegrityViolationException` |
 | I6 | `NumberGenerator.next(LOAN, BUSINESS, branch, 2026-01-15)` from 8 threads × 25 calls, each in its own transaction | job actor | 200 distinct numbers `B001/25-26/00001`…`00200`; one `number_sequence` row with `next_value = 201` |
 | I7 | `next()` inside a transaction that rolls back, then `next()` again | job actor | both return `…/00001` |
 | I8 | `next()` called with no transaction | — | `IllegalTransactionStateException` (MANDATORY) |
 | I9 | Save `BusinessLoanAllocation` with both `installmentId` and `chargeId` null | job actor | `DataIntegrityViolationException` (CHECK) |
 | I10 | Save `GroupLoanAccount` and read it back via `GroupLoanAccountRepository`; `BusinessLoanAccountRepository.count()` | job actor | group row visible only in `sn_group`; business count 0 (proves the catalog split) |
-| I11 | `AuditLogService.record` inside a transaction that rolls back | job actor | no `audit_log` row |
+| I11 | `AuditLogService.record` inside a rolled-back tx, and inside a committed tx read back from DB | job actor | rolled-back row absent; committed row persisted and readable |
 | I12 | `OutboxService.enqueue(EMAIL, "a@b.c", "TEST", {...}, now)` | job actor | row PENDING, `attempts 0`, `payload_json` round-trips |
 | I13 | Save `BusinessLoanInstallment` twice with same `(loanId, seqNo)` | job actor | second fails (unique) |
 | I14 | Save any `sn_core` entity with a `CurrentUser` id 7 (test principal) | user 7 | `created_by = 7`; `updated_by = 7` after update |
-| I15 | Testcontainers with the `01-schemas.sql` grants: connect as `sn_app`, `UPDATE sn_business.loan_receipt SET status=...` and `DELETE FROM sn_core.audit_log` | — | both fail with a privilege error; `INSERT` succeeds |
+| I15 | Testcontainers with the `01-schemas.sql` + `02-users.sh` + `AppGrantsFlywayCallback` grants: connect as `sn_app` and loop over all 7 immutable tables + `sn_core.flyway_schema_history` | — | `UPDATE` and `DELETE` fail with privilege error on all 7 immutable tables (while `INSERT` succeeds); `INSERT`/`UPDATE`/`DELETE` fail on `flyway_schema_history` |
 
 **Playwright**: **N/A** — no screen changes (rule 10 applies to frontend changes only; there are none).
 
