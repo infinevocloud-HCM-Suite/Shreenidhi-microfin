@@ -48,7 +48,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ProblemDetail> handleApiException(ApiException ex, HttpServletRequest request) {
         log.debug("API exception code={} status={} message={}", ex.getCode(), ex.getStatus().value(), ex.getMessage());
-        return respond(ex.getStatus(), ex.getCode(), ex.getMessage(), ProblemDetails.pathOf(request), null);
+        List<FieldValidationError> errors = ex.getErrors().isEmpty() ? null : ex.getErrors();
+        return respond(ex.getStatus(), ex.getCode(), ex.getMessage(), ProblemDetails.pathOf(request), errors);
     }
 
     @ExceptionHandler(AuthenticationException.class)
