@@ -643,7 +643,7 @@ of schema-specific types). `@Table` uses **`catalog`**, not `schema` (rule 6; se
 
 | Class | Package | New/Changed | Fields |
 |---|---|---|---|
-| `UserLogin`, `User`, `Role`, `Permission`, `RolePermission`, `UserRole`, `UserBranch`, `RefreshToken`, `LoginAudit` | `core.identity.domain` | New | one field per column in section 5; enums `Workspace`/`LoanType` (common), `RoleLoanType` (BUSINESS, GROUP, BOTH), `PermissionKind`, `DataScope` (OWN, BRANCH, ALL), `LoginEvent` |
+| `UserLogin`, `User`, `Role`, `Permission`, `RolePermission`, `UserRole`, `UserBranch`, `RefreshToken`, `LoginAudit` | `core.identity.domain` | New | one field per column in section 5; enums `Workspace`/`LoanType` (common), `RoleLoanType` (BUSINESS, GROUP, BOTH), `PermissionKind`, `DataScope` (OWN, BRANCH, ALL), `LoginEvent` _(T-03 moved `RoleLoanType`, `PermissionKind`, `DataScope` to `common.security`)_ |
 | `State`, `Region`, `Branch` | `core.masters.domain` | New | per columns |
 | `NumberSequence`, `NumberKind` (LOAN, RECEIPT, APPLICATION, CUSTOMER, MEMBER, CENTRE) | `core.numbers.domain` | New | per columns |
 | `NumberGenerator` (interface) + `NumberGeneratorImpl` | `core.numbers` | New | `String next(NumberKind kind, LoanType loanType, Long branchId, LocalDate on)`; `static String fyCode(LocalDate)` |

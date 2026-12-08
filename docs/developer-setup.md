@@ -156,6 +156,9 @@ owner confirms, merge to develop and main  →  /docs-sync T-xx
 
 - Money is `BigDecimal` (scale 2, HALF_UP), DB `DECIMAL(15,2)`. Interest uses 360 days.
 - Every endpoint has `@PreAuthorize("hasAuthority('ACTION_CODE')")`; the acting user comes from `CurrentUser`.
+- Adding a permission (T-03): add a `@PermissionDef` constant to your module's `*Permissions` class, insert the same
+  row in your Flyway file, grant it to `ADMIN` in that file (pattern in the T-03 spec §5), and use the constant in
+  `@PreAuthorize`. `PermissionCatalogueConsistencyTest` and `EndpointSecurityTest` fail the build if any piece is missing.
 - DB changes only through a new Flyway file `V<n>__T-xx_<desc>.sql`; never edit one already on `develop`.
 - All balance changes go through the ledger posting service.
 - `business` and `group` packages never import each other (ArchUnit test fails the build).
