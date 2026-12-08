@@ -1,4 +1,4 @@
-package com.shreenidhi.microfin.core.identity.domain;
+package com.shreenidhi.microfin.common.security;
 
 /** Kind of catalogue permission entry. */
 public enum PermissionKind {
@@ -7,3 +7,4 @@ public enum PermissionKind {
     BUTTON,
     API
 }
+

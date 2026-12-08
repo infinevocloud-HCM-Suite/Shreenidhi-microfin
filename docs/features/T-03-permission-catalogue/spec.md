@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | A. Foundation (A4) — `docs/order-of-work.md` |
 | Loan type | Both (catalogue and grants in `sn_core`) |
 | Branch | `feature/T-03-permission-catalogue` (from `develop`) |
-| PR | — |
+| PR | [#26](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/26) — merged to `develop` and `main` 2026-12-08 after owner review (side branch by Sayeed; 0 LARGE, 7 SMALL fixed in the session) |
 | Depends on | T-07 (APPROVED, **not MERGED** — Assumption 1), T-00 (APPROVED, not MERGED); no decision needed. T-02 is folded in |
 | Approved by / date | Owner, 2026-12-04 (approved before T-00 and T-07 merged; build waits for both) |
 
@@ -157,11 +157,13 @@ Not in this ticket: login, tokens and the JWT filter (T-01, T-04), the Roles and
 
 No new tables: T-07 creates `permission`, `role_permission`, `roles`, `user_role` and `user_branch`.
 
-Version: T-00 = V1, T-07 = V2, T-32 = V3 (all approved, none merged), so this ticket is **V4**. Confirm by listing
-`backend/src/main/resources/db/migration/` at build time and renumber if needed (Assumption 2).
+Version: T-00 = V1, T-07 = V2. T-32 was not built first, so this ticket is **V3** and T-32 takes V4 (Assumption 2).
+
+> CHANGED during build (owner review 2026-12-08): the branch shipped the file as V4 with no V3; renamed to V3 in the
+> review session because Flyway (no `outOfOrder`) would reject T-32's later V3 on any database where V4 had run.
 
 ```sql
--- backend/src/main/resources/db/migration/V4__T-03_permission_catalogue_admin_role.sql
+-- backend/src/main/resources/db/migration/V3__T-03_permission_catalogue_admin_role.sql
 -- T-03: value checks on the permission tables, the first catalogue rows, the system admin role and its grants.
 -- created_by = 1 (system user, T-07). Every later migration that adds permission rows also grants them to ADMIN.
 
@@ -243,6 +245,10 @@ non-system roles. Check per role: the legacy action count against the mapped per
 
 Acting user comes from the security context, never from the payload. No other endpoint is added.
 `SecurityConfig` stays deny-all for anything unauthenticated until T-01 adds the token filter (Assumption 3).
+
+> CHANGED during build: `SecurityConfig` now ends with `.anyRequest().authenticated()` instead of `denyAll()`, so
+> that tests with a security-context principal (I5, I6) reach method security and get 403 instead of a flat 401.
+> Anonymous requests still get 401; nothing new is `permitAll`. T-01 keeps `/api/**` as `authenticated()`.
 Method security keeps `@EnableMethodSecurity`.
 
 ## 8. Service logic
@@ -330,7 +336,7 @@ carries scopes. No frontend file changes, so there is no Playwright test (CLAUDE
 
 | ID | Call | User/action | Expected |
 |---|---|---|---|
-| I1 | Flyway V1..V4 on an empty DB | — | `roles` has `ADMIN` (`BOTH`, `system_role 1`, active); **every** `permission` row has an `ADMIN` grant with scope `ALL` (this test stays and catches later migrations that forget the grant); the CHECKs reject `kind = 'X'` and `scope = 'NONE'` inserts |
+| I1 | Flyway V1..V3 on an empty DB | — | `roles` has `ADMIN` (`BOTH`, `system_role 1`, active); **every** `permission` row has an `ADMIN` grant with scope `ALL` (this test stays and catches later migrations that forget the grant); the CHECKs reject `kind = 'X'` and `scope = 'NONE'` inserts |
 | I2 | `PermissionCatalogueConsistencyIT` | — | the set of `@PermissionDef` constants in `src/main` equals the `permission` rows on code, kind, parent code, label, loan type, sort order and scope_applies; the diff is printed on failure |
 | I3 | `PreAuthorizeRulesIT` (reflection over `RequestMappingHandlerMapping`) | — | every handler in `com.shreenidhi.microfin` from `src/main` has `@PreAuthorize` on the method or the class; its value matches rule 5's grammar; every code is in the catalogue; no `hasRole`/`ROLE_`/`permitAll`/`isAuthenticated` |
 | I4 | `EndpointSecurityIT`: every handler, path variables = `1`, body `{}` when it has one | no user | **401** problem `code = UNAUTHENTICATED` |
@@ -358,7 +364,7 @@ never in a migration.
 
 Code: revert the PR.
 
-DB (Flyway has no undo; run by hand, then delete the V4 row from `flyway_schema_history`):
+DB (Flyway has no undo; run by hand, then delete the V3 row from `flyway_schema_history`):
 ```sql
 DELETE rp FROM sn_core.role_permission rp JOIN sn_core.roles r ON r.id = rp.role_id WHERE r.code = 'ADMIN';
 DELETE FROM sn_core.user_role WHERE role_id = (SELECT id FROM (SELECT id FROM sn_core.roles WHERE code = 'ADMIN') x);
@@ -386,10 +392,10 @@ re-grant by hand.
 1. **T-07 and T-00 are APPROVED, not MERGED.** The owner chose to write this spec ahead (2026-12-04), as with T-32.
    `/build T-03` must not start until T-00 and T-07 are on `develop`. Before building, re-check the table and
    column names in section 5 against the merged V2.
-2. **Migration V4** follows T-32's V3 (build order T-07 → T-32 → T-03). If T-03 builds before T-32, it becomes V3
-   and T-32 renumbers. The `INSERT … SELECT` grant works in either order.
+2. **Migration V3.** T-03 built before T-32, so it is V3 and T-32 renumbers to V4. The `INSERT … SELECT` grant
+   works in either order.
 3. **No token filter here.** T-01 issues the token and installs the filter, using `AccessClaimsCodec` and
-   `AccessAuthentications.from`. Until then, real requests stay 401 (deny-all), and tests authenticate through
+   `AccessAuthentications.from`. Until then, real requests stay 401 (`authenticated()`, see §7), and tests authenticate through
    `@WithCurrentUser`, which uses the same factory. "Data scope read from the token" is met by the claims contract.
 4. **Grants are embedded in the access claims** (order-of-work A4 says "read from the token"). The size is about
    30 bytes per code, so about 6 KB at 200 codes. That is acceptable for a bearer header. If it grows too big, T-04

@@ -1,10 +1,38 @@
 package com.shreenidhi.microfin.core.identity.domain;
 
+import com.shreenidhi.microfin.common.security.DataScope;
+import com.shreenidhi.microfin.common.security.RoleLoanType;
 import java.util.List;
+import java.util.Set;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 /** Repository for {@link RolePermission}. */
 public interface RolePermissionRepository extends JpaRepository<RolePermission, Long> {
 
     List<RolePermission> findByRoleId(Long roleId);
+
+    @Query("""
+        SELECT p.code AS code, rp.scope AS scope, p.scopeApplies AS scopeApplies
+        FROM UserRole ur
+        JOIN Role r ON ur.roleId = r.id
+        JOIN RolePermission rp ON rp.roleId = r.id
+        JOIN Permission p ON rp.permissionId = p.id
+        WHERE ur.userId = :userId
+          AND r.active = true
+          AND r.loanType IN :loanTypes
+          AND p.loanType IN :loanTypes
+        """)
+    List<GrantRow> findGrantRows(@Param("userId") Long userId, @Param("loanTypes") Set<RoleLoanType> loanTypes);
+
+    /** Projection of a single role-permission grant row before scope merging. */
+    interface GrantRow {
+
+        String getCode();
+
+        DataScope getScope();
+
+        boolean isScopeApplies();
+    }
 }
