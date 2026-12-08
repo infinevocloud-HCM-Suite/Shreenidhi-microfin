@@ -121,7 +121,7 @@ class LoanProductsAndSettingsIntegrationTest {
         mig.update("DELETE FROM sn_core.loan_product_range WHERE product_id IN "
             + "(SELECT id FROM sn_core.loan_product WHERE code NOT IN ('BL-STD', 'GL-STD'))");
         mig.update("DELETE FROM sn_core.loan_product WHERE code NOT IN ('BL-STD', 'GL-STD')");
-        mig.update("UPDATE sn_core.loan_product SET is_default = 1, active = 1 WHERE code IN ('BL-STD', 'GL-STD')");
+        mig.update("UPDATE sn_core.loan_product SET is_default = 1, active = 1, max_amount = 300000.00 WHERE code IN ('BL-STD', 'GL-STD')");
 
         mig.update("DELETE FROM sn_core.holiday");
         mig.update("DELETE FROM sn_core.financial_year WHERE code NOT IN ('25-26', '26-27')");
@@ -247,22 +247,20 @@ class LoanProductsAndSettingsIntegrationTest {
         assertThat(count("SELECT COUNT(*) FROM sn_core.audit_log WHERE table_name = 'loan_product'"))
             .isEqualTo(auditBeforeConflict);
 
-        // I8: lowering maxAmount without ranges fails RANGES_MISMATCH; with matching ranges succeeds
-        long blStdId = jdbcTemplate.queryForObject(
-            "SELECT id FROM sn_core.loan_product WHERE code = 'BL-STD'", Long.class);
-        long blStdVer = jdbcTemplate.queryForObject(
-            "SELECT version FROM sn_core.loan_product WHERE id = ?", Long.class, blStdId);
-        mockMvc.perform(put("/api/settings/products/" + blStdId)
+        // I8: lowering maxAmount on BL-GOLD without ranges fails RANGES_MISMATCH; with matching ranges succeeds
+        long goldVerNow = jdbcTemplate.queryForObject(
+            "SELECT version FROM sn_core.loan_product WHERE id = ?", Long.class, goldId);
+        mockMvc.perform(put("/api/settings/products/" + goldId)
                 .with(authUser(7, LoanType.BUSINESS, "settings.product.edit"))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(productPayload("BL-STD", "Business loan (standard)", "1.5000", "200000", false, true, blStdVer, false)))
+                .content(productPayload("BL-GOLD", "Business gold", "2.0000", "150000", true, true, goldVerNow, false)))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("RANGES_MISMATCH"));
 
-        mockMvc.perform(put("/api/settings/products/" + blStdId)
+        mockMvc.perform(put("/api/settings/products/" + goldId)
                 .with(authUser(7, LoanType.BUSINESS, "settings.product.edit"))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(productPayload("BL-STD", "Business loan (standard)", "1.5000", "200000", false, true, blStdVer, true)))
+                .content(productPayload("BL-GOLD", "Business gold", "2.0000", "150000", true, true, goldVerNow, true)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.ranges", hasSize(2)));
 
