@@ -1,4 +1,4 @@
--- backend/src/main/resources/db/migration/V4__T-03_permission_catalogue_admin_role.sql
+-- backend/src/main/resources/db/migration/V3__T-03_permission_catalogue_admin_role.sql
 -- T-03: value checks on the permission tables, the first catalogue rows, the system admin role and its grants.
 -- created_by = 1 (system user, T-07). Every later migration that adds permission rows also grants them to ADMIN.
 
@@ -21,7 +21,7 @@ INSERT INTO sn_core.permission (code, kind, parent_id, label, loan_type, sort_or
 INSERT INTO sn_core.roles (code, name, description, loan_type, system_role, active, created_at, created_by) VALUES
  ('ADMIN', 'Administrator', 'Holds every permission with scope All. Cannot be deleted.', 'BOTH', 1, 1, @now, 1);
 
--- ADMIN gets every row already in the catalogue (this ticket's two, plus T-32's eight if V3 ran first).
+-- ADMIN gets every row already in the catalogue (this ticket's two, plus T-32's rows if its migration ran first).
 INSERT INTO sn_core.role_permission (role_id, permission_id, scope, created_at, created_by)
 SELECT r.id, p.id, 'ALL', @now, 1
   FROM sn_core.roles r

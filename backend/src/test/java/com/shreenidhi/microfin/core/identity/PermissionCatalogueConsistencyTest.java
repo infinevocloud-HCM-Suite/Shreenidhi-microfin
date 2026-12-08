@@ -29,7 +29,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
-/** Verifies V4 seeds, ADMIN grants, CHECK constraints (I1), and code-vs-DB catalogue consistency (I2). */
+/** Verifies V3 seeds, ADMIN grants, CHECK constraints (I1), and code-vs-DB catalogue consistency (I2). */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")

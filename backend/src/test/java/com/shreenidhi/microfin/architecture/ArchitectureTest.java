@@ -11,6 +11,7 @@ import com.shreenidhi.microfin.architecture.fixtures.PrintStreamViolationFixture
 import com.shreenidhi.microfin.architecture.fixtures.ScheduledWithoutJobRunnerFixture;
 import com.shreenidhi.microfin.common.jobs.JobRunner;
 import com.shreenidhi.microfin_arch_fixtures.BadControllerRulesFixture;
+import com.shreenidhi.microfin_arch_fixtures.ClassLevelRoleFixture;
 import com.shreenidhi.microfin_arch_fixtures.MissingCatalogEntityFixture;
 import com.shreenidhi.microfin_arch_fixtures.SecuredAnnotationFixture;
 import com.tngtech.archunit.base.DescribedPredicate;
@@ -89,6 +90,13 @@ class ArchitectureTest {
         .allowEmptyShould(true);
 
     @ArchTest
+    static final ArchRule noRoleNamesInClassLevelPreAuthorize = classes()
+        .that().areAnnotatedWith(PreAuthorize.class)
+        .should(useActionAuthoritiesOnlyInClassPreAuthorize())
+        .because("class-level @PreAuthorize must also use permission codes only (T-03 rule 5)")
+        .allowEmptyShould(true);
+
+    @ArchTest
     static final ArchRule noSecuredOrRolesAllowed = noClasses()
         .should().dependOnClassesThat().haveFullyQualifiedName("org.springframework.security.access.annotation.Secured")
         .orShould().dependOnClassesThat().haveFullyQualifiedName("jakarta.annotation.security.RolesAllowed")
@@ -163,6 +171,9 @@ class ArchitectureTest {
         assertThatThrownBy(() -> noRequestHeaderInControllers.check(
             importer.importClasses(BadControllerRulesFixture.class)))
             .isInstanceOf(AssertionError.class);
+        assertThatThrownBy(() -> noRoleNamesInClassLevelPreAuthorize.check(
+            importer.importClasses(ClassLevelRoleFixture.class)))
+            .isInstanceOf(AssertionError.class);
     }
 
     private static ArchCondition<JavaMethod> useActionAuthoritiesOnlyInPreAuthorize() {
@@ -176,6 +187,24 @@ class ArchitectureTest {
                             events.add(SimpleConditionEvent.violated(
                                 method,
                                 method.getFullName() + " has forbidden @PreAuthorize expression: " + expr));
+                        }
+                    }
+                });
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> useActionAuthoritiesOnlyInClassPreAuthorize() {
+        return new ArchCondition<>("use only hasAuthority/hasAnyAuthority in class-level @PreAuthorize") {
+            @Override
+            public void check(JavaClass clazz, ConditionEvents events) {
+                clazz.tryGetAnnotationOfType(PreAuthorize.class).ifPresent(ann -> {
+                    String expr = ann.value();
+                    for (String bad : FORBIDDEN_PREAUTHORIZE_FRAGMENTS) {
+                        if (expr.contains(bad)) {
+                            events.add(SimpleConditionEvent.violated(
+                                clazz,
+                                clazz.getName() + " has forbidden class-level @PreAuthorize expression: " + expr));
                         }
                     }
                 });

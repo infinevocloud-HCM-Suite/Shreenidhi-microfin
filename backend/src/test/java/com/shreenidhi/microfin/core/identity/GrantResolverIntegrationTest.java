@@ -121,9 +121,13 @@ class GrantResolverIntegrationTest {
         assignRole(adminUser.getId(), adminRole.getId());
 
         Grants adminGrants = grantResolver.resolve(adminUser.getId(), LoanType.BUSINESS);
-        assertThat(adminGrants.grants())
-            .containsEntry("home.view", DataScope.ALL)
-            .containsEntry("permission.view", DataScope.ALL);
+        List<String> businessOrBothCodes = permissionRepository.findAll().stream()
+            .filter(p -> p.getLoanType() == RoleLoanType.BUSINESS || p.getLoanType() == RoleLoanType.BOTH)
+            .map(Permission::getCode)
+            .toList();
+        assertThat(businessOrBothCodes).contains("home.view", "permission.view");
+        assertThat(adminGrants.grants()).containsOnlyKeys(businessOrBothCodes);
+        assertThat(adminGrants.grants().values()).containsOnly(DataScope.ALL);
 
         // Synthetic test permissions
         Permission scopedPerm = createPermission("test.scoped", RoleLoanType.BUSINESS, true);

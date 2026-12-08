@@ -8,6 +8,7 @@ import java.lang.reflect.Parameter;
 import java.lang.reflect.RecordComponent;
 import java.net.URL;
 import java.security.CodeSource;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -62,14 +63,23 @@ class RequestIdentityRulesTest {
                     .as("Parameter '%s' forbidden on %s", param.getName(), hm.getMethod().getName())
                     .doesNotContain(param.getName());
 
-                if (param.isAnnotationPresent(RequestBody.class) && param.getType().isRecord()) {
-                    for (RecordComponent component : param.getType().getRecordComponents()) {
-                        assertThat(BANNED_NAMES)
-                            .as("Record component '%s' forbidden on %s", component.getName(), param.getType().getSimpleName())
-                            .doesNotContain(component.getName());
-                    }
+                if (param.isAnnotationPresent(RequestBody.class)) {
+                    assertNoBannedRecordComponents(param.getType(), new HashSet<>());
                 }
             }
+        }
+    }
+
+    /** Walks a request record and every nested record type (T-03 rule 12 covers nested request records too). */
+    private static void assertNoBannedRecordComponents(Class<?> type, Set<Class<?>> visited) {
+        if (!type.isRecord() || !visited.add(type)) {
+            return;
+        }
+        for (RecordComponent component : type.getRecordComponents()) {
+            assertThat(BANNED_NAMES)
+                .as("Record component '%s' forbidden on %s", component.getName(), type.getSimpleName())
+                .doesNotContain(component.getName());
+            assertNoBannedRecordComponents(component.getType(), visited);
         }
     }
 

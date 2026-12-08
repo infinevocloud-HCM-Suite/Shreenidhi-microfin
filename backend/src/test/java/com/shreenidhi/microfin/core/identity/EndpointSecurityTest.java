@@ -147,17 +147,20 @@ class EndpointSecurityTest {
         migrateJdbc.update(
             """
             INSERT INTO sn_core.permission (code, kind, parent_id, label, loan_type, sort_order, scope_applies, created_at, created_by)
-            VALUES ('test.child_b', 'BUTTON', ?, 'Child B', 'BOTH', 20, 0, NOW(3), ?),
-                   ('test.child_a', 'BUTTON', ?, 'Child A', 'BOTH', 10, 0, NOW(3), ?)
+            VALUES ('test.child_a', 'BUTTON', ?, 'Child A', 'BOTH', 30, 0, NOW(3), ?),
+                   ('test.child_z', 'BUTTON', ?, 'Child Z', 'BOTH', 10, 0, NOW(3), ?),
+                   ('test.child_m', 'BUTTON', ?, 'Child M', 'BOTH', 10, 0, NOW(3), ?)
             """,
-            parentId, SystemUser.ID, parentId, SystemUser.ID);
+            parentId, SystemUser.ID, parentId, SystemUser.ID, parentId, SystemUser.ID);
 
         mockMvc.perform(get("/api/permissions"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].code").value("home.view"))
             .andExpect(jsonPath("$[1].code").value("permission.view"))
-            .andExpect(jsonPath("$[1].children[0].code").value("test.child_a"))
-            .andExpect(jsonPath("$[1].children[1].code").value("test.child_b"));
+            // sort_order first (z and m at 10 before a at 30), then code as the tie-break (m before z)
+            .andExpect(jsonPath("$[1].children[0].code").value("test.child_m"))
+            .andExpect(jsonPath("$[1].children[1].code").value("test.child_z"))
+            .andExpect(jsonPath("$[1].children[2].code").value("test.child_a"));
     }
 
     private static MockHttpServletRequestBuilder buildRequest(RequestMethod method, String path) {

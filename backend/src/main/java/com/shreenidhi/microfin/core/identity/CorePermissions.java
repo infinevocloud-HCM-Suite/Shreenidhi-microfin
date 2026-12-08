@@ -4,7 +4,7 @@ import com.shreenidhi.microfin.common.security.PermissionDef;
 import com.shreenidhi.microfin.common.security.PermissionKind;
 import com.shreenidhi.microfin.common.security.RoleLoanType;
 
-/** Core platform permission constants seeded by V4 and verified against {@code sn_core.permission}. */
+/** Core platform permission constants seeded by V3 and verified against {@code sn_core.permission}. */
 public final class CorePermissions {
 
     @PermissionDef(
