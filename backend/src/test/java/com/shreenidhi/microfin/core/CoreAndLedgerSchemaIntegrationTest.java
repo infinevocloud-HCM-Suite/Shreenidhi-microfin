@@ -408,14 +408,14 @@ class CoreAndLedgerSchemaIntegrationTest {
 
         LocalDateTime sendAfter = LocalDateTime.of(2026, 4, 1, 10, 30, 0);
         Long outboxId = transactionTemplate.execute(status -> outboxService.enqueue(
-            Channel.EMAIL, "a@b.c", "TEST", Map.of("name", "Sarthak", "attempt", 1), sendAfter));
+            Channel.EMAIL, "a@b.c", "TEST", Map.of("name", "Test Borrower", "attempt", 1), sendAfter));
 
         NotificationOutbox saved = outboxRepository.findById(outboxId).orElseThrow();
         assertThat(saved.getStatus()).isEqualTo(OutboxStatus.PENDING);
         assertThat(saved.getAttempts()).isZero();
         assertThat(saved.getToAddress()).isEqualTo("a@b.c");
         assertThat(saved.getTemplateCode()).isEqualTo("TEST");
-        assertThat(saved.getPayloadJson()).contains("\"Sarthak\"").contains("\"attempt\"");
+        assertThat(saved.getPayloadJson()).contains("\"Test Borrower\"").contains("\"attempt\"");
     }
 
     @Test // I14

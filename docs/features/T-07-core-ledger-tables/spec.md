@@ -708,8 +708,8 @@ No stage or status values change in this ticket (none exist yet).
 
 ## 10. Edge cases
 
-- Two threads ask for the first number of a new `(kind, branch, FY)` at once: one inserts, the other hits the
-  unique key, retries the lock, gets `00002`. Test I6.
+- Two threads ask for the first number of a new `(kind, branch, FY)` at once: both lock the branch row first, so the
+  second waits, then finds the sequence the first created and gets `00002`. Test I6.
 - Caller rolls back after `next()`: the increment rolls back too; the next caller gets the same number. No gaps.
 - `AuditedEntity` save with no `CurrentUser` and no `JobActor` → `IllegalStateException` (T-00 I5); the seeds in
   the migration bypass JPA, so they carry `created_by = 1` literally.
@@ -737,7 +737,7 @@ No stage or status values change in this ticket (none exist yet).
 **Backend integration (Testcontainers)**: 403 per endpoint — **N/A, no endpoints.**
 | ID | Call | User/action | Expected |
 |---|---|---|---|
-| I1 | Start context on empty MySQL (`MicrofinApplicationTests`) | — | V1 and V2 applied; `ddl-auto: validate` passes for all 30 entities across three catalogs; `flyway_schema_history` in `sn_core` has 2 rows |
+| I1 | Start context on empty MySQL (`MicrofinApplicationTests`) | — | V1 and V2 applied; `ddl-auto: validate` passes for all 31 entities (30 from T-07 + `JobRunLog` from T-00) across three catalogs; `flyway_schema_history` in `sn_core` has 2 rows |
 | I2 | `SELECT COUNT(*)` on `information_schema.tables` per schema | — | `sn_core` 18 (16 in V2 + `job_run_log` + `flyway_schema_history`), `sn_business` 7, `sn_group` 7 |
 | I3 | Compare `information_schema.columns` (name, type, nullable, default) and `statistics` (indexes) for the 7 tables between `sn_business` and `sn_group` | — | identical sets |
 | I4 | Seeds | — | `user_login` id 1 `system` inactive with hash `!`; `users` id 1; 11 `stage` rows asserting codes, sort order, `permission_code` NULL, and no `SHOP_VERIFICATION` for `GROUP`; `permission` empty |

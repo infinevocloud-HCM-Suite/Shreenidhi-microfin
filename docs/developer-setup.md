@@ -48,6 +48,8 @@ The database uses two users (`infra/mysql-init/01-schemas.sql` and `02-users.sh`
   and `SELECT, INSERT, UPDATE, DELETE` on allowlisted mutable tables (applied after migrations via
   `AppGrantsFlywayCallback`). If upgrading an older local `sn-mysql-data` volume created before `T-07`, recreate the
   volume (`docker compose -f infra/docker-compose.yml down -v`) so `02-users.sh` initializes `sn_migrate` and `sn_app`.
+  The grants target `'<DB_USER>'@'<host>'`; the host defaults to `%` and can be changed with the property
+  `app.db.grantee-host` (env `APP_DB_GRANTEE_HOST`) when the runtime user was created for a specific host.
 
 ## 4. Start the database and backend
 

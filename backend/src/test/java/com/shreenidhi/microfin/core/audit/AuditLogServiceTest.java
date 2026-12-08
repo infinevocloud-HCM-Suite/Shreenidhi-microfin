@@ -46,7 +46,7 @@ class AuditLogServiceTest {
 
     @Test
     void masksSensitiveKeysRecursivelyIncludingArraysAndPreservesContext() {
-        CurrentUser principal = new CurrentUser(7L, "sarthak", "Sarthak", LoanType.BUSINESS, Set.of(1L), Set.of());
+        CurrentUser principal = new CurrentUser(7L, "testuser", "Test User", LoanType.BUSINESS, Set.of(1L), Set.of());
         SecurityContextHolder.getContext()
             .setAuthentication(new UsernamePasswordAuthenticationToken(principal, "n/a", Set.of()));
         MDC.put(RequestIdFilter.MDC_KEY, "req-123");
