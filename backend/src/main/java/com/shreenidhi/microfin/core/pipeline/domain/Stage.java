@@ -39,7 +39,10 @@ public class Stage extends AuditedEntity {
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
 
-    @Column(name = "permission_code", length = 80)
+    @Column(name = "send_back_barrier", nullable = false)
+    private boolean sendBackBarrier = false;
+
+    @Column(name = "permission_code", nullable = false, length = 80)
     private String permissionCode;
 
     @Column(name = "active", nullable = false)
