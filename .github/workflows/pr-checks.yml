@@ -107,9 +107,16 @@ jobs:
         name: Bicep build and lint
         run: |
           az bicep version
-          az bicep build --file infra/azure/main.bicep --stdout >/dev/null
-          az bicep lint --file infra/azure/main.bicep
-          az bicep build-params --file infra/azure/main.bicepparam --stdout >/dev/null
+          for f in infra/azure/main.bicep infra/azure/modules/*.bicep; do
+            az bicep build --file "$f" --stdout >/dev/null
+            sarif=$(az bicep lint --file "$f" --diagnostics-format sarif)
+            count=$(printf '%s\n' "$sarif" | jq '[.runs[0].results[] | select(.level == "error" or .level == "warning")] | length')
+            if [ "$count" -ne 0 ]; then
+              printf '%s\n' "$sarif" | jq '.runs[0].results'
+              exit 1
+            fi
+          done
+          SN_MONTHLY_BUDGET=500 az bicep build-params --file infra/azure/main.bicepparam --stdout >/dev/null
       - if: steps.changes.outputs.run == 'true'
         name: Guard against emails, password literals, and non-RBAC GUIDs
         run: |

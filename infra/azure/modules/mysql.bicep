@@ -113,7 +113,7 @@ resource primaryConfigs 'Microsoft.DBforMySQL/flexibleServers/configurations@202
 
 resource primaryAllowAzure 'Microsoft.DBforMySQL/flexibleServers/firewallRules@2023-12-30' = {
   parent: primaryServer
-  name: 'AllowAllWindowsAzureIps'
+  name: 'AllowAzureServices'
   properties: {
     startIpAddress: '0.0.0.0'
     endIpAddress: '0.0.0.0'
@@ -172,7 +172,7 @@ resource replicaServer 'Microsoft.DBforMySQL/flexibleServers@2023-12-30' = {
 
 resource replicaAllowAzure 'Microsoft.DBforMySQL/flexibleServers/firewallRules@2023-12-30' = {
   parent: replicaServer
-  name: 'AllowAllWindowsAzureIps'
+  name: 'AllowAzureServices'
   properties: {
     startIpAddress: '0.0.0.0'
     endIpAddress: '0.0.0.0'

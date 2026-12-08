@@ -40,6 +40,7 @@ var roleAcrPush = '8311e382-0749-4cb8-b61a-304f252e45ec'
 var roleKvSecretsUser = '4633458b-17de-408a-b874-0445c86b69e6'
 var roleKvSecretsOfficer = 'b86a8fe4-44ce-4948-aee5-eccb2c155dd7'
 var roleStorageBlobContributor = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
+var roleContainerAppsContributor = '358470bc-b998-42bd-ab17-a7e34c199c0f'
 var roleContributor = 'b24988ac-6180-42a0-ab88-20f7382dd24c'
 
 resource kv 'Microsoft.KeyVault/vaults@2023-07-01' existing = {
@@ -131,11 +132,11 @@ resource githubAcrPush 'Microsoft.Authorization/roleAssignments@2022-04-01' = if
 
 resource githubAppContributor 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!keyVaultOnly) {
   scope: containerApp
-  name: guid(containerApp.id, githubIdentityPrincipalId, roleContributor)
+  name: guid(containerApp.id, githubIdentityPrincipalId, roleContainerAppsContributor)
   properties: {
     principalId: githubIdentityPrincipalId
     principalType: 'ServicePrincipal'
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roleContributor)
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roleContainerAppsContributor)
   }
 }
 

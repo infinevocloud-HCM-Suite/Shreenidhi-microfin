@@ -13,14 +13,13 @@ Support access to production data is **read-only**, **approved per check**, and 
 
 ## Procedure
 
-1. Open the replica firewall for your current IP:
+1. Open the replica firewall for your current IP in **Terminal 1** (keep this terminal open while working — closing it or pressing Enter / `Ctrl+C` deletes the session rule automatically):
    ```bash
    ./infra/azure/scripts/db-firewall.sh open replica
    ```
-2. Read the `sn_report` password from Key Vault (never print it to screen/logs) and connect over TLS (`--ssl-mode=REQUIRED`) to `mysql-sn-prod-replica.mysql.database.azure.com` as `sn_report`.
+2. From **Terminal 2**, read the `sn_report` password from Key Vault (never print it to screen/logs) and connect over TLS (`--ssl-mode=REQUIRED`) to `mysql-sn-prod-replica.mysql.database.azure.com` as `sn_report`.
 3. Run only the approved read-only check. Never copy real customer PII out of the database.
-4. Close the firewall immediately when finished and verify status exits `0`:
+4. Return to Terminal 1 and press Enter or `Ctrl+C` to close the firewall immediately (run `close` if an interrupted rule remains) and verify `status` exits `0`:
    ```bash
-   ./infra/azure/scripts/db-firewall.sh close
    ./infra/azure/scripts/db-firewall.sh status
    ```

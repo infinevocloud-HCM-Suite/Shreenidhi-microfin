@@ -10,6 +10,9 @@ param alertEmails string
 @description('Application Insights resource id')
 param appInsightsId string
 
+@description('Log Analytics workspace resource id (for Activity Log query alerts)')
+param logAnalyticsId string
+
 @description('Container App resource id')
 param containerAppId string
 
@@ -315,14 +318,14 @@ resource dbReplicaLagAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
 
 var firewallQuery = '''
 let writes = AzureActivity
-| where ResourceGroup == '${resourceGroup().name}'
+| where ResourceGroup =~ '${resourceGroup().name}'
 | where OperationNameValue =~ 'Microsoft.DBforMySQL/flexibleServers/firewallRules/write'
 | where ActivityStatusValue =~ 'Success'
 | extend ruleName = tostring(split(ResourceId, '/')[-1])
 | where ruleName startswith 'admin-'
 | summarize lastWrite = max(TimeGenerated) by ResourceId, ruleName;
 let deletes = AzureActivity
-| where ResourceGroup == '${resourceGroup().name}'
+| where ResourceGroup =~ '${resourceGroup().name}'
 | where OperationNameValue =~ 'Microsoft.DBforMySQL/flexibleServers/firewallRules/delete'
 | where ActivityStatusValue =~ 'Success'
 | summarize lastDelete = max(TimeGenerated) by ResourceId;
@@ -343,7 +346,7 @@ resource firewallOpenAlert 'Microsoft.Insights/scheduledQueryRules@2023-03-15-pr
     evaluationFrequency: 'P1D'
     windowSize: 'P2D'
     scopes: [
-      resourceGroup().id
+      logAnalyticsId
     ]
     criteria: {
       allOf: [

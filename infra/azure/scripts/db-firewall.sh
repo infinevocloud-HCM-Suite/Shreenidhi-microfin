@@ -6,8 +6,9 @@ PRIMARY_SERVER="${SN_MYSQL_PRIMARY:-mysql-sn-prod}"
 REPLICA_SERVER="${SN_MYSQL_REPLICA:-mysql-sn-prod-replica}"
 
 RULE_CREATED=""
-OPEN_DONE=0
+CREATED_SERVERS=()
 TARGET_SERVERS=()
+SLEEP_PID=""
 
 delete_admin_rules() {
   local server="$1"
@@ -32,27 +33,45 @@ close_all() {
   delete_admin_rules "$REPLICA_SERVER"
 }
 
-on_exit() {
-  local rc=$?
-  if [[ "$rc" -ne 0 && "$OPEN_DONE" -eq 0 && -n "$RULE_CREATED" ]]; then
-    for s in "${TARGET_SERVERS[@]}"; do
-      az mysql flexible-server firewall-rule delete \
+cleanup_session_rule() {
+  if [[ -n "$SLEEP_PID" ]]; then
+    kill "$SLEEP_PID" 2>/dev/null || true
+    SLEEP_PID=""
+  fi
+  if [[ -n "$RULE_CREATED" ]]; then
+    local rule="$RULE_CREATED"
+    RULE_CREATED=""
+    for s in "${CREATED_SERVERS[@]}"; do
+      if ! az mysql flexible-server firewall-rule delete \
         --resource-group "$RESOURCE_GROUP" \
         --name "$s" \
-        --rule-name "$RULE_CREATED" \
+        --rule-name "$rule" \
         --yes \
-        --output none >/dev/null 2>&1 || true
+        --output none >/dev/null 2>&1; then
+        printf 'Warning: failed to delete firewall rule %s on %s; run "%s close"\n' "$rule" "$s" "$0" >&2
+      fi
     done
+    CREATED_SERVERS=()
   fi
 }
 
+on_exit() {
+  cleanup_session_rule
+}
+
 on_int() {
-  close_all || true
+  cleanup_session_rule
   exit 130
+}
+
+on_term() {
+  cleanup_session_rule
+  exit 143
 }
 
 trap on_exit EXIT
 trap on_int INT
+trap on_term TERM HUP
 
 cmd="${1:-}"
 case "$cmd" in
@@ -85,10 +104,21 @@ case "$cmd" in
         --start-ip-address "$my_ip" \
         --end-ip-address "$my_ip" \
         --output none
+      CREATED_SERVERS+=("$s")
     done
 
-    OPEN_DONE=1
     printf '%s\n' "$rule_name"
+    printf 'Firewall rule %s open (%s). Keep this terminal open; press Enter or Ctrl+C to close.\n' "$rule_name" "$target" >&2
+    if [[ -t 0 ]]; then
+      read -r _ || true
+    else
+      while :; do
+        sleep 30 &
+        SLEEP_PID=$!
+        wait "$SLEEP_PID" || break
+        SLEEP_PID=""
+      done
+    fi
     ;;
   close)
     close_all

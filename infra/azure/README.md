@@ -25,7 +25,7 @@ Every deployment value is read from environment variables on the HCM admin's mac
 | `SN_SWA_LOCATION` | `swaLocation` | `eastasia` |
 | `SN_WEB_HOST` | `webHost` | e.g. `app.<domain>` (empty before DNS step) |
 | `SN_API_HOST` | `apiHost` | e.g. `api.<domain>` (empty before DNS step) |
-| `SN_MONTHLY_BUDGET` | `monthlyBudget` | Required monthly budget limit (no real default) |
+| `SN_MONTHLY_BUDGET` | `monthlyBudget` | **Required** monthly budget limit (no default; export before every `what-if` / `create`) |
 | `SN_ALERT_EMAILS` | `alertEmails` | Comma-separated notification addresses |
 | `SN_ADMIN_GROUP_OBJECT_ID` | `adminGroupObjectId` | Entra ID object id of the HCM Suite admins group |
 | `SN_API_IMAGE` | `apiImage` | `mcr.microsoft.com/k8se/quickstart:latest` during bootstrap, then `acrsnprod.azurecr.io/sn-api:<sha>` |
@@ -46,36 +46,62 @@ Every deployment value is read from environment variables on the HCM admin's mac
    az deployment group what-if -g rg-sn-prod -f infra/azure/main.bicep -p infra/azure/main.bicepparam
    az deployment group create -g rg-sn-prod -f infra/azure/main.bicep -p infra/azure/main.bicepparam
    ```
-3. Seed the six random secrets into `kv-sn-prod` (idempotent, prints no values):
+3. Seed the six random secrets into `kv-sn-prod` (idempotent, prints nothing):
    ```bash
    ./infra/azure/scripts/seed-secrets.sh
    ```
-4. Deploy the remaining resources (`SN_DEPLOY_ONLY=all`, `SN_BOOTSTRAP=true`, placeholder `SN_API_IMAGE`):
+4. Pre-create `id-sn-app-prod` and grant Entra **Directory Readers** in the tenant (one-off prerequisite — requires an Entra **Privileged Role Administrator** or **Global Administrator**; Bicep cannot assign tenant directory roles from resource-group scope, and without this role MySQL `ActiveDirectory` admin fails in Step 5):
+   ```bash
+   az identity create -g rg-sn-prod -n id-sn-app-prod -l centralindia \
+     --tags app=shreenidhi-microfin env=prod owner=shreenidhi ticket=T-28
+   APP_MI_SP_ID=$(az identity show -g rg-sn-prod -n id-sn-app-prod --query principalId -o tsv)
+   DIR_READERS_ROLE_ID=$(az rest --method GET \
+     --url "https://graph.microsoft.com/v1.0/roleManagement/directory/roleDefinitions?\$filter=displayName eq 'Directory Readers'&\$select=id" \
+     --query "value[0].id" -o tsv)
+   az rest --method POST \
+     --url "https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments" \
+     --body "{\"principalId\":\"${APP_MI_SP_ID}\",\"roleDefinitionId\":\"${DIR_READERS_ROLE_ID}\",\"directoryScopeId\":\"/\"}"
+   ```
+   *(Or in Azure Portal: **Microsoft Entra ID → Roles and administrators → Directory Readers → Add assignments → `id-sn-app-prod`**.)*
+5. Deploy the remaining resources (`SN_DEPLOY_ONLY=all`, `SN_BOOTSTRAP=true`, placeholder `SN_API_IMAGE`):
    ```bash
    az deployment group what-if -g rg-sn-prod -f infra/azure/main.bicep -p infra/azure/main.bicepparam
    az deployment group create -g rg-sn-prod -f infra/azure/main.bicep -p infra/azure/main.bicepparam
    ```
-5. Create the schemas and three TLS-only DB users (`sn_migrate`, `sn_app`, `sn_report`):
+   Then run this one-off subscription-scope command once so Activity Log administrative events stream into `log-sn-prod` for `alert-sn-db-firewall-open` (Bicep stays resource-group scoped and cannot create subscription diagnostic settings):
    ```bash
-   ./infra/azure/scripts/db-firewall.sh open primary
-   ./infra/azure/scripts/create-db-users.sh
-   ./infra/azure/scripts/db-firewall.sh close
+   az monitor diagnostic-settings subscription create \
+     --name diag-activity-to-sn-prod \
+     --workspace "$(az monitor log-analytics workspace show -g rg-sn-prod -n log-sn-prod --query id -o tsv)" \
+     --logs '[{"category":"Administrative","enabled":true}]'
    ```
-6. Build the first backend image and switch Container Apps off bootstrap mode (`SN_BOOTSTRAP=false`, `SN_API_IMAGE=acrsnprod.azurecr.io/sn-api:<sha>`):
+6. Create the schemas and three TLS-only DB users (`sn_migrate`, `sn_app`, `sn_report`):
+   Open Terminal 1 and keep it running until Terminal 2 finishes (closing Terminal 1 / pressing Enter or `Ctrl+C` automatically deletes the rule):
+   ```bash
+   # Terminal 1 (stays open until Enter or Ctrl+C):
+   ./infra/azure/scripts/db-firewall.sh open primary
+
+   # Terminal 2:
+   ./infra/azure/scripts/create-db-users.sh
+   # Then press Enter or Ctrl+C in Terminal 1; confirm closed:
+   ./infra/azure/scripts/db-firewall.sh status
+   ```
+7. Build the first backend image and switch Container Apps off bootstrap mode (`SN_BOOTSTRAP=false`, `SN_API_IMAGE=acrsnprod.azurecr.io/sn-api:<sha>`):
    ```bash
    ./infra/azure/scripts/first-image.sh
    az deployment group what-if -g rg-sn-prod -f infra/azure/main.bicep -p infra/azure/main.bicepparam
    az deployment group create -g rg-sn-prod -f infra/azure/main.bicep -p infra/azure/main.bicepparam
    ```
    Flyway runs as `sn_migrate` on startup and readiness probes report `UP`.
-7. Once `T-07` merges, open primary briefly and run `T-07`'s immutability grant SQL file (`A2`), then close:
+8. Once `T-07` merges, open primary briefly in Terminal 1 and run `T-07`'s immutability grant SQL file (`A2`) from Terminal 2, then press Enter or `Ctrl+C` in Terminal 1:
    ```bash
+   # Terminal 1:
    ./infra/azure/scripts/db-firewall.sh open primary
-   # run T-07 A2 grant SQL against mysql-sn-prod as snadmin
-   ./infra/azure/scripts/db-firewall.sh close
+   # Terminal 2: run T-07 A2 grant SQL against mysql-sn-prod as snadmin, then close Terminal 1
+   ./infra/azure/scripts/db-firewall.sh status
    ```
-8. Configure DNS TXT validation and CNAME records for `<apiHost>` → Container App FQDN and `<webHost>` → Static Web App default hostname, then re-deploy with `SN_WEB_HOST` and `SN_API_HOST` set so managed certificates and `CORS_ALLOWED_ORIGINS` apply.
-9. Build and publish the frontend once (`T-30` automates subsequent releases):
+9. Configure DNS TXT validation and CNAME records for `<apiHost>` → Container App FQDN and `<webHost>` → Static Web App default hostname, then re-deploy with `SN_WEB_HOST` and `SN_API_HOST` set so managed certificates and `CORS_ALLOWED_ORIGINS` apply.
+10. Build and publish the frontend once (`T-30` automates subsequent releases):
    ```bash
    cd frontend
    VITE_API_BASE_URL="https://${SN_API_HOST}/api" SWA_CONFIG=1 SWA_API_ORIGIN="https://${SN_API_HOST}" npm run build:swa
@@ -83,7 +109,7 @@ Every deployment value is read from environment variables on the HCM admin's mac
    swa deploy dist --deployment-token "$SWA_TOKEN" --env production
    unset SWA_TOKEN
    ```
-10. Run manual production verification (`M1`–`M9` in `docs/features/T-28-azure-production/spec.md`) and the first restore test (`docs/runbooks/restore-test.md`), then record the results below.
+11. Run manual production verification (`M1`–`M9` in `docs/features/T-28-azure-production/spec.md`) and the first restore test (`docs/runbooks/restore-test.md`), then record the results below.
 
 ## Changing infrastructure later
 
@@ -93,7 +119,7 @@ Every deployment value is read from environment variables on the HCM admin's mac
 
 ## Adding the network later (future migration to shared HCM VNet + Front Door)
 
-- **MySQL (`mysql-sn-prod`, replica):** can attach Private Endpoints without rebuilding; remove `AllowAllWindowsAzureIps` once private.
+- **MySQL (`mysql-sn-prod`, replica):** can attach Private Endpoints without rebuilding; remove `AllowAzureServices` once private.
 - **Key Vault & Storage:** can add Private Endpoints and set `publicNetworkAccess: Disabled` in place.
 - **Container Apps:** an existing Container Apps Environment cannot join a VNet after creation — stand up a new VNet-integrated environment in HCM's VNet subnet and redeploy the stateless app in minutes.
 - **Front Door:** route `<webHost>` and `/api` via shared Front Door with WAF; once same-origin, CORS can be removed.

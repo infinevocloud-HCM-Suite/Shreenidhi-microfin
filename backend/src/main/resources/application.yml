@@ -48,5 +48,3 @@ app:
     from-name: ${MAIL_FROM_NAME:Shreenidhi Finance}
   jobs:
     stale-after: ${JOB_STALE_AFTER:PT6H}
-  cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:}

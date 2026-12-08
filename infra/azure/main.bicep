@@ -150,6 +150,7 @@ module alerts 'modules/alerts.bicep' = if (isAll) {
     env: env
     alertEmails: alertEmails
     appInsightsId: isAll ? monitoring!.outputs.appInsightsId : ''
+    logAnalyticsId: isAll ? monitoring!.outputs.logAnalyticsId : ''
     containerAppId: isAll ? containerapps!.outputs.containerAppId : ''
     mysqlPrimaryId: isAll ? mysql!.outputs.primaryId : ''
     mysqlReplicaId: isAll ? mysql!.outputs.replicaId : ''

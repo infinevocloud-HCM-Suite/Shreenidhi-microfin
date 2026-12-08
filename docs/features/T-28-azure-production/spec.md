@@ -62,18 +62,22 @@ Naming: `<env>` = `prod`. Two public addresses, both deploy parameters, settled 
 
    | Command | What it does |
    |---|---|
-   | `open [primary\|replica\|both]` | Finds the caller's public IP (`https://api.ipify.org`) and adds rule `admin-<yyyyMMddHHmm>` for that `/32`. Prints only the rule name. Default target `replica` |
+   | `open [primary\|replica\|both]` | Finds the caller's public IP (`https://api.ipify.org`), adds rule `admin-<yyyyMMddHHmm>` for that `/32`, prints only the rule name to stdout, and holds the session open until Enter / `Ctrl+C` / terminal exit. Default target `replica` |
    | `close` | Removes every rule whose name starts with `admin-` on both servers |
    | `status` | Lists the rules. Exits 1 if any `admin-` rule exists |
 
-   The admin runs `open`, does the work (e.g. `mysql` as `sn_report` on the replica), then runs `close`. The script registers `close` on `EXIT` and `INT`, so an interrupted session still closes the firewall.
-   A nightly safety net, `alert-sn-db-firewall-open`, e-mails the admins when any `admin-` rule is older than 12 hours. It is a Log Analytics query on the Activity Log, `Microsoft.DBforMySQL/flexibleServers/firewallRules/write` with no matching delete.
+   The admin runs `open` in Terminal 1 (keeping it open), does the work in Terminal 2 (e.g. `mysql` as `sn_report` on the replica), then presses Enter or `Ctrl+C` in Terminal 1 (`close` remains as a manual cleanup command). The script registers session-rule cleanup on `EXIT`, `INT`, `TERM`, and `HUP`, so exiting or closing/interrupting the terminal removes the rule automatically.
+   A nightly safety net, `alert-sn-db-firewall-open`, e-mails the admins when any `admin-` rule is older than 12 hours. It is a Log Analytics query on `AzureActivity` (`Microsoft.DBforMySQL/flexibleServers/firewallRules/write` with no matching delete).
+
+   > CHANGED during build: `alert-sn-db-firewall-open` is scoped to the `log-sn-prod` Log Analytics workspace (`alerts.bicep`) instead of the resource group, and uses case-insensitive `ResourceGroup =~`. Because Bicep stays resource-group scoped (rule 1), an HCM admin runs the one-off manual `az monitor diagnostic-settings subscription create` command documented in `infra/azure/README.md` so Activity Log `Administrative` events flow into `log-sn-prod`.
 6. **Key Vault and storage** keep public endpoints. They are protected by **Entra ID roles only**:
    - Key Vault: RBAC mode, no access policies.
    - Storage: `allowSharedKeyAccess=false`, `allowBlobPublicAccess=false`, TLS 1.2.
 
    Only the identities and the admin group of rule 21 can read or write. No network firewall is set on either, because a Container App without a virtual network has no fixed IP to allow.
-7. **Backend address.** Container App `ca-sn-api-prod` has external ingress, HTTPS only (HTTP is refused, not redirected), TLS 1.2 minimum, and custom domain `<apiHost>` with an Azure-managed certificate. Nothing else stands in front of it.
+7. **Backend address.** Container App `ca-sn-api-prod` has external ingress, HTTPS only (`allowInsecure: false`), TLS 1.2 minimum, and custom domain `<apiHost>` with an Azure-managed certificate. Nothing else stands in front of it.
+
+   > CHANGED during build: Azure Container Apps with `allowInsecure: false` redirects plain HTTP (`http://<apiHost>`) to HTTPS rather than refusing HTTP at the socket level (Azure provides no refuse-without-redirect option).
 8. **CORS.** The screens (`https://<webHost>`) call the API on `https://<apiHost>`, a different origin. This changes T-01 assumption 10 (same origin); see section 4.
    - The backend allows only the origins listed in `CORS_ALLOWED_ORIGINS` (comma-separated).
    - Methods `GET, POST, PUT, PATCH, DELETE, OPTIONS`.
@@ -99,7 +103,7 @@ Naming: `<env>` = `prod`. Two public addresses, both deploy parameters, settled 
     - **Geo-redundant backup on** (copy in South India, the paired region; A6). This can only be set at creation.
     - A **restore test every month** follows `docs/runbooks/restore-test.md`: restore to a new server, open its firewall for the admin, run the check script, delete the server, record the result.
 13. **Read replica** `mysql-sn-prod-replica` (A3): same region, same SKU, same firewall rule set. Reports (T-26) and support read it, never the primary.
-14. **Three database users**, created by `infra/azure/sql/db-users.sql`. The admin runs it once from the IDE through `db-firewall.sh open primary`; `create-db-users.sh` reads the passwords from Key Vault into mysql session variables, so they never appear on screen or in a file.
+14. **Three database users**, created by `infra/azure/sql/db-users.sql`. The admin runs it once from the IDE while holding `db-firewall.sh open primary` in Terminal 1; `create-db-users.sh` reads `snadmin`'s password into `MYSQL_PWD` and the three user passwords into mysql session variables, so passwords never appear on screen or in a file.
     - `sn_migrate`: all privileges on the three schemas. Runs Flyway.
     - `sn_app`: `SELECT, INSERT, UPDATE, DELETE` on the three schemas, no DDL. The application uses it.
     - `sn_report`: `SELECT, SHOW VIEW` on the three schemas, for reports and support.
@@ -109,6 +113,8 @@ Naming: `<env>` = `prod`. Two public addresses, both deploy parameters, settled 
     > CHANGED during build: `T-07` implemented A2 grants via `AppGrantsFlywayCallback` (`WITH GRANT OPTION` owner-approved T-07 Option A in `infra/mysql-init/02-users.sh`). `infra/azure/sql/db-users.sql` aligns with `02-users.sh` so `sn_migrate` holds `WITH GRANT OPTION` and `sn_app` starts with `SELECT` only (no schema-wide `INSERT` on `sn_core.*`).
 
     The server admin login `snadmin` (Key Vault secret `mysql-admin-password`) is used only for this and for break-glass. The Entra admin of the server is the HCM admin group `adminGroupObjectId`.
+
+    > CHANGED during build: `mysql.bicep` attaches user-assigned identity `id-sn-app-prod` (`appIdentityId`) so Azure MySQL Flexible Server can resolve the Entra `ActiveDirectory` admin group `hcm-admins`. Because tenant directory roles cannot be granted from resource-group-scoped Bicep, `infra/azure/README.md` step 4 pre-creates `id-sn-app-prod` and requires an Entra administrator to grant it **Directory Readers** before running Step 5 (`deployOnly=all`).
 15. MySQL logs go to Log Analytics: `audit_log_enabled=ON`, `audit_log_events=CONNECTION`, and the slow query log (`long_query_time=2`). Query text is not audited, so no customer data lands in the log.
 
 **Secrets**
@@ -320,6 +326,8 @@ No domain classes. Backend files and configuration:
 | `Dockerfile`, `.dockerignore` | `backend/` | New | Rule 19 |
 | `applicationinsights.json` | `backend/appinsights/` | New | Rule 20 |
 
+> CHANGED during build: `spring.flyway.user` and `spring.flyway.password` were omitted from `application-prod.yml` because base `application.yml` (from T-07) already binds them to `${FLYWAY_USER}` and `${FLYWAY_PASSWORD}` with no defaults.
+
 ```yaml
 # application-prod.yml — Azure production. Every value comes from the environment
 # (Container App env vars; secrets via Key Vault references). Nothing secret here.
@@ -330,9 +338,6 @@ spring:
     password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:10}
-  flyway:
-    user: ${FLYWAY_USER}
-    password: ${FLYWAY_PASSWORD}
   lifecycle:
     timeout-per-shutdown-phase: 30s
 server:
@@ -386,8 +391,7 @@ Container App environment (names are the contract with later tickets; `secretref
 infra/azure/
   main.bicep                 # resource-group scope; wires the modules below
   main.bicepparam            # values via readEnvironmentVariable(); no ids, e-mails, hosts or secrets committed
-  bicepconfig.json           # linter: secure-parameter-default, outputs-should-not-contain-secrets,
-                             #   no-hardcoded-env-urls, no-unused-params, use-secure-value-for-secure-inputs → error
+  bicepconfig.json           # linter errors for security/hygiene rules; CI pr-checks.yml fails on ALL warnings & errors via SARIF
   modules/monitoring.bicep   # log-sn-prod (90 days), appi-sn-prod
   modules/registry.bicep     # acrsnprod (Basic, admin user off)
   modules/identity.bicep     # id-sn-app-prod, id-sn-github-prod + federated credential (environment production)
@@ -404,7 +408,7 @@ infra/azure/
   sql/db-users.sql           # section 5
   scripts/db-firewall.sh     # rule 5: open | close | status
   scripts/seed-secrets.sh    # rule 16
-  scripts/create-db-users.sh # reads 3 passwords from Key Vault into mysql session vars, runs db-users.sql
+  scripts/create-db-users.sh # reads mysql-admin-password into MYSQL_PWD + 3 passwords into session vars, runs db-users.sql
   scripts/first-image.sh     # az acr build -r acrsnprod -t sn-api:<git-sha> backend/ (first image, before T-30)
   README.md                  # runbook below; parameters; cost; what-if noise; "adding the network later"
 docs/runbooks/restore-test.md      # monthly restore test (rule 12), result log (date, restore point, minutes, checks OK)
@@ -425,15 +429,16 @@ None is committed with a real value.
 1. `az group create -n rg-sn-prod -l centralindia --tags …`. The resource group is created by hand once, so the templates stay resource-group scoped.
 2. Deploy with `deployOnly=keyvault` (creates `kv-sn-prod` and the admin group's role on it).
 3. `scripts/seed-secrets.sh` creates the six secrets of rule 16. It is idempotent.
-4. Deploy with `deployOnly=all`, `bootstrap=true` and `apiImage` = a public placeholder (`mcr.microsoft.com/k8se/quickstart:latest`), with the probes switched off. This creates everything else; MySQL reads its admin password with `getSecret`.
-5. `db-firewall.sh open primary` → `scripts/create-db-users.sh` → `db-firewall.sh close`.
-6. `scripts/first-image.sh`, then deploy with `apiImage=acrsnprod.azurecr.io/sn-api:<sha>` and `bootstrap=false`. The container starts, Flyway builds the three schemas as `sn_migrate`, and readiness turns UP.
-7. `db-firewall.sh open primary` → run T-07's grant file (rule 14) → `close`. Once T-07 is merged, this step is part of every first build.
-8. DNS at the domain provider: the validation TXT records and the CNAMEs `<apiHost>` → Container App and `<webHost>` → Static Web App. The managed certificates are issued. Then set `CORS_ALLOWED_ORIGINS` (deploy again).
-9. Build the frontend with `VITE_API_BASE_URL=https://<apiHost>/api SWA_CONFIG=1 SWA_API_ORIGIN=https://<apiHost>`. Deploy it once with `swa deploy`, reading the token at run time with `az staticwebapp secrets list`. T-30 automates this.
-10. Run the manual checks M1–M9 (section 11). Run the first restore test. Record the results in the README run log: dates and pass/fail only.
+4. Pre-create `id-sn-app-prod` (`az identity create`) and have an Entra Privileged Role / Global Administrator grant it **Directory Readers** in the tenant (prerequisite for MySQL Entra admin resolution).
+5. Deploy with `deployOnly=all`, `bootstrap=true` and `apiImage` = a public placeholder (`mcr.microsoft.com/k8se/quickstart:latest`), with the probes switched off. This creates everything else; MySQL reads its admin password with `getSecret`. Then run the one-off manual `az monitor diagnostic-settings subscription create` command in `infra/azure/README.md` so `AzureActivity` streams into `log-sn-prod`.
+6. Terminal 1: `db-firewall.sh open primary` (kept running) → Terminal 2: `scripts/create-db-users.sh` → Enter/`Ctrl+C` in Terminal 1 (`db-firewall.sh status`).
+7. `scripts/first-image.sh`, then deploy with `apiImage=acrsnprod.azurecr.io/sn-api:<sha>` and `bootstrap=false`. The container starts, Flyway builds the three schemas as `sn_migrate`, and readiness turns UP.
+8. Terminal 1: `db-firewall.sh open primary` → Terminal 2: run T-07's grant file (rule 14) → Enter/`Ctrl+C` in Terminal 1 (`status`). Once T-07 is merged, this step is part of every first build.
+9. DNS at the domain provider: the validation TXT records and the CNAMEs `<apiHost>` → Container App and `<webHost>` → Static Web App. The managed certificates are issued. Then set `CORS_ALLOWED_ORIGINS` (deploy again).
+10. Build the frontend with `VITE_API_BASE_URL=https://<apiHost>/api SWA_CONFIG=1 SWA_API_ORIGIN=https://<apiHost>`. Deploy it once with `swa deploy`, reading the token at run time with `az staticwebapp secrets list`. T-30 automates this.
+11. Run the manual checks M1–M9 (section 11). Run the first restore test. Record the results in the README run log: dates and pass/fail only.
 
-**Releases** (image per merge, approval, backup first, swap, rollback) are T-30. Until then a release is steps 6 and 9 run by an HCM admin.
+**Releases** (image per merge, approval, backup first, swap, rollback) are T-30. Until then a release is steps 7 and 10 run by an HCM admin.
 
 **Cost** (indicative, list prices, before tax; the README keeps the table so the owner can re-check it in the Azure calculator):
 
@@ -494,7 +499,7 @@ Front Door Standard would add about 40, a virtual network with private endpoints
 | ID | Call | User/action | Expected |
 |---|---|---|---|
 | I1 | Start the app with profile `prod` (`DB_SSL_MODE=REQUIRED`, users from `db-users.sql`, `CORS_ALLOWED_ORIGINS=https://app.example.test`, the T-00/T-01 secrets as test values) | — | Context starts; Flyway history in `sn_core` written by `sn_migrate`; `GET /actuator/health/readiness` = 200 `{"status":"UP"}` with no `components` |
-| I2 | Run `infra/azure/sql/db-users.sql` as root with test passwords, then connect as each user | — | `sn_report`: `SELECT` ok, `INSERT` and `CREATE TABLE` denied. `sn_app`: `INSERT`/`UPDATE` ok on a test table, `CREATE TABLE` and `DROP` denied. `sn_migrate`: `CREATE TABLE` ok in all three schemas, `CREATE DATABASE other` denied. A connection without TLS is refused. Running the script twice gives no error |
+| I2 | Run `infra/azure/sql/db-users.sql` as root with test passwords, then connect as each user | — | `sn_report`: `SELECT` ok, `INSERT` and `CREATE TABLE` denied. `sn_app`: `INSERT`/`UPDATE` ok on Flyway-allowlisted mutable tables (e.g. `sn_core.job_run_log`), `INSERT` on unlisted tables, `CREATE TABLE` and `DROP` denied. `sn_migrate`: `CREATE TABLE` ok in all three schemas, `CREATE DATABASE other` denied. A connection without TLS is refused. Running the script twice gives no error |
 | I3 | Pre-flight and a real `GET` on a T-00 test endpoint from `Origin: https://app.example.test`, with a token | user with the action | pre-flight 200 without a token; `GET` 200 with `Access-Control-Allow-Origin`; same call without a token → 401 problem body (CORS headers present, so the browser can read the error) |
 | I4 | Profile `prod` context | — | No bean of type `AbstractRequestLoggingFilter`. Log captured during a `POST` with a body containing `9876543210` has no body text |
 
@@ -520,10 +525,10 @@ Front Door Standard would add about 40, a virtual network with private endpoints
 | ID | Steps | Expected |
 |---|---|---|
 | M1 | Re-run `what-if` with the same parameters | no changes; nothing outside `rg-sn-prod` |
-| M2 | Browse `https://<webHost>/`, a deep link such as `/loans/123`, and log in | the app loads, the deep link serves `index.html`, API calls to `<apiHost>` succeed (CORS ok); `http://<apiHost>` is refused |
+| M2 | Browse `https://<webHost>/`, a deep link such as `/loans/123`, and log in | the app loads, the deep link serves `index.html`, API calls to `<apiHost>` succeed (CORS ok); `http://<apiHost>` redirects to `https://<apiHost>` (Azure Container Apps `allowInsecure: false`, rule 7 CHANGED note) |
 | M3 | From a laptop without `open`: `mysql -h mysql-sn-prod…` | connection refused by the firewall |
-| M4 | `db-firewall.sh open replica` → `mysql` as `sn_report` → `SELECT` works, `INSERT` denied → `close` → `status` | works while open; `status` exits 0 after close; Activity Log shows the write and delete |
-| M5 | `db-firewall.sh open`, then kill the terminal | rule removed by the trap; if not, `alert-sn-db-firewall-open` after 12 h (test once with a 1-hour threshold) |
+| M4 | Terminal 1: `db-firewall.sh open replica` → Terminal 2: `mysql` as `sn_report` → `SELECT` works, `INSERT` denied → Enter/`Ctrl+C` in Terminal 1 → `status` | works while open; `status` exits 0 after closing; Activity Log shows the write and delete |
+| M5 | `db-firewall.sh open`, then close/kill the terminal | rule removed by the trap; if `SIGKILL` skips traps, `alert-sn-db-firewall-open` emails admins after 12 h via Activity Log routed to `log-sn-prod` (test once with a 1-hour threshold) |
 | M6 | `SELECT NOW(), @@time_zone`; a log line in `ContainerAppConsoleLogs` | IST / `+05:30`; log time in IST |
 | M7 | Restore test per `docs/runbooks/restore-test.md` | restored server comes up; `flyway_schema_history` row count equals the primary's; server deleted; result logged |
 | M8 | Set Container App max replicas to 0 for 10 minutes, then restore | `alert-sn-api-down` e-mail within 10 min; recovery clears it |
