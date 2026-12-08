@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | A. Foundation (A5) — `docs/order-of-work.md` |
 | Loan type | Both (login and accounts in `sn_core`) |
 | Branch | `feature/T-01-login-workspace` (from `develop`) |
@@ -206,11 +206,10 @@ No new tables or columns: T-07 already has `user_login` (`failed_attempts`, `loc
 `must_reset_password`, `last_login_at`, `active`), `users`, `user_role`, `user_branch` and `login_audit`. The first
 admin is **not** seeded by Flyway (rule 18).
 
-Version: T-00 = V1, T-07 = V2, T-32 = V3, T-03 = V4 (all approved, none built), so this ticket is **V5**. Confirm
-by listing `backend/src/main/resources/db/migration/` at build time and renumber if needed (Assumption 2).
+Version: T-00 = V1, T-07 = V2, T-03 = V3 are merged on `main` (T-32 not yet built), so at build time this ticket is renumbered from V5 to **V4** per Assumption 2 (`V4__T-01_login_account_permissions.sql`).
 
 ```sql
--- backend/src/main/resources/db/migration/V5__T-01_login_account_permissions.sql
+-- backend/src/main/resources/db/migration/V4__T-01_login_account_permissions.sql
 -- T-01: login audit event check; account and password-reset permissions, granted to ADMIN (T-03 rule 14).
 -- created_by = 1 (system user, T-07). No users are seeded: the first admin comes from the environment.
 
