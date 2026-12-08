@@ -1,0 +1,22 @@
+# Test Report — T-01
+
+## 2026-12-08 — Developer build (branch head `a13f0fe`)
+
+| Suite | Result | Detail | Time |
+|---|---|---|---|
+| Harness check (`node .claude/scripts/check-harness.js --base origin/main`) | PASS | 0 findings | <1s |
+| Backend verify (`node .claude/scripts/run-tests.js --be`) | PASS | 105 tests, 0 failed, 0 errors, 0 skipped | 271s |
+| Frontend lint (`node .claude/scripts/run-tests.js --fe --e2e`) | PASS | clean | 8s |
+| Frontend unit (`node .claude/scripts/run-tests.js --fe --e2e`) | PASS | Tests 17 passed (17) | 5s |
+| Frontend build (`node .claude/scripts/run-tests.js --fe --e2e`) | PASS | built in 10.14s | 23s |
+| Playwright e2e (`node .claude/scripts/run-tests.js --fe --e2e`) | PASS | 22 passed, 0 failed | 53s |
+
+Logs:
+- Backend: `.claude/results/2026-12-08T11-57-42-504Z/be.log`
+- Frontend / Playwright: `.claude/results/2026-12-08T11-41-26-909Z/` (`fe-lint.log`, `fe-unit.log`, `fe-build.log`, `e2e.log`)
+
+### Suites covered
+- **Backend unit (`U1–U7`):** `PasswordPolicyTest`, `TemporaryPasswordsTest`, `AccessTokenCodecTest`, `ImplicitGrantsTest`, `WorkspacesTest`, `AccountPermissionsTest`, `LoginServiceTest`
+- **ArchUnit & T-03 generic guards (`I17`):** `ArchitectureTest` (exempts `PublicEndpoints.PATHS` only), `PermissionCatalogueConsistencyTest`, `PreAuthorizeRulesTest`, `EndpointSecurityTest`, `RequestIdentityRulesTest`
+- **Backend Testcontainers MySQL 8.4 (`I1–I16`, `I18–I21`):** `AuthIntegrationTest`, `FirstAdminBootstrapIntegrationTest`
+- **Frontend Vitest & Playwright (`P1–P10` + `T-00` `P1–P12`):** `authSlice.test.ts`, `T-01-login-workspace.spec.ts`, `T-00-shared-pieces.spec.ts`
