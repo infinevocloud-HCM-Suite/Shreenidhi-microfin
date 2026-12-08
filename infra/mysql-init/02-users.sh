@@ -29,9 +29,10 @@ CREATE USER IF NOT EXISTS '${FLYWAY_USER}'@'%' IDENTIFIED BY '${MIG_PASS_SQL}';
 -- Strip any default ALL ON MYSQL_DATABASE.* grant added by the container entrypoint when MYSQL_USER/MYSQL_DATABASE are set.
 REVOKE ALL PRIVILEGES, GRANT OPTION FROM '${DB_USER}'@'%';
 
-GRANT ALL PRIVILEGES ON sn_core.*     TO '${FLYWAY_USER}'@'%' WITH GRANT OPTION;
-GRANT ALL PRIVILEGES ON sn_business.* TO '${FLYWAY_USER}'@'%' WITH GRANT OPTION;
-GRANT ALL PRIVILEGES ON sn_group.*    TO '${FLYWAY_USER}'@'%' WITH GRANT OPTION;
+-- owner-approved T-07 Option A (2026-12-07): sn_migrate needs GRANT OPTION so AppGrantsFlywayCallback can grant per table
+GRANT ALL PRIVILEGES ON sn_core.*     TO '${FLYWAY_USER}'@'%' WITH GRANT OPTION; -- owner-approved T-07
+GRANT ALL PRIVILEGES ON sn_business.* TO '${FLYWAY_USER}'@'%' WITH GRANT OPTION; -- owner-approved T-07
+GRANT ALL PRIVILEGES ON sn_group.*    TO '${FLYWAY_USER}'@'%' WITH GRANT OPTION; -- owner-approved T-07
 
 -- Runtime user starts with SELECT only (no schema-wide INSERT so sn_core.flyway_schema_history stays read-only).
 -- AppGrantsFlywayCallback grants explicit per-table INSERT / UPDATE / DELETE on allowlisted tables.

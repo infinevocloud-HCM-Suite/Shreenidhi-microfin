@@ -54,15 +54,18 @@ for (const rel of [...changedSet].sort()) {
   const text = fs.readFileSync(full, 'utf8');
   const lines = text.split(/\r?\n/);
 
-  // 1. SQL files: no hardcoded user passwords, no WITH GRANT OPTION, no blanket INSERT on sn_core.*
-  if (/\.sql$/i.test(rel)) {
+  // 1. SQL files and DB init scripts: no hardcoded user passwords, no WITH GRANT OPTION, no blanket INSERT on sn_core.*
+  //    (a GRANT OPTION line is accepted only when it or the line above carries an "owner-approved" marker)
+  if (/\.sql$/i.test(rel) || /^infra\/mysql-init\/.+\.sh$/.test(rel)) {
     lines.forEach((l, i) => {
-      if (/^\s*--/.test(l)) return;
-      if (/\bIDENTIFIED\s+BY\s+'[^']*'/i.test(l)) {
+      if (/^\s*(--|#)/.test(l)) return;
+      // a '${VAR}' value is read from the environment at init time, not a literal password
+      if (/\bIDENTIFIED\s+BY\s+'(?!\$\{)[^']*'/i.test(l)) {
         warn(rel, i + 1, 'hardcoded password in SQL (CLAUDE.md rule 8); supply via env vars in init script');
       }
       if (/\bWITH\s+GRANT\s+OPTION\b/i.test(l)) {
-        warn(rel, i + 1, 'WITH GRANT OPTION requires explicit owner approval in the spec');
+        const approved = /owner-approved/i.test(l) || (i > 0 && /owner-approved/i.test(lines[i - 1]));
+        if (!approved) warn(rel, i + 1, 'WITH GRANT OPTION requires explicit owner approval in the spec (mark the line "owner-approved T-xx")');
       }
       if (/\bGRANT\s+[^;]*\bINSERT\b[^;]*\bON\s+sn_core\.\*/i.test(l)) {
         warn(rel, i + 1, 'schema-wide INSERT on sn_core.* lets the grantee insert into sn_core.flyway_schema_history');

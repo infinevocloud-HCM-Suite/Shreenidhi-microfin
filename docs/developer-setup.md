@@ -50,6 +50,8 @@ The database uses two users (`infra/mysql-init/01-schemas.sql` and `02-users.sh`
   volume (`docker compose -f infra/docker-compose.yml down -v`) so `02-users.sh` initializes `sn_migrate` and `sn_app`.
   The grants target `'<DB_USER>'@'<host>'`; the host defaults to `%` and can be changed with the property
   `app.db.grantee-host` (env `APP_DB_GRANTEE_HOST`) when the runtime user was created for a specific host.
+  If `DB_USER` equals `FLYWAY_USER` the backend refuses to start (the money tables would not be immutable);
+  `app.db.allow-same-user=true` (env `APP_DB_ALLOW_SAME_USER`) overrides that for a throwaway local database only.
 
 ## 4. Start the database and backend
 

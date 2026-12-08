@@ -53,12 +53,15 @@ public class AppGrantsFlywayCallback implements Callback {
 
     private final JdbcConnectionDetails jdbcConnectionDetails;
     private final String granteeHost;
+    private final boolean allowSameUser;
 
     public AppGrantsFlywayCallback(
         JdbcConnectionDetails jdbcConnectionDetails,
-        @Value("${app.db.grantee-host:%}") String granteeHost) {
+        @Value("${app.db.grantee-host:%}") String granteeHost,
+        @Value("${app.db.allow-same-user:false}") boolean allowSameUser) {
         this.jdbcConnectionDetails = jdbcConnectionDetails;
         this.granteeHost = granteeHost;
+        this.allowSameUser = allowSameUser;
     }
 
     @Override
@@ -84,8 +87,14 @@ public class AppGrantsFlywayCallback implements Callback {
         Connection connection = context.getConnection();
         String migrationUser = extractUserOnly(connection);
         if (appUser.equalsIgnoreCase(migrationUser)) {
-            log.warn("Skipping per-table app grants because runtime user '{}' equals migration user '{}'",
-                appUser, migrationUser);
+            if (!allowSameUser) {
+                throw new IllegalStateException("Runtime datasource user '" + appUser
+                    + "' equals the Flyway migration user: the application would run with DDL rights and the"
+                    + " money tables would not be immutable (architecture 6a A2). Use separate DB_USER and"
+                    + " FLYWAY_USER, or set app.db.allow-same-user=true for a throwaway local database only.");
+            }
+            log.warn("app.db.allow-same-user=true: skipping per-table app grants because runtime user '{}' equals"
+                + " migration user '{}' (local/dev only; money tables are NOT immutable)", appUser, migrationUser);
             return;
         }
 

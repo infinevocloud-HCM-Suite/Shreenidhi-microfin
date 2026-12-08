@@ -27,3 +27,14 @@ Cause → change → result:
 | Backend verify (`node .claude/scripts/run-tests.js --be`) | PASS | 65 tests, 0 failed, 0 errors, 0 skipped | 184s |
 
 Log: `.claude/results/2026-12-07T13-58-32-921Z/be.log`
+
+## 2026-12-08 — Owner review fixes (PR #24)
+
+Fixed in the session: fail-closed `AppGrantsFlywayCallback` when runtime user equals migration user (`app.db.allow-same-user` opt-in for local only); `JobRunLogCatalogValidationTest` sets its Flyway user explicitly (test yml fallback removed); harness checks `infra/mysql-init/*.sh` for `WITH GRANT OPTION` (owner-approved marker) and ignores env-expanded passwords; `> CHANGED during build` markers in the spec.
+
+| Suite | Result | Detail | Time |
+|---|---|---|---|
+| Harness check | PASS | 0 findings | <1s |
+| Backend verify (`node .claude/scripts/run-tests.js --be`) | PASS | 65 tests, 0 failed, 0 errors, 0 skipped | 112s |
+
+Log: `.claude/results/2026-12-08T05-40-36-487Z/be.log`

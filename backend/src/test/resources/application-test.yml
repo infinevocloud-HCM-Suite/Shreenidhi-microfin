@@ -1,6 +1,0 @@
-# Test profile fallback for standalone Testcontainers suites that do not import TestcontainersConfiguration
-# (e.g. JobRunLogCatalogValidationTest). Suites importing TestcontainersConfiguration override Flyway with sn_migrate.
-spring:
-  flyway:
-    user: ${FLYWAY_USER:${spring.datasource.username:root}}
-    password: ${FLYWAY_PASSWORD:${spring.datasource.password:test}}
