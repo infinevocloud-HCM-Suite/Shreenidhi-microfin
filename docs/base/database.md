@@ -19,7 +19,7 @@
 | Names | lower snake_case; schema `sn_core`, `sn_business`, `sn_group`; collation `utf8mb4_0900_ai_ci` |
 | Cross-schema | A loan schema may reference `sn_core` by id (no physical FK across schemas; checked in code). `sn_core` never references a loan schema. `sn_business` and `sn_group` never reference each other |
 | Flyway | One folder, `V<n>__T-xx_<desc>.sql`, each statement names its schema; history table `sn_core.flyway_schema_history` |
-| Database users | `sn_migrate` runs Flyway (DDL owner). `sn_app` runs the application: `SELECT, INSERT` only on `loan_allocation`, `loan_receipt`, `loan_charge` (both loan schemas) and `sn_core.audit_log`; `SELECT` only on `flyway_schema_history`; `SELECT, INSERT, UPDATE, DELETE` on the other allowlisted tables. Grants are applied by `AppGrantsFlywayCallback` after each migrate (fail-closed on an unknown table); users and schemas come from `infra/mysql-init` _(T-07, PR #24, pending merge)_ |
+| Database users | `sn_migrate` runs Flyway (DDL owner). `sn_app` runs the application: `SELECT, INSERT` only on `loan_allocation`, `loan_receipt`, `loan_charge` (both loan schemas) and `sn_core.audit_log`; `SELECT` only on `flyway_schema_history`; `SELECT, INSERT, UPDATE, DELETE` on the other allowlisted tables. Grants are applied by `AppGrantsFlywayCallback` after each migrate (fail-closed on an unknown table); users and schemas come from `infra/mysql-init` _(T-07)_ |
 | Indexes | Every FK column; every column used by a list filter (status, dates, branch); unique keys as listed |
 
 Legend in the tables below: **PK** primary key · **FK→** foreign key · **U** unique · **I** indexed · ∅ nullable.
@@ -55,7 +55,7 @@ Legacy sources: `users`, `roles`, `actions`, `role_action_mapping`, `user_role_m
 | `financial_year` | April to March | `id` PK · `code` U (e.g. `25-26`) · `start_date` · `end_date` · `current` TINYINT |
 | `lookup_type` | Admin-editable lists (business type, proof type, relation, occupation, payment mode) | `id` PK · `code` U · `name` · `editable` TINYINT |
 | `lookup_value` | | `id` PK · `lookup_type_id` FK→lookup_type · `code` · `label` · `sort_order` INT · `active` · U(lookup_type_id, code) |
-| `number_sequence` | Readable numbers per branch and year | `id` PK · `kind` (LOAN, RECEIPT, MEMBER, CENTRE, APPLICATION) · `loan_type` · `branch_id` FK→branch · `fy_code` CHAR(5) (e.g. `25-26`, computed from the date; no FK to `financial_year`) · `next_value` BIGINT · U(kind, loan_type, branch_id, fy_code) _(T-07, PR #24, pending merge)_ |
+| `number_sequence` | Readable numbers per branch and year | `id` PK · `kind` (LOAN, RECEIPT, MEMBER, CENTRE, APPLICATION) · `loan_type` · `branch_id` FK→branch · `fy_code` CHAR(5) (e.g. `25-26`, computed from the date; no FK to `financial_year`) · `next_value` BIGINT · U(kind, loan_type, branch_id, fy_code) _(T-07)_ |
 
 ### Loan products and settings (decided 2026-12-03)
 
@@ -74,8 +74,8 @@ Every change to `loan_product`, `penalty_rule`, `loan_product_range` and `app_se
 
 | Table | Purpose | Columns |
 |---|---|---|
-| `stage` | Stage list per loan type (the engine's data) | `id` PK · `loan_type` · `code` U with loan_type (APPLY, DOCUMENTS, TELE_VERIFICATION, FEE, SHOP_VERIFICATION, DISBURSEMENT) · `name` · `sort_order` INT · `permission_code` ∅ (permission needed to act; NULL until T-47 fills it) · `active` _(T-07, PR #24, pending merge)_ |
-| `audit_log` | Every change to money, status, permissions, settings, identity fields | `id` PK · `at` DATETIME(3) I · `user_id` NOT NULL (system user 1 for jobs) · `schema_name` · `table_name` · `row_id` BIGINT · `action` (INSERT, UPDATE, DELETE, POST, REVERSE, STAGE, LOGIN, FILE_VIEW) · `before_json` JSON ∅ · `after_json` JSON ∅ (PII masked) · `reason` ∅ · `request_id` ∅ · I(table_name, row_id) _(T-07, PR #24, pending merge)_ |
+| `stage` | Stage list per loan type (the engine's data) | `id` PK · `loan_type` · `code` U with loan_type (APPLY, DOCUMENTS, TELE_VERIFICATION, FEE, SHOP_VERIFICATION, DISBURSEMENT) · `name` · `sort_order` INT · `permission_code` ∅ (permission needed to act; NULL until T-47 fills it) · `active` _(T-07)_ |
+| `audit_log` | Every change to money, status, permissions, settings, identity fields | `id` PK · `at` DATETIME(3) I · `user_id` NOT NULL (system user 1 for jobs) · `schema_name` · `table_name` · `row_id` BIGINT · `action` (INSERT, UPDATE, DELETE, POST, REVERSE, STAGE, LOGIN, FILE_VIEW) · `before_json` JSON ∅ · `after_json` JSON ∅ (PII masked) · `reason` ∅ · `request_id` ∅ · I(table_name, row_id) _(T-07)_ |
 | `job_run_log` | One row per job per date; the unique key is the lock. Created in **T-00** (`V1__T-00_job_run_log.sql`), not T-07 | `id` PK · `job_name` VARCHAR(80) · `run_date` DATE · `status` (RUNNING, SUCCESS, FAILED) · `started_at` DATETIME(3) · `finished_at` ∅ · `rows_affected` INT ∅ · `attempts` INT default 1 (take-over counter) · `message` VARCHAR(1000) ∅ (PII-masked) · who-did-it columns (`created_by` = system user 1, no FK) · U(job_name, run_date) · I(status, started_at) _(T-00)_ |
 | `report_schedule` | Which report, to whom, how often | `id` PK · `report_code` · `loan_type` · `branch_id` FK→branch ∅ · `recipients` VARCHAR(1000) · `frequency` (DAILY, WEEKLY, MONTHLY) · `run_time` TIME · `day_of_week` ∅ · `day_of_month` ∅ · `last_run_at` ∅ · `next_run_at` I · `retry_count` INT · `active` |
 | `report_download_log` | Who exported what | `id` PK · `user_id` · `report_code` · `loan_type` · `format` (SCREEN, XLSX, PDF, EMAIL) · `filters_json` JSON · `at` DATETIME I |
@@ -172,8 +172,7 @@ the `migration-runner` agent reads; it holds no names or identity numbers.
 Legacy had 58 tables in one schema. The rise comes from products, lookups, histories and the outbox, each of which
 replaces something hard-coded or missing; the ten legacy money tables shrink to seven per loan type with one shape.
 
-<!-- T-07 pending merge -->
-## Open points for the first schema spec (T-07) — resolved in T-07 _(T-07, PR #24, pending merge)_
+## Open points for the first schema spec (T-07) — resolved in T-07 _(T-07)_
 
 | # | Point | Suggestion | Resolved |
 |---|---|---|---|
