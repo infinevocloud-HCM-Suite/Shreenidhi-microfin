@@ -45,6 +45,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     public static final String INTERNAL_ERROR_DETAIL = "Something went wrong. Quote the request id to support.";
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
+    @ExceptionHandler(FieldValidationException.class)
+    ResponseEntity<ProblemDetail> handleFieldValidation(FieldValidationException ex, HttpServletRequest request) {
+        log.debug("Field validation failure count={}", ex.getErrors().size());
+        return respond(ex.getStatus(), ex.getCode(), ex.getMessage(), ProblemDetails.pathOf(request), ex.getErrors());
+    }
+
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ProblemDetail> handleApiException(ApiException ex, HttpServletRequest request) {
         log.debug("API exception code={} status={} message={}", ex.getCode(), ex.getStatus().value(), ex.getMessage());
