@@ -106,12 +106,9 @@ class StageEngineIntegrationTest {
     void setup() {
         businessStagePort.clear();
         groupStagePort.clear();
-        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
-        migrateJdbc.update("DELETE FROM sn_core.stage_event");
-        migrateJdbc.update("DELETE FROM sn_core.audit_log");
-        migrateJdbc.update("DELETE FROM sn_core.users WHERE id <> ?", SystemUser.ID);
-        migrateJdbc.update("DELETE FROM sn_core.user_login WHERE id <> ?", SystemUser.ID);
+        cleanDb();
 
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         migrateJdbc.update(
             "INSERT INTO sn_core.user_login (username, password_hash, must_reset_password, active, created_at, created_by) "
                 + "VALUES ('asha.k', '!', 0, 1, NOW(3), ?)",
@@ -129,6 +126,21 @@ class StageEngineIntegrationTest {
     @AfterEach
     void cleanup() {
         SecurityContextHolder.clearContext();
+        businessStagePort.clear();
+        groupStagePort.clear();
+        cleanDb();
+    }
+
+    private void cleanDb() {
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        migrateJdbc.update("DELETE FROM sn_core.stage_event");
+        migrateJdbc.update("DELETE FROM sn_core.audit_log");
+        migrateJdbc.update("DELETE FROM sn_core.user_branch");
+        migrateJdbc.update("DELETE FROM sn_core.user_role");
+        migrateJdbc.update("DELETE FROM sn_core.refresh_token");
+        migrateJdbc.update("DELETE FROM sn_core.login_audit");
+        migrateJdbc.update("DELETE FROM sn_core.users WHERE id <> ?", SystemUser.ID);
+        migrateJdbc.update("DELETE FROM sn_core.user_login WHERE id <> ?", SystemUser.ID);
     }
 
     @Test // I1
@@ -147,11 +159,10 @@ class StageEngineIntegrationTest {
         assertThat(pipelinePerms).hasSize(8);
 
         Role admin = roleRepository.findByCode("ADMIN").orElseThrow();
-        Set<Long> adminPermIds = rolePermissionRepository.findByRoleId(admin.getId()).stream()
-            .map(RolePermission::getPermissionId)
-            .collect(java.util.stream.Collectors.toSet());
+        Map<Long, DataScope> adminScopes = rolePermissionRepository.findByRoleId(admin.getId()).stream()
+            .collect(java.util.stream.Collectors.toMap(RolePermission::getPermissionId, RolePermission::getScope));
         for (Permission p : pipelinePerms) {
-            assertThat(adminPermIds).contains(p.getId());
+            assertThat(adminScopes.get(p.getId())).isEqualTo(DataScope.ALL);
         }
 
         JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
@@ -323,7 +334,7 @@ class StageEngineIntegrationTest {
         assertThatThrownBy(() -> stageEngine.complete(new StageRef(LoanType.BUSINESS, 402L), "DOCUMENTS", null))
             .extracting("code").isEqualTo("APPLICATION_CLOSED");
 
-        // I11: no pipeline.*.act -> 403; anonymous -> 401; blank or 501-char reason -> 400 VALIDATION_FAILED
+        // I11: no pipeline.*.act -> 403 on both; anonymous -> 401 on both; blank or 501-char reason -> 400 VALIDATION_FAILED
         Authentication viewOnly = authFor(actorUserId, LoanType.BUSINESS, Set.of(10L),
             Set.of(PipelinePermissions.PIPELINE_STAGE_VIEW), DataScope.ALL);
         mockMvc.perform(post("/api/pipeline/applications/401/send-back")
@@ -334,11 +345,33 @@ class StageEngineIntegrationTest {
                     """))
             .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/pipeline/applications/401/reject")
+                .with(authentication(viewOnly))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"expectedStage":"TELE_VERIFICATION","reason":"No perm"}
+                    """))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/pipeline/applications/401/send-back")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"expectedStage":"TELE_VERIFICATION","toStage":"DOCUMENTS","reason":"Anon"}
+                    """))
+            .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/pipeline/applications/401/reject")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"expectedStage":"TELE_VERIFICATION","reason":"Anon"}
                     """))
             .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(post("/api/pipeline/applications/401/send-back")
+                .with(authentication(teleAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"expectedStage":"TELE_VERIFICATION","toStage":"DOCUMENTS","reason":"   "}
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
         String longReason = "x".repeat(501);
         mockMvc.perform(post("/api/pipeline/applications/401/reject")
@@ -355,6 +388,8 @@ class StageEngineIntegrationTest {
             Set.of(PipelinePermissions.PIPELINE_STAGE_VIEW, PipelinePermissions.PIPELINE_HISTORY_VIEW), DataScope.BRANCH);
         Authentication grpView = authFor(actorUserId, LoanType.GROUP, Set.of(10L),
             Set.of(PipelinePermissions.PIPELINE_STAGE_VIEW), DataScope.ALL);
+        Authentication noPipelinePerm = authFor(actorUserId, LoanType.BUSINESS, Set.of(10L),
+            Set.of(PipelinePermissions.PIPELINE_DOCUMENTS_ACT), DataScope.ALL);
 
         // I12
         mockMvc.perform(get("/api/pipeline/stages").with(authentication(bizView)))
@@ -366,6 +401,9 @@ class StageEngineIntegrationTest {
         mockMvc.perform(get("/api/pipeline/stages").with(authentication(grpView)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(5));
+
+        mockMvc.perform(get("/api/pipeline/stages").with(authentication(noPipelinePerm)))
+            .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/pipeline/stages")).andExpect(status().isUnauthorized());
 
@@ -382,6 +420,9 @@ class StageEngineIntegrationTest {
             .andExpect(jsonPath("$[0].byUserName").value("Asha Kulkarni"))
             .andExpect(jsonPath("$[1].seq").value(2))
             .andExpect(jsonPath("$[1].remarks").value("Verified"));
+
+        mockMvc.perform(get("/api/pipeline/applications/501/history").with(authentication(noPipelinePerm)))
+            .andExpect(status().isForbidden());
 
         Authentication otherBranch = authFor(actorUserId, LoanType.BUSINESS, Set.of(99L),
             Set.of(PipelinePermissions.PIPELINE_HISTORY_VIEW), DataScope.BRANCH);

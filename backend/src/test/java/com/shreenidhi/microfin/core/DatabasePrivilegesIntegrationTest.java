@@ -55,7 +55,7 @@ class DatabasePrivilegesIntegrationTest {
     }
 
     @Test // I15
-    void snAppEnforcesAppendOnlyAcrossAllSevenImmutableTablesAndProtectsFlywayHistory() {
+    void snAppEnforcesAppendOnlyAcrossAllEightImmutableTablesAndProtectsFlywayHistory() {
         String currentUser = appJdbc.queryForObject(
             "SELECT SUBSTRING_INDEX(CURRENT_USER(), '@', 1)", String.class);
         assertThat(currentUser).isEqualTo(TestcontainersConfiguration.APP_USER);
