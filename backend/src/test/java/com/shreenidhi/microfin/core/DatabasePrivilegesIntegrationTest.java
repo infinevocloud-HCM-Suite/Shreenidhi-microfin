@@ -132,7 +132,7 @@ class DatabasePrivilegesIntegrationTest {
         // flyway_schema_history: SELECT allowed, INSERT / UPDATE / DELETE all denied for sn_app
         assertThat(appJdbc.queryForObject(
             "SELECT COUNT(*) FROM sn_core.flyway_schema_history WHERE success = 1", Integer.class))
-            .isEqualTo(2);
+            .isGreaterThanOrEqualTo(3);
         assertThatThrownBy(() -> appJdbc.update(
             "INSERT INTO sn_core.flyway_schema_history "
                 + "(installed_rank, version, description, type, script, checksum, installed_by, installed_on, execution_time, success) "

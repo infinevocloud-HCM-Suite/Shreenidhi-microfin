@@ -1,0 +1,576 @@
+package com.shreenidhi.microfin.core;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.security.CurrentUser;
+import com.shreenidhi.microfin.common.security.ProblemAccessDeniedHandler;
+import com.shreenidhi.microfin.common.security.ProblemAuthEntryPoint;
+import com.shreenidhi.microfin.common.security.WithCurrentUser;
+import com.shreenidhi.microfin.common.time.AppTime;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.testcontainers.mysql.MySQLContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import({
+    TestcontainersConfiguration.class,
+    LoanProductsAndSettingsIntegrationTest.SettingsTestConfig.class
+})
+@ActiveProfiles("test")
+class LoanProductsAndSettingsIntegrationTest {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class SettingsTestConfig {
+
+        @Bean
+        @Primary
+        Clock fixedSettingsClock() {
+            return Clock.fixed(Instant.parse("2026-12-04T04:30:00Z"), AppTime.IST);
+        }
+
+        @Bean
+        @Order(Ordered.HIGHEST_PRECEDENCE)
+        SecurityFilterChain settingsTestSecurity(
+            HttpSecurity http,
+            ProblemAuthEntryPoint authEntryPoint,
+            ProblemAccessDeniedHandler accessDeniedHandler
+        ) throws Exception {
+            http
+                .securityMatcher("/api/settings/**", "/api/products/**", "/api/lookups/**")
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .httpBasic(b -> b.disable())
+                .formLogin(f -> f.disable())
+                .exceptionHandling(ex -> ex
+                    .authenticationEntryPoint(authEntryPoint)
+                    .accessDeniedHandler(accessDeniedHandler))
+                .authorizeHttpRequests(auth -> auth.anyRequest().authenticated());
+            return http.build();
+        }
+    }
+
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    MySQLContainer mysqlContainer;
+
+    @Autowired
+    ObjectMapper objectMapper;
+
+    @BeforeEach
+    void resetToV3SeedBaseline() {
+        JdbcTemplate mig = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        mig.update("DELETE FROM sn_core.audit_log WHERE table_name IN "
+            + "('loan_product','loan_product_range','penalty_rule','penalty_slab','product_document',"
+            + "'app_setting','holiday','financial_year','lookup_type','lookup_value')");
+        mig.update("DELETE FROM sn_core.product_document WHERE product_id IN "
+            + "(SELECT id FROM sn_core.loan_product WHERE code NOT IN ('BL-STD', 'GL-STD'))");
+        mig.update("DELETE FROM sn_core.penalty_slab WHERE penalty_rule_id IN "
+            + "(SELECT r.id FROM sn_core.penalty_rule r JOIN sn_core.loan_product p ON p.id = r.product_id "
+            + "WHERE p.code NOT IN ('BL-STD', 'GL-STD'))");
+        mig.update("DELETE FROM sn_core.penalty_rule WHERE product_id IN "
+            + "(SELECT id FROM sn_core.loan_product WHERE code NOT IN ('BL-STD', 'GL-STD'))");
+        mig.update("DELETE FROM sn_core.loan_product_range WHERE product_id IN "
+            + "(SELECT id FROM sn_core.loan_product WHERE code NOT IN ('BL-STD', 'GL-STD'))");
+        mig.update("DELETE FROM sn_core.loan_product WHERE code NOT IN ('BL-STD', 'GL-STD')");
+        mig.update("UPDATE sn_core.loan_product SET is_default = 1, active = 1 WHERE code IN ('BL-STD', 'GL-STD')");
+
+        mig.update("DELETE FROM sn_core.holiday");
+        mig.update("UPDATE sn_core.financial_year SET current_year = CASE WHEN code = '26-27' THEN 1 ELSE 0 END "
+            + "WHERE code IN ('25-26', '26-27')");
+        mig.update("DELETE FROM sn_core.financial_year WHERE code NOT IN ('25-26', '26-27')");
+        mig.update("DELETE FROM sn_core.lookup_value WHERE code = 'TAILOR'");
+        mig.update("UPDATE sn_core.app_setting SET setting_value = '0.00' WHERE setting_key = 'cash.limit_per_agent'");
+        mig.update("DELETE FROM sn_core.users WHERE id = 7");
+        mig.update("DELETE FROM sn_core.user_login WHERE id = 7");
+        mig.update("INSERT INTO sn_core.user_login (id, username, password_hash, must_reset_password, active, created_at, created_by) "
+            + "VALUES (7, 'asha.patel', '!', 0, 1, CURRENT_TIMESTAMP(3), 1)");
+        mig.update("INSERT INTO sn_core.users (id, login_id, first_name, last_name, active, created_at, created_by) "
+            + "VALUES (7, 7, 'Asha', 'Patel', 1, CURRENT_TIMESTAMP(3), 1)");
+    }
+
+    @Test // I1
+    void flywayV3SeedsAllTablesAndPermissionsCorrectly() {
+        assertThat(count("SELECT COUNT(*) FROM sn_core.loan_product")).isEqualTo(2);
+        assertThat(count("SELECT COUNT(*) FROM sn_core.loan_product_range")).isEqualTo(10);
+        assertThat(count("SELECT COUNT(*) FROM sn_core.penalty_rule")).isEqualTo(2);
+        assertThat(count("SELECT COUNT(*) FROM sn_core.penalty_slab")).isEqualTo(3);
+        assertThat(count("SELECT COUNT(*) FROM sn_core.product_document")).isEqualTo(10);
+        assertThat(count("SELECT COUNT(*) FROM sn_core.lookup_type")).isEqualTo(6);
+        assertThat(count("SELECT COUNT(*) FROM sn_core.lookup_value")).isEqualTo(30);
+        assertThat(count("SELECT COUNT(*) FROM sn_core.financial_year")).isEqualTo(2);
+        assertThat(count("SELECT COUNT(*) FROM sn_core.financial_year WHERE current_year = 1 AND code = '26-27'"))
+            .isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM sn_core.app_setting")).isEqualTo(3);
+        assertThat(count("SELECT COUNT(*) FROM sn_core.permission WHERE code LIKE 'settings.%' OR code IN ('product.read','lookup.read')"))
+            .isEqualTo(8);
+        assertThat(count("SELECT COUNT(*) FROM sn_core.permission c "
+            + "JOIN sn_core.permission p ON p.id = c.parent_id WHERE p.code = 'settings.view'"))
+            .isEqualTo(5);
+    }
+
+    @Test // I2, I3
+    void listsSeededProductsScopedByWorkspaceLoanType() throws Exception {
+        mockMvc.perform(get("/api/settings/products").with(authUser(7, LoanType.BUSINESS, "settings.view")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(1)))
+            .andExpect(jsonPath("$[0].code").value("BL-STD"))
+            .andExpect(jsonPath("$[0].interestRate").value(1.5))
+            .andExpect(jsonPath("$[0].maxAmount").value(300000.0))
+            .andExpect(jsonPath("$[0].ranges", hasSize(5)))
+            .andExpect(jsonPath("$[0].penalty.ruleType").value("MONTHLY_FLAT"))
+            .andExpect(jsonPath("$[0].penalty.amount").value(500.0));
+
+        mockMvc.perform(get("/api/settings/products").with(authUser(7, LoanType.GROUP, "settings.view")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(1)))
+            .andExpect(jsonPath("$[0].code").value("GL-STD"))
+            .andExpect(jsonPath("$[0].penalty.ruleType").value("PER_DAY_SLAB"))
+            .andExpect(jsonPath("$[0].penalty.slabs", hasSize(3)))
+            .andExpect(jsonPath("$[0].allowedFrequencies", containsInAnyOrder("DAILY", "WEEKLY", "MONTHLY")));
+    }
+
+    @Test // I4, I5, I6, I7, I8, I9, I15
+    void productLifecycleDefaultSwitchAuditLocksValidationAndHistory() throws Exception {
+        // I4: create BL-GOLD
+        MvcResult created = mockMvc.perform(post("/api/settings/products")
+                .with(authUser(7, LoanType.BUSINESS, "settings.product.edit"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(productPayload("BL-GOLD", "Business gold", "2.0000", "200000", false, true, 0L, true)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.code").value("BL-GOLD"))
+            .andReturn();
+
+        JsonNode createdNode = objectMapper.readTree(created.getResponse().getContentAsString());
+        long goldId = createdNode.get("id").asLong();
+        long goldVersion = createdNode.get("version").asLong();
+
+        Long createdBy = jdbcTemplate.queryForObject(
+            "SELECT created_by FROM sn_core.loan_product WHERE id = ?", Long.class, goldId);
+        assertThat(createdBy).isEqualTo(7L);
+        assertThat(count("SELECT COUNT(*) FROM sn_core.audit_log WHERE table_name = 'loan_product' "
+            + "AND action = 'SETTING' AND row_id = " + goldId)).isEqualTo(1);
+
+        // I15: history returns Asha Patel
+        mockMvc.perform(get("/api/settings/history")
+                .param("table", "loan_product")
+                .param("rowId", String.valueOf(goldId))
+                .with(authUser(7, LoanType.BUSINESS, "settings.history.view")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content", hasSize(1)))
+            .andExpect(jsonPath("$.content[0].userName").value("Asha Patel"))
+            .andExpect(jsonPath("$.content[0].after.ranges", hasSize(2)));
+
+        // I5: make BL-GOLD default -> BL-STD cleared
+        mockMvc.perform(put("/api/settings/products/" + goldId)
+                .with(authUser(7, LoanType.BUSINESS, "settings.product.edit"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(productPayload("BL-GOLD", "Business gold", "2.0000", "200000", true, true, goldVersion, false)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.isDefault").value(true));
+        assertThat(count("SELECT COUNT(*) FROM sn_core.loan_product WHERE loan_type = 'BUSINESS' AND is_default = 1"))
+            .isEqualTo(1);
+
+        // I6: cannot deactivate default product
+        long updatedVersion = jdbcTemplate.queryForObject(
+            "SELECT version FROM sn_core.loan_product WHERE id = ?", Long.class, goldId);
+        mockMvc.perform(put("/api/settings/products/" + goldId)
+                .with(authUser(7, LoanType.BUSINESS, "settings.product.edit"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(productPayload("BL-GOLD", "Business gold", "2.0000", "200000", true, false, updatedVersion, false)))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("DEFAULT_PRODUCT"));
+
+        // I7: stale version -> 409 CONFLICT without audit row
+        mockMvc.perform(put("/api/settings/products/" + goldId)
+                .with(authUser(7, LoanType.BUSINESS, "settings.product.edit"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(productPayload("BL-GOLD", "Business gold", "2.0000", "200000", true, true, 0L, false)))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("CONFLICT"));
+
+        // I8: lowering maxAmount without ranges fails RANGES_MISMATCH; with matching ranges succeeds
+        long blStdId = jdbcTemplate.queryForObject(
+            "SELECT id FROM sn_core.loan_product WHERE code = 'BL-STD'", Long.class);
+        long blStdVer = jdbcTemplate.queryForObject(
+            "SELECT version FROM sn_core.loan_product WHERE id = ?", Long.class, blStdId);
+        mockMvc.perform(put("/api/settings/products/" + blStdId)
+                .with(authUser(7, LoanType.BUSINESS, "settings.product.edit"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(productPayload("BL-STD", "Business loan (standard)", "1.5000", "200000", false, true, blStdVer, false)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("RANGES_MISMATCH"));
+
+        mockMvc.perform(put("/api/settings/products/" + blStdId)
+                .with(authUser(7, LoanType.BUSINESS, "settings.product.edit"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(productPayload("BL-STD", "Business loan (standard)", "1.5000", "200000", false, true, blStdVer, true)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.ranges", hasSize(2)));
+
+        // I9: cross-workspace GET -> 404
+        long glStdId = jdbcTemplate.queryForObject(
+            "SELECT id FROM sn_core.loan_product WHERE code = 'GL-STD'", Long.class);
+        mockMvc.perform(get("/api/settings/products/" + glStdId)
+                .with(authUser(7, LoanType.BUSINESS, "settings.view")))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test // I10
+    @WithCurrentUser(id = 7, loanType = LoanType.BUSINESS, actions = {"product.read", "settings.product.edit"})
+    void offeredProductsExcludesFutureAndInactiveAndSortsDefaultFirst() throws Exception {
+        // Create future-effective and inactive products
+        mockMvc.perform(post("/api/settings/products")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(productPayloadWithDate("BL-FUT", "Future loan", "2027-01-01", false, true)))
+            .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/settings/products")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(productPayloadWithDate("BL-OFF", "Inactive loan", "2026-04-01", false, false)))
+            .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/settings/products")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(productPayloadWithDate("BL-ACT", "Active loan", "2026-04-01", false, true)))
+            .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/products"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(2)))
+            .andExpect(jsonPath("$[0].code").value("BL-STD"))
+            .andExpect(jsonPath("$[1].code").value("BL-ACT"));
+    }
+
+    @Test // I11
+    @WithCurrentUser(id = 7, loanType = LoanType.BUSINESS, actions = {"settings.app.edit", "settings.view"})
+    void appSettingsUpdateAuditsAndRejectsUnknownKey() throws Exception {
+        mockMvc.perform(put("/api/settings/app/cash.limit_per_agent")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"value": "5000.00", "version": 0}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.value").value("5000.00"));
+
+        assertThat(count("SELECT COUNT(*) FROM sn_core.audit_log WHERE table_name = 'app_setting' AND action = 'SETTING'"))
+            .isEqualTo(1);
+
+        mockMvc.perform(put("/api/settings/app/unknown.key")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"value": "1", "version": 0}
+                    """))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test // I12
+    @WithCurrentUser(id = 7, loanType = LoanType.BUSINESS, actions = {"settings.calendar.edit", "settings.view"})
+    void holidayAddDuplicateAndPastDeleteRules() throws Exception {
+        mockMvc.perform(post("/api/settings/holidays")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"date": "2027-01-26", "name": "Republic Day"}
+                    """))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.date").value("2027-01-26"));
+
+        mockMvc.perform(post("/api/settings/holidays")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"date": "2027-01-26", "name": "Republic Day"}
+                    """))
+            .andExpect(status().isConflict());
+
+        MvcResult past = mockMvc.perform(post("/api/settings/holidays")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"date": "2026-12-01", "name": "Past Holiday"}
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn();
+        long pastId = objectMapper.readTree(past.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(delete("/api/settings/holidays/" + pastId))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("HOLIDAY_IN_PAST"));
+    }
+
+    @Test // I13
+    @WithCurrentUser(id = 7, loanType = LoanType.BUSINESS, actions = {"settings.calendar.edit", "settings.view"})
+    void financialYearAddValidationAndSwitchCurrent() throws Exception {
+        MvcResult added = mockMvc.perform(post("/api/settings/financial-years")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"code": "27-28", "startDate": "2027-04-01", "endDate": "2028-03-31"}
+                    """))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.code").value("27-28"))
+            .andReturn();
+        long fy2728Id = objectMapper.readTree(added.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(post("/api/settings/financial-years")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"code": "28-29", "startDate": "2028-01-01", "endDate": "2028-12-31"}
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("FY_DATES"));
+
+        mockMvc.perform(put("/api/settings/financial-years/" + fy2728Id + "/current"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.currentYear").value(true));
+
+        assertThat(count("SELECT COUNT(*) FROM sn_core.financial_year WHERE current_year = 1 AND code = '27-28'"))
+            .isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM sn_core.financial_year WHERE current_year = 1"))
+            .isEqualTo(1);
+    }
+
+    @Test // I14
+    @WithCurrentUser(id = 7, loanType = LoanType.BUSINESS, actions = {"settings.lookup.edit", "lookup.read"})
+    void lookupAddFixedGuardAndDeactivate() throws Exception {
+        MvcResult added = mockMvc.perform(post("/api/settings/lookups/BUSINESS_TYPE/values")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"code": "TAILOR", "label": "Tailor", "sortOrder": 7}
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn();
+        JsonNode tailor = objectMapper.readTree(added.getResponse().getContentAsString());
+
+        mockMvc.perform(post("/api/settings/lookups/PAYMENT_MODE/values")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"code": "CARD", "label": "Card", "sortOrder": 5}
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("LOOKUP_NOT_EDITABLE"));
+
+        mockMvc.perform(put("/api/settings/lookups/BUSINESS_TYPE/values/" + tailor.get("id").asLong())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"label": "Tailor", "sortOrder": 7, "active": false, "version": %d}
+                    """.formatted(tailor.get("version").asLong())))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.active").value(false));
+
+        mockMvc.perform(get("/api/lookups/BUSINESS_TYPE"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.code == 'TAILOR')]").isEmpty());
+    }
+
+    @ParameterizedTest(name = "{0} {1}") // I16
+    @MethodSource("allEndpoints")
+    void everyEndpointRequiresAuthenticationAndItsAction(HttpMethod method, String path, String body) throws Exception {
+        MockHttpServletRequestBuilder anonReq = MockMvcRequestBuilders.request(method, path);
+        if (body != null) {
+            anonReq.contentType(MediaType.APPLICATION_JSON).content(body);
+        }
+        mockMvc.perform(anonReq)
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+
+        MockHttpServletRequestBuilder noPermReq = MockMvcRequestBuilders.request(method, path)
+            .with(authUser(7, LoanType.BUSINESS));
+        if (body != null) {
+            noPermReq.contentType(MediaType.APPLICATION_JSON).content(body);
+        }
+        mockMvc.perform(noPermReq)
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    static Stream<Arguments> allEndpoints() {
+        String validProduct = productPayload("BL-X", "X", "1.5", "200000", false, true, 0L, true);
+        return Stream.of(
+            Arguments.of(HttpMethod.GET, "/api/settings/products", null),
+            Arguments.of(HttpMethod.GET, "/api/settings/products/1", null),
+            Arguments.of(HttpMethod.POST, "/api/settings/products", validProduct),
+            Arguments.of(HttpMethod.PUT, "/api/settings/products/1", validProduct),
+            Arguments.of(HttpMethod.PUT, "/api/settings/products/1/ranges",
+                "{\"version\":0,\"ranges\":[{\"minAmount\":1,\"maxAmount\":200000,\"tenuresMonths\":[12]}]}"),
+            Arguments.of(HttpMethod.PUT, "/api/settings/products/1/documents",
+                "{\"version\":0,\"documents\":[]}"),
+            Arguments.of(HttpMethod.GET, "/api/products", null),
+            Arguments.of(HttpMethod.GET, "/api/settings/app", null),
+            Arguments.of(HttpMethod.PUT, "/api/settings/app/cash.limit_per_agent", "{\"value\":\"0.00\",\"version\":0}"),
+            Arguments.of(HttpMethod.GET, "/api/settings/holidays", null),
+            Arguments.of(HttpMethod.POST, "/api/settings/holidays", "{\"date\":\"2027-01-26\",\"name\":\"RD\"}"),
+            Arguments.of(HttpMethod.DELETE, "/api/settings/holidays/1", null),
+            Arguments.of(HttpMethod.GET, "/api/settings/financial-years", null),
+            Arguments.of(HttpMethod.POST, "/api/settings/financial-years",
+                "{\"code\":\"27-28\",\"startDate\":\"2027-04-01\",\"endDate\":\"2028-03-31\"}"),
+            Arguments.of(HttpMethod.PUT, "/api/settings/financial-years/1/current", null),
+            Arguments.of(HttpMethod.GET, "/api/lookups/BUSINESS_TYPE", null),
+            Arguments.of(HttpMethod.GET, "/api/settings/lookups", null),
+            Arguments.of(HttpMethod.POST, "/api/settings/lookups/BUSINESS_TYPE/values",
+                "{\"code\":\"TAILOR\",\"label\":\"Tailor\",\"sortOrder\":7}"),
+            Arguments.of(HttpMethod.PUT, "/api/settings/lookups/BUSINESS_TYPE/values/1",
+                "{\"label\":\"Retail\",\"sortOrder\":1,\"active\":true,\"version\":0}"),
+            Arguments.of(HttpMethod.GET, "/api/settings/history", null)
+        );
+    }
+
+    private int count(String sql) {
+        Integer n = jdbcTemplate.queryForObject(sql, Integer.class);
+        return n == null ? 0 : n;
+    }
+
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor authUser(
+        long id,
+        LoanType loanType,
+        String... actions
+    ) {
+        CurrentUser principal = new CurrentUser(id, "asha.patel", "Asha Patel", loanType, Set.of(1L), Set.of(actions));
+        List<SimpleGrantedAuthority> authorities = java.util.Arrays.stream(actions)
+            .map(SimpleGrantedAuthority::new)
+            .toList();
+        return SecurityMockMvcRequestPostProcessors.authentication(
+            new UsernamePasswordAuthenticationToken(principal, null, authorities));
+    }
+
+    private static String productPayload(
+        String code,
+        String name,
+        String rate,
+        String maxAmount,
+        boolean isDefault,
+        boolean active,
+        long version,
+        boolean includeRanges
+    ) {
+        String rangesJson = includeRanges
+            ? """
+              "ranges": [
+                {"minAmount": 1, "maxAmount": 100000, "tenuresMonths": [12]},
+                {"minAmount": 100001, "maxAmount": %s, "tenuresMonths": [12, 15]}
+              ],
+              """.formatted(maxAmount)
+            : "";
+        return """
+            {
+              "code": "%s",
+              "name": "%s",
+              "interestRate": %s,
+              "rateBasis": "MONTHLY",
+              "interestMethod": "FLAT",
+              "allowedFrequencies": ["DAILY"],
+              "minAmount": 1,
+              "maxAmount": %s,
+              "processingFeePercent": 5.0,
+              "graceDays": 0,
+              "overdueAfterDays": 1,
+              "npaAfterDays": 90,
+              "backdateLimitDays": 0,
+              "maxActiveLoansPerPerson": 1,
+              "skipSundays": false,
+              "skipHolidays": false,
+              "allowRateOverride": true,
+              "effectiveFrom": "2026-04-01",
+              "isDefault": %s,
+              "active": %s,
+              "version": %d,
+              %s
+              "penalty": {
+                "ruleType": "MONTHLY_FLAT",
+                "amount": 500,
+                "graceDays": 0,
+                "stopAtEndDate": false,
+                "slabs": []
+              },
+              "documents": []
+            }
+            """.formatted(code, name, rate, maxAmount, isDefault, active, version, rangesJson);
+    }
+
+    private static String productPayloadWithDate(
+        String code,
+        String name,
+        String effectiveFrom,
+        boolean isDefault,
+        boolean active
+    ) {
+        return """
+            {
+              "code": "%s",
+              "name": "%s",
+              "interestRate": 1.5,
+              "rateBasis": "MONTHLY",
+              "interestMethod": "FLAT",
+              "allowedFrequencies": ["DAILY"],
+              "minAmount": 1,
+              "maxAmount": 200000,
+              "processingFeePercent": 5.0,
+              "graceDays": 0,
+              "overdueAfterDays": 1,
+              "npaAfterDays": 90,
+              "backdateLimitDays": 0,
+              "maxActiveLoansPerPerson": 1,
+              "skipSundays": false,
+              "skipHolidays": false,
+              "allowRateOverride": true,
+              "effectiveFrom": "%s",
+              "isDefault": %s,
+              "active": %s,
+              "penalty": {
+                "ruleType": "MONTHLY_FLAT",
+                "amount": 500,
+                "graceDays": 0,
+                "stopAtEndDate": false,
+                "slabs": []
+              },
+              "ranges": [
+                {"minAmount": 1, "maxAmount": 200000, "tenuresMonths": [12]}
+              ],
+              "documents": []
+            }
+            """.formatted(code, name, effectiveFrom, isDefault, active);
+    }
+}
