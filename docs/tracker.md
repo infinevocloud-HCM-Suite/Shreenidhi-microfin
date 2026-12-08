@@ -9,12 +9,13 @@ Status values: NOT-STARTED · SPEC-DRAFT · APPROVED · IN-BUILD · PR-OPEN · M
 Working days count Monday to Saturday.
 
 <!-- summary:start -->
-## Summary _(generated 2026-12-07)_
+## Summary _(generated 2026-12-08)_
 
 | Status | Tickets |
 | --- | --- |
 | NOT-STARTED | 31 |
-| APPROVED | 12 |
+| APPROVED | 11 |
+| IN-BUILD | 1 |
 | PR-OPEN | 1 |
 | MERGED | 1 |
 | ABANDONED | 7 |
@@ -41,7 +42,7 @@ Progress: 8 of 354 estimated days merged (2%).
 | T-00 | Shared pieces: frontend shell, i18n and formatter, CurrentUser, errors, who-did-it, FileStore and Mailer interfaces, job lock, safe logging, masking | Both | High | A. Foundation | L | 8 | none | MERGED | Sayeed (BE) + Sarthak (FE) | S Banerjee (owner) | 2026-12-04 | 2026-12-07 | #21 | 2026-12-07 | 2026-12-07 | 0 | 1 | harness done 2026-12-02; spec [T-00](features/T-00-shared-pieces/spec.md) approved 2026-12-04; Flyway V1; merged 2026-12-07 (PR #21) after owner review, SMALL fixes in the session |
 | T-07 | Core tables and the ledger tables in both loan schemas; audit log, outbox, number generator (job log moved to T-00) | Both | High | A. Foundation | L | 8 | T-00; decision 8 | PR-OPEN | Sarthak | S Banerjee (owner) | 2026-12-04 | 2026-12-07 | #24 | 2026-12-08 |  | 1 | 1 | T-17 folded in; owner review 2026-12-08: quality **fair** (0 blocking, 9 warnings, 3 SMALL + 1 LARGE fixed in the session); spec [T-07](features/T-07-core-ledger-tables/spec.md) approved 2026-12-04; build after T-00 merges; Flyway V2; merge after T-00 |
 | T-32 | Loan products and settings: products, ranges, penalty rules, document checklist, app settings, holidays, financial years, lookups; Loan Settings screen | Both | High | A. Foundation | L | 8 | T-07; D-07, D-04 | APPROVED | Aishwariya |  | 2026-12-04 |  |  |  |  |  |  | new; spec [T-32](features/T-32-loan-products-settings/spec.md) drafted and approved 2026-12-04; build waits for T-00 and T-07 to merge; Flyway V3; merge after T-00, T-07 |
-| T-03 | Permission catalogue and check on every endpoint; data scope from the token | Both | High | A. Foundation | L | 8 | T-07 | APPROVED | Sayeed |  | 2026-12-04 |  |  |  |  |  |  | T-02 folded in; spec [T-03](features/T-03-permission-catalogue/spec.md) drafted and approved 2026-12-04 ahead of T-07 merge (owner OK); build waits for T-00 and T-07; catalogue seed must include `home.view` (T-00); Flyway V4; merge after T-07 |
+| T-03 | Permission catalogue and check on every endpoint; data scope from the token | Both | High | A. Foundation | L | 8 | T-07 | IN-BUILD | Sayeed |  | 2026-12-04 | 2026-12-08 |  |  |  |  |  | T-02 folded in; spec [T-03](features/T-03-permission-catalogue/spec.md) drafted and approved 2026-12-04 ahead of T-07 merge (owner OK); build waits for T-00 and T-07; catalogue seed must include `home.view` (T-00); Flyway V4; merge after T-07 |
 | T-01 | One login per person, workspace pick, first admin, password policy, lockout, login audit | Both | High | A. Foundation | L | 8 | T-07, T-03; decision 4 | APPROVED | Sarthak |  | 2026-12-04 |  |  |  |  |  |  | spec [T-01](features/T-01-login-workspace/spec.md) drafted and approved 2026-12-04 against the approved T-00/T-07/T-03 specs (owner OK); build waits for their merge; open questions 1-5 answered (Q3: stats plug-in added); Flyway V5; merge after T-07, T-03 |
 | T-04 | Short-lived token with refresh; revoke on logout or deactivation; idle timeout | Both | High | A. Foundation | M | 4 | T-01 | APPROVED | Aishwariya |  | 2026-12-04 |  |  |  |  |  |  | spec [T-04](features/T-04-session-refresh-revoke/spec.md) drafted and approved 2026-12-04 against the approved T-01 spec (owner OK); L2 answered with the suggestion; Flyway V6; merge after T-01 |
 | T-05 | Combined roles for staff in both loan types | Both | Medium | A. Foundation | M | 4 | T-01; decision 5 | APPROVED | Biren |  | 2026-12-04 |  |  |  |  |  |  | spec [T-05](features/T-05-combined-roles/spec.md) drafted and approved 2026-12-04 against the approved T-01 spec (owner OK); open questions 1-3 answered with the suggestion; Flyway V7; merge after T-01 |
@@ -104,7 +105,7 @@ Bugs found in a ticket after its PR was merged (UAT, another ticket, production)
 | --- | --- | --- | --- | --- | --- | --- |
 
 <!-- perf:start -->
-## Developer performance _(generated 2026-12-07)_
+## Developer performance _(generated 2026-12-08)_
 
 Counts only merged tickets for delivery figures. Actual days = working days from Build start to Merged, minus blocked
 days. On-estimate = estimated ÷ actual (100% = as estimated, above 100% = faster). Blocked days are shown separately and

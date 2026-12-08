@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | A. Foundation (A4) — `docs/order-of-work.md` |
 | Loan type | Both (catalogue and grants in `sn_core`) |
 | Branch | `feature/T-03-permission-catalogue` (from `develop`) |
