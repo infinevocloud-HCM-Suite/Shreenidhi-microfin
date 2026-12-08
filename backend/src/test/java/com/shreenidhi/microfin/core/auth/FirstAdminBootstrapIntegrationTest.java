@@ -7,12 +7,12 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.shreenidhi.microfin.MicrofinApplication;
 import com.shreenidhi.microfin.TestcontainersConfiguration;
 import com.shreenidhi.microfin.core.identity.domain.UserLogin;
 import com.shreenidhi.microfin.core.identity.domain.UserLoginRepository;
 import com.shreenidhi.microfin.core.identity.domain.UserRepository;
 import com.shreenidhi.microfin.core.identity.domain.UserRoleRepository;
+import com.shreenidhi.microfin_auth_fixtures.MissingSecretStartupApp;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.List;
@@ -22,16 +22,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.mysql.MySQLContainer;
-import org.springframework.boot.test.context.SpringBootTest;
 
 /** Integration tests for {@link FirstAdminBootstrap} (I18) and missing {@code APP_JWT_SECRET} (I20). */
 @SpringBootTest
@@ -151,14 +150,11 @@ class FirstAdminBootstrapIntegrationTest {
     @Test
     void contextFailsWithoutAppJwtSecret() {
         // I20: Startup without APP_JWT_SECRET fails with message naming app.auth.token.secret
-        SpringApplication app = new SpringApplicationBuilder(MicrofinApplication.class)
+        assertThatThrownBy(() -> new SpringApplicationBuilder(MissingSecretStartupApp.class)
             .profiles("test")
             .web(WebApplicationType.NONE)
-            .properties(
-                "test.require-explicit-jwt-secret=true",
-                "app.auth.token.secret=",
-                "spring.autoconfigure.exclude=org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration,org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration,org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration")
-            .build();
-        assertThatThrownBy(app::run).hasStackTraceContaining("app.auth.token.secret");
+            .properties("test.require-explicit-jwt-secret=true", "app.auth.token.secret=")
+            .run())
+            .hasStackTraceContaining("app.auth.token.secret");
     }
 }
