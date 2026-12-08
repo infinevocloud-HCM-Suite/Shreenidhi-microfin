@@ -206,10 +206,10 @@ No new tables or columns: T-07 already has `user_login` (`failed_attempts`, `loc
 `must_reset_password`, `last_login_at`, `active`), `users`, `user_role`, `user_branch` and `login_audit`. The first
 admin is **not** seeded by Flyway (rule 18).
 
-Version: T-00 = V1, T-07 = V2, T-03 = V3 are merged on `main` (T-32 not yet built), so at build time this ticket is renumbered from V5 to **V4** per Assumption 2 (`V4__T-01_login_account_permissions.sql`).
+Version: T-00 = V1, T-07 = V2, T-03 = V3, T-47 = V4 are merged on `develop` (T-32 not yet built), so at build time this ticket uses **V5** (`V5__T-01_login_account_permissions.sql`, keeping the original spec version).
 
 ```sql
--- backend/src/main/resources/db/migration/V4__T-01_login_account_permissions.sql
+-- backend/src/main/resources/db/migration/V5__T-01_login_account_permissions.sql
 -- T-01: login audit event check; account and password-reset permissions, granted to ADMIN (T-03 rule 14).
 -- created_by = 1 (system user, T-07). No users are seeded: the first admin comes from the environment.
 
@@ -297,7 +297,7 @@ admin uses the reset endpoint per person (or T-46 adds a one-off bulk reset; Ope
 | `Workspaces` | `core.auth` | New | `List<LoanType> of(Long userId)` (rule 6) via `UserRoleRepository.findActiveRoleLoanTypes(userId)` |
 | `LoginService` | `core.auth` | New | `LoginOutcome attempt(String loginId, String password, String ip)` `@Transactional` (rules 1–5, 19, 20) |
 | `LoginOutcome` | `core.auth` | New | sealed: `Success(SessionView)`, `BadCredentials`, `Locked`, `NoAccess` |
-| `SessionService` | `core.auth` | New | `SessionView open(Long userId)` (picks stage per rule 7), `SessionView pick(Long userId, LoanType choice)`, `SessionView reissue(CurrentUser)`; uses `GrantResolver`, `Workspaces`, `AccessTokenCodec` |
+| `SessionService` | `core.auth` | New | `SessionView open(Long userId)` (picks stage per rule 7), `SessionView pick(Long userId, LoanType choice)`; uses `GrantResolver`, `Workspaces`, `AccessTokenCodec` _(note: `PasswordService.changeOwn` reissues directly via `open` / `pick` instead of a separate `reissue(CurrentUser)` wrapper)_ |
 | `PasswordService` | `core.auth` | New | `SessionView changeOwn(CurrentUser, String current, String next, String ip)`; `String adminReset(Long targetUserId, CurrentUser admin, String ip)` |
 | `LoginAuditWriter` | `core.auth` | New | `void write(Long loginId, String usernameTried, LoginEvent event, String ip)` |
 | `FirstAdminBootstrap` | `core.auth` | New | `ApplicationRunner` (rule 18) |
@@ -509,7 +509,7 @@ and branches are made-up rows inserted by each test.
 
 Code: revert the PR.
 
-DB (Flyway has no undo; run by hand, then delete the V4 row from `flyway_schema_history`):
+DB (Flyway has no undo; run by hand, then delete the V5 row from `flyway_schema_history`):
 ```sql
 DELETE rp FROM sn_core.role_permission rp JOIN sn_core.permission p ON p.id = rp.permission_id
  WHERE p.code IN ('account.view', 'account.password.change', 'account.workspace.pick', 'account.logout',

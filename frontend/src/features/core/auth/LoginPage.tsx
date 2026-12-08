@@ -67,13 +67,11 @@ export function LoginPage() {
       const session = await authApi.login(username, password);
       dispatch(sessionStarted(session));
 
-      const hasSingleOrChosen =
-        session.workspace !== null || session.user.workspaces.length === 1;
       if (session.mustResetPassword) {
         navigate('/change-password', { replace: true });
       } else if (session.user.workspaces.length === 0) {
         navigate('/unauthorized', { replace: true });
-      } else if (!hasSingleOrChosen) {
+      } else if (session.workspace === null) {
         navigate(`/select-workspace?returnTo=${encodeURIComponent(returnTo)}`, {
           replace: true,
         });

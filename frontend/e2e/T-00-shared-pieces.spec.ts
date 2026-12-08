@@ -93,9 +93,9 @@ test.describe('T-00 shared frontend shell', () => {
       });
     });
 
+    let pickedBody: { choice?: string } | null = null;
     await page.route('**/api/auth/workspace', async (route) => {
-      const body = route.request().postDataJSON() as { choice: string };
-      expect(body.choice).toBe('BUSINESS');
+      pickedBody = route.request().postDataJSON() as { choice?: string };
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -124,6 +124,7 @@ test.describe('T-00 shared frontend shell', () => {
 
     await expect(page).toHaveURL(/\/app\/home$/);
     await expect(page.getByTestId('workspace-chip')).toHaveText('Business');
+    expect(pickedBody).toEqual({ choice: 'BUSINESS' });
   });
 
   test('P4: user with one workspace goes straight to /app/home without /select-workspace', async ({

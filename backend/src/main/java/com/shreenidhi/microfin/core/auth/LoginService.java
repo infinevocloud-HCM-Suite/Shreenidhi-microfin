@@ -77,17 +77,17 @@ public class LoginService {
         User user = userRepository.findByLoginId(login.getId()).orElse(null);
         JobActor.set(user != null ? user.getId() : SystemUser.ID);
 
+        LocalDateTime now = AppTime.now(clock);
+        if (!login.getId().equals(SystemUser.ID) && login.getLockedUntil() != null && login.getLockedUntil().isAfter(now)) {
+            passwordEncoder.matches(password, dummyPasswordHash);
+            loginAuditWriter.write(login.getId(), loginId, LoginEvent.LOGIN_FAIL, ip);
+            return new LoginOutcome.Locked();
+        }
+
         if (login.getId().equals(SystemUser.ID) || !login.isActive() || user == null || !user.isActive()) {
             passwordEncoder.matches(password, login.getPasswordHash());
             loginAuditWriter.write(login.getId(), loginId, LoginEvent.LOGIN_FAIL, ip);
             return new LoginOutcome.BadCredentials();
-        }
-
-        LocalDateTime now = AppTime.now(clock);
-        if (login.getLockedUntil() != null && login.getLockedUntil().isAfter(now)) {
-            passwordEncoder.matches(password, dummyPasswordHash);
-            loginAuditWriter.write(login.getId(), loginId, LoginEvent.LOGIN_FAIL, ip);
-            return new LoginOutcome.Locked();
         }
 
         if (!passwordEncoder.matches(password, login.getPasswordHash())) {

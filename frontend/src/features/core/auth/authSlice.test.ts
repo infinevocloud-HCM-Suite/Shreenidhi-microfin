@@ -26,7 +26,7 @@ function createMemoryStorage() {
 }
 
 describe('authSlice and persistence', () => {
-  it('auto-selects single workspace on sessionStarted and persists sn.session', () => {
+  it('stores server-supplied workspace on sessionStarted and persists sn.session', () => {
     const storage = createMemoryStorage();
     const store = configureStore({
       reducer: { auth: authReducer },
@@ -44,7 +44,7 @@ describe('authSlice and persistence', () => {
         workspaces: ['BUSINESS'],
         branchIds: [3],
       },
-      workspace: null,
+      workspace: 'BUSINESS',
       actions: ['home.view'],
     };
 

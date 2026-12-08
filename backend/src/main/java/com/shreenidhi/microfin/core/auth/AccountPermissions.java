@@ -3,12 +3,12 @@ package com.shreenidhi.microfin.core.auth;
 import com.shreenidhi.microfin.common.security.PermissionDef;
 import com.shreenidhi.microfin.common.security.PermissionKind;
 import com.shreenidhi.microfin.common.security.RoleLoanType;
-import com.shreenidhi.microfin.common.security.token.ImplicitGrants;
 import java.util.Set;
 
 /**
  * Implicit account permission constants (T-01 rule 9).
- * Granted automatically by {@link ImplicitGrants} according to token stage, and also seeded to ADMIN in V4.
+ * Declared independently of {@code common.security.token.ImplicitGrants} (verified equal by U6)
+ * and seeded to ADMIN in V5.
  */
 public final class AccountPermissions {
 
@@ -19,7 +19,7 @@ public final class AccountPermissions {
         sortOrder = 800,
         scopeApplies = false
     )
-    public static final String ACCOUNT_VIEW = ImplicitGrants.ACCOUNT_VIEW;
+    public static final String ACCOUNT_VIEW = "account.view";
 
     @PermissionDef(
         kind = PermissionKind.API,
@@ -29,7 +29,7 @@ public final class AccountPermissions {
         sortOrder = 801,
         scopeApplies = false
     )
-    public static final String ACCOUNT_PASSWORD_CHANGE = ImplicitGrants.ACCOUNT_PASSWORD_CHANGE;
+    public static final String ACCOUNT_PASSWORD_CHANGE = "account.password.change";
 
     @PermissionDef(
         kind = PermissionKind.API,
@@ -39,7 +39,7 @@ public final class AccountPermissions {
         sortOrder = 802,
         scopeApplies = false
     )
-    public static final String ACCOUNT_WORKSPACE_PICK = ImplicitGrants.ACCOUNT_WORKSPACE_PICK;
+    public static final String ACCOUNT_WORKSPACE_PICK = "account.workspace.pick";
 
     @PermissionDef(
         kind = PermissionKind.API,
@@ -49,9 +49,14 @@ public final class AccountPermissions {
         sortOrder = 803,
         scopeApplies = false
     )
-    public static final String ACCOUNT_LOGOUT = ImplicitGrants.ACCOUNT_LOGOUT;
+    public static final String ACCOUNT_LOGOUT = "account.logout";
 
-    public static final Set<String> IMPLICIT = ImplicitGrants.ALL_CODES;
+    public static final Set<String> IMPLICIT = Set.of(
+        ACCOUNT_VIEW,
+        ACCOUNT_PASSWORD_CHANGE,
+        ACCOUNT_WORKSPACE_PICK,
+        ACCOUNT_LOGOUT
+    );
 
     private AccountPermissions() {
     }

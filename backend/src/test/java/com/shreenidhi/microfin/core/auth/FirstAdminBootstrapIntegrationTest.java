@@ -22,6 +22,8 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.sql.SQLException;
+import java.sql.SQLIntegrityConstraintViolationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +33,7 @@ import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -218,5 +221,23 @@ class FirstAdminBootstrapIntegrationTest {
             .properties("test.require-explicit-jwt-secret=true", "app.auth.token.secret=")
             .run())
             .hasStackTraceContaining("app.auth.token.secret");
+    }
+
+    @Test
+    void suppressesOnlyDuplicateKeyErrorsAndRethrowsOtherDataIntegrityErrors() {
+        DataIntegrityViolationException dupEx = new DataIntegrityViolationException(
+            "duplicate",
+            new SQLIntegrityConstraintViolationException("Duplicate entry 'admin' for key 'uk_user_login_username'", "23000", 1062));
+        assertThat(FirstAdminBootstrap.isDuplicateKeyError(dupEx)).isTrue();
+
+        DataIntegrityViolationException notNullEx = new DataIntegrityViolationException(
+            "not null",
+            new SQLIntegrityConstraintViolationException("Column 'first_name' cannot be null", "23000", 1048));
+        assertThat(FirstAdminBootstrap.isDuplicateKeyError(notNullEx)).isFalse();
+
+        DataIntegrityViolationException genericSqlEx = new DataIntegrityViolationException(
+            "data truncation",
+            new SQLException("Data too long", "22001", 1406));
+        assertThat(FirstAdminBootstrap.isDuplicateKeyError(genericSqlEx)).isFalse();
     }
 }

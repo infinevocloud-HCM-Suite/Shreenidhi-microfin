@@ -106,5 +106,9 @@ class LoginServiceTest {
         assertThat(service.attempt("asha.k", "right-pass", "10.0.0.1")).isInstanceOf(LoginOutcome.Locked.class);
         assertThat(login.getFailedAttempts()).isZero();
         verify(passwordEncoder).matches("right-pass", DUMMY_HASH);
+
+        // Locked AND disabled -> still returns Locked (spec §8 step 3 before step 4)
+        login.setActive(false);
+        assertThat(service.attempt("asha.k", "right-pass", "10.0.0.1")).isInstanceOf(LoginOutcome.Locked.class);
     }
 }

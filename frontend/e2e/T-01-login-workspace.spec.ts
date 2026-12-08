@@ -222,9 +222,9 @@ test.describe('T-01 login, workspace pick, password change, and account', () => 
       });
     });
 
+    let pickedBody: { choice?: string } | null = null;
     await page.route('**/api/auth/workspace', async (route) => {
-      const body = route.request().postDataJSON() as { choice: string };
-      expect(body.choice).toBe('GROUP');
+      pickedBody = route.request().postDataJSON() as { choice?: string };
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -261,6 +261,7 @@ test.describe('T-01 login, workspace pick, password change, and account', () => 
     await page.getByRole('button', { name: /Group/i }).click();
     await expect(page).toHaveURL(/\/app\/home$/);
     await expect(page.getByTestId('workspace-chip')).toHaveText('Group');
+    expect(pickedBody).toEqual({ choice: 'GROUP' });
   });
 
   test('P8: My account displays masked phone and roles, and updates password with snackbar', async ({

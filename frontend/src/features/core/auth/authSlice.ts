@@ -89,16 +89,13 @@ const authSlice = createSlice({
     sessionStarted(state, action: PayloadAction<Session>) {
       skipReturnToOnRedirect = false;
       const { accessToken, expiresAt, user, workspace, actions, mustResetPassword } = action.payload;
-      const mustReset = Boolean(mustResetPassword);
-      const resolvedWorkspace =
-        workspace ?? (!mustReset && user.workspaces.length === 1 ? user.workspaces[0] : null);
       state.status = 'authenticated';
       state.accessToken = accessToken;
       state.expiresAt = expiresAt ?? null;
       state.user = user;
-      state.workspace = resolvedWorkspace;
+      state.workspace = workspace ?? null;
       state.actions = actions;
-      state.mustResetPassword = mustReset;
+      state.mustResetPassword = Boolean(mustResetPassword);
     },
     workspacePicked: {
       reducer(state, action: PayloadAction<{ workspace: LoanType; actions: string[] }>) {

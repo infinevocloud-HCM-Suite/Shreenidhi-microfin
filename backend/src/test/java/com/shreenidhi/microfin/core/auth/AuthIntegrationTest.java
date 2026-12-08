@@ -218,12 +218,44 @@ class AuthIntegrationTest {
         assertThat(codes).containsExactly(
             "home.view",
             "permission.view",
+            "pipeline.stage.view",
+            "pipeline.history.view",
+            "pipeline.apply.act",
+            "pipeline.documents.act",
+            "pipeline.tele_verification.act",
+            "pipeline.fee.act",
+            "pipeline.shop_verification.act",
+            "pipeline.disbursement.act",
             "account.view",
             "account.password.change",
             "account.workspace.pick",
             "account.logout",
             "user.password.reset"
         );
+        Permission accountView = permissionRepository.findAll().stream()
+            .filter(p -> "account.view".equals(p.getCode()))
+            .findFirst()
+            .orElseThrow();
+        assertThat(accountView.getParentId()).isNull();
+        for (String childCode : List.of("account.password.change", "account.workspace.pick", "account.logout")) {
+            Permission child = permissionRepository.findAll().stream()
+                .filter(p -> childCode.equals(p.getCode()))
+                .findFirst()
+                .orElseThrow();
+            assertThat(child.getParentId()).isEqualTo(accountView.getId());
+        }
+        Role adminRole = roleRepository.findByCode("ADMIN").orElseThrow();
+        Set<Long> adminPermIds = rolePermissionRepository.findByRoleId(adminRole.getId()).stream()
+            .map(RolePermission::getPermissionId)
+            .collect(java.util.stream.Collectors.toSet());
+        for (String t01Code : List.of("account.view", "account.password.change", "account.workspace.pick", "account.logout", "user.password.reset")) {
+            Long permId = permissionRepository.findAll().stream()
+                .filter(p -> t01Code.equals(p.getCode()))
+                .findFirst()
+                .orElseThrow()
+                .getId();
+            assertThat(adminPermIds).contains(permId);
+        }
         assertThat(userLoginRepository.findAll()).extracting(UserLogin::getId).containsExactly(1L);
 
         JdbcTemplate jdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
@@ -260,7 +292,12 @@ class AuthIntegrationTest {
         UserLogin updatedLogin = userLoginRepository.findById(asha.getLoginId()).orElseThrow();
         assertThat(updatedLogin.getLastLoginAt()).isNotNull();
         assertThat(loginAuditRepository.findAll())
-            .anySatisfy(a -> assertThat(a.getEvent()).isEqualTo(LoginEvent.LOGIN_OK));
+            .anySatisfy(a -> {
+                assertThat(a.getEvent()).isEqualTo(LoginEvent.LOGIN_OK);
+                assertThat(a.getLoginId()).isEqualTo(asha.getLoginId());
+                assertThat(a.getUsernameTried()).isEqualTo("asha.k");
+                assertThat(a.getIp()).isNotBlank();
+            });
 
         // I3: login with trimmed uppercase email
         mockMvc.perform(post("/api/auth/login")
@@ -271,7 +308,7 @@ class AuthIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.workspace").value("BUSINESS"));
 
-        // I4: wrong password increments failed_attempts
+        // I4: wrong password increments failed_attempts and records LOGIN_FAIL
         MvcResult wrongRes = mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -281,6 +318,9 @@ class AuthIntegrationTest {
             .andExpect(jsonPath("$.code").value("BAD_CREDENTIALS"))
             .andReturn();
         assertThat(userLoginRepository.findById(asha.getLoginId()).orElseThrow().getFailedAttempts()).isEqualTo(1);
+        assertThat(loginAuditRepository.findAll())
+            .filteredOn(a -> a.getEvent() == LoginEvent.LOGIN_FAIL && asha.getLoginId().equals(a.getLoginId()))
+            .hasSize(1);
 
         // I5: 4 more wrong attempts -> 5th locks; right password locked; +15 min unlocks
         for (int i = 0; i < 3; i++) {
@@ -300,6 +340,10 @@ class AuthIntegrationTest {
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
 
+        UserLogin lockedInDb = userLoginRepository.findById(asha.getLoginId()).orElseThrow();
+        assertThat(lockedInDb.getFailedAttempts()).isZero();
+        assertThat(lockedInDb.getLockedUntil()).isNotNull();
+
         mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -309,8 +353,26 @@ class AuthIntegrationTest {
             .andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
 
         assertThat(loginAuditRepository.findAll())
-            .filteredOn(a -> a.getEvent() == LoginEvent.LOCKED)
+            .filteredOn(a -> a.getEvent() == LoginEvent.LOCKED && asha.getLoginId().equals(a.getLoginId()))
             .hasSize(1);
+        assertThat(loginAuditRepository.findAll())
+            .filteredOn(a -> a.getEvent() == LoginEvent.LOGIN_FAIL && asha.getLoginId().equals(a.getLoginId()))
+            .hasSize(6);
+
+        // Combined locked + disabled account must still report ACCOUNT_LOCKED (spec §8 step 3 before step 4)
+        User lockedAndDisabled = createStaff("locked.disabled", null, null, USER_PASS, false, false, true);
+        assignRole(lockedAndDisabled.getId(), bizRole.getId());
+        JobActor.set(SystemUser.ID);
+        UserLogin ldLogin = userLoginRepository.findById(lockedAndDisabled.getLoginId()).orElseThrow();
+        ldLogin.setLockedUntil(AppTime.now(mutableClock).plusMinutes(10));
+        userLoginRepository.save(ldLogin);
+        mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"username":"locked.disabled","password":"%s"}
+                    """.formatted(USER_PASS)))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
 
         mutableClock.advance(Duration.ofMinutes(15));
         mockMvc.perform(post("/api/auth/login")
@@ -319,6 +381,9 @@ class AuthIntegrationTest {
                     {"username":"asha.k","password":"%s"}
                     """.formatted(USER_PASS)))
             .andExpect(status().isOk());
+        UserLogin unlockedInDb = userLoginRepository.findById(asha.getLoginId()).orElseThrow();
+        assertThat(unlockedInDb.getLockedUntil()).isNull();
+        assertThat(unlockedInDb.getFailedAttempts()).isZero();
 
         // I6: identical BAD_CREDENTIALS body (except requestId) for unknown, inactive login, inactive user, system
         User inactiveLogin = createStaff("inact.login", null, null, USER_PASS, false, false, true);
@@ -339,11 +404,20 @@ class AuthIntegrationTest {
                 .andReturn();
             assertThat(objectMapper.readTree(r.getResponse().getContentAsString()).get("status").asInt()).isEqualTo(401);
         }
-        assertThat(loginAuditRepository.findAll())
+        List<LoginAudit> auditsAfterI6 = loginAuditRepository.findAll();
+        assertThat(auditsAfterI6)
             .anySatisfy(a -> {
+                assertThat(a.getEvent()).isEqualTo(LoginEvent.LOGIN_FAIL);
                 assertThat(a.getUsernameTried()).isEqualTo("missing.user");
                 assertThat(a.getLoginId()).isNull();
             });
+        for (Long failLoginId : List.of(inactiveLogin.getLoginId(), inactiveUser.getLoginId(), SystemUser.ID)) {
+            assertThat(auditsAfterI6)
+                .anySatisfy(a -> {
+                    assertThat(a.getEvent()).isEqualTo(LoginEvent.LOGIN_FAIL);
+                    assertThat(a.getLoginId()).isEqualTo(failLoginId);
+                });
+        }
 
         // I21: captured logs contain no secret/password/hash/jwt
         assertNoSecretsInLogs(List.of(USER_PASS, jwt, TEST_SECRET, "$2a$", "$2b$"));
@@ -363,6 +437,12 @@ class AuthIntegrationTest {
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("NO_ACCESS"));
         assertThat(userLoginRepository.findById(noRoleUser.getLoginId()).orElseThrow().getFailedAttempts()).isZero();
+        assertThat(loginAuditRepository.findAll())
+            .anySatisfy(a -> {
+                assertThat(a.getEvent()).isEqualTo(LoginEvent.LOGIN_FAIL);
+                assertThat(a.getLoginId()).isEqualTo(noRoleUser.getLoginId());
+                assertThat(a.getUsernameTried()).isEqualTo("norole.u");
+            });
 
         // I8 + I10 + I11 + I13 + I14: mustResetPassword + BOTH + GROUP roles + branches
         Role adminRole = roleRepository.findByCode("ADMIN").orElseThrow();
@@ -422,6 +502,13 @@ class AuthIntegrationTest {
             .andExpect(jsonPath("$.user.branchIds").isEmpty())
             .andReturn();
         String wsJwt = objectMapper.readTree(changedRes.getResponse().getContentAsString()).get("accessToken").asString();
+        UserLogin afterPwdChange = userLoginRepository.findById(staff.getLoginId()).orElseThrow();
+        assertThat(afterPwdChange.isMustResetPassword()).isFalse();
+        assertThat(afterPwdChange.getFailedAttempts()).isZero();
+        assertThat(afterPwdChange.getLockedUntil()).isNull();
+        assertThat(loginAuditRepository.findAll())
+            .filteredOn(a -> a.getEvent() == LoginEvent.PASSWORD_RESET && staff.getLoginId().equals(a.getLoginId()))
+            .hasSize(1);
 
         // Pick GROUP -> FULL stage with GROUP branch
         MvcResult grpRes = mockMvc.perform(post("/api/auth/workspace")
@@ -449,7 +536,7 @@ class AuthIntegrationTest {
             .andReturn();
         String bizJwt = objectMapper.readTree(bizRes.getResponse().getContentAsString()).get("accessToken").asString();
 
-        // I9: own password validation checks on FULL token
+        // I9: own password validation checks and happy-path password change on FULL token
         mockMvc.perform(post("/api/auth/password")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + bizJwt)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -476,6 +563,37 @@ class AuthIntegrationTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
             .andExpect(jsonPath("$.errors[0].code").value("PASSWORD_REUSED"));
+
+        String rotatedPass = "Maple2026breeze";
+        MvcResult fullChanged = mockMvc.perform(post("/api/auth/password")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + bizJwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"currentPassword":"%s","newPassword":"%s"}
+                    """.formatted(NEW_PASS, rotatedPass)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.workspace").value("BUSINESS"))
+            .andExpect(jsonPath("$.mustResetPassword").value(false))
+            .andReturn();
+        String rotatedJwt = objectMapper.readTree(fullChanged.getResponse().getContentAsString()).get("accessToken").asString();
+        assertThat(loginAuditRepository.findAll())
+            .filteredOn(a -> a.getEvent() == LoginEvent.PASSWORD_RESET && staff.getLoginId().equals(a.getLoginId()))
+            .hasSize(2);
+        // Old password refused at login; new password accepted
+        mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"username":"multi.ws","password":"%s"}
+                    """.formatted(NEW_PASS)))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("BAD_CREDENTIALS"));
+        mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"username":"multi.ws","password":"%s"}
+                    """.formatted(rotatedPass)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.workspace").value(nullValue()));
 
         // I11: user with BUSINESS only refused GROUP workspace
         Role bizOnly = createRole("BIZ_ONLY", RoleLoanType.BUSINESS, true);
@@ -506,11 +624,16 @@ class AuthIntegrationTest {
             .andReturn();
         assertThat(meRes.getResponse().getContentAsString()).doesNotContain("900001");
 
-        // I14: /api/auth/logout writes LOGOUT row
+        // I14: /api/auth/logout writes LOGOUT row with login_id and username_tried
         mockMvc.perform(post("/api/auth/logout").header(HttpHeaders.AUTHORIZATION, "Bearer " + bizJwt))
             .andExpect(status().isNoContent());
         assertThat(loginAuditRepository.findAll())
-            .anySatisfy(a -> assertThat(a.getEvent()).isEqualTo(LoginEvent.LOGOUT));
+            .anySatisfy(a -> {
+                assertThat(a.getEvent()).isEqualTo(LoginEvent.LOGOUT);
+                assertThat(a.getLoginId()).isEqualTo(staff.getLoginId());
+                assertThat(a.getUsernameTried()).isEqualTo("multi.ws");
+                assertThat(a.getIp()).isNotBlank();
+            });
 
         // I12: invalid/expired/tampered/alg-none tokens -> 401 UNAUTHENTICATED
         String[] parts = bizJwt.split("\\.");
@@ -534,7 +657,7 @@ class AuthIntegrationTest {
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
 
-        assertNoSecretsInLogs(List.of(USER_PASS, NEW_PASS, pwdJwt, wsJwt, grpJwt, bizJwt, TEST_SECRET, "$2a$", "$2b$"));
+        assertNoSecretsInLogs(List.of(USER_PASS, NEW_PASS, rotatedPass, pwdJwt, wsJwt, grpJwt, bizJwt, rotatedJwt, TEST_SECRET, "$2a$", "$2b$"));
     }
 
     @Test
@@ -582,6 +705,18 @@ class AuthIntegrationTest {
         String tempPass = objectMapper.readTree(resetRes.getResponse().getContentAsString())
             .get("temporaryPassword").asString();
         assertThat(tempPass).hasSize(12);
+
+        // Verify target is unlocked and flagged mustResetPassword in DB right after reset, with PASSWORD_RESET audit
+        UserLogin resetLoginInDb = userLoginRepository.findById(target.getLoginId()).orElseThrow();
+        assertThat(resetLoginInDb.isMustResetPassword()).isTrue();
+        assertThat(resetLoginInDb.getFailedAttempts()).isZero();
+        assertThat(resetLoginInDb.getLockedUntil()).isNull();
+        assertThat(loginAuditRepository.findAll())
+            .anySatisfy(a -> {
+                assertThat(a.getEvent()).isEqualTo(LoginEvent.PASSWORD_RESET);
+                assertThat(a.getLoginId()).isEqualTo(target.getLoginId());
+                assertThat(a.getUsernameTried()).isEqualTo("locked.u");
+            });
 
         // Old password refused; temporary password logs in with mustResetPassword=true
         mockMvc.perform(post("/api/auth/login")

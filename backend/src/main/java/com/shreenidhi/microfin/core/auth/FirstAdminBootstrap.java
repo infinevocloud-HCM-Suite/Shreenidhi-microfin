@@ -15,6 +15,7 @@ import com.shreenidhi.microfin.core.identity.domain.UserLoginRepository;
 import com.shreenidhi.microfin.core.identity.domain.UserRepository;
 import com.shreenidhi.microfin.core.identity.domain.UserRole;
 import com.shreenidhi.microfin.core.identity.domain.UserRoleRepository;
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -51,10 +52,23 @@ public class FirstAdminBootstrap implements ApplicationRunner {
             JobActor.set(SystemUser.ID);
             transactionTemplate.executeWithoutResult(status -> runInTx());
         } catch (DataIntegrityViolationException ex) {
-            log.info("bootstrap admin created by another instance");
+            if (isDuplicateKeyError(ex)) {
+                log.info("bootstrap admin created by another instance");
+                return;
+            }
+            throw ex;
         } finally {
             JobActor.clear();
         }
+    }
+
+    static boolean isDuplicateKeyError(Throwable ex) {
+        for (Throwable cur = ex; cur != null; cur = cur.getCause()) {
+            if (cur instanceof SQLIntegrityConstraintViolationException sqlEx && sqlEx.getErrorCode() == 1062) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void runInTx() {
