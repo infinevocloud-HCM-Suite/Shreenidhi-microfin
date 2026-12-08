@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | A. Foundation (A4) — `docs/order-of-work.md` |
 | Loan type | Both (catalogue and grants in `sn_core`) |
 | Branch | `feature/T-03-permission-catalogue` (from `develop`) |
-| PR | — |
+| PR | [#26](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/26) — merged to `develop` and `main` 2026-12-08 after owner review (side branch by Sayeed; 0 LARGE, 7 SMALL fixed in the session) |
 | Depends on | T-07 (APPROVED, **not MERGED** — Assumption 1), T-00 (APPROVED, not MERGED); no decision needed. T-02 is folded in |
 | Approved by / date | Owner, 2026-12-04 (approved before T-00 and T-07 merged; build waits for both) |
 
