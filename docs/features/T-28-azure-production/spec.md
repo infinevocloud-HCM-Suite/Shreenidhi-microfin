@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | D. Migration and Azure (D4 in `docs/order-of-work.md`) |
 | Loan type | Core (infrastructure; serves both loan types) |
 | Branch | `feature/T-28-azure-production` (from `develop`) |
@@ -106,6 +106,8 @@ Naming: `<env>` = `prod`. Two public addresses, both deploy parameters, settled 
 
     All are `REQUIRE SSL`. Users replicate to the replica. The **A2 immutability grants are T-07's**: after the first Flyway run, the admin runs **the same grant file T-07 ships for local MySQL** against production. One source, no drift (Known gap 3).
 
+    > CHANGED during build: `T-07` implemented A2 grants via `AppGrantsFlywayCallback` (`WITH GRANT OPTION` owner-approved T-07 Option A in `infra/mysql-init/02-users.sh`). `infra/azure/sql/db-users.sql` aligns with `02-users.sh` so `sn_migrate` holds `WITH GRANT OPTION` and `sn_app` starts with `SELECT` only (no schema-wide `INSERT` on `sn_core.*`).
+
     The server admin login `snadmin` (Key Vault secret `mysql-admin-password`) is used only for this and for break-glass. The Entra admin of the server is the HCM admin group `adminGroupObjectId`.
 15. MySQL logs go to Log Analytics: `audit_log_enabled=ON`, `audit_log_events=CONNECTION`, and the slow query log (`long_query_time=2`). Query text is not audited, so no customer data lands in the log.
 
@@ -143,7 +145,8 @@ Naming: `<env>` = `prod`. Two public addresses, both deploy parameters, settled 
     - Contents:
       - SPA fallback to `/index.html`, excluding `/assets/*`;
       - `Cache-Control: no-cache` on `/index.html` and `public, max-age=31536000, immutable` on `/assets/*`;
-      - global headers: `Strict-Transport-Security: max-age=31536000; includeSubDomains`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' <SWA_API_ORIGIN>; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`.
+      - global headers: `Strict-Transport-Security: max-age=31536000; includeSubDomains`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' <SWA_API_ORIGIN>; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`.
+        > CHANGED during build: added `font-src 'self' data:` because Vite inlines small `@fontsource/roboto` WOFF/WOFF2 subsets as `data:` URIs (caught by Playwright `P3`).
 
 **Image, profile, observability**
 19. **Docker image** (`backend/Dockerfile`, multi-stage):
@@ -313,7 +316,7 @@ No domain classes. Backend files and configuration:
 | `ProdStartupCheck` | `common.config` | New | `@Profile("prod")`; fails start-up with a message naming `CORS_ALLOWED_ORIGINS` when the list is empty or any origin is not `https://` |
 | `RequestIdFilter` | `common.web` | Changed (T-00 class) | After setting MDC: `Span.current().setAttribute("sn.request_id", id)` |
 | `pom.xml` | `backend/` | Changed | Adds `io.opentelemetry:opentelemetry-api` (version from the Spring Boot BOM); test scope `io.opentelemetry:opentelemetry-sdk-testing` |
-| `application-prod.yml` | `backend/src/main/resources/` | New | Below |
+| `application-prod.yml` | `backend/src/main/resources/` | New | Below (`spring.flyway.user` and `password` are inherited from `T-07`'s `application.yml`) |
 | `Dockerfile`, `.dockerignore` | `backend/` | New | Rule 19 |
 | `applicationinsights.json` | `backend/appinsights/` | New | Rule 20 |
 
