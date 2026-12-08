@@ -102,7 +102,9 @@ export function AccountPage() {
                 <Typography variant="caption" color="text.secondary">
                   {t('account:name')}
                 </Typography>
-                <Typography variant="body1">{profile.displayName}</Typography>
+                <Typography variant="body1" data-testid="account-name">
+                  {profile.displayName}
+                </Typography>
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <Typography variant="caption" color="text.secondary">
