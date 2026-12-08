@@ -15,6 +15,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.BatchSize;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -59,5 +60,6 @@ public class PenaltyRule extends AuditedEntity {
 
     @OneToMany(mappedBy = "penaltyRule", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("fromDay ASC")
+    @BatchSize(size = 50)
     private List<PenaltySlab> slabs = new ArrayList<>();
 }

@@ -15,8 +15,10 @@ import com.shreenidhi.microfin.core.settings.domain.LookupTypeRepository;
 import com.shreenidhi.microfin.core.settings.domain.LookupValue;
 import com.shreenidhi.microfin.core.settings.domain.LookupValueRepository;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,15 +44,17 @@ public class LookupService {
 
     @Transactional(readOnly = true)
     public List<LookupTypeDto> listAllTypesWithValues() {
+        Map<Long, List<LookupValueDto>> byTypeId = lookupValueRepository.findAllByOrderBySortOrderAscCodeAsc().stream()
+            .collect(Collectors.groupingBy(
+                v -> v.getLookupType().getId(),
+                Collectors.mapping(LookupService::toValueDto, Collectors.toList())));
         return lookupTypeRepository.findAllByOrderByNameAsc().stream()
             .map(t -> new LookupTypeDto(
                 t.getId(),
                 t.getCode(),
                 t.getName(),
                 t.isEditable(),
-                lookupValueRepository.findByLookupType_CodeOrderBySortOrderAscCodeAsc(t.getCode()).stream()
-                    .map(LookupService::toValueDto)
-                    .toList()))
+                byTypeId.getOrDefault(t.getId(), List.of())))
             .toList();
     }
 

@@ -7,6 +7,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 /** Repository for {@link LookupValue}. */
 public interface LookupValueRepository extends JpaRepository<LookupValue, Long> {
 
+    List<LookupValue> findAllByOrderBySortOrderAscCodeAsc();
+
     List<LookupValue> findByLookupType_CodeOrderBySortOrderAscCodeAsc(String typeCode);
 
     List<LookupValue> findByLookupType_CodeAndActiveTrueOrderBySortOrderAscCodeAsc(String typeCode);

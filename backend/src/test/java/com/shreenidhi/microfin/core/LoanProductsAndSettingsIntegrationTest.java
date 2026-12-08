@@ -155,6 +155,13 @@ class LoanProductsAndSettingsIntegrationTest {
         assertThat(count("SELECT COUNT(*) FROM sn_core.permission c "
             + "JOIN sn_core.permission p ON p.id = c.parent_id WHERE p.code = 'settings.view'"))
             .isEqualTo(5);
+
+        assertThat(jdbcTemplate.queryForList("SELECT code FROM sn_core.loan_product ORDER BY code", String.class))
+            .containsExactly("BL-STD", "GL-STD");
+        assertThat(jdbcTemplate.queryForList("SELECT code FROM sn_core.lookup_type ORDER BY code", String.class))
+            .containsExactly("ADDRESS_PROOF_TYPE", "BUSINESS_TYPE", "FILE_TYPE", "OCCUPATION", "PAYMENT_MODE", "RELATION");
+        assertThat(jdbcTemplate.queryForList("SELECT setting_key FROM sn_core.app_setting ORDER BY setting_key", String.class))
+            .containsExactly("cash.limit_per_agent", "golive.business_date", "golive.group_date");
     }
 
     @Test // I2, I3
@@ -230,12 +237,15 @@ class LoanProductsAndSettingsIntegrationTest {
             .andExpect(jsonPath("$.code").value("DEFAULT_PRODUCT"));
 
         // I7: stale version -> 409 CONFLICT without audit row
+        int auditBeforeConflict = count("SELECT COUNT(*) FROM sn_core.audit_log WHERE table_name = 'loan_product'");
         mockMvc.perform(put("/api/settings/products/" + goldId)
                 .with(authUser(7, LoanType.BUSINESS, "settings.product.edit"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(productPayload("BL-GOLD", "Business gold", "2.0000", "200000", true, true, 0L, false)))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("CONFLICT"));
+        assertThat(count("SELECT COUNT(*) FROM sn_core.audit_log WHERE table_name = 'loan_product'"))
+            .isEqualTo(auditBeforeConflict);
 
         // I8: lowering maxAmount without ranges fails RANGES_MISMATCH; with matching ranges succeeds
         long blStdId = jdbcTemplate.queryForObject(
