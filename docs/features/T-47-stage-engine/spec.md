@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | A. Foundation (A12) — `docs/order-of-work.md` |
 | Loan type | Both (engine, stage list and history in `sn_core`; the loan modules plug in) |
 | Branch | `feature/T-47-stage-engine` (from `develop`) |
