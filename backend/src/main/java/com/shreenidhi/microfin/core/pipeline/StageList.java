@@ -63,6 +63,14 @@ public class StageList {
             .orElseThrow(() -> new RuleViolationException("STAGE_UNKNOWN", "Unknown stage: " + code));
     }
 
+    public Optional<Stage> find(LoanType loanType, String code) {
+        requireWorkspaceLoanType(loanType);
+        if (code == null || code.isBlank()) {
+            return Optional.empty();
+        }
+        return stageRepository.findByLoanTypeAndCode(loanType, code);
+    }
+
     public Stage getActive(LoanType loanType, String code) {
         Stage stage = get(loanType, code);
         if (!stage.isActive()) {

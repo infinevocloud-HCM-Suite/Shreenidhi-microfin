@@ -102,9 +102,9 @@ class GrantResolverIntegrationTest {
         migrateJdbc.update(
             "DELETE rp FROM sn_core.role_permission rp JOIN sn_core.roles r ON r.id = rp.role_id WHERE r.code <> 'ADMIN'");
         migrateJdbc.update(
-            "DELETE rp FROM sn_core.role_permission rp JOIN sn_core.permission p ON p.id = rp.permission_id WHERE p.code NOT IN ('home.view', 'permission.view')");
+            "DELETE rp FROM sn_core.role_permission rp JOIN sn_core.permission p ON p.id = rp.permission_id WHERE p.code LIKE 'test.%'");
         migrateJdbc.update("DELETE FROM sn_core.roles WHERE code <> 'ADMIN'");
-        migrateJdbc.update("DELETE FROM sn_core.permission WHERE code NOT IN ('home.view', 'permission.view')");
+        migrateJdbc.update("DELETE FROM sn_core.permission WHERE code LIKE 'test.%'");
         migrateJdbc.update("DELETE FROM sn_core.users WHERE id > 1");
         migrateJdbc.update("DELETE FROM sn_core.user_login WHERE id > 1");
         migrateJdbc.update("DELETE FROM sn_core.number_sequence");

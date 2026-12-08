@@ -178,8 +178,8 @@ class CoreAndLedgerSchemaIntegrationTest {
             String.class);
         assertThat(installedBy).hasSizeGreaterThanOrEqualTo(2).containsOnly(TestcontainersConfiguration.MIGRATE_USER);
 
-        // 16 T-07 tables + V1 job_run_log + flyway_schema_history = 18 in sn_core; 7 each in loan schemas.
-        assertThat(tableCount("sn_core")).isEqualTo(18);
+        // 16 T-07 tables + V1 job_run_log + flyway_schema_history + V12 stage_event = 19 in sn_core; 7 each in loan schemas.
+        assertThat(tableCount("sn_core")).isEqualTo(19);
         assertThat(tableCount("sn_business")).isEqualTo(7);
         assertThat(tableCount("sn_group")).isEqualTo(7);
 
@@ -206,22 +206,22 @@ class CoreAndLedgerSchemaIntegrationTest {
         assertThat(businessStages)
             .extracting(Stage::getCode, Stage::getSortOrder, Stage::getPermissionCode, Stage::isActive)
             .containsExactly(
-                org.assertj.core.groups.Tuple.tuple("APPLY", 10, null, true),
-                org.assertj.core.groups.Tuple.tuple("DOCUMENTS", 20, null, true),
-                org.assertj.core.groups.Tuple.tuple("TELE_VERIFICATION", 30, null, true),
-                org.assertj.core.groups.Tuple.tuple("FEE", 40, null, true),
-                org.assertj.core.groups.Tuple.tuple("SHOP_VERIFICATION", 50, null, true),
-                org.assertj.core.groups.Tuple.tuple("DISBURSEMENT", 60, null, true));
+                org.assertj.core.groups.Tuple.tuple("APPLY", 10, "pipeline.apply.act", true),
+                org.assertj.core.groups.Tuple.tuple("DOCUMENTS", 20, "pipeline.documents.act", true),
+                org.assertj.core.groups.Tuple.tuple("TELE_VERIFICATION", 30, "pipeline.tele_verification.act", true),
+                org.assertj.core.groups.Tuple.tuple("FEE", 40, "pipeline.fee.act", true),
+                org.assertj.core.groups.Tuple.tuple("SHOP_VERIFICATION", 50, "pipeline.shop_verification.act", true),
+                org.assertj.core.groups.Tuple.tuple("DISBURSEMENT", 60, "pipeline.disbursement.act", true));
 
         List<Stage> groupStages = stageRepository.findByLoanTypeOrderBySortOrderAsc(LoanType.GROUP);
         assertThat(groupStages)
             .extracting(Stage::getCode, Stage::getSortOrder, Stage::getPermissionCode, Stage::isActive)
             .containsExactly(
-                org.assertj.core.groups.Tuple.tuple("APPLY", 10, null, true),
-                org.assertj.core.groups.Tuple.tuple("DOCUMENTS", 20, null, true),
-                org.assertj.core.groups.Tuple.tuple("TELE_VERIFICATION", 30, null, true),
-                org.assertj.core.groups.Tuple.tuple("FEE", 40, null, true),
-                org.assertj.core.groups.Tuple.tuple("DISBURSEMENT", 60, null, true));
+                org.assertj.core.groups.Tuple.tuple("APPLY", 10, "pipeline.apply.act", true),
+                org.assertj.core.groups.Tuple.tuple("DOCUMENTS", 20, "pipeline.documents.act", true),
+                org.assertj.core.groups.Tuple.tuple("TELE_VERIFICATION", 30, "pipeline.tele_verification.act", true),
+                org.assertj.core.groups.Tuple.tuple("FEE", 40, "pipeline.fee.act", true),
+                org.assertj.core.groups.Tuple.tuple("DISBURSEMENT", 60, "pipeline.disbursement.act", true));
         assertThat(groupStages).extracting(Stage::getCode).doesNotContain("SHOP_VERIFICATION");
 
         Integer permCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM sn_core.permission", Integer.class);

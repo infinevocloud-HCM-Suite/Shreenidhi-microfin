@@ -319,6 +319,7 @@ class StageEngineIntegrationTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("APPLICATION_CLOSED"));
 
+        setAuth(actorUserId, LoanType.BUSINESS, Set.of(10L), ALL_STAGE_ACT_CODES, DataScope.ALL);
         assertThatThrownBy(() -> stageEngine.complete(new StageRef(LoanType.BUSINESS, 402L), "DOCUMENTS", null))
             .extracting("code").isEqualTo("APPLICATION_CLOSED");
 

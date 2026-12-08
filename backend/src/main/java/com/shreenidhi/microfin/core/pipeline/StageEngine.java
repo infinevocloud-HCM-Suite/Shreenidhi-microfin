@@ -102,13 +102,7 @@ public class StageEngine {
         if (state.currentStage() == null) {
             throw new ConflictException("Application has not started stage flow");
         }
-        Stage current = stageList.get(ref.loanType(), state.currentStage());
-        assertActionAndScope(user, current.getPermissionCode(), state);
-
-        if (!Objects.equals(state.currentStage(), stageCode)) {
-            throw new ConflictException(
-                "Application is at stage " + state.currentStage() + ", expected " + stageCode);
-        }
+        Stage current = authorizeStageCommand(user, ref.loanType(), state, stageCode);
         if (state.stageStatus() != StageStatus.PENDING && state.stageStatus() != StageStatus.SENT_BACK) {
             throw new ConflictException("Stage cannot be completed from status " + state.stageStatus());
         }
@@ -141,13 +135,7 @@ public class StageEngine {
         if (state.currentStage() == null) {
             throw new ConflictException("Application has not started stage flow");
         }
-        Stage current = stageList.get(ref.loanType(), state.currentStage());
-        assertActionAndScope(user, current.getPermissionCode(), state);
-
-        if (!Objects.equals(state.currentStage(), expectedStage)) {
-            throw new ConflictException(
-                "Application has moved to stage " + state.currentStage() + ", expected " + expectedStage);
-        }
+        Stage current = authorizeStageCommand(user, ref.loanType(), state, expectedStage);
 
         String cleanedReason = normalizeRequiredReason(reason);
         Stage target = stageList.getActive(ref.loanType(), toStage);
@@ -184,13 +172,7 @@ public class StageEngine {
         if (state.currentStage() == null) {
             throw new ConflictException("Application has not started stage flow");
         }
-        Stage current = stageList.get(ref.loanType(), state.currentStage());
-        assertActionAndScope(user, current.getPermissionCode(), state);
-
-        if (!Objects.equals(state.currentStage(), expectedStage)) {
-            throw new ConflictException(
-                "Application has moved to stage " + state.currentStage() + ", expected " + expectedStage);
-        }
+        Stage current = authorizeStageCommand(user, ref.loanType(), state, expectedStage);
 
         String cleanedReason = normalizeRequiredReason(reason);
         StageChange change = new StageChange(
@@ -255,6 +237,23 @@ public class StageEngine {
                 "APPLICATION_CLOSED", "Application is already closed with status " + state.status());
         }
         return state;
+    }
+
+    private Stage authorizeStageCommand(
+        CurrentUser user,
+        LoanType loanType,
+        StageState state,
+        String expectedStage
+    ) {
+        Stage current = stageList.get(loanType, state.currentStage());
+        if (Objects.equals(state.currentStage(), expectedStage)) {
+            assertActionAndScope(user, current.getPermissionCode(), state);
+            return current;
+        }
+        Stage expected = stageList.find(loanType, expectedStage).orElse(current);
+        assertActionAndScope(user, expected.getPermissionCode(), state);
+        throw new ConflictException(
+            "Application has moved to stage " + state.currentStage() + ", expected " + expectedStage);
     }
 
     private static void assertActionAndScope(CurrentUser user, String permissionCode, StageState state) {
