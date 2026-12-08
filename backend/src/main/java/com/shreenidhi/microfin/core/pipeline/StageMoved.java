@@ -10,6 +10,7 @@ public record StageMoved(
     StageEventKind kind,
     String fromStage,
     StageStatus fromStatus,
+    ApplicationStatus fromApplicationStatus,
     String toStage,
     StageStatus toStatus,
     ApplicationStatus applicationStatus

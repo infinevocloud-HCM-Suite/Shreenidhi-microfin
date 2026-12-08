@@ -57,7 +57,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.mysql.MySQLContainer;
 
 /**
- * Integration tests for Flyway V12, {@link StageEngine}, {@code StageAuditListener}, and
+ * Integration tests for Flyway V4, {@link StageEngine}, {@code StageAuditListener}, and
  * {@code PipelineController} (spec §11 I1–I14, I17).
  */
 @SpringBootTest
@@ -101,6 +101,7 @@ class StageEngineIntegrationTest {
     @Autowired InMemoryStageSubjectPort groupStagePort;
 
     private Long actorUserId;
+    private Long otherUserId;
 
     @BeforeEach
     void setup() {
@@ -121,6 +122,21 @@ class StageEngineIntegrationTest {
             loginId, SystemUser.ID);
         actorUserId = migrateJdbc.queryForObject(
             "SELECT id FROM sn_core.users WHERE login_id = ?", Long.class, loginId);
+        otherUserId = createUser(migrateJdbc, "ravi.p", "Ravi", "Patil");
+    }
+
+    private static Long createUser(JdbcTemplate migrateJdbc, String username, String first, String last) {
+        migrateJdbc.update(
+            "INSERT INTO sn_core.user_login (username, password_hash, must_reset_password, active, created_at, created_by) "
+                + "VALUES (?, '!', 0, 1, NOW(3), ?)",
+            username, SystemUser.ID);
+        Long loginId = migrateJdbc.queryForObject(
+            "SELECT id FROM sn_core.user_login WHERE username = ?", Long.class, username);
+        migrateJdbc.update(
+            "INSERT INTO sn_core.users (login_id, first_name, last_name, active, created_at, created_by) "
+                + "VALUES (?, ?, ?, 1, NOW(3), ?)",
+            loginId, first, last, SystemUser.ID);
+        return migrateJdbc.queryForObject("SELECT id FROM sn_core.users WHERE login_id = ?", Long.class, loginId);
     }
 
     @AfterEach
@@ -144,7 +160,7 @@ class StageEngineIntegrationTest {
     }
 
     @Test // I1
-    void flywayV12PopulatesStagesBarriersPermissionsAndAdminGrants() {
+    void flywayV4PopulatesStagesBarriersPermissionsAndAdminGrants() {
         List<Stage> stages = stageRepository.findAll();
         assertThat(stages).hasSize(11);
         for (Stage s : stages) {
@@ -395,12 +411,14 @@ class StageEngineIntegrationTest {
         mockMvc.perform(get("/api/pipeline/stages").with(authentication(bizView)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(6))
-            .andExpect(jsonPath("$[0].code").value("APPLY"))
-            .andExpect(jsonPath("$[5].code").value("DISBURSEMENT"));
+            .andExpect(jsonPath("$[*].code").value(org.hamcrest.Matchers.contains(
+                "APPLY", "DOCUMENTS", "TELE_VERIFICATION", "FEE", "SHOP_VERIFICATION", "DISBURSEMENT")));
 
         mockMvc.perform(get("/api/pipeline/stages").with(authentication(grpView)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(5));
+            .andExpect(jsonPath("$.length()").value(5))
+            .andExpect(jsonPath("$[*].code").value(org.hamcrest.Matchers.contains(
+                "APPLY", "DOCUMENTS", "TELE_VERIFICATION", "FEE", "DISBURSEMENT")));
 
         mockMvc.perform(get("/api/pipeline/stages").with(authentication(noPipelinePerm)))
             .andExpect(status().isForbidden());
@@ -443,10 +461,13 @@ class StageEngineIntegrationTest {
         ExecutorService pool = Executors.newFixedThreadPool(2);
         List<Future<String>> futures = new ArrayList<>();
         try {
-            for (int i = 0; i < 2; i++) {
+            // Two distinct users; both hold the code of the stage the application moves to, so the loser
+            // passes the current-stage permission check (rule 11) and gets 409 from the stale check (rule 10).
+            for (Long userId : List.of(actorUserId, otherUserId)) {
                 Callable<String> task = () -> {
-                    setAuth(actorUserId, LoanType.BUSINESS, Set.of(10L),
-                        Set.of(PipelinePermissions.PIPELINE_DOCUMENTS_ACT), DataScope.ALL);
+                    setAuth(userId, LoanType.BUSINESS, Set.of(10L),
+                        Set.of(PipelinePermissions.PIPELINE_DOCUMENTS_ACT,
+                            PipelinePermissions.PIPELINE_TELE_VERIFICATION_ACT), DataScope.ALL);
                     ready.countDown();
                     go.await();
                     try {
@@ -468,8 +489,130 @@ class StageEngineIntegrationTest {
             pool.shutdownNow();
         }
 
-        assertThat(stageEventRepository.findByLoanTypeAndApplicationIdOrderBySeqAsc(LoanType.BUSINESS, 601L))
-            .hasSize(1);
+        List<StageEvent> raceEvents =
+            stageEventRepository.findByLoanTypeAndApplicationIdOrderBySeqAsc(LoanType.BUSINESS, 601L);
+        assertThat(raceEvents).hasSize(1);
+        assertThat(raceEvents.getFirst().getByUserId()).isIn(actorUserId, otherUserId);
+    }
+
+    @Test // rule 11 before rule 10 (spec §8 steps 3-4): stale screen without the current stage's code -> 403
+    void staleScreenChecksCurrentStagePermissionBeforeConflict() throws Exception {
+        businessStagePort.seed(611L, "TELE_VERIFICATION", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS,
+            10L, actorUserId);
+
+        Authentication docsOnly = authFor(actorUserId, LoanType.BUSINESS, Set.of(10L),
+            Set.of(PipelinePermissions.PIPELINE_DOCUMENTS_ACT), DataScope.ALL);
+        mockMvc.perform(post("/api/pipeline/applications/611/reject")
+                .with(authentication(docsOnly))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"expectedStage":"DOCUMENTS","reason":"Stale screen"}
+                    """))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/pipeline/applications/611/send-back")
+                .with(authentication(docsOnly))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"expectedStage":"DOCUMENTS","toStage":"APPLY","reason":"Stale screen"}
+                    """))
+            .andExpect(status().isForbidden());
+        setAuth(actorUserId, LoanType.BUSINESS, Set.of(10L),
+            Set.of(PipelinePermissions.PIPELINE_DOCUMENTS_ACT), DataScope.ALL);
+        assertThatThrownBy(() -> stageEngine.complete(new StageRef(LoanType.BUSINESS, 611L), "DOCUMENTS", null))
+            .isInstanceOf(ForbiddenException.class);
+
+        // With the current stage's code the stale screen gets 409, and the message does not name the stage.
+        Authentication teleOnly = authFor(actorUserId, LoanType.BUSINESS, Set.of(10L),
+            Set.of(PipelinePermissions.PIPELINE_TELE_VERIFICATION_ACT), DataScope.ALL);
+        mockMvc.perform(post("/api/pipeline/applications/611/reject")
+                .with(authentication(teleOnly))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"expectedStage":"DOCUMENTS","reason":"Stale screen"}
+                    """))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("CONFLICT"))
+            .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.not(
+                org.hamcrest.Matchers.containsString("TELE_VERIFICATION"))));
+        assertThat(stageEventRepository.findByLoanTypeAndApplicationIdOrderBySeqAsc(LoanType.BUSINESS, 611L))
+            .isEmpty();
+    }
+
+    @Test // spec §7 / §10: STAGE_NOT_EARLIER, STAGE_UNKNOWN, remarks over 500 characters
+    void sendBackAndCompleteRejectBadTargetsAndLongRemarks() throws Exception {
+        Authentication teleAuth = authFor(actorUserId, LoanType.BUSINESS, Set.of(10L),
+            Set.of(PipelinePermissions.PIPELINE_TELE_VERIFICATION_ACT), DataScope.ALL);
+        businessStagePort.seed(621L, "TELE_VERIFICATION", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS,
+            10L, actorUserId);
+
+        for (String target : List.of("TELE_VERIFICATION", "FEE")) {
+            mockMvc.perform(post("/api/pipeline/applications/621/send-back")
+                    .with(authentication(teleAuth))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"expectedStage\":\"TELE_VERIFICATION\",\"toStage\":\"" + target
+                        + "\",\"reason\":\"Not earlier\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("STAGE_NOT_EARLIER"));
+        }
+
+        // Inactive target -> STAGE_UNKNOWN (restored afterwards; StageList reads the table on every call)
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        migrateJdbc.update("UPDATE sn_core.stage SET active = 0 WHERE loan_type = 'BUSINESS' AND code = 'DOCUMENTS'");
+        try {
+            mockMvc.perform(post("/api/pipeline/applications/621/send-back")
+                    .with(authentication(teleAuth))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                        {"expectedStage":"TELE_VERIFICATION","toStage":"DOCUMENTS","reason":"Inactive target"}
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("STAGE_UNKNOWN"));
+        } finally {
+            migrateJdbc.update("UPDATE sn_core.stage SET active = 1 WHERE loan_type = 'BUSINESS' AND code = 'DOCUMENTS'");
+        }
+
+        // Other loan type's stage (SHOP_VERIFICATION on group) -> STAGE_UNKNOWN
+        groupStagePort.seed(622L, "DISBURSEMENT", StageStatus.PENDING, ApplicationStatus.APPROVED, 10L, actorUserId);
+        Authentication groupDisb = authFor(actorUserId, LoanType.GROUP, Set.of(10L),
+            Set.of(PipelinePermissions.PIPELINE_DISBURSEMENT_ACT), DataScope.ALL);
+        mockMvc.perform(post("/api/pipeline/applications/622/send-back")
+                .with(authentication(groupDisb))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"expectedStage":"DISBURSEMENT","toStage":"SHOP_VERIFICATION","reason":"Wrong loan type"}
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("STAGE_UNKNOWN"));
+
+        // complete with 501-character remarks -> VALIDATION_FAILED, nothing written
+        setAuth(actorUserId, LoanType.BUSINESS, Set.of(10L),
+            Set.of(PipelinePermissions.PIPELINE_TELE_VERIFICATION_ACT), DataScope.ALL);
+        assertThatThrownBy(() -> stageEngine.complete(
+                new StageRef(LoanType.BUSINESS, 621L), "TELE_VERIFICATION", "r".repeat(501)))
+            .extracting("code").isEqualTo("VALIDATION_FAILED");
+        assertThat(stageEventRepository.findByLoanTypeAndApplicationIdOrderBySeqAsc(LoanType.BUSINESS, 621L))
+            .isEmpty();
+    }
+
+    @Test // rule 14: audit before-state is the locked row's state, not derived from the stage list
+    void auditBeforeStateComesFromTheLockedApplication() {
+        // Unusual (e.g. migrated) row: APPROVED while still at TELE_VERIFICATION.
+        businessStagePort.seed(631L, "TELE_VERIFICATION", StageStatus.SENT_BACK, ApplicationStatus.APPROVED,
+            10L, actorUserId);
+        setAuth(actorUserId, LoanType.BUSINESS, Set.of(10L),
+            Set.of(PipelinePermissions.PIPELINE_TELE_VERIFICATION_ACT), DataScope.ALL);
+        stageEngine.reject(new StageRef(LoanType.BUSINESS, 631L), "TELE_VERIFICATION", "Failed call");
+
+        Map<String, Object> row = appJdbc.queryForMap(
+            "SELECT JSON_UNQUOTE(JSON_EXTRACT(before_json, '$.currentStage')) AS bs, "
+                + "JSON_UNQUOTE(JSON_EXTRACT(before_json, '$.stageStatus')) AS bss, "
+                + "JSON_UNQUOTE(JSON_EXTRACT(before_json, '$.status')) AS bst, "
+                + "JSON_UNQUOTE(JSON_EXTRACT(after_json, '$.status')) AS ast "
+                + "FROM sn_core.audit_log WHERE action = 'STAGE' AND row_id = 631");
+        assertThat(row.get("bs")).isEqualTo("TELE_VERIFICATION");
+        assertThat(row.get("bss")).isEqualTo("SENT_BACK");
+        assertThat(row.get("bst")).isEqualTo("APPROVED");
+        assertThat(row.get("ast")).isEqualTo("REJECTED");
     }
 
     @Test // I17

@@ -9,6 +9,8 @@ import static org.mockito.Mockito.when;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.error.RuleViolationException;
 import com.shreenidhi.microfin.common.security.CurrentUser;
+import com.shreenidhi.microfin.common.security.PermissionDef;
+import com.shreenidhi.microfin.common.security.RoleLoanType;
 import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.core.identity.domain.UserRepository;
 import com.shreenidhi.microfin.core.pipeline.api.StageView;
@@ -16,16 +18,25 @@ import com.shreenidhi.microfin.core.pipeline.domain.Stage;
 import com.shreenidhi.microfin.core.pipeline.domain.StageEvent;
 import com.shreenidhi.microfin.core.pipeline.domain.StageEventRepository;
 import com.shreenidhi.microfin.core.pipeline.domain.StageRepository;
+import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -136,16 +147,43 @@ class StageEngineTest {
     }
 
     @Test // U6
-    void pipelinePermissionConstantsMatchStageCodeConvention() {
-        for (Stage s : StageListTest.businessStages(true)) {
-            assertThat(s.getPermissionCode()).isEqualTo("pipeline." + s.getCode().toLowerCase() + ".act");
+    void everySeededStageMapsToAPipelineActPermission() throws Exception {
+        // Reads the real stage seed (T-07, V2) and the T-47 migration from the classpath, not a test fixture.
+        String v2 = readMigration("V2__");
+        Matcher rows = Pattern.compile("\\('(BUSINESS|GROUP)','([A-Z_]+)','[^']*',(\\d+),").matcher(
+            v2.substring(v2.indexOf("INSERT INTO sn_core.stage ")));
+        Map<String, RoleLoanType> actCodes = new HashMap<>();
+        for (Field f : PipelinePermissions.class.getDeclaredFields()) {
+            PermissionDef def = f.getAnnotation(PermissionDef.class);
+            if (def != null && ((String) f.get(null)).endsWith(".act")) {
+                actCodes.put((String) f.get(null), def.loanType());
+            }
         }
-        assertThat(PipelinePermissions.PIPELINE_APPLY_ACT).isEqualTo("pipeline.apply.act");
-        assertThat(PipelinePermissions.PIPELINE_DOCUMENTS_ACT).isEqualTo("pipeline.documents.act");
-        assertThat(PipelinePermissions.PIPELINE_TELE_VERIFICATION_ACT).isEqualTo("pipeline.tele_verification.act");
-        assertThat(PipelinePermissions.PIPELINE_FEE_ACT).isEqualTo("pipeline.fee.act");
-        assertThat(PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT).isEqualTo("pipeline.shop_verification.act");
-        assertThat(PipelinePermissions.PIPELINE_DISBURSEMENT_ACT).isEqualTo("pipeline.disbursement.act");
+        int seeded = 0;
+        while (rows.find()) {
+            seeded++;
+            String code = "pipeline." + rows.group(2).toLowerCase(Locale.ROOT) + ".act";
+            assertThat(actCodes).as("permission for seeded stage %s/%s", rows.group(1), rows.group(2))
+                .containsKey(code);
+            RoleLoanType lt = actCodes.get(code);
+            assertThat(lt == RoleLoanType.BOTH || lt.name().equals(rows.group(1)))
+                .as("loan type of %s covers %s", code, rows.group(1)).isTrue();
+        }
+        assertThat(seeded).isEqualTo(11);
+        assertThat(actCodes).hasSize(6);
+
+        String t47 = readMigration("__T-47_");
+        assertThat(t47).contains("SET permission_code = CONCAT('pipeline.', LOWER(code), '.act')");
+        actCodes.keySet().forEach(c -> assertThat(t47).contains("'" + c + "'"));
+    }
+
+    private static String readMigration(String nameFragment) throws Exception {
+        Resource[] found = new PathMatchingResourcePatternResolver()
+            .getResources("classpath:db/migration/*" + nameFragment + "*.sql");
+        assertThat(found).as("migration matching %s", nameFragment).hasSize(1);
+        try (var in = found[0].getInputStream()) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 
     private static void authenticate(LoanType loanType, Set<String> actions) {

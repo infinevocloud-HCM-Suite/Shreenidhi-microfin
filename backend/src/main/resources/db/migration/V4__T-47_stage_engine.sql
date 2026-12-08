@@ -1,4 +1,4 @@
--- backend/src/main/resources/db/migration/V12__T-47_stage_engine.sql
+-- backend/src/main/resources/db/migration/V4__T-47_stage_engine.sql
 -- T-47: stage permissions and send-back barriers on sn_core.stage; insert-only stage history; pipeline catalogue rows.
 -- created_by = 1 (system user, T-07).
 

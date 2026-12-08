@@ -89,7 +89,7 @@ public class StageEngine {
             nextStage.code(), StageStatus.PENDING, ApplicationStatus.IN_PROGRESS, null);
         return applyAndRecord(
             port, ref, user, StageEventKind.START,
-            StageList.FIRST_STAGE, null, change, null);
+            StageList.FIRST_STAGE, null, state.status(), change, null);
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
@@ -122,7 +122,7 @@ public class StageEngine {
 
         return applyAndRecord(
             port, ref, user, StageEventKind.COMPLETE,
-            current.getCode(), state.stageStatus(), change, cleanedRemarks);
+            current.getCode(), state.stageStatus(), state.status(), change, cleanedRemarks);
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
@@ -159,7 +159,7 @@ public class StageEngine {
             target.getCode(), StageStatus.SENT_BACK, ApplicationStatus.IN_PROGRESS, null);
         return applyAndRecord(
             port, ref, user, StageEventKind.SEND_BACK,
-            current.getCode(), state.stageStatus(), change, cleanedReason);
+            current.getCode(), state.stageStatus(), state.status(), change, cleanedReason);
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
@@ -179,7 +179,7 @@ public class StageEngine {
             current.getCode(), StageStatus.FAILED, ApplicationStatus.REJECTED, cleanedReason);
         return applyAndRecord(
             port, ref, user, StageEventKind.REJECT,
-            current.getCode(), state.stageStatus(), change, cleanedReason);
+            current.getCode(), state.stageStatus(), state.status(), change, cleanedReason);
     }
 
     @Transactional(readOnly = true)
@@ -245,15 +245,14 @@ public class StageEngine {
         StageState state,
         String expectedStage
     ) {
+        // Spec §8 steps 3-4 then rule 10: the current stage's permission and scope first (403), then the
+        // stale-screen check (409). The 409 message does not name the current stage.
         Stage current = stageList.get(loanType, state.currentStage());
-        if (Objects.equals(state.currentStage(), expectedStage)) {
-            assertActionAndScope(user, current.getPermissionCode(), state);
-            return current;
+        assertActionAndScope(user, current.getPermissionCode(), state);
+        if (!Objects.equals(state.currentStage(), expectedStage)) {
+            throw new ConflictException("The application has moved on; reload and try again");
         }
-        Stage expected = stageList.find(loanType, expectedStage).orElse(current);
-        assertActionAndScope(user, expected.getPermissionCode(), state);
-        throw new ConflictException(
-            "Application has moved to stage " + state.currentStage() + ", expected " + expectedStage);
+        return current;
     }
 
     private static void assertActionAndScope(CurrentUser user, String permissionCode, StageState state) {
@@ -274,6 +273,7 @@ public class StageEngine {
         StageEventKind kind,
         String fromStage,
         StageStatus fromStatus,
+        ApplicationStatus fromApplicationStatus,
         StageChange change,
         String remarks
     ) {
@@ -303,6 +303,7 @@ public class StageEngine {
             kind,
             fromStage,
             fromStatus,
+            fromApplicationStatus,
             change.currentStage(),
             change.stageStatus(),
             change.status()));

@@ -4,7 +4,7 @@ import com.shreenidhi.microfin.common.security.PermissionDef;
 import com.shreenidhi.microfin.common.security.PermissionKind;
 import com.shreenidhi.microfin.common.security.RoleLoanType;
 
-/** Pipeline permission constants seeded by V12 and verified against {@code sn_core.permission}. */
+/** Pipeline permission constants seeded by V4 and verified against {@code sn_core.permission}. */
 public final class PipelinePermissions {
 
     @PermissionDef(
