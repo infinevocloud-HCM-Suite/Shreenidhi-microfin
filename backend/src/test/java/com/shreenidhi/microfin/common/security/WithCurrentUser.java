@@ -7,7 +7,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import org.springframework.security.test.context.support.WithSecurityContext;
 
-/** Populates {@link SecurityContextHolder} with a {@link CurrentUser} principal for MockMvc tests. */
+/** Populates {@link SecurityContextHolder} with a {@link CurrentUser} principal via {@link AccessAuthentications}. */
 @Target({ElementType.METHOD, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
 @WithSecurityContext(factory = WithCurrentUserSecurityContextFactory.class)
@@ -24,5 +24,7 @@ public @interface WithCurrentUser {
     long[] branches() default {1L};
 
     String[] actions() default {};
-}
 
+    /** Optional per-code scope overrides in {@code "code=SCOPE"} form (default {@code ALL}). */
+    String[] scopes() default {};
+}

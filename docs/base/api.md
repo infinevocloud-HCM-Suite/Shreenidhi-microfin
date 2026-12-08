@@ -41,8 +41,16 @@ SQL text, class names and stack traces never reach the client. Code: `common/err
 | Method | Path | Controller → service | Action | FE caller | Ticket |
 |---|---|---|---|---|---|
 | GET | `/actuator/health`, `/actuator/info` | Spring Boot Actuator | none (public) | — | T-00 |
+| GET | `/api/permissions` | `PermissionController` → `PermissionCatalogueService.tree()` | `permission.view` | Roles screen (T-24), menu (T-06) | T-03 |
+| GET | `/api/pipeline/stages` | `PipelineController` → `StageEngine.stages()` | `pipeline.stage.view` | Pipeline tabs (T-19) | T-47 <!-- T-47 pending merge --> _(pending merge)_ |
+| GET | `/api/pipeline/applications/{id}/history` | `PipelineController` → `StageEngine.history(id)` | `pipeline.history.view` | Application history panel (T-19) | T-47 <!-- T-47 pending merge --> _(pending merge)_ |
+| POST | `/api/pipeline/applications/{id}/send-back` | `PipelineController` → `StageEngine.sendBack(...)` | current stage `pipeline.<stage>.act` (`hasAnyAuthority` pre-check + engine stage check) | Send-back dialog (T-19) | T-47 <!-- T-47 pending merge --> _(pending merge)_ |
+| POST | `/api/pipeline/applications/{id}/reject` | `PipelineController` → `StageEngine.reject(...)` | current stage `pipeline.<stage>.act` (`hasAnyAuthority` pre-check + engine stage check) | Reject dialog (T-19) | T-47 <!-- T-47 pending merge --> _(pending merge)_ |
 
-T-00 adds no business endpoint; `SecurityConfig` denies everything else until T-01.
+`SecurityConfig` requires an authenticated principal for everything else (`anyRequest().authenticated()`, T-03); the
+token filter that produces one is T-01, so real requests get 401 until then. Every handler must carry
+`@PreAuthorize("hasAuthority('<code>')")` or `hasAnyAuthority(...)` with codes from the catalogue; `ArchitectureTest`,
+`PreAuthorizeRulesTest` and `EndpointSecurityTest` (401 / 403 / allowed per handler) fail the build otherwise _(T-03)_.
 
 ### Login contract the frontend expects (owned by T-01)
 

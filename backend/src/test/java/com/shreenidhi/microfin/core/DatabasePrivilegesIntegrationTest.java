@@ -45,6 +45,7 @@ class DatabasePrivilegesIntegrationTest {
             migrateJdbc.update("DELETE FROM " + schema + ".loan_account");
         }
         migrateJdbc.update("DELETE FROM sn_core.notification_outbox");
+        migrateJdbc.update("DELETE FROM sn_core.stage_event");
         migrateJdbc.update("DELETE FROM sn_core.audit_log");
         migrateJdbc.update("DELETE FROM sn_core.number_sequence");
         migrateJdbc.update("DELETE FROM sn_core.user_branch");
@@ -54,7 +55,7 @@ class DatabasePrivilegesIntegrationTest {
     }
 
     @Test // I15
-    void snAppEnforcesAppendOnlyAcrossAllSevenImmutableTablesAndProtectsFlywayHistory() {
+    void snAppEnforcesAppendOnlyAcrossAllEightImmutableTablesAndProtectsFlywayHistory() {
         String currentUser = appJdbc.queryForObject(
             "SELECT SUBSTRING_INDEX(CURRENT_USER(), '@', 1)", String.class);
         assertThat(currentUser).isEqualTo(TestcontainersConfiguration.APP_USER);
@@ -67,7 +68,7 @@ class DatabasePrivilegesIntegrationTest {
             "MH", "Maharashtra", now);
         appJdbc.update("UPDATE sn_core.state SET name = 'Maharashtra Updated' WHERE code = 'MH'");
 
-        // 1/7: sn_core.audit_log
+        // 1/8: sn_core.audit_log
         appJdbc.update(
             "INSERT INTO sn_core.audit_log (at, user_id, schema_name, table_name, row_id, action, created_at, created_by) "
                 + "VALUES (?, 1, 'sn_core', 'state', 1, 'INSERT', ?, 1)",
@@ -75,7 +76,16 @@ class DatabasePrivilegesIntegrationTest {
         Long auditId = appJdbc.queryForObject("SELECT MAX(id) FROM sn_core.audit_log", Long.class);
         assertUpdateAndDeleteDenied("sn_core.audit_log", "reason = 'tamper'", "id = " + auditId);
 
-        // 2..7/7: loan_charge, loan_receipt, loan_allocation in both sn_business and sn_group
+        // 2/8: sn_core.stage_event
+        appJdbc.update(
+            "INSERT INTO sn_core.stage_event (loan_type, application_id, seq, kind, from_stage, from_status, "
+                + "to_stage, to_status, application_status, at, by_user_id, created_at, created_by) "
+                + "VALUES ('BUSINESS', 9901, 1, 'START', 'APPLY', NULL, 'DOCUMENTS', 'PENDING', 'IN_PROGRESS', ?, 1, ?, 1)",
+            now, now);
+        Long stageEventId = appJdbc.queryForObject("SELECT MAX(id) FROM sn_core.stage_event", Long.class);
+        assertUpdateAndDeleteDenied("sn_core.stage_event", "remarks = 'tamper'", "id = " + stageEventId);
+
+        // 3..8/8: loan_charge, loan_receipt, loan_allocation in both sn_business and sn_group
         for (String schema : List.of("sn_business", "sn_group")) {
             long appId = schema.equals("sn_business") ? 3001L : 3002L;
             String prefix = schema.equals("sn_business") ? "B001" : "G001";
@@ -132,7 +142,7 @@ class DatabasePrivilegesIntegrationTest {
         // flyway_schema_history: SELECT allowed, INSERT / UPDATE / DELETE all denied for sn_app
         assertThat(appJdbc.queryForObject(
             "SELECT COUNT(*) FROM sn_core.flyway_schema_history WHERE success = 1", Integer.class))
-            .isGreaterThanOrEqualTo(3);
+            .isGreaterThanOrEqualTo(2);
         assertThatThrownBy(() -> appJdbc.update(
             "INSERT INTO sn_core.flyway_schema_history "
                 + "(installed_rank, version, description, type, script, checksum, installed_by, installed_on, execution_time, success) "

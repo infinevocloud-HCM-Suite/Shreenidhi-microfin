@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | A. Foundation (A12) — `docs/order-of-work.md` |
 | Loan type | Both (engine, stage list and history in `sn_core`; the loan modules plug in) |
 | Branch | `feature/T-47-stage-engine` (from `develop`) |
@@ -172,6 +172,9 @@ send back or reject an application on the Loan Pipeline screen (T-19). This tick
 Version: V1–V11 are taken by the approved and drafted specs T-00 … T-25 (none merged), so this ticket is **V12**.
 List `backend/src/main/resources/db/migration/` at build time and renumber if needed.
 
+> CHANGED at review (owner, 2026-12-08): built as V12, renumbered to **V4** (`V4__T-47_stage_engine.sql`) because
+> develop had only V1–V3 and Flyway runs in order; the tracker reservations of the later tickets moved up by one.
+
 ```sql
 -- backend/src/main/resources/db/migration/V12__T-47_stage_engine.sql
 -- T-47: stage permissions and send-back barriers on sn_core.stage; insert-only stage history; pipeline catalogue rows.
@@ -244,6 +247,9 @@ CREATE TABLE sn_core.stage_event (
 `SELECT, INSERT` on `sn_core.stage_event`, the same as `audit_log`. T-28 repeats it on Azure (noted in
 `KNOWN_GAPS.md` until T-28 is specced).
 
+> CHANGED during build: grants are applied by `AppGrantsFlywayCallback` (the T-07 Option A mechanism), not
+> `01-schemas.sql`; `stage_event` is in its insert-only list next to `audit_log`. Same privilege as specified.
+
 **Action seeds** (`sn_core.permission`, `role_permission`): the 8 rows above, all granted to `ADMIN` with scope
 `ALL` (T-03 rule 14). Other roles get them on the Roles screen (T-24). Parents are NULL. T-19 may re-parent them
 under its screen in its own migration (Assumption 5).
@@ -274,9 +280,9 @@ system user, at the legacy `updated_at`. No history is invented. Check: the coun
 | Class | Package | New/Changed | Fields |
 |---|---|---|---|
 | `Stage` | `core.pipeline.domain` | Changed (T-07) | + `boolean sendBackBarrier`; `permissionCode` non-null |
-| `StageRepository` | `core.pipeline.domain` | New/Changed | `List<Stage> findByLoanTypeOrderBySortOrder(LoanType)`; `Optional<Stage> findByLoanTypeAndCode(LoanType, String)` |
+| `StageRepository` | `core.pipeline.domain` | New/Changed | `List<Stage> findByLoanTypeOrderBySortOrderAsc(LoanType)` (CHANGED during build: `Asc` suffix); `Optional<Stage> findByLoanTypeAndCode(LoanType, String)` |
 | `StageEvent` | `core.pipeline.domain` | New | one field per column; extends `AuditedEntity`; enums `StageEventKind` (START, COMPLETE, SEND_BACK, REJECT), `StageStatus` (PENDING, SENT_BACK, DONE, FAILED), `ApplicationStatus` (IN_PROGRESS, APPROVED, REJECTED, DISBURSED) as `@Enumerated(STRING)` |
-| `StageEventRepository` | `core.pipeline.domain` | New | `findByLoanTypeAndApplicationIdOrderBySeq`; `Optional<Integer> maxSeq(LoanType, Long applicationId)`; no update or delete methods |
+| `StageEventRepository` | `core.pipeline.domain` | New | `findByLoanTypeAndApplicationIdOrderBySeqAsc` (CHANGED during build: `Asc` suffix); `Optional<Integer> maxSeq(LoanType, Long applicationId)`; no update or delete methods |
 | `StageStatus`, `ApplicationStatus`, `StageEventKind` | `core.pipeline` (public API) | New | enums above; T-34/T-43 entities use them for their columns |
 | `StageRef` | `core.pipeline` | New | `record(LoanType loanType, Long applicationId)` |
 | `StageState` | `core.pipeline` | New | `record(String currentStage, StageStatus stageStatus, ApplicationStatus status, Long branchId, Long assignedUserId)` (`currentStage` null before `start`) |
@@ -284,7 +290,7 @@ system user, at the legacy `updated_at`. No history is invented. Check: the coun
 | `StageSubjectPort` | `core.pipeline` (SPI) | New | `LoanType loanType()`; `String schemaName()`, `String tableName()` (for `audit_log`); `Optional<StageState> lock(Long applicationId)` (row lock); `Optional<StageState> find(Long applicationId)` (no lock); `void apply(Long applicationId, StageChange change)`. Implemented by T-34 (`business`) and T-43 (`group`); `core` finds them as Spring beans, one per loan type, checked at start-up only when present |
 | `StageEngine` | `core.pipeline` | New | `StageView start(StageRef)`; `StageView complete(StageRef, String stageCode, String remarks)`; `StageView sendBack(StageRef, String expectedStage, String toStage, String reason)`; `StageView reject(StageRef, String expectedStage, String reason)`. All `@Transactional(propagation = REQUIRED)` |
 | `StageList` | `core.pipeline` | New | `List<StageInfo> active(LoanType)`; `Optional<StageInfo> next(LoanType, String code)`; `boolean isLast(...)`; validates rule 1 at start-up (`@EventListener(ApplicationReadyEvent)` → fails fast) |
-| `StageMoved` | `core.pipeline` | New | `record(LoanType loanType, Long applicationId, Long eventId, StageEventKind kind, String fromStage, StageStatus fromStatus, String toStage, StageStatus toStatus, ApplicationStatus applicationStatus)` |
+| `StageMoved` | `core.pipeline` | New | `record(LoanType loanType, Long applicationId, Long eventId, StageEventKind kind, String fromStage, StageStatus fromStatus, ApplicationStatus fromApplicationStatus, String toStage, StageStatus toStatus, ApplicationStatus applicationStatus)` — **CHANGED at review:** + `fromApplicationStatus`, so the audit before-JSON (rule 14) uses the locked row's status |
 | `StageAuditListener` | `core.pipeline` | New | `@EventListener` on `StageMoved` → `AuditLogService.record(...)` with `AuditAction.STAGE` |
 | `PipelinePermissions` | `core.pipeline` | New | the 8 codes as `@PermissionDef` constants (T-03 rule 1), matching the seed |
 | `StageInfo` | `core.pipeline.api` | New | `record(String code, String name, int sortOrder, boolean sendBackBarrier, String permissionCode)` |
@@ -413,7 +419,7 @@ or `sn_group` is needed.
 | I11 | `POST /send-back`, `POST /reject` | logged in, no `pipeline.*.act` | 403 each; no login → 401 each |
 | I12 | `GET /api/pipeline/stages` | business user with `pipeline.stage.view` / without | 6 rows in order / 403; group user → 5 rows; no login → 401 |
 | I13 | `GET /history` | with `pipeline.history.view` BRANCH in branch / other branch / without code | ordered events with `byUserName` / 403 / 403; unknown id → 404 |
-| I14 | Two threads `complete(DOCUMENTS)` on one app | two users | one 200, one 409; exactly one new event |
+| I14 | Two threads `complete(DOCUMENTS)` on one app | two users, each with `pipeline.documents.act` and `pipeline.tele_verification.act` (CHANGED at review: without the second code the loser gets 403 by rule 11, which runs before rule 10) | one 200, one 409; exactly one new event |
 | I15 | Connect as `sn_app`: `UPDATE sn_core.stage_event …`, `DELETE FROM sn_core.stage_event` | — | both fail with a privilege error; `INSERT` works |
 | I16 | No port for GROUP registered (test profile with business port only), `POST /reject` in GROUP | group user with code | 404 |
 | I17 | Module rollback: `complete` inside a transaction that then throws | — | no `stage_event`, no `audit_log`, state unchanged |

@@ -115,7 +115,7 @@ One MySQL server, three schemas, Flyway for all three (history table in `sn_core
 
 | Schema | Holds |
 |---|---|
-| `sn_core` | One login per person, users, roles, permission catalogue, role → permission with scope, user → branch; states, regions, branches; loan settings, **loan products** and amount ranges; holidays, financial years, number sequences; lookup lists (business types, proof types, relations, payment modes); stage list; audit log, job log; report schedules and download log |
+| `sn_core` | One login per person, users, roles, permission catalogue, role → permission with scope, user → branch; states, regions, branches; loan settings, **loan products** and amount ranges; holidays, financial years, number sequences; lookup lists (business types, proof types, relations, payment modes); stage list and `stage_event` history <!-- T-47 pending merge --> _(T-47, pending merge)_ ; audit log, job log; report schedules and download log |
 | `sn_business` | Customer (one per Aadhaar), guarantors, files; loan application; stage records; agent → **loan** assignment with dates and history; **the five money tables**; cash handover |
 | `sn_group` | Members, nominees, files; centres, centre → agent history, centre members, centre size requests; member loan (application and terms); stage records; foreclosure approval; **the five money tables**; cash handover |
 
@@ -210,10 +210,9 @@ One stage engine for both loan types; the stages are data, not code.
 | Shop verification | Yes | Not used |
 | Disbursement | Creates the loan account and the daily schedule | Creates the loan account and the schedule by frequency |
 
-- The stage list per loan type is a lookup table in `sn_core`. Moving a loan to the next stage, sending it back
-  or rejecting it is done by the engine, which checks the action for that stage and writes the audit log.
-- Each loan module keeps its own stage records and supplies the form for each stage. (**Proposed:** the engine
-  lives in `core`; `business` and `group` plug their stages into it.)
+- The stage list per loan type is a lookup table in `sn_core` (`send_back_barrier` guards money stages `FEE` and `DISBURSEMENT`). Moving a loan to the next stage, sending it back
+  or rejecting it is done by `StageEngine`, which checks the stage permission and scope, writes insert-only `sn_core.stage_event`, publishes `StageMoved`, and writes the audit log.
+- Each loan module keeps its own stage records and supplies the form for each stage, plugging into `StageEngine` in `core` through `StageSubjectPort` (`core` never imports `business` or `group`). <!-- T-47 pending merge --> _(T-47, pending merge)_
 
 ## 8. Login and permissions
 
@@ -225,6 +224,7 @@ One stage engine for both loan types; the stages are data, not code.
 | Permission picker (**Proposed**) | The Roles screen shows the catalogue as a tree: menu → screen → button. Ticking a button also ticks its screen, so a role cannot hold a button it cannot reach. Each granted item gets a data scope (own, branch, all) |
 | Menu | Built from the permissions the user holds; the server sends the tree, and the screen shows only what the user can reach |
 | Hiding is not security | Hiding a button is for convenience. Every API still checks the permission and the data scope |
+| Permission catalogue and data scope _(T-03)_ | Codes are `public static final String` constants with `@PermissionDef` in a `*Permissions` class per module and the same rows in Flyway; a test fails the build if they differ. `DataScope`, `PermissionKind`, `RoleLoanType` live in `common.security` (moved from `core.identity.domain`) so `CurrentUser` can use them. Access claims `AccessClaims(userId, workspace, branchIds, grants)` are encoded by `AccessClaimsCodec` (`uid`, `ws`, `br`, `pm`) and turned into the principal by `AccessAuthentications.from` (one path for T-01's filter and `@WithCurrentUser`). Queries get their scope from `DataScopes.filter(code)` → `ScopeFilter` / `ScopeSpecifications`; `BRANCH` with no branches matches nothing (`{-1}`), `OWN` needs the module's own-predicate and the branch; list filters only narrow (`narrowToBranch`). Nothing about identity, workspace or scope is read from a header, parameter or body (ArchUnit + reflection tests) |
 
 ### 8a. Agent-to-customer link (design pending)
 
