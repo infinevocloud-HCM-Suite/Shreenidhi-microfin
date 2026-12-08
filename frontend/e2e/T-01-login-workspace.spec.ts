@@ -150,7 +150,7 @@ test.describe('T-01 login, workspace pick, password change, and account', () => 
     await page.goto('/change-password');
 
     await page.getByLabel('Current password').fill('TempPass1234');
-    await page.getByLabel('New password', { exact: true }).fill('Cedar2026forest');
+    await page.getByLabel(/^New password/).fill('Cedar2026forest');
     await page.getByLabel('Confirm new password').fill('Different2026pass');
     await page.getByRole('button', { name: 'Update password' }).click();
 
@@ -184,7 +184,7 @@ test.describe('T-01 login, workspace pick, password change, and account', () => 
     await page.goto('/change-password');
 
     await page.getByLabel('Current password').fill('TempPass1234');
-    await page.getByLabel('New password', { exact: true }).fill('abc');
+    await page.getByLabel(/^New password/).fill('abc');
     await page.getByLabel('Confirm new password').fill('abc');
     await page.getByRole('button', { name: 'Update password' }).click();
 
@@ -253,7 +253,7 @@ test.describe('T-01 login, workspace pick, password change, and account', () => 
     await page.goto('/change-password');
 
     await page.getByLabel('Current password').fill('TempPass1234');
-    await page.getByLabel('New password', { exact: true }).fill('Cedar2026forest');
+    await page.getByLabel(/^New password/).fill('Cedar2026forest');
     await page.getByLabel('Confirm new password').fill('Cedar2026forest');
     await page.getByRole('button', { name: 'Update password' }).click();
 
@@ -321,7 +321,7 @@ test.describe('T-01 login, workspace pick, password change, and account', () => 
     await expect(page.getByText('Business Officer')).toBeVisible();
 
     await page.getByLabel('Current password').fill('Tulip2026river');
-    await page.getByLabel('New password', { exact: true }).fill('Cedar2026forest');
+    await page.getByLabel(/^New password/).fill('Cedar2026forest');
     await page.getByLabel('Confirm new password').fill('Cedar2026forest');
     await page.getByRole('button', { name: 'Update password' }).click();
 
