@@ -21,3 +21,15 @@
 | Backend verify | PASS | 105 tests, 0 failures, 0 errors, 0 skipped (added 403/I11, reverse-FK cleanup, and `ADMIN` `DataScope.ALL` assertions) | `.claude/results/T-47-be-final.log` |
 | Harness check | PASS | `node .claude/scripts/check-harness.js` (0 findings) | — |
 | Reviewer agent | PASS | `BLOCKING 0 · WARNINGS 0` | — |
+
+## 2026-12-08 (Owner review fixes, branch `feature/T-47-review-fixes`)
+Biren pushed T-47 straight to `develop` (`a8dcd91..5a85d48`); the owner review fixes go through a PR.
+- **Fixed:** current stage's permission checked before the stale-screen 409 (rule 11 before rule 10) and the 409 no
+  longer names the current stage; I14 uses two users with both stage codes; U6 reads the real seed (V2 + T-47
+  migration); tests for `STAGE_NOT_EARLIER`, `STAGE_UNKNOWN` (inactive target, other loan type), stale-screen 403,
+  501-character remarks; audit before-state taken from the locked row (`StageMoved.fromApplicationStatus`); I12
+  checks the full stage order; migration renumbered V12 → V4; spec CHANGED notes; `database.md` grant row.
+
+| Suite | Result | Detail | Log |
+|---|---|---|---|
+| Backend verify | PASS | 108 tests, 0 failures, 0 errors, 0 skipped | `.claude/results/2026-12-08T12-06-25-925Z/be.log` |

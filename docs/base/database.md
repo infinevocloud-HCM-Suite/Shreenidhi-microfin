@@ -19,7 +19,7 @@
 | Names | lower snake_case; schema `sn_core`, `sn_business`, `sn_group`; collation `utf8mb4_0900_ai_ci` |
 | Cross-schema | A loan schema may reference `sn_core` by id (no physical FK across schemas; checked in code). `sn_core` never references a loan schema. `sn_business` and `sn_group` never reference each other |
 | Flyway | One folder, `V<n>__T-xx_<desc>.sql`, each statement names its schema; history table `sn_core.flyway_schema_history` |
-| Database users | `sn_migrate` runs Flyway (DDL owner). `sn_app` runs the application: `SELECT, INSERT` only on `loan_allocation`, `loan_receipt`, `loan_charge` (both loan schemas) and `sn_core.audit_log`; `SELECT` only on `flyway_schema_history`; `SELECT, INSERT, UPDATE, DELETE` on the other allowlisted tables. Grants are applied by `AppGrantsFlywayCallback` after each migrate (fail-closed on an unknown table); users and schemas come from `infra/mysql-init` _(T-07, PR #24, pending merge)_ |
+| Database users | `sn_migrate` runs Flyway (DDL owner). `sn_app` runs the application: `SELECT, INSERT` only on `loan_allocation`, `loan_receipt`, `loan_charge` (both loan schemas), `sn_core.audit_log` and `sn_core.stage_event` (T-47); `SELECT` only on `flyway_schema_history`; `SELECT, INSERT, UPDATE, DELETE` on the other allowlisted tables. Grants are applied by `AppGrantsFlywayCallback` after each migrate (fail-closed on an unknown table); users and schemas come from `infra/mysql-init` _(T-07, PR #24, pending merge)_ |
 | Indexes | Every FK column; every column used by a list filter (status, dates, branch); unique keys as listed |
 
 Legend in the tables below: **PK** primary key · **FK→** foreign key · **U** unique · **I** indexed · ∅ nullable.
