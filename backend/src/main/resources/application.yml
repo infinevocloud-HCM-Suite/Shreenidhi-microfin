@@ -25,6 +25,7 @@ spring:
     password: ${FLYWAY_PASSWORD}
 server:
   port: 8080
+  forward-headers-strategy: framework
 management:
   endpoints:
     web:
@@ -48,3 +49,19 @@ app:
     from-name: ${MAIL_FROM_NAME:Shreenidhi Finance}
   jobs:
     stale-after: ${JOB_STALE_AFTER:PT6H}
+  auth:
+    token:
+      secret: ${APP_JWT_SECRET:}
+      issuer: shreenidhi-microfin
+      access-minutes: ${APP_ACCESS_TOKEN_MINUTES:720}
+    lockout:
+      max-failures: 5
+      lock-minutes: 15
+    password:
+      min-length: 10
+      max-length: 64
+    bootstrap-admin:
+      username: ${APP_BOOTSTRAP_ADMIN_USERNAME:}
+      email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}
+      name: ${APP_BOOTSTRAP_ADMIN_NAME:Administrator}
+      password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}

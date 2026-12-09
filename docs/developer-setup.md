@@ -92,6 +92,11 @@ Backend settings added in T-00 (all optional locally, listed in `.env.example`):
 (`log`), `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `JOB_STALE_AFTER` (`PT6H`). Backend tests run with
 `-Duser.timezone=Asia/Kolkata` (surefire), the same zone the app sets at start-up.
 
+Authentication settings added in T-01 (listed in `.env.example`):
+- `APP_JWT_SECRET` (**required** at startup): base64-encoded HS256 signing key, at least 32 decoded bytes (`openssl rand -base64 48`).
+- `APP_ACCESS_TOKEN_MINUTES` (default `720`): access token lifetime in minutes.
+- First-admin bootstrap (when no active `system_role = 1` admin exists yet): `APP_BOOTSTRAP_ADMIN_USERNAME`, `APP_BOOTSTRAP_ADMIN_PASSWORD` (10–64 chars, letter + digit, not containing username or equal to email), optional `APP_BOOTSTRAP_ADMIN_EMAIL` and `APP_BOOTSTRAP_ADMIN_NAME` (default `Administrator`). Once the first admin logs in and changes the password, remove `APP_BOOTSTRAP_ADMIN_*` from `.env`. If the bootstrap admin is later deactivated and no other active admin remains, bootstrap again using a new `APP_BOOTSTRAP_ADMIN_USERNAME` (existing usernames are never overwritten).
+
 ## 5. Legacy reference folders (only if you have legacy access)
 
 Clone the two legacy repos once, then create the pinned read-only worktrees exactly as

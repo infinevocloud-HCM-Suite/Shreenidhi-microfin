@@ -63,7 +63,7 @@ test.describe('T-00 shared frontend shell', () => {
     });
 
     await page.goto('/login');
-    await page.getByLabel('Username').fill('asha.k');
+    await page.getByLabel('User name or email').fill('asha.k');
     await page.getByLabel('Password').fill('wrong-pass');
     await page.getByRole('button', { name: 'Sign in' }).click();
 
@@ -93,9 +93,9 @@ test.describe('T-00 shared frontend shell', () => {
       });
     });
 
+    let pickedBody: { choice?: string } | null = null;
     await page.route('**/api/auth/workspace', async (route) => {
-      const body = route.request().postDataJSON() as { loanType: string };
-      expect(body.loanType).toBe('BUSINESS');
+      pickedBody = route.request().postDataJSON() as { choice?: string };
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -115,7 +115,7 @@ test.describe('T-00 shared frontend shell', () => {
     });
 
     await page.goto('/login');
-    await page.getByLabel('Username').fill('asha.k');
+    await page.getByLabel('User name or email').fill('asha.k');
     await page.getByLabel('Password').fill('secret');
     await page.getByRole('button', { name: 'Sign in' }).click();
 
@@ -124,6 +124,7 @@ test.describe('T-00 shared frontend shell', () => {
 
     await expect(page).toHaveURL(/\/app\/home$/);
     await expect(page.getByTestId('workspace-chip')).toHaveText('Business');
+    expect(pickedBody).toEqual({ choice: 'BUSINESS' });
   });
 
   test('P4: user with one workspace goes straight to /app/home without /select-workspace', async ({
@@ -149,7 +150,7 @@ test.describe('T-00 shared frontend shell', () => {
     });
 
     await page.goto('/login');
-    await page.getByLabel('Username').fill('single');
+    await page.getByLabel('User name or email').fill('single');
     await page.getByLabel('Password').fill('secret');
     await page.getByRole('button', { name: 'Sign in' }).click();
 
@@ -180,7 +181,7 @@ test.describe('T-00 shared frontend shell', () => {
     });
 
     await page.goto('/login');
-    await page.getByLabel('Username').fill('limited');
+    await page.getByLabel('User name or email').fill('limited');
     await page.getByLabel('Password').fill('secret');
     await page.getByRole('button', { name: 'Sign in' }).click();
 
@@ -300,9 +301,10 @@ test.describe('T-00 shared frontend shell', () => {
       await route.fulfill({ status: 204 });
     });
 
-    await seedSession(page, { actions: ['home.view'] });
+    await seedSession(page, { actions: ['home.view', 'account.view', 'account.logout'] });
     await page.goto('/app/home');
-    await page.getByRole('button', { name: 'Log out' }).click();
+    await page.getByRole('button', { name: 'Account menu' }).click();
+    await page.getByRole('menuitem', { name: 'Log out' }).click();
 
     await expect(page).toHaveURL(/\/login$/);
     const stored = await page.evaluate(

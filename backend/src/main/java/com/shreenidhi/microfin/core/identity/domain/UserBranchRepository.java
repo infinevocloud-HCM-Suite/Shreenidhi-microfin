@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.core.identity.domain;
 
 import com.shreenidhi.microfin.common.security.RoleLoanType;
+import com.shreenidhi.microfin.core.masters.domain.Branch;
 import java.util.List;
 import java.util.Set;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -21,4 +22,15 @@ public interface UserBranchRepository extends JpaRepository<UserBranch, Long> {
           AND b.loanType IN :loanTypes
         """)
     Set<Long> findActiveBranchIds(@Param("userId") Long userId, @Param("loanTypes") Set<RoleLoanType> loanTypes);
+
+    @Query("""
+        SELECT b
+        FROM UserBranch ub
+        JOIN Branch b ON ub.branchId = b.id
+        WHERE ub.userId = :userId
+          AND b.active = true
+          AND b.loanType IN :loanTypes
+        ORDER BY b.code
+        """)
+    List<Branch> findActiveBranches(@Param("userId") Long userId, @Param("loanTypes") Set<RoleLoanType> loanTypes);
 }

@@ -25,6 +25,15 @@ public final class CorePermissions {
     )
     public static final String PERMISSION_VIEW = "permission.view";
 
+    @PermissionDef(
+        kind = PermissionKind.API,
+        label = "Reset a user's password and unlock the account",
+        loanType = RoleLoanType.BOTH,
+        sortOrder = 810,
+        scopeApplies = false
+    )
+    public static final String USER_PASSWORD_RESET = "user.password.reset";
+
     private CorePermissions() {
     }
 }

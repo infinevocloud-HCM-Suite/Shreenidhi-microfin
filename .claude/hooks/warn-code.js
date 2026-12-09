@@ -51,7 +51,7 @@ if (/backend\/src\/main\/java\/.+\.java$/.test(p)) {
 } else if (/\.sql$/i.test(p)) {
   lines.forEach((l, i) => {
     if (/^\s*--/.test(l)) return;
-    if (/\bIDENTIFIED\s+BY\s+'[^']*'/i.test(l)) {
+    if (/\bIDENTIFIED\s+BY\s+'(?!\$\{)[^']*'/i.test(l)) {
       hits.push(`line ${i + 1}: hardcoded password in SQL (CLAUDE.md rule 8); use env vars in init script`);
     }
     if (/\bWITH\s+GRANT\s+OPTION\b/i.test(l)) {

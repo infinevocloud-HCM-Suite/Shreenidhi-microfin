@@ -11,6 +11,7 @@ import com.shreenidhi.microfin.architecture.fixtures.PrintStreamViolationFixture
 import com.shreenidhi.microfin.architecture.fixtures.ScheduledWithoutJobRunnerFixture;
 import com.shreenidhi.microfin.architecture.fixtures.StagePortBypassFixture;
 import com.shreenidhi.microfin.common.jobs.JobRunner;
+import com.shreenidhi.microfin.common.security.PublicEndpoints;
 import com.shreenidhi.microfin.core.pipeline.StageChange;
 import com.shreenidhi.microfin.core.pipeline.StageEngine;
 import com.shreenidhi.microfin.core.pipeline.StageSubjectPort;
@@ -42,7 +43,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Guards the CLAUDE.md, T-00, T-07, and T-03 rules that code review alone tends to miss. */
@@ -83,7 +86,8 @@ class ArchitectureTest {
         .and().arePublic()
         .should().beAnnotatedWith(PreAuthorize.class)
         .orShould().beDeclaredInClassesThat().areAnnotatedWith(PreAuthorize.class)
-        .because("every endpoint checks an action (CLAUDE.md rule 5)")
+        .orShould(beDeclaredInPublicEndpoints())
+        .because("every endpoint checks an action (CLAUDE.md rule 5) unless listed in PublicEndpoints.PATHS")
         .allowEmptyShould(true);
 
     @ArchTest
@@ -277,6 +281,26 @@ class ArchitectureTest {
             @Override
             public boolean test(JavaClass javaClass) {
                 return javaClass.getMethods().stream().anyMatch(m -> m.isAnnotatedWith(Scheduled.class));
+            }
+        };
+    }
+
+    private static ArchCondition<JavaMethod> beDeclaredInPublicEndpoints() {
+        return new ArchCondition<>("be a POST endpoint in PublicEndpoints.PATHS") {
+            @Override
+            public void check(JavaMethod method, ConditionEvents events) {
+                String prefix = method.getOwner().tryGetAnnotationOfType(RequestMapping.class)
+                    .map(rm -> rm.value().length > 0 ? rm.value()[0] : "")
+                    .orElse("");
+                String sub = method.tryGetAnnotationOfType(PostMapping.class)
+                    .map(pm -> pm.value().length > 0 ? pm.value()[0] : "")
+                    .orElse(null);
+                if (sub != null && PublicEndpoints.PATHS.contains(prefix + sub)) {
+                    return;
+                }
+                events.add(SimpleConditionEvent.violated(
+                    method,
+                    method.getFullName() + " lacks @PreAuthorize and is not in PublicEndpoints.PATHS"));
             }
         };
     }

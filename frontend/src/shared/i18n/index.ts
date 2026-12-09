@@ -4,6 +4,8 @@ import commonEn from './en/common.json';
 import shellEn from './en/shell.json';
 import errorsEn from './en/errors.json';
 import validationEn from './en/validation.json';
+import authEn from './en/auth.json';
+import accountEn from './en/account.json';
 import settingsEn from './en/settings.json';
 
 export const LANG_STORAGE_KEY = 'sn.lang';
@@ -33,13 +35,15 @@ export async function initI18n(): Promise<typeof i18n> {
     lng: initialLang,
     fallbackLng: 'en',
     defaultNS: 'common',
-    ns: ['common', 'shell', 'errors', 'validation', 'settings'],
+    ns: ['common', 'shell', 'errors', 'validation', 'auth', 'account', 'settings'],
     resources: {
       en: {
         common: commonEn,
         shell: shellEn,
         errors: errorsEn,
         validation: validationEn,
+        auth: authEn,
+        account: accountEn,
         settings: settingsEn,
       },
     },

@@ -14,6 +14,7 @@ import com.shreenidhi.microfin.common.security.AccessClaims;
 import com.shreenidhi.microfin.common.security.DataScope;
 import com.shreenidhi.microfin.common.security.PermissionCatalogueScanner;
 import com.shreenidhi.microfin.common.security.PermissionCatalogueScanner.PermissionSpec;
+import com.shreenidhi.microfin.common.security.PublicEndpoints;
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.common.security.WithCurrentUser;
 import java.net.URL;
@@ -97,6 +98,9 @@ class EndpointSecurityTest {
             Set<String> handlerCodes = extractHandlerCodes(hm);
 
             for (String pattern : info.getPatternValues()) {
+                if (PublicEndpoints.PATHS.contains(pattern)) {
+                    continue;
+                }
                 String path = pattern.replaceAll("\\{[^}]+\\}", "1");
                 Set<RequestMethod> methods = info.getMethodsCondition().getMethods().isEmpty()
                     ? Set.of(RequestMethod.GET)
