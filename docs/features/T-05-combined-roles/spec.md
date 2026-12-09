@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | A. Foundation (A7) — `docs/order-of-work.md` |
 | Loan type | Both (roles and users in `sn_core`) |
 | Branch | `feature/T-05-combined-roles` (from `develop`) |
