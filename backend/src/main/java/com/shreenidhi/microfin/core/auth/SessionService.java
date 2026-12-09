@@ -48,9 +48,10 @@ public class SessionService {
 
     @Transactional(readOnly = true)
     public SessionView open(UserLogin login, User user) {
-        // Spec §8 order: must_reset_password first (PWD stage), then the workspace count.
+        // Spec order: must_reset_password first (PWD stage), then workspace count and effective default.
         String displayName = formatDisplayName(user.getFirstName(), user.getLastName());
-        List<LoanType> allowed = workspaces.of(user.getId());
+        Map<LoanType, List<String>> roleMap = workspaces.rolesByWorkspace(user.getId());
+        List<LoanType> allowed = List.copyOf(roleMap.keySet());
         if (login.isMustResetPassword()) {
             IssuedToken token = accessTokenCodec.encode(
                 TokenStage.PWD, user.getId(), login.getUsername(), displayName, null);
@@ -58,7 +59,7 @@ public class SessionService {
             return new SessionView(
                 token.token(),
                 token.expiresAt(),
-                new SessionUser(user.getId(), login.getUsername(), displayName, allowed, List.of()),
+                new SessionUser(user.getId(), login.getUsername(), displayName, allowed, List.of(), null, Map.of()),
                 null,
                 actions,
                 true
@@ -68,7 +69,11 @@ public class SessionService {
             throw new ForbiddenException("NO_ACCESS", "No active role assigned");
         }
         if (allowed.size() == 1) {
-            return issueFull(login, user, allowed, allowed.getFirst());
+            return issueFull(login, user, allowed, allowed.getFirst(), null, roleMap);
+        }
+        LoanType defaultWorkspace = workspaces.effectiveDefault(user.getId());
+        if (defaultWorkspace != null) {
+            return issueFull(login, user, allowed, defaultWorkspace, defaultWorkspace, roleMap);
         }
         IssuedToken token = accessTokenCodec.encode(
             TokenStage.WS, user.getId(), login.getUsername(), displayName, null);
@@ -76,7 +81,7 @@ public class SessionService {
         return new SessionView(
             token.token(),
             token.expiresAt(),
-            new SessionUser(user.getId(), login.getUsername(), displayName, allowed, List.of()),
+            new SessionUser(user.getId(), login.getUsername(), displayName, allowed, List.of(), null, roleMap),
             null,
             actions,
             false
@@ -91,17 +96,26 @@ public class SessionService {
         UserLogin login = userLoginRepository.findById(user.getLoginId())
             .filter(ul -> ul.isActive() && !ul.getId().equals(SystemUser.ID))
             .orElseThrow(() -> new ForbiddenException("NO_ACCESS", "Login is inactive"));
-        List<LoanType> allowed = workspaces.of(user.getId());
+        Map<LoanType, List<String>> roleMap = workspaces.rolesByWorkspace(user.getId());
+        List<LoanType> allowed = List.copyOf(roleMap.keySet());
         if (allowed.isEmpty()) {
             throw new ForbiddenException("NO_ACCESS", "No active role assigned");
         }
         if (choice == null || !allowed.contains(choice)) {
             throw new ForbiddenException("WORKSPACE_NOT_ALLOWED", "Workspace is not allowed for your roles");
         }
-        return issueFull(login, user, allowed, choice);
+        LoanType defaultWorkspace = allowed.size() == 2 ? workspaces.effectiveDefault(user.getId()) : null;
+        return issueFull(login, user, allowed, choice, defaultWorkspace, roleMap);
     }
 
-    private SessionView issueFull(UserLogin login, User user, List<LoanType> allowed, LoanType workspace) {
+    private SessionView issueFull(
+        UserLogin login,
+        User user,
+        List<LoanType> allowed,
+        LoanType workspace,
+        LoanType defaultWorkspace,
+        Map<LoanType, List<String>> workspaceRoles
+    ) {
         String displayName = formatDisplayName(user.getFirstName(), user.getLastName());
         Grants resolved = grantResolver.resolve(user.getId(), workspace);
         Map<String, DataScope> combinedGrants = new LinkedHashMap<>(resolved.grants());
@@ -116,7 +130,15 @@ public class SessionService {
         return new SessionView(
             token.token(),
             token.expiresAt(),
-            new SessionUser(user.getId(), login.getUsername(), displayName, allowed, branchIds),
+            new SessionUser(
+                user.getId(),
+                login.getUsername(),
+                displayName,
+                allowed,
+                branchIds,
+                defaultWorkspace,
+                workspaceRoles
+            ),
             workspace,
             actions,
             false

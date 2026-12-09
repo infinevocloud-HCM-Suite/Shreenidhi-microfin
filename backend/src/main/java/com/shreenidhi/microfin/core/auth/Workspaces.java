@@ -2,46 +2,84 @@ package com.shreenidhi.microfin.core.auth;
 
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.RoleLoanType;
+import com.shreenidhi.microfin.core.identity.domain.User;
+import com.shreenidhi.microfin.core.identity.domain.UserRepository;
 import com.shreenidhi.microfin.core.identity.domain.UserRoleRepository;
+import com.shreenidhi.microfin.core.identity.domain.UserRoleRepository.ActiveRoleRef;
 import java.util.ArrayList;
-import java.util.EnumSet;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Computes allowed workspaces from a user's active roles, always ordered {@code BUSINESS, GROUP}. */
+/**
+ * Computes allowed workspaces, roles per workspace, and effective default workspace for a user (T-01, T-05).
+ */
 @Component
 @RequiredArgsConstructor
 public class Workspaces {
 
     private final UserRoleRepository userRoleRepository;
+    private final UserRepository userRepository;
 
+    /** Returns allowed workspaces for the user, always ordered {@code BUSINESS, GROUP}. */
     @Transactional(readOnly = true)
     public List<LoanType> of(Long userId) {
+        return List.copyOf(rolesByWorkspace(userId).keySet());
+    }
+
+    /**
+     * Returns sorted active role names grouped by allowed workspace ({@code BUSINESS}, {@code GROUP});
+     * a {@code BOTH} role appears under both keys.
+     */
+    @Transactional(readOnly = true)
+    public Map<LoanType, List<String>> rolesByWorkspace(Long userId) {
         if (userId == null) {
-            return List.of();
+            return Map.of();
         }
-        List<RoleLoanType> roleLoanTypes = userRoleRepository.findActiveRoleLoanTypes(userId);
-        Set<LoanType> allowed = EnumSet.noneOf(LoanType.class);
-        for (RoleLoanType rlt : roleLoanTypes) {
+        List<ActiveRoleRef> refs = userRoleRepository.findActiveRoleRefs(userId);
+        List<String> business = new ArrayList<>();
+        List<String> group = new ArrayList<>();
+        for (ActiveRoleRef ref : refs) {
+            RoleLoanType rlt = ref.getLoanType();
             if (rlt == RoleLoanType.BUSINESS) {
-                allowed.add(LoanType.BUSINESS);
+                business.add(ref.getName());
             } else if (rlt == RoleLoanType.GROUP) {
-                allowed.add(LoanType.GROUP);
+                group.add(ref.getName());
             } else if (rlt == RoleLoanType.BOTH) {
-                allowed.add(LoanType.BUSINESS);
-                allowed.add(LoanType.GROUP);
+                business.add(ref.getName());
+                group.add(ref.getName());
             }
         }
-        List<LoanType> ordered = new ArrayList<>(2);
-        if (allowed.contains(LoanType.BUSINESS)) {
-            ordered.add(LoanType.BUSINESS);
+        Map<LoanType, List<String>> ordered = new LinkedHashMap<>(2);
+        if (!business.isEmpty()) {
+            ordered.put(LoanType.BUSINESS, business.stream().sorted().toList());
         }
-        if (allowed.contains(LoanType.GROUP)) {
-            ordered.add(LoanType.GROUP);
+        if (!group.isEmpty()) {
+            ordered.put(LoanType.GROUP, group.stream().sorted().toList());
         }
-        return List.copyOf(ordered);
+        return Collections.unmodifiableMap(ordered);
+    }
+
+    /**
+     * Returns the user's stored {@code default_workspace} only when they currently hold two workspaces
+     * and the stored value fits; otherwise {@code null} (T-05 rule 7).
+     */
+    @Transactional(readOnly = true)
+    public LoanType effectiveDefault(Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        List<LoanType> allowed = of(userId);
+        if (allowed.size() != 2) {
+            return null;
+        }
+        return userRepository.findById(userId)
+            .map(User::getDefaultWorkspace)
+            .filter(allowed::contains)
+            .orElse(null);
     }
 }
