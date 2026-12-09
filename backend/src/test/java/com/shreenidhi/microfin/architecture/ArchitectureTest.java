@@ -9,7 +9,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.shreenidhi.microfin.architecture.fixtures.ClockViolationFixture;
 import com.shreenidhi.microfin.architecture.fixtures.PrintStreamViolationFixture;
 import com.shreenidhi.microfin.architecture.fixtures.ScheduledWithoutJobRunnerFixture;
+import com.shreenidhi.microfin.architecture.fixtures.StagePortBypassFixture;
 import com.shreenidhi.microfin.common.jobs.JobRunner;
+import com.shreenidhi.microfin.core.pipeline.StageChange;
+import com.shreenidhi.microfin.core.pipeline.StageEngine;
+import com.shreenidhi.microfin.core.pipeline.StageSubjectPort;
 import com.shreenidhi.microfin_arch_fixtures.BadControllerRulesFixture;
 import com.shreenidhi.microfin_arch_fixtures.ClassLevelRoleFixture;
 import com.shreenidhi.microfin_arch_fixtures.MissingCatalogEntityFixture;
@@ -148,6 +152,13 @@ class ArchitectureTest {
         .because("mapped-superclass ledger bases must stay schema-agnostic (T-07 rule 6)")
         .allowEmptyShould(true);
 
+    @ArchTest
+    static final ArchRule onlyStageEngineAppliesStageChanges = noClasses()
+        .that().doNotHaveFullyQualifiedName(StageEngine.class.getName())
+        .should().callMethod(StageSubjectPort.class, "apply", Long.class, StageChange.class)
+        .because("only StageEngine may apply stage or status changes via StageSubjectPort (T-47 rule 12)")
+        .allowEmptyShould(true);
+
     @Test
     void negativeFixturesTriggerArchitectureRules() {
         ClassFileImporter importer = new ClassFileImporter();
@@ -173,6 +184,9 @@ class ArchitectureTest {
             .isInstanceOf(AssertionError.class);
         assertThatThrownBy(() -> noRoleNamesInClassLevelPreAuthorize.check(
             importer.importClasses(ClassLevelRoleFixture.class)))
+            .isInstanceOf(AssertionError.class);
+        assertThatThrownBy(() -> onlyStageEngineAppliesStageChanges.check(
+            importer.importClasses(StagePortBypassFixture.class)))
             .isInstanceOf(AssertionError.class);
     }
 
