@@ -1,10 +1,12 @@
 {
   "menu": {
     "groups": {
-      "home": "Home"
+      "home": "Home",
+      "settings": "Settings"
     },
     "items": {
       "home": "Home",
+      "loanSettings": "Loan Settings",
       "more": "More"
     }
   },

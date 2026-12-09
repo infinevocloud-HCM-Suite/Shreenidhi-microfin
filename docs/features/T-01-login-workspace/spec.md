@@ -206,10 +206,10 @@ No new tables or columns: T-07 already has `user_login` (`failed_attempts`, `loc
 `must_reset_password`, `last_login_at`, `active`), `users`, `user_role`, `user_branch` and `login_audit`. The first
 admin is **not** seeded by Flyway (rule 18).
 
-Version: T-00 = V1, T-07 = V2, T-03 = V3, T-47 = V4 are merged on `develop` (T-32 not yet built), so at build time this ticket uses **V5** (`V5__T-01_login_account_permissions.sql`, keeping the original spec version).
+Version: T-00 = V1, T-07 = V2, T-03 = V3, T-47 = V4, T-32 = V5 are merged on `develop`, so at build time this ticket uses **V6** (`V6__T-01_login_account_permissions.sql`; renumbered from V5 on 2026-12-09 when T-32 merged first).
 
 ```sql
--- backend/src/main/resources/db/migration/V5__T-01_login_account_permissions.sql
+-- backend/src/main/resources/db/migration/V6__T-01_login_account_permissions.sql
 -- T-01: login audit event check; account and password-reset permissions, granted to ADMIN (T-03 rule 14).
 -- created_by = 1 (system user, T-07). No users are seeded: the first admin comes from the environment.
 
@@ -461,7 +461,7 @@ and branches are made-up rows inserted by each test.
 
 | ID | Call | User/action | Expected |
 |---|---|---|---|
-| I1 | Flyway V1..V5 on an empty DB | — | 5 new `permission` rows with the parents of section 5; each granted to `ADMIN` scope `ALL`; inserting `login_audit.event = 'X'` fails; T-03 I1 and I2 still pass; no `user_login` row except id 1 |
+| I1 | Flyway V1..V6 on an empty DB | — | 5 new `permission` rows with the parents of section 5; each granted to `ADMIN` scope `ALL`; inserting `login_audit.event = 'X'` fails; T-03 I1 and I2 still pass; no `user_login` row except id 1 |
 | I2 | `POST /api/auth/login` by username | person with a BUSINESS role | 200, `workspace = BUSINESS`, `mustResetPassword false`, actions = role grants + 4 account codes; token decodes to `FULL`; `last_login_at` set; `LOGIN_OK` row with `ip`; `Cache-Control: no-store` |
 | I3 | login with `"  Asha.K@Example.TEST  "` | same person, email `asha.k@example.test` | 200 |
 | I4 | wrong password | person | 401 `BAD_CREDENTIALS`; `failed_attempts = 1`; `LOGIN_FAIL` |
@@ -509,7 +509,7 @@ and branches are made-up rows inserted by each test.
 
 Code: revert the PR.
 
-DB (Flyway has no undo; run by hand, then delete the V5 row from `flyway_schema_history`):
+DB (Flyway has no undo; run by hand, then delete the V6 row from `flyway_schema_history`):
 ```sql
 DELETE rp FROM sn_core.role_permission rp JOIN sn_core.permission p ON p.id = rp.permission_id
  WHERE p.code IN ('account.view', 'account.password.change', 'account.workspace.pick', 'account.logout',
@@ -537,7 +537,7 @@ ticket nobody can log in again (T-00 deny-all).
 1. **T-07, T-03 and T-00 are APPROVED and on `main` as specs, not built.** The owner confirmed on 2026-12-04 that
    this is enough to write the spec. `/build T-01` must not start until T-00, T-07 and T-03 are merged to
    `develop`; re-check table, column and class names against the merged code first.
-2. **Migration V5** follows T-03's V4. If the build order changes, renumber at build time.
+2. **Migration V6** follows T-32's V5. If the build order changes, renumber at build time.
 3. **No refresh token, no revocation here.** T-04 adds the refresh token (`sn_core.refresh_token` from T-07),
    revocation on logout and deactivation, and the idle timeout, and then lowers the access life.
 4. **Access token life 12 hours** until T-04, so office staff do not log in again during a working day. Legacy was

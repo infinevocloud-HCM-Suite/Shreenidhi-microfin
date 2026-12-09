@@ -2,16 +2,26 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | A. Foundation (A3) — `docs/order-of-work.md` |
 | Loan type | Both (all tables in `sn_core`) |
 | Branch | `feature/T-32-loan-products-settings` (from `develop`) |
 | PR | — |
-| Depends on | T-07 (APPROVED, not MERGED — Assumption 1), T-00 (APPROVED, not MERGED); decisions D-07, D-04, D-10, D-11, 3 (all DECIDED) |
+| Depends on | T-07 (MERGED 2026-12-08), T-00 (MERGED 2026-12-07), T-03 (MERGED 2026-12-08); decisions D-07, D-04, D-10, D-11, 3 (all DECIDED) |
 | Approved by / date | Owner, 2026-12-04 (approved before T-00 and T-07 merged; build waits for both) |
 
 Legacy paths: `BE` = `be-main/src/main/java/sreenidhi/microfinanceSystem`, `GL` = `be-gl/src/main/java/sreenidhi/microfinanceSystem`,
 `FE` = `fe-main/src`, `FEGL` = `fe-gl/src`. Rules from `GL`/`FEGL` are **untested in legacy**.
+
+> **CHANGED during build (2026-12-08, owner-approved):**
+> 1. `RuleViolationException` keeps `T-00`'s HTTP `400 BAD_REQUEST` (`T-00` rule 3 / `ApiExceptionHandlerTest`), extended with optional `List<FieldValidationError>` so field/row errors populate `errors[]`. All `422` status references in sections 2, 7, 8, 10, and 11 map to `400` with the same `code`.
+> 2. All 10 new `sn_core` tables in `V5` are added to `MUTABLE_TABLES` in `AppGrantsFlywayCallback` (`T-07` fail-closed DB grants).
+> 3. Renumbered migration from `V3` to `V5` after `T-03` (`V3`) and `T-47` (`V4`) merged on `develop`; added `SettingsPermissions` (`@PermissionDef`) and `ADMIN` `role_permission` grants (`scope = 'ALL'`) in `V5`.
+> 4. Read-API enums (`RateBasis`, `InterestMethod`, `RepaymentFrequency`, `PenaltyRuleType`, `DocumentAppliesTo`) live in `core.products.api` so external modules can import `ProductCatalog` without violating `productDomainEncapsulated`.
+>
+> **CHANGED at review (2026-12-09, owner decision):**
+> 5. **Holidays are "all states" only in release 1.** The Holidays tab has no state picker and always sends `stateId = null`; the API, table and `isHoliday(date, stateId)` keep per-state support for the ticket that adds a states list endpoint (KNOWN_GAPS 13). Section 9 "add date/name/state" reads "add date/name" for now.
+> 6. `GET /api/settings/holidays?year=` is bounded to 2000..2100 (`400 INVALID_YEAR`).
 
 ## 1. Requirement
 
@@ -162,7 +172,7 @@ All tables in `sn_core`, who-did-it columns as T-07 rule 3, collation `utf8mb4_0
 | `sn_business.loan_account`, `sn_group.loan_account` | Unchanged | `product_id` stays a plain cross-schema column (T-07 rule 7) |
 
 ```sql
--- backend/src/main/resources/db/migration/V3__T-32_loan_products_and_settings.sql
+-- backend/src/main/resources/db/migration/V5__T-32_loan_products_and_settings.sql
 -- Loan products, penalty rules, document checklist, app settings, holidays, financial years, lookup lists.
 -- Seeds: one default product per loan type with the legacy seed values, ranges, penalty rules, document
 -- checklist, lists, financial years, settings keys and the settings permissions. created_by = 1 (system user, T-07).
@@ -439,12 +449,20 @@ UPDATE sn_core.permission c
 JOIN (SELECT id FROM sn_core.permission WHERE code = 'settings.view') p
    SET c.parent_id = p.id
  WHERE c.code LIKE 'settings.%' AND c.code <> 'settings.view';
+
+INSERT INTO sn_core.role_permission (role_id, permission_id, scope, created_at, created_by)
+SELECT r.id, p.id, 'ALL', @now, 1
+  FROM sn_core.roles r JOIN sn_core.permission p
+ WHERE r.code = 'ADMIN'
+   AND p.code IN ('settings.view', 'settings.product.edit', 'settings.app.edit', 'settings.calendar.edit',
+                  'settings.lookup.edit', 'settings.history.view', 'product.read', 'lookup.read')
+   AND NOT EXISTS (SELECT 1 FROM sn_core.role_permission x WHERE x.role_id = r.id AND x.permission_id = p.id);
 ```
 
-**Action seeds:** the 8 rows above go into `sn_core.permission` (T-07's catalogue table; Assumption 3). **No
-`role_permission` rows**: no roles exist yet (T-07 seeds none; T-03 seeds the admin role and its grants, T-24 lets
-admins grant the rest). If T-03 merges before this ticket is built, the build adds an `INSERT INTO
-sn_core.role_permission … SELECT` for T-03's admin role with scope `ALL` (Open question 1).
+**Action seeds:** the 8 rows above go into `sn_core.permission` (T-07's catalogue table; Assumption 3), mirrored by
+`SettingsPermissions` (`@PermissionDef`, T-03 catalogue rule). Because T-03 merged first, V5 also grants all 8 to
+T-03's `ADMIN` role with scope `ALL` (`INSERT INTO sn_core.role_permission … SELECT … WHERE NOT EXISTS`, header
+note 3). Other roles get `product.read` / `lookup.read` through T-24 (Open question 1).
 
 **Data from legacy** (input for T-45 migration tooling; nothing is run here):
 
@@ -469,8 +487,8 @@ Entities extend `AuditedEntity`, `@Table(catalog = "sn_core", name = …)` (T-07
 |---|---|---|---|
 | `LoanProduct` | `core.products.domain` | New | per columns; `allowedFrequencies` `Set<RepaymentFrequency>` via `FrequencySetConverter`; `@Version version`; `@OneToMany(cascade ALL, orphanRemoval) ranges, documents`; `@OneToOne(cascade ALL) penaltyRule`; `defaultMarker` `insertable=false, updatable=false` |
 | `LoanProductRange` | `core.products.domain` | New | `minAmount`, `maxAmount`; `tenures` `List<Integer>` via `IntListConverter`; `sortOrder` |
-| `PenaltyRule`, `PenaltySlab`, `PenaltyRuleType` (enum) | `core.products.domain` | New | per columns |
-| `ProductDocument`, `DocumentAppliesTo` (enum) | `core.products.domain` | New | per columns |
+| `PenaltyRule`, `PenaltySlab` | `core.products.domain` | New | per columns; `PenaltyRuleType` enum in `core.products.api` (header note 4) |
+| `ProductDocument` | `core.products.domain` | New | per columns; `DocumentAppliesTo` enum in `core.products.api` (header note 4) |
 | `LoanProductRepository` | `core.products.domain` | New | `findByLoanTypeOrderByName`, `findByIdAndLoanType`, `@Lock(PESSIMISTIC_WRITE) findDefaultForUpdate(loanType)`, `findOffered(loanType, today)` |
 | `ProductRequest` (record) | `core.products.api` | New | `code, name, description, interestRate, rateBasis, allowedFrequencies, minAmount, maxAmount, processingFeePercent, feeGstPercent, graceDays, overdueAfterDays, npaAfterDays, backdateLimitDays, maxActiveLoansPerPerson, skipSundays, skipHolidays, allowRateOverride, effectiveFrom, isDefault, active, version, penalty: PenaltyRuleDto, ranges: List<RangeDto> (nullable on PUT), documents: List<DocumentDto> (nullable on PUT)`; Bean Validation for single-field limits |
 | `RangeDto`, `PenaltyRuleDto`, `SlabDto`, `DocumentDto` | `core.products.api` | New | mirror the tables |
@@ -606,7 +624,7 @@ No stage or loan status values change in this ticket. No money moves; the ledger
 **Backend integration (Testcontainers)**: including a 403 per endpoint for a user without the action
 | ID | Call | User/action | Expected |
 |---|---|---|---|
-| I1 | Flyway V1..V3 on empty MySQL | — | applies; `ddl-auto=validate` passes; 2 products, 10 ranges, 2 penalty rules, 3 slabs, 10 documents, 6 lookup types, 30 values, 2 FYs (26-27 current), 3 settings, 8 permissions with 5 children of `settings.view` |
+| I1 | Flyway V1..V5 on empty MySQL | — | applies; `ddl-auto=validate` passes; 2 products, 10 ranges, 2 penalty rules, 3 slabs, 10 documents, 6 lookup types, 30 values, 2 FYs (26-27 current), 3 settings, 8 permissions with 5 children of `settings.view` granted to `ADMIN` |
 | I2 | `GET /api/settings/products` | BUSINESS user, `settings.view` | only BL-STD; rate `1.5000`, max `300000.00`, 5 ranges, penalty MONTHLY_FLAT `500.00` |
 | I3 | same | GROUP user | only GL-STD with 3 slabs and frequencies DAILY, WEEKLY, MONTHLY |
 | I4 | `POST /api/settings/products` valid "BL-GOLD" | `settings.product.edit`, user 7 | 201; `created_by = 7`; one `audit_log` row, action SETTING, after JSON with ranges |
@@ -621,7 +639,10 @@ No stage or loan status values change in this ticket. No money moves; the ledger
 | I13 | FY add `27-28` 2027-04-01..2028-03-31 ok; `28-29` starting 2028-01-01 → 422 `FY_DATES`; make 27-28 current → 26-27 not current | same | as stated |
 | I14 | lists: add BUSINESS_TYPE `TAILOR`; add PAYMENT_MODE `CARD` → 422; deactivate `TAILOR`; `GET /api/lookups/BUSINESS_TYPE` | `settings.lookup.edit` / `lookup.read` | `TAILOR` not in the read list |
 | I15 | `GET /api/settings/history?table=loan_product&rowId=…` after I4 | `settings.history.view` | one entry with the user's name |
-| I16 | **every endpoint in section 7** | user without its action; then no token | 403 `FORBIDDEN`; 401 `UNAUTHENTICATED` (parameterised over the endpoint table) |
+| I16 | **every endpoint in section 7** | user without its action; then no token; then a user holding every *other* action | 403 `FORBIDDEN`; 401 `UNAUTHENTICATED`; 403 (parameterised over the endpoint table) |
+| I17 | `PUT /{id}/ranges` then `PUT /{id}/documents` (real stage + FILE_TYPE rows) | `settings.product.edit` | 200 each, `version` increases each time, a writer with the old version → 409; unknown stage + NOMINEE on business → 400 `INVALID_DOCUMENT` with 2 `errors[]`; 3 audit rows |
+| I18 | GROUP: `POST` PER_DAY_SLAB 3 slabs; `PUT` with 2 slabs; `amount = -1`; `active` omitted | same | 3 then 2 `penalty_slab` rows; 400 `INVALID_PENALTY`; 400 |
+| I19 | add 2027-08-15, `GET ?year=2027`, `DELETE` it; `GET ?year=1000000000` | `settings.calendar.edit` | 204, row gone, audit row with `after_json` null; 400 `INVALID_YEAR` |
 
 **Playwright (`frontend/e2e/T-32-loan-settings.spec.ts`)**: API mocked with `page.route`, synthetic data only
 | ID | User | Steps | Expected |
@@ -635,6 +656,7 @@ No stage or loan status values change in this ticket. No money moves; the ledger
 | P7 | user with `settings.view` only | open the page | no Add / Edit buttons; History tab hidden |
 | P8 | user without `settings.view` | go to `/app/settings/loan` | redirected to `/unauthorized`; menu has no Loan Settings |
 | P9 | admin, phone viewport | open the product form | form full screen, sections stacked, Save visible |
+| P10 | admin | edit a product; mocked `PUT` → 409 then `GET` returns the other admin's version | banner shown, Name field shows the server value (stale edit gone); second Save sends the new `version` |
 
 **Manual** (only what can't be automated)
 | ID | Steps | Expected |
@@ -645,12 +667,14 @@ No stage or loan status values change in this ticket. No money moves; the ledger
 
 Code: revert the PR. DB (Flyway has no undo; by hand, on a non-production copy only):
 ```sql
+DELETE rp FROM sn_core.role_permission rp JOIN sn_core.permission p ON p.id = rp.permission_id
+ WHERE p.code LIKE 'settings.%' OR p.code IN ('product.read', 'lookup.read');
 DELETE FROM sn_core.permission WHERE code LIKE 'settings.%' AND code <> 'settings.view';
 DELETE FROM sn_core.permission WHERE code IN ('settings.view', 'product.read', 'lookup.read');
 DROP TABLE IF EXISTS sn_core.lookup_value, sn_core.lookup_type, sn_core.financial_year, sn_core.holiday,
   sn_core.app_setting, sn_core.product_document, sn_core.penalty_slab, sn_core.penalty_rule,
   sn_core.loan_product_range, sn_core.loan_product;
-DELETE FROM sn_core.flyway_schema_history WHERE version = '3';
+DELETE FROM sn_core.flyway_schema_history WHERE version = '5';
 ```
 Data impact: none until T-34 / T-41 store `product_id` on applications; after that a rollback needs those
 tickets rolled back first. Any `role_permission` rows granting these codes (T-03/T-24) must be deleted first.
@@ -664,13 +688,13 @@ tickets rolled back first. Any `role_permission` rows granting these codes (T-03
 
 ## 14. Assumptions
 
-1. **T-07 and T-00 are APPROVED; neither is MERGED.** This spec is written ahead, as T-07 was written
-   ahead of T-00. `/build T-32` must not start until both are on `develop` (V3 follows V1 and V2; it needs the
-   `state` and `permission` tables, `stage` seed, `AuditedEntity`, `AuditLogService`, `FinancialYears`).
-2. **Migration version V3.** Renumber at build time if T-00 / T-07 ship more files.
-3. **Catalogue rows here, grants later.** T-07 leaves `permission` empty for T-03; this ticket inserts its own 8
-   codes so its endpoints can be guarded. Code style `area.thing.verb` follows `database.md` (`collection.record`).
-   Grants wait for T-03's admin role (Open question 1).
+1. **T-07 and T-00 were APPROVED but not MERGED when this spec was written** (both merged before the build
+   started). V5 follows V1..V4; it needs the `state` and `permission` tables, `stage` seed, `AuditedEntity`,
+   `AuditLogService`, `FinancialYears`.
+2. **Migration version V5.** Renumbered at build time after `T-03` (`V3`) and `T-47` (`V4`) shipped on `develop`.
+3. **Catalogue rows and the ADMIN grant here.** This ticket inserts its own 8 codes so its endpoints can be
+   guarded, and grants them to T-03's `ADMIN` role (T-03 merged first). Code style `area.thing.verb` follows
+   `database.md` (`collection.record`). Grants to other roles wait for T-24 (Open question 1).
 4. **Seed values are the legacy seed values** (V7 / V21), not production values; T-45 copies the real ones.
 5. **Group default allows DAILY, WEEKLY, MONTHLY** (legacy enum); FORTNIGHTLY is offered for new group products.
 6. **Group default penalty = the legacy hard-coded slab**, although the legacy group settings row says penalty 0:

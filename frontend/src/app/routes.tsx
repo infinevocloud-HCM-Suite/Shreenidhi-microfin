@@ -4,6 +4,7 @@ import { ChangePasswordPage } from '../features/core/auth/ChangePasswordPage';
 import { LoginPage } from '../features/core/auth/LoginPage';
 import { SelectWorkspacePage } from '../features/core/auth/SelectWorkspacePage';
 import { HomePage } from '../features/core/home/HomePage';
+import { LoanSettingsPage } from '../features/core/settings/LoanSettingsPage';
 import { NotFoundPage } from '../shared/pages/NotFoundPage';
 import { UnauthorizedPage } from '../shared/pages/UnauthorizedPage';
 import { AppLayout } from './layout/AppLayout';
@@ -60,6 +61,14 @@ export const router = createBrowserRouter([
             element: (
               <RequireAction action="account.view">
                 <AccountPage />
+              </RequireAction>
+            ),
+          },
+          {
+            path: 'settings/loan',
+            element: (
+              <RequireAction action="settings.view">
+                <LoanSettingsPage />
               </RequireAction>
             ),
           },

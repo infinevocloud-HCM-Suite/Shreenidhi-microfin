@@ -214,7 +214,7 @@ class AuthIntegrationTest {
     }
 
     @Test
-    void migrationV5SeedsPermissionsAndCheckConstraintAndNoUsers() {
+    void migrationV6SeedsPermissionsAndCheckConstraintAndNoUsers() {
         List<String> codes = permissionRepository.findAllByOrderBySortOrderAscCodeAsc().stream()
             .map(Permission::getCode)
             .toList();

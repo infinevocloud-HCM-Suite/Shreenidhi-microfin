@@ -8,7 +8,7 @@ import java.util.Set;
 /**
  * Implicit account permission constants (T-01 rule 9).
  * Declared independently of {@code common.security.token.ImplicitGrants} (verified equal by U6)
- * and seeded to ADMIN in V5.
+ * and seeded to ADMIN in V6.
  */
 public final class AccountPermissions {
 

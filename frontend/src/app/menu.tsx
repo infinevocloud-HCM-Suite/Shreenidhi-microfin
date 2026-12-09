@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import HomeIcon from '@mui/icons-material/Home';
+import TuneIcon from '@mui/icons-material/Tune';
 
 export interface MenuItem {
   key: string;
@@ -18,6 +19,14 @@ export const MENU_ITEMS: readonly MenuItem[] = [
     icon: <HomeIcon />,
     requiredAction: 'home.view',
     group: 'shell:menu.groups.home',
+  },
+  {
+    key: 'loan-settings',
+    labelKey: 'shell:menu.items.loanSettings',
+    path: '/app/settings/loan',
+    icon: <TuneIcon />,
+    requiredAction: 'settings.view',
+    group: 'shell:menu.groups.settings',
   },
 ];
 

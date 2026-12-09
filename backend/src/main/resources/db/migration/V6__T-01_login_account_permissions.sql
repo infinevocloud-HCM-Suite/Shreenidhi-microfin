@@ -1,4 +1,4 @@
--- backend/src/main/resources/db/migration/V5__T-01_login_account_permissions.sql
+-- backend/src/main/resources/db/migration/V6__T-01_login_account_permissions.sql
 -- T-01: login audit event check; account and password-reset permissions, granted to ADMIN (T-03 rule 14).
 -- created_by = 1 (system user, T-07). No users are seeded: the first admin comes from the environment.
 
