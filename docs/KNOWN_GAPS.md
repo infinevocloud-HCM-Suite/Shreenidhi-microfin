@@ -18,6 +18,7 @@ row when fixed.
 | 13 | T-32 review (2026-12-09) | Holidays tab has no state picker (no states list endpoint exists); every holiday is saved for all states, although `holiday.state_id`, `POST /api/settings/holidays {stateId}` and `CalendarService.isHoliday(date, stateId)` support per-state holidays | The ticket that adds a states/branches master screen (T-24 or T-36) adds `GET /api/settings/states` and the picker |
 | 14 | T-32 review (2026-12-09) | `core.products.api.RateBasis` / `RepaymentFrequency` duplicate `ledger.domain.RateBasis` / `RepaymentFrequency` (same values); T-34/T-41 must map between them | T-09 (first consumer of both) picks one home, or adds a one-line mapper |
 | 15 | T-47 review (2026-12-08) | `develop` (and `main`) accept direct pushes: T-47 landed on `develop` with no branch, PR or CI gate | Owner turns on GitHub branch protection for `develop` and `main` (require PR + checks); developers push `feature/T-xx-*` only |
+| 16 | T-05 build (2026-12-09) | T-05 test I3 specifies `refresh_token.workspace = GROUP` after auto-entering default workspace, but T-04 (V6, `refresh_token.workspace`) was not yet merged when T-05 ran | Verify or extend `DefaultWorkspaceIntegrationTest` I3 once T-04 is merged into `develop` |
 
 ## Resolved
 
