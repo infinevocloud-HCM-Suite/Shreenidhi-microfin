@@ -8,5 +8,9 @@ public class ConflictException extends ApiException {
     public ConflictException(String detail) {
         super(HttpStatus.CONFLICT, "CONFLICT", detail);
     }
+
+    public ConflictException(String code, String detail) {
+        super(HttpStatus.CONFLICT, code, detail);
+    }
 }
 

@@ -153,6 +153,20 @@ class ArchitectureTest {
         .allowEmptyShould(true);
 
     @ArchTest
+    static final ArchRule productDomainEncapsulated = noClasses()
+        .that().resideOutsideOfPackage("..core.products..")
+        .should().dependOnClassesThat().resideInAPackage("..core.products.domain..")
+        .because("other modules must read products via ProductCatalog only (T-32)")
+        .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule settingsDomainEncapsulated = noClasses()
+        .that().resideOutsideOfPackage("..core.settings..")
+        .should().dependOnClassesThat().resideInAPackage("..core.settings.domain..")
+        .because("other modules must use AppSettings, CalendarService, and LookupService only (T-32)")
+        .allowEmptyShould(true);
+
+    @ArchTest
     static final ArchRule onlyStageEngineAppliesStageChanges = noClasses()
         .that().doNotHaveFullyQualifiedName(StageEngine.class.getName())
         .should().callMethod(StageSubjectPort.class, "apply", Long.class, StageChange.class)
