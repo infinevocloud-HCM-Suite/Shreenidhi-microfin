@@ -34,6 +34,24 @@ public final class CorePermissions {
     )
     public static final String USER_PASSWORD_RESET = "user.password.reset";
 
+    @PermissionDef(
+        kind = PermissionKind.API,
+        label = "See a user's active sessions",
+        loanType = RoleLoanType.BOTH,
+        sortOrder = 811,
+        scopeApplies = false
+    )
+    public static final String USER_SESSION_VIEW = "user.session.view";
+
+    @PermissionDef(
+        kind = PermissionKind.API,
+        label = "End a user's sessions",
+        loanType = RoleLoanType.BOTH,
+        sortOrder = 812,
+        scopeApplies = false
+    )
+    public static final String USER_SESSION_END = "user.session.end";
+
     private CorePermissions() {
     }
 }
