@@ -11,10 +11,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class AccessTokenProperties {
 
     public static final int MIN_SECRET_BYTES = 32;
+    public static final long MIN_ACCESS_MINUTES = 5;
+    public static final long MAX_ACCESS_MINUTES = 60;
 
     private String secret;
     private String issuer = "shreenidhi-microfin";
-    private long accessMinutes = 720;
+    private long accessMinutes = 15;
 
     public String getSecret() {
         return secret;
@@ -46,8 +48,10 @@ public class AccessTokenProperties {
         if (issuer == null || issuer.isBlank()) {
             throw new IllegalStateException("app.auth.token.issuer must not be blank");
         }
-        if (accessMinutes <= 0) {
-            throw new IllegalStateException("app.auth.token.access-minutes must be positive");
+        if (accessMinutes < MIN_ACCESS_MINUTES || accessMinutes > MAX_ACCESS_MINUTES) {
+            throw new IllegalStateException(
+                "app.auth.token.access-minutes must be between "
+                    + MIN_ACCESS_MINUTES + " and " + MAX_ACCESS_MINUTES);
         }
     }
 

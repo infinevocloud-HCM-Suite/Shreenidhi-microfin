@@ -5,6 +5,7 @@ import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
 import com.shreenidhi.microfin.common.security.AccessClaimsCodec;
 import com.shreenidhi.microfin.common.security.ProblemAuthEntryPoint;
+import com.shreenidhi.microfin.common.security.PublicEndpoints;
 import com.shreenidhi.microfin.common.security.token.AccessTokenCodec.DecodedToken;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -13,6 +14,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Set;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
@@ -29,10 +32,20 @@ public class AccessTokenFilter extends OncePerRequestFilter {
 
     private final AccessTokenCodec tokenCodec;
     private final ProblemAuthEntryPoint authEntryPoint;
+    private final SessionGuard sessionGuard;
 
     public AccessTokenFilter(AccessTokenCodec tokenCodec, ProblemAuthEntryPoint authEntryPoint) {
+        this(tokenCodec, authEntryPoint, null);
+    }
+
+    public AccessTokenFilter(
+        AccessTokenCodec tokenCodec,
+        ProblemAuthEntryPoint authEntryPoint,
+        SessionGuard sessionGuard
+    ) {
         this.tokenCodec = tokenCodec;
         this.authEntryPoint = authEntryPoint;
+        this.sessionGuard = sessionGuard;
     }
 
     @Override
@@ -41,6 +54,12 @@ public class AccessTokenFilter extends OncePerRequestFilter {
         HttpServletResponse response,
         FilterChain filterChain
     ) throws ServletException, IOException {
+        if (HttpMethod.POST.matches(request.getMethod())
+            && PublicEndpoints.PATHS.contains(request.getRequestURI())) {
+            // Rule 18: public auth endpoints (login, refresh) ignore any Bearer header.
+            filterChain.doFilter(request, response);
+            return;
+        }
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (header == null || !header.startsWith(BEARER_PREFIX)) {
             filterChain.doFilter(request, response);
@@ -50,10 +69,17 @@ public class AccessTokenFilter extends OncePerRequestFilter {
         String rawToken = header.substring(BEARER_PREFIX.length()).trim();
         try {
             DecodedToken decoded = tokenCodec.decode(rawToken);
+            long iatSeconds = decoded.issuedAt() == null ? 0L : decoded.issuedAt().getEpochSecond();
+            if (sessionGuard != null && !sessionGuard.accepts(decoded.userId(), iatSeconds)) {
+                throw new UnauthenticatedException("SESSION_REVOKED", "Session has been ended");
+            }
             AccessClaims claims = decoded.stage() == TokenStage.FULL
                 ? AccessClaimsCodec.decode(decoded.claims())
                 : new AccessClaims(decoded.userId(), null, Set.of(), ImplicitGrants.forStage(decoded.stage()));
             Authentication auth = AccessAuthentications.from(claims, decoded.username(), decoded.displayName());
+            if (auth instanceof AbstractAuthenticationToken tokenAuth && decoded.sid() != null) {
+                tokenAuth.setDetails(decoded.sid());
+            }
             SecurityContext context = SecurityContextHolder.createEmptyContext();
             context.setAuthentication(auth);
             SecurityContextHolder.setContext(context);

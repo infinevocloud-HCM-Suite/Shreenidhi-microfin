@@ -21,6 +21,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.stereotype.Component;
@@ -33,8 +34,10 @@ public class AccessTokenCodec {
     public static final String CLAIM_STAGE = "st";
     public static final String CLAIM_USERNAME = "un";
     public static final String CLAIM_DISPLAY_NAME = "dn";
+    public static final String CLAIM_SID = "sid";
     public static final long PWD_TOKEN_MINUTES = 15L;
     public static final Duration CLOCK_LEEWAY = Duration.ofSeconds(30);
+    private static final String ERROR_TOKEN_EXPIRED = "token_expired";
 
     private final AccessTokenProperties properties;
     private final Clock clock;
@@ -59,6 +62,17 @@ public class AccessTokenCodec {
         String displayName,
         AccessClaims full
     ) {
+        return encode(stage, userId, username, displayName, full, null);
+    }
+
+    public IssuedToken encode(
+        TokenStage stage,
+        Long userId,
+        String username,
+        String displayName,
+        AccessClaims full,
+        String sid
+    ) {
         if (stage == null || userId == null || username == null || displayName == null) {
             throw new IllegalArgumentException("stage, userId, username, and displayName are required");
         }
@@ -79,6 +93,10 @@ public class AccessTokenCodec {
             .claim(CLAIM_USERNAME, username)
             .claim(CLAIM_DISPLAY_NAME, displayName);
 
+        if (stage != TokenStage.PWD && sid != null && !sid.isBlank()) {
+            claims.claim(CLAIM_SID, sid);
+        }
+
         if (stage == TokenStage.FULL) {
             AccessClaimsCodec.encode(full).forEach(claims::claim);
         } else {
@@ -97,8 +115,15 @@ public class AccessTokenCodec {
         Jwt jwt;
         try {
             jwt = decoder.decode(rawJwt);
+        } catch (JwtValidationException ex) {
+            boolean expired = ex.getErrors().stream()
+                .anyMatch(err -> ERROR_TOKEN_EXPIRED.equals(err.getErrorCode()));
+            if (expired) {
+                throw new TokenExpiredException("Access token expired");
+            }
+            throw new UnauthenticatedException("Invalid access token");
         } catch (JwtException ex) {
-            throw new UnauthenticatedException("Invalid or expired access token");
+            throw new UnauthenticatedException("Invalid access token");
         }
 
         TokenStage stage = parseStage(jwt.getClaimAsString(CLAIM_STAGE));
@@ -111,7 +136,8 @@ public class AccessTokenCodec {
         if (displayName == null) {
             throw new UnauthenticatedException("Missing display name claim");
         }
-        return new DecodedToken(stage, userId, username, displayName, jwt.getClaims());
+        String sid = jwt.getClaimAsString(CLAIM_SID);
+        return new DecodedToken(stage, userId, username, displayName, sid, jwt.getIssuedAt(), jwt.getClaims());
     }
 
     private OAuth2TokenValidatorResult validateTimestampsAndIssuer(Jwt jwt) {
@@ -124,7 +150,7 @@ public class AccessTokenCodec {
         Instant now = AppTime.instant(clock);
         if (exp == null || now.isAfter(exp.plus(CLOCK_LEEWAY))) {
             return OAuth2TokenValidatorResult.failure(
-                new OAuth2Error("invalid_token", "Token expired", null));
+                new OAuth2Error(ERROR_TOKEN_EXPIRED, "Token expired", null));
         }
         Instant nbf = jwt.getNotBefore();
         if (nbf != null && now.plus(CLOCK_LEEWAY).isBefore(nbf)) {
@@ -164,6 +190,8 @@ public class AccessTokenCodec {
         Long userId,
         String username,
         String displayName,
+        String sid,
+        Instant issuedAt,
         Map<String, Object> claims
     ) {
     }

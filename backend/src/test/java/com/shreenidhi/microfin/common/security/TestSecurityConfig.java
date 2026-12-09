@@ -2,6 +2,8 @@ package com.shreenidhi.microfin.common.security;
 
 import com.shreenidhi.microfin.common.security.token.AccessTokenCodec;
 import com.shreenidhi.microfin.common.security.token.AccessTokenFilter;
+import com.shreenidhi.microfin.common.security.token.SessionGuard;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.Ordered;
@@ -21,8 +23,11 @@ public class TestSecurityConfig {
         HttpSecurity http,
         ProblemAuthEntryPoint authEntryPoint,
         ProblemAccessDeniedHandler accessDeniedHandler,
-        AccessTokenCodec accessTokenCodec
+        AccessTokenCodec accessTokenCodec,
+        ObjectProvider<SessionGuard> sessionGuardProvider
     ) throws Exception {
+        AccessTokenFilter accessTokenFilter = new AccessTokenFilter(
+            accessTokenCodec, authEntryPoint, sessionGuardProvider.getIfAvailable());
         http
             .securityMatcher("/api/test/**")
             .csrf(csrf -> csrf.disable())
@@ -33,7 +38,7 @@ public class TestSecurityConfig {
                 .authenticationEntryPoint(authEntryPoint)
                 .accessDeniedHandler(accessDeniedHandler))
             .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
-            .addFilterBefore(new AccessTokenFilter(accessTokenCodec, authEntryPoint), AuthorizationFilter.class);
+            .addFilterBefore(accessTokenFilter, AuthorizationFilter.class);
         return http.build();
     }
 }
