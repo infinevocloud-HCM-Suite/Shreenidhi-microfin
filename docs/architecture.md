@@ -126,7 +126,11 @@ person record. Decision 4 (one login across loan types) is about staff only.
 allowed tenures and amount ranges, processing fee, penalty rule, grace days, overdue and NPA days, document
 checklist, maximum active loans per person. Every application names its product; a loan keeps the terms it was
 given even if the product changes later. The first release ships **one default product per loan type carrying
-today's settings**, so behaviour matches legacy until an admin adds a plan.
+today's settings**, so behaviour matches legacy until an admin adds a plan. Built by T-32 in `core.products` and
+`core.settings`: other modules read products only through `ProductCatalog` (`termsOf`, `tenuresFor`, `penaltyRuleOf`,
+`documentsFor`) and settings through `AppSettings`, `CalendarService` and `LookupService`, never the entities
+(ArchUnit); the shared enums (`RateBasis`, `InterestMethod`, `RepaymentFrequency`, `PenaltyRuleType`,
+`DocumentAppliesTo`) live in `core.products.api` _(T-32)_.
 
 Rules for every table: numeric keys with foreign keys; a readable number (loan number, member number) is a
 display field only; no copies of customer details on loans; one collation (`utf8mb4_0900_ai_ci`); lower-case
