@@ -115,7 +115,7 @@ One MySQL server, three schemas, Flyway for all three (history table in `sn_core
 
 | Schema | Holds |
 |---|---|
-| `sn_core` | One login per person, users, roles, permission catalogue, role → permission with scope, user → branch; states, regions, branches; loan settings, **loan products** and amount ranges; holidays, financial years, number sequences; lookup lists (business types, proof types, relations, payment modes); stage list and `stage_event` history <!-- T-47 pending merge --> _(T-47, pending merge)_ ; audit log, job log; report schedules and download log |
+| `sn_core` | One login per person, users, roles, permission catalogue, role → permission with scope, user → branch; states, regions, branches; loan settings, **loan products** and amount ranges; holidays, financial years, number sequences; lookup lists (business types, proof types, relations, payment modes); stage list and `stage_event` history _(T-47)_ ; audit log, job log; report schedules and download log |
 | `sn_business` | Customer (one per Aadhaar), guarantors, files; loan application; stage records; agent → **loan** assignment with dates and history; **the five money tables**; cash handover |
 | `sn_group` | Members, nominees, files; centres, centre → agent history, centre members, centre size requests; member loan (application and terms); stage records; foreclosure approval; **the five money tables**; cash handover |
 
@@ -126,7 +126,11 @@ person record. Decision 4 (one login across loan types) is about staff only.
 allowed tenures and amount ranges, processing fee, penalty rule, grace days, overdue and NPA days, document
 checklist, maximum active loans per person. Every application names its product; a loan keeps the terms it was
 given even if the product changes later. The first release ships **one default product per loan type carrying
-today's settings**, so behaviour matches legacy until an admin adds a plan.
+today's settings**, so behaviour matches legacy until an admin adds a plan. Built by T-32 in `core.products` and
+`core.settings`: other modules read products only through `ProductCatalog` (`termsOf`, `tenuresFor`, `penaltyRuleOf`,
+`documentsFor`) and settings through `AppSettings`, `CalendarService` and `LookupService`, never the entities
+(ArchUnit); the shared enums (`RateBasis`, `InterestMethod`, `RepaymentFrequency`, `PenaltyRuleType`,
+`DocumentAppliesTo`) live in `core.products.api` _(T-32)_.
 
 Rules for every table: numeric keys with foreign keys; a readable number (loan number, member number) is a
 display field only; no copies of customer details on loans; one collation (`utf8mb4_0900_ai_ci`); lower-case
@@ -178,7 +182,7 @@ extra infrastructure until a measured need appears.
 | # | Decision | What it means in code | Ticket |
 |---|---|---|---|
 | A1 | **Double-entry journal under the ledger** | Every receipt, disbursement, charge, waiver, rebate, reversal and write-off writes one `journal_entry` with balanced `journal_line` rows (debit and credit, positive amounts, direction column) across the ledger accounts: cash in hand (agent), bank, loan principal, interest income, penalty income, fee income, write-off expense, suspense. `loan_allocation` stays the per-instalment view; the journal is the book of record. A trial balance query and an accounting export read it. The chart of accounts is a small `sn_core` table seeded by Flyway | **T-08** (scope grown; see below), tables in T-07 or T-08's own migration |
-| A2 | **Money tables are immutable in the database** | The application's MySQL user has no `UPDATE` or `DELETE` grant on `journal_entry`, `journal_line`, `loan_allocation`, `loan_receipt`, `loan_charge` and `audit_log`; status changes live on `loan_account` and in history tables. Corrections are reversing entries (already in section 6). Grants: two DB users (`sn_migrate` for Flyway, `sn_app` for the app); `AppGrantsFlywayCallback` applies allowlisted table grants after migrate (Option A, owner-approved 2026-12-07) and `DatabasePrivilegesIntegrationTest` (I15) proves `UPDATE`/`DELETE` fail as `sn_app` on all 7 immutable tables _(T-07, PR #24, pending merge)_ | T-07 (grants + test); T-08 adds `journal_entry`/`journal_line` |
+| A2 | **Money tables are immutable in the database** | The application's MySQL user has no `UPDATE` or `DELETE` grant on `journal_entry`, `journal_line`, `loan_allocation`, `loan_receipt`, `loan_charge` and `audit_log`; status changes live on `loan_account` and in history tables. Corrections are reversing entries (already in section 6). Grants: two DB users (`sn_migrate` for Flyway, `sn_app` for the app); `AppGrantsFlywayCallback` applies allowlisted table grants after migrate (Option A, owner-approved 2026-12-07) and `DatabasePrivilegesIntegrationTest` (I15) proves `UPDATE`/`DELETE` fail as `sn_app` on all 7 immutable tables _(T-07)_ | T-07 (grants + test); T-08 adds `journal_entry`/`journal_line` |
 | A3 | **Read replica for reports** | `reports` gets its own read-only datasource pointing at a MySQL Flexible Server read replica in production and at the same server locally. Dashboards, reports and exports never touch the primary. An ArchUnit rule keeps `reports` on that datasource | T-26 (datasource), T-28 (replica) |
 | A4 | **Domain events in process, outbox for the outside** | The posting service, stage engine and status job publish Spring application events (`ReceiptPosted`, `LoanStatusChanged`, `StageMoved`, …) inside the transaction. Listeners write `audit_log` and `notification_outbox` rows in the same transaction; a relay job sends from the outbox. No broker. If an outside consumer ever appears, the relay publishes the same outbox rows to it, and the posting code does not change | T-08, T-47, T-11; outbox in T-07 |
 | A5 | **Observability built in** | OpenTelemetry via Micrometer tracing, the request id from T-00 as a span attribute, traces and logs to Application Insights, health probes already on. Alerts as in section 11 | T-00 (request id), T-28 (Insights), T-30 |
@@ -212,14 +216,14 @@ One stage engine for both loan types; the stages are data, not code.
 
 - The stage list per loan type is a lookup table in `sn_core` (`send_back_barrier` guards money stages `FEE` and `DISBURSEMENT`). Moving a loan to the next stage, sending it back
   or rejecting it is done by `StageEngine`, which checks the stage permission and scope, writes insert-only `sn_core.stage_event`, publishes `StageMoved`, and writes the audit log.
-- Each loan module keeps its own stage records and supplies the form for each stage, plugging into `StageEngine` in `core` through `StageSubjectPort` (`core` never imports `business` or `group`). <!-- T-47 pending merge --> _(T-47, pending merge)_
+- Each loan module keeps its own stage records and supplies the form for each stage, plugging into `StageEngine` in `core` through `StageSubjectPort` (`core` never imports `business` or `group`). _(T-47)_
 
 ## 8. Login and permissions
 
 | Topic | Design |
 |---|---|
 | Login | One login per person (`user_login`). After login the person picks a workspace (business or group) if they have both |
-| Token | Short-lived access token carrying user id and loan type, plus a refresh token that can be revoked on logout or when the user is deactivated |
+| Token | Short-lived access token carrying user id and loan type, plus a refresh token that can be revoked on logout or when the user is deactivated. Built in T-01: HS256 JWT signed with `APP_JWT_SECRET` (environment, ≥ 32 bytes, app refuses to start otherwise), 12 h (`PWD` stage 15 min), stages `PWD` → `WS` → `FULL` with the four `account.*` codes implicit from the stage; `AccessTokenFilter` makes no database call. Lockout (5 / 15 min) and password policy (10–64, letter + digit, not the username, not the current) are `app.auth.*` properties, not `app_setting` rows. No seed users: first admin from `APP_BOOTSTRAP_ADMIN_*`. Refresh token, revocation and idle timeout are T-04 _(T-01)_ |
 | Roles | A role is a named set of permissions, each with a data scope. Admins create roles and grant permissions on the Roles screen. Staff in both loan types can hold a combined role (decision 5) |
 | Permission picker (**Proposed**) | The Roles screen shows the catalogue as a tree: menu → screen → button. Ticking a button also ticks its screen, so a role cannot hold a button it cannot reach. Each granted item gets a data scope (own, branch, all) |
 | Menu | Built from the permissions the user holds; the server sends the tree, and the screen shows only what the user can reach |
@@ -433,7 +437,7 @@ suggestion each; they are answered at spec time for the ticket they block.
 | # | Point | When |
 |---|---|---|
 | X1 | JPA across three MySQL schemas | **Resolved 2026-12-04:** entities use `@Table(catalog = "sn_…")`, never `schema`; Hibernate's MySQL dialect drops `schema`. Rule in developer-setup; T-00 test I1 proves it |
-| X2 | The ledger in two schemas: the approach in section 6 | **Resolved in T-07 _(T-07, PR #24, pending merge)_:** one `@MappedSuperclass` per ledger table in `ledger.domain`, concrete `@Entity` pairs with `@Table(catalog = "sn_business")` / `"sn_group"`, `LedgerRepositories.forType(loanType)` picks the set; tests I3/I10 prove identical shape and the catalog split |
+| X2 | The ledger in two schemas: the approach in section 6 | **Resolved in T-07 _(T-07)_:** one `@MappedSuperclass` per ledger table in `ledger.domain`, concrete `@Entity` pairs with `@Table(catalog = "sn_business")` / `"sn_group"`, `LedgerRepositories.forType(loanType)` picks the set; tests I3/I10 prove identical shape and the catalog split |
 | X3 | Job lock by unique key on `job_run_log` versus a library | T-00 shared pieces |
 | X4 | Token and refresh-token storage | T-01 / T-04 spec |
 | X5 | [CLAUDE.md](../CLAUDE.md) says Spring Boot 3.5; `pom.xml` and the review page say 4.2 | Correct CLAUDE.md |

@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | A. Foundation (A3) — `docs/order-of-work.md` |
 | Loan type | Both (all tables in `sn_core`) |
 | Branch | `feature/T-32-loan-products-settings` (from `develop`) |
-| PR | — |
+| PR | [#29](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/29) (merged to `develop` 2026-12-09) |
 | Depends on | T-07 (MERGED 2026-12-08), T-00 (MERGED 2026-12-07), T-03 (MERGED 2026-12-08); decisions D-07, D-04, D-10, D-11, 3 (all DECIDED) |
 | Approved by / date | Owner, 2026-12-04 (approved before T-00 and T-07 merged; build waits for both) |
 

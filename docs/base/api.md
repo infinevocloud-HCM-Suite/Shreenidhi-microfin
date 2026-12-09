@@ -41,26 +41,69 @@ SQL text, class names and stack traces never reach the client. Code: `common/err
 | Method | Path | Controller → service | Action | FE caller | Ticket |
 |---|---|---|---|---|---|
 | GET | `/actuator/health`, `/actuator/info` | Spring Boot Actuator | none (public) | — | T-00 |
+| POST | `/api/auth/login` | `AuthController` → `LoginService.attempt(loginId, password, ip)` (`{username, password}`; `username` = user name or email, trimmed; returns a `SessionView` in stage `PWD` / `WS` / `FULL`; 401 `BAD_CREDENTIALS` / `ACCOUNT_LOCKED`, 403 `NO_ACCESS`; row lock + lockout 5 failures / 15 min) | none (public, `PublicEndpoints.PATHS`) | `authApi.login` (`LoginPage`) | T-01 |
+| POST | `/api/auth/workspace` | `AuthController` → `SessionService.pick(userId, choice)` (`{choice}`; 403 `WORKSPACE_NOT_ALLOWED`, `NO_ACCESS`; `FULL` session with `GrantResolver` grants + the 4 `account.*` codes) | `account.workspace.pick` | `authApi.pickWorkspace` (`SelectWorkspacePage`) | T-01 |
+| POST | `/api/auth/password` | `AuthController` → `PasswordService.changeOwn(user, current, next, ip)` (`{currentPassword, newPassword}`; 400 `CURRENT_PASSWORD_WRONG`, 400 `VALIDATION_FAILED` with `PASSWORD_LENGTH` / `PASSWORD_LETTER_DIGIT` / `PASSWORD_HAS_USERNAME` / `PASSWORD_REUSED` on `newPassword`; clears `must_reset_password`, returns a new session) | `account.password.change` | `authApi.changePassword` (`PasswordForm` on `ChangePasswordPage`, `AccountPage`) | T-01 |
+| GET | `/api/auth/me` | `AuthController` → `ProfileService.me(user)` (`ProfileView`: names, username, email, `phoneMasked`, employee code, designation, workspaces, workspace, roles, branches of the workspace, `lastLoginAt`) | `account.view` | `authApi.me` (`AccountPage`) | T-01 |
+| POST | `/api/auth/logout` | `AuthController` → `LoginService.logout(user, ip)` (204; writes `LOGOUT`, token not revoked until T-04) | `account.logout` | `authApi.logout` (`AppLayout` user menu, `ChangePasswordPage`) | T-01 |
+| POST | `/api/users/{id}/password-reset` | `UserPasswordController` → `PasswordService.adminReset(id, admin, ip)` (`TemporaryPasswordView {temporaryPassword}` shown once, `Cache-Control: no-store`; unlocks and sets `must_reset_password = 1`; `audit_log` UPDATE on `user_login`; 400 `RESET_OWN_PASSWORD`, 404 for id 1 / unknown / inactive) | `user.password.reset` | — (Users screen, T-24) | T-01 |
 | GET | `/api/permissions` | `PermissionController` → `PermissionCatalogueService.tree()` | `permission.view` | Roles screen (T-24), menu (T-06) | T-03 |
-| GET | `/api/pipeline/stages` | `PipelineController` → `StageEngine.stages()` | `pipeline.stage.view` | Pipeline tabs (T-19) | T-47 <!-- T-47 pending merge --> _(pending merge)_ |
-| GET | `/api/pipeline/applications/{id}/history` | `PipelineController` → `StageEngine.history(id)` | `pipeline.history.view` | Application history panel (T-19) | T-47 <!-- T-47 pending merge --> _(pending merge)_ |
-| POST | `/api/pipeline/applications/{id}/send-back` | `PipelineController` → `StageEngine.sendBack(...)` | current stage `pipeline.<stage>.act` (`hasAnyAuthority` pre-check + engine stage check) | Send-back dialog (T-19) | T-47 <!-- T-47 pending merge --> _(pending merge)_ |
-| POST | `/api/pipeline/applications/{id}/reject` | `PipelineController` → `StageEngine.reject(...)` | current stage `pipeline.<stage>.act` (`hasAnyAuthority` pre-check + engine stage check) | Reject dialog (T-19) | T-47 <!-- T-47 pending merge --> _(pending merge)_ |
+| GET | `/api/pipeline/stages` | `PipelineController` → `StageEngine.stages()` | `pipeline.stage.view` | Pipeline tabs (T-19) | T-47 |
+| GET | `/api/pipeline/applications/{id}/history` | `PipelineController` → `StageEngine.history(id)` | `pipeline.history.view` | Application history panel (T-19) | T-47 |
+| POST | `/api/pipeline/applications/{id}/send-back` | `PipelineController` → `StageEngine.sendBack(...)` | current stage `pipeline.<stage>.act` (`hasAnyAuthority` pre-check + engine stage check) | Send-back dialog (T-19) | T-47 |
+| POST | `/api/pipeline/applications/{id}/reject` | `PipelineController` → `StageEngine.reject(...)` | current stage `pipeline.<stage>.act` (`hasAnyAuthority` pre-check + engine stage check) | Reject dialog (T-19) | T-47 |
+| GET | `/api/settings/products?includeInactive=` | `ProductController` → `ProductService.list(...)` | `settings.view` | `settingsApi.listProducts` (Products tab) | T-32 |
+| GET | `/api/settings/products/{id}` | `ProductController` → `ProductService.get(id)` | `settings.view` | `settingsApi.getProduct` (Products tab → product form) | T-32 |
+| POST | `/api/settings/products` | `ProductController` → `ProductService.create(...)` (201) | `settings.product.edit` | `settingsApi.createProduct` (`ProductFormDialog`) | T-32 |
+| PUT | `/api/settings/products/{id}` | `ProductController` → `ProductService.update(id, ...)` (`ranges` / `documents` null = unchanged; stale `version` → 409) | `settings.product.edit` | `settingsApi.updateProduct` (`ProductFormDialog`) | T-32 |
+| PUT | `/api/settings/products/{id}/ranges` | `ProductController` → `ProductService.replaceRanges(id, ...)` (`{version, ranges[]}`) | `settings.product.edit` | — (form sends ranges with the product `PUT`) | T-32 |
+| PUT | `/api/settings/products/{id}/documents` | `ProductController` → `ProductService.replaceDocuments(id, ...)` (`{version, documents[]}`) | `settings.product.edit` | — (form sends documents with the product `PUT`) | T-32 |
+| GET | `/api/products` | `OfferedProductController` → `ProductService.listOffered()` (active, `effective_from ≤ today`, caller's workspace loan type, default first) | `product.read` | application forms (T-34 / T-41) | T-32 |
+| GET | `/api/settings/app` | `SettingsController` → `AppSettings.listAll()` | `settings.view` | `settingsApi.listAppSettings` (Global tab) | T-32 |
+| PUT | `/api/settings/app/{key}` | `SettingsController` → `AppSettings.update(key, {value, version})` (value checked against `value_type`; keys only from Flyway) | `settings.app.edit` | `settingsApi.updateAppSetting` (Global tab) | T-32 |
+| GET | `/api/settings/holidays?year=` | `SettingsController` → `CalendarService.listHolidays(year)` (`year` 2000..2100 else 400 `INVALID_YEAR`) | `settings.view` | `settingsApi.listHolidays` (Holidays tab) | T-32 |
+| POST | `/api/settings/holidays` | `SettingsController` → `CalendarService.addHoliday({date, name, stateId?})` (201) | `settings.calendar.edit` | `settingsApi.addHoliday` (Holidays tab, always `stateId: null`) | T-32 |
+| DELETE | `/api/settings/holidays/{id}` | `SettingsController` → `CalendarService.removeHoliday(id)` (204; past date → 400 `HOLIDAY_IN_PAST`) | `settings.calendar.edit` | `settingsApi.deleteHoliday` (Holidays tab) | T-32 |
+| GET | `/api/settings/financial-years` | `SettingsController` → `CalendarService.listFinancialYears()` | `settings.view` | `settingsApi.listFinancialYears` (Financial years tab) | T-32 |
+| POST | `/api/settings/financial-years` | `SettingsController` → `CalendarService.addFinancialYear({code, startDate, endDate})` (201; April–March else 400 `FY_DATES`) | `settings.calendar.edit` | `settingsApi.addFinancialYear` (Financial years tab) | T-32 |
+| PUT | `/api/settings/financial-years/{id}/current` | `SettingsController` → `CalendarService.setCurrentFinancialYear(id)` | `settings.calendar.edit` | `settingsApi.setCurrentFinancialYear` (Financial years tab) | T-32 |
+| GET | `/api/settings/lookups` | `SettingsController` → `LookupService.listAllTypesWithValues()` | `settings.view` | `settingsApi.listLookups` (Lists tab) | T-32 |
+| POST | `/api/settings/lookups/{typeCode}/values` | `SettingsController` → `LookupService.add(typeCode, {code, label, sortOrder})` (201; fixed type → 400 `LOOKUP_NOT_EDITABLE`) | `settings.lookup.edit` | `settingsApi.addLookupValue` (Lists tab) | T-32 |
+| PUT | `/api/settings/lookups/{typeCode}/values/{id}` | `SettingsController` → `LookupService.update(typeCode, id, {label, sortOrder, active, version})` | `settings.lookup.edit` | `settingsApi.updateLookupValue` (Lists tab) | T-32 |
+| GET | `/api/settings/history?table=&rowId=&page=&size=` | `SettingsController` → `SettingsHistoryService.history(...)` (page of `audit_log` rows with `action = SETTING`) | `settings.history.view` | `settingsApi.listHistory` (History tab) | T-32 |
+| GET | `/api/lookups/{typeCode}?includeInactive=` | `LookupController` → `LookupService.values(typeCode, includeInactive)` | `lookup.read` | application and master forms (T-33 / T-34 / T-41) | T-32 |
 
-`SecurityConfig` requires an authenticated principal for everything else (`anyRequest().authenticated()`, T-03); the
-token filter that produces one is T-01, so real requests get 401 until then. Every handler must carry
+T-32 endpoints work on the caller's workspace loan type (`CurrentUser.loanType()`); a product of the other loan
+type is 404 and no endpoint takes a `loanType` parameter. Rule errors (`RANGES_MISMATCH`, `INVALID_VALUE`,
+`FY_DATES`, `HOLIDAY_IN_PAST`, `LOOKUP_NOT_EDITABLE`, `INVALID_YEAR`, …) are 400 `RuleViolationException` with
+`errors[]` per field or row; `DEFAULT_PRODUCT` (deactivating the default) and stale `version` are 409. Action codes
+are the constants in `core/settings/SettingsPermissions.java` _(T-32)_.
+
+`SecurityConfig` requires an authenticated principal for everything under `/api/**` except `PublicEndpoints.PATHS`
+(`POST /api/auth/login`) and actuator health/info; anything else is `denyAll` (T-03). The principal comes from
+`AccessTokenFilter` (`common.security.token`): it verifies the HS256 `Bearer` JWT (key `APP_JWT_SECRET`, `iss`, `exp`,
+30 s leeway, no database call) and builds `CurrentUser` through `AccessAuthentications.from`; a bad or expired token is
+401 `UNAUTHENTICATED`, no header is anonymous. All `/api/auth/**` responses carry `Cache-Control: no-store` _(T-01)_.
+Every handler must carry
 `@PreAuthorize("hasAuthority('<code>')")` or `hasAnyAuthority(...)` with codes from the catalogue; `ArchitectureTest`,
 `PreAuthorizeRulesTest` and `EndpointSecurityTest` (401 / 403 / allowed per handler) fail the build otherwise _(T-03)_.
 
-### Login contract the frontend expects (owned by T-01)
+### Login contract (built by T-01)
 
-The T-00 shell calls these; T-01 builds them or changes `authSlice` in its own spec.
+The T-00 shell's contract as T-01 built it; `authSlice.sessionStarted` takes every session response (login, workspace
+pick, password change) and `loggedOut` runs after the logout call even when it fails _(T-01)_.
 
 | Method | Path | Request | Response |
 |---|---|---|---|
-| POST | `/api/auth/login` | `{username, password}` | `200 Session` (`workspace` null when the user has both loan types) |
-| POST | `/api/auth/workspace` | `{loanType}` | `200 Session` with `workspace` and `actions` set |
+| POST | `/api/auth/login` | `{username, password}` (`username` = user name or email) | `200 SessionView`: stage `PWD` (`mustResetPassword: true`, `workspace` null, actions = `account.view`, `account.password.change`, `account.logout`), `WS` (`workspace` null, two workspaces, the 4 `account.*` codes) or `FULL` (one workspace → straight in) |
+| POST | `/api/auth/workspace` | `{choice}` (`BUSINESS` / `GROUP`; not `loanType`, T-03 rule 12) | `200 SessionView` `FULL` with `workspace`, `actions`, `user.branchIds` set; also used to switch from a `FULL` token |
+| POST | `/api/auth/password` | `{currentPassword, newPassword}` | `200 SessionView` (`PWD` → `WS` or `FULL`; `FULL` → same workspace re-resolved) |
+| GET | `/api/auth/me` | — | `200 ProfileView` |
 | POST | `/api/auth/logout` | — | `204` |
 
-`Session` = `{accessToken, user: {id, username, displayName, workspaces: ('BUSINESS'|'GROUP')[], branchIds},
-workspace, actions: string[]}` (`frontend/src/shared/api/types.ts`).
+`Session` = `{accessToken, expiresAt, user: {id, username, displayName, workspaces: ('BUSINESS'|'GROUP')[], branchIds},
+workspace, actions: string[], mustResetPassword}` (`frontend/src/shared/api/types.ts`). Token: HS256 JWT, claims `iss`,
+`iat`, `exp`, `jti`, `st` (stage), `un`, `dn`, `uid`, and for `FULL` the T-03 claims `ws`, `br`, `pm`; life
+`app.auth.token.access-minutes` (default 720) for `WS` / `FULL`, 15 minutes for `PWD`. The four `account.*` codes are
+implicit from the token stage (`ImplicitGrants`, mirrored by `core.auth.AccountPermissions.IMPLICIT`), not from roles;
+`user.password.reset` (`CorePermissions`) is a real grant held by `ADMIN` _(T-01)_.
