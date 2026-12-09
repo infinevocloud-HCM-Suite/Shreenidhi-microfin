@@ -524,6 +524,7 @@ class SessionRefreshIntegrationTest {
         // I13: Admin password reset while target has 2 sessions -> both revoked PASSWORD_RESET, access cut immediately
         mutableClock.advance(Duration.ofSeconds(2));
         JsonNode r2 = loginAsBusiness("staff.s", NEW_PASS);
+        mutableClock.advance(Duration.ofSeconds(2));
         MvcResult resetRes = mockMvc.perform(post("/api/users/" + staff.getId() + "/password-reset")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt))
             .andExpect(status().isOk())
@@ -710,6 +711,7 @@ class SessionRefreshIntegrationTest {
             Integer.class, target.getLoginId())).isEqualTo(1);
 
         // I21: endAll -> 204, targetJwt2 cut off immediately
+        mutableClock.advance(Duration.ofSeconds(2));
         mockMvc.perform(delete("/api/users/" + target.getId() + "/sessions")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt))
             .andExpect(status().isNoContent());
@@ -801,7 +803,12 @@ class SessionRefreshIntegrationTest {
         LocalDateTime now = AppTime.now(mutableClock);
         RefreshToken expired31 = makeHistoricalRow(u.getLoginId(), "hash-31d", now.minusDays(31));
         RefreshToken expired29 = makeHistoricalRow(u.getLoginId(), "hash-29d", now.minusDays(29));
-        refreshTokenRepository.saveAll(List.of(expired31, expired29));
+        JobActor.set(SystemUser.ID);
+        try {
+            refreshTokenRepository.saveAll(List.of(expired31, expired29));
+        } finally {
+            JobActor.clear();
+        }
 
         JobResult firstRun = refreshTokenPurgeJob.run();
         assertThat(firstRun.isRan()).isTrue();
