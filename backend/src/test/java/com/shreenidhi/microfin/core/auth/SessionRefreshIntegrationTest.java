@@ -180,11 +180,15 @@ class SessionRefreshIntegrationTest {
 
     @AfterEach
     void tearDown() {
-        if (appLogger != null && logAppender != null) {
-            appLogger.detachAppender(logAppender);
+        try {
+            assertNoSecretsInLogs();
+        } finally {
+            if (appLogger != null && logAppender != null) {
+                appLogger.detachAppender(logAppender);
+            }
+            JobActor.clear();
+            cleanFixtures();
         }
-        JobActor.clear();
-        cleanFixtures();
     }
 
     private void cleanFixtures() {
@@ -199,10 +203,10 @@ class SessionRefreshIntegrationTest {
         jdbc.update("DELETE FROM sn_core.login_audit");
         jdbc.update("DELETE FROM sn_core.audit_log");
         jdbc.update("DELETE FROM sn_core.job_run_log WHERE job_name = ?", RefreshTokenPurgeJob.JOB_NAME);
-        jdbc.update("UPDATE sn_core.app_setting SET setting_value = '30' WHERE setting_key = 'session.idle_minutes_office'");
-        jdbc.update("UPDATE sn_core.app_setting SET setting_value = '720' WHERE setting_key = 'session.idle_minutes_app'");
-        jdbc.update("UPDATE sn_core.app_setting SET setting_value = '12' WHERE setting_key = 'session.max_hours'");
-        jdbc.update("UPDATE sn_core.app_setting SET setting_value = '2' WHERE setting_key = 'session.max_active'");
+        jdbc.update("UPDATE sn_core.app_setting SET setting_value = '30', version = 0 WHERE setting_key = 'session.idle_minutes_office'");
+        jdbc.update("UPDATE sn_core.app_setting SET setting_value = '720', version = 0 WHERE setting_key = 'session.idle_minutes_app'");
+        jdbc.update("UPDATE sn_core.app_setting SET setting_value = '12', version = 0 WHERE setting_key = 'session.max_hours'");
+        jdbc.update("UPDATE sn_core.app_setting SET setting_value = '2', version = 0 WHERE setting_key = 'session.max_active'");
     }
 
     @Test // I1
@@ -469,6 +473,7 @@ class SessionRefreshIntegrationTest {
         String adminJwt = objectMapper.readTree(adminPick.getResponse().getContentAsString()).get("accessToken").asString();
 
         // I11: Logout revokes session and writes LOGOUT row
+        JdbcTemplate jdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         JsonNode s1 = loginAsBusiness("staff.s", USER_PASS);
         String s1Jwt = s1.get("accessToken").asString();
         String s1Ref = s1.get("refreshToken").asString();
@@ -476,6 +481,9 @@ class SessionRefreshIntegrationTest {
             .andExpect(status().isNoContent());
         assertThat(refreshTokenRepository.findByTokenHash(RefreshTokens.hash(s1Ref)).orElseThrow().getRevokeReason())
             .isEqualTo(RevokeReason.LOGOUT);
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.login_audit WHERE login_id = ? AND event = 'LOGOUT'",
+            Integer.class, staff.getLoginId())).isEqualTo(1);
         mockMvc.perform(post("/api/auth/refresh")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"refreshToken\":\"%s\"}".formatted(s1Ref)))
@@ -498,7 +506,6 @@ class SessionRefreshIntegrationTest {
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.code").value("SESSION_REVOKED"));
 
-        JdbcTemplate jdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         assertThat(jdbc.queryForObject(
             "SELECT COUNT(*) FROM sn_core.login_audit WHERE login_id = ? AND event = 'SESSION_ENDED'",
             Integer.class, staff.getLoginId())).isEqualTo(1);
@@ -511,8 +518,9 @@ class SessionRefreshIntegrationTest {
                 .content("{\"currentPassword\":\"%s\",\"newPassword\":\"%s\"}".formatted(USER_PASS, NEW_PASS)))
             .andExpect(status().isOk())
             .andReturn();
-        String afterOwnJwt = objectMapper.readTree(ownChanged.getResponse().getContentAsString())
-            .get("accessToken").asString();
+        JsonNode ownChangedNode = trackSessionSecrets(objectMapper.readTree(ownChanged.getResponse().getContentAsString()));
+        String afterOwnJwt = ownChangedNode.get("accessToken").asString();
+        String afterOwnRefresh = ownChangedNode.get("refreshToken").asString();
         assertThat(refreshTokenRepository.findByTokenHash(RefreshTokens.hash(d3.get("refreshToken").asString()))
             .orElseThrow().getRevokeReason()).isEqualTo(RevokeReason.PASSWORD_CHANGED);
         mockMvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + d3.get("accessToken").asString()))
@@ -531,6 +539,12 @@ class SessionRefreshIntegrationTest {
             .andReturn();
         String tempPass = objectMapper.readTree(resetRes.getResponse().getContentAsString())
             .get("temporaryPassword").asString();
+        assertThat(refreshTokenRepository.findByTokenHash(RefreshTokens.hash(afterOwnRefresh))
+            .orElseThrow().getRevokeReason()).isEqualTo(RevokeReason.PASSWORD_RESET);
+        assertThat(refreshTokenRepository.findByTokenHash(RefreshTokens.hash(r2.get("refreshToken").asString()))
+            .orElseThrow().getRevokeReason()).isEqualTo(RevokeReason.PASSWORD_RESET);
+        assertThat(userLoginRepository.findById(staff.getLoginId()).orElseThrow().getSessionsValidAfter())
+            .isNotNull();
         mockMvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + r2.get("accessToken").asString()))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.code").value("SESSION_REVOKED"));
@@ -660,20 +674,32 @@ class SessionRefreshIntegrationTest {
             .andReturn();
         String adminJwt = objectMapper.readTree(adminPick.getResponse().getContentAsString()).get("accessToken").asString();
 
+        // I19: target has 2 live and 1 revoked session -> GET returns only the 2 live sessions, newest first
+        JsonNode revokedEarly = login("target.sess", USER_PASS, "WEB", "Safari");
+        mockMvc.perform(post("/api/auth/logout")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + revokedEarly.get("accessToken").asString()))
+            .andExpect(status().isNoContent());
+        mutableClock.advance(Duration.ofSeconds(1));
         JsonNode t1 = login("target.sess", USER_PASS, "WEB", "Chrome/130");
         mutableClock.advance(Duration.ofSeconds(1));
         JsonNode t2 = login("target.sess", USER_PASS, "APP", "Capacitor/2.0");
         JsonNode otherSession = login("other.sess", USER_PASS, "WEB", "Firefox");
         String otherSid = accessTokenCodec.decode(otherSession.get("accessToken").asString()).sid();
 
-        // Create and logout a 3rd historical session? Since max_active=2, first log in and logout before t1/t2:
-        // Verify t1 and t2 -> 2 live sessions
         MvcResult listRes = mockMvc.perform(get("/api/users/" + target.getId() + "/sessions")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].sessionId").isString())
             .andExpect(jsonPath("$[0].clientKind").value("APP"))
+            .andExpect(jsonPath("$[0].device").value("Capacitor/2.0"))
+            .andExpect(jsonPath("$[0].ip").isString())
+            .andExpect(jsonPath("$[0].startedAt").isString())
+            .andExpect(jsonPath("$[0].lastActiveAt").isString())
+            .andExpect(jsonPath("$[0].expiresAt").isString())
+            .andExpect(jsonPath("$[0].workspace").value("BUSINESS"))
             .andExpect(jsonPath("$[1].clientKind").value("WEB"))
+            .andExpect(jsonPath("$[1].device").value("Chrome/130"))
             .andReturn();
         String listJson = listRes.getResponse().getContentAsString();
         assertThat(listJson).doesNotContain("tokenHash").doesNotContain("refreshToken");
@@ -710,11 +736,19 @@ class SessionRefreshIntegrationTest {
             "SELECT COUNT(*) FROM sn_core.login_audit WHERE login_id = ? AND event = 'SESSION_ENDED'",
             Integer.class, target.getLoginId())).isEqualTo(1);
 
-        // I21: endAll -> 204, targetJwt2 cut off immediately
+        // I21: endAll -> 204, targetJwt2 cut off immediately, ADMIN_ENDED + audits verified
         mutableClock.advance(Duration.ofSeconds(2));
         mockMvc.perform(delete("/api/users/" + target.getId() + "/sessions")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt))
             .andExpect(status().isNoContent());
+        assertThat(refreshTokenRepository.findByTokenHash(RefreshTokens.hash(t2.get("refreshToken").asString()))
+            .orElseThrow().getRevokeReason()).isEqualTo(RevokeReason.ADMIN_ENDED);
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.login_audit WHERE login_id = ? AND event = 'SESSION_ENDED'",
+            Integer.class, target.getLoginId())).isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.audit_log WHERE table_name = 'user_login' AND action = 'UPDATE' AND reason = 'admin ended sessions' AND after_json LIKE '%\"liveSessions\":0%'",
+            Integer.class)).isEqualTo(1);
         mockMvc.perform(get("/api/users/" + target.getId() + "/sessions")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt))
             .andExpect(status().isOk())
@@ -814,6 +848,10 @@ class SessionRefreshIntegrationTest {
         assertThat(firstRun.isRan()).isTrue();
         assertThat(refreshTokenRepository.findByTokenHash("hash-31d")).isEmpty();
         assertThat(refreshTokenRepository.findByTokenHash("hash-29d")).isPresent();
+        JdbcTemplate jdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.job_run_log WHERE job_name = ? AND status = 'SUCCESS'",
+            Integer.class, RefreshTokenPurgeJob.JOB_NAME)).isEqualTo(1);
 
         JobResult secondRun = refreshTokenPurgeJob.run();
         assertThat(secondRun.isSkipped()).isTrue();
@@ -842,7 +880,7 @@ class SessionRefreshIntegrationTest {
             req.header(HttpHeaders.USER_AGENT, userAgent);
         }
         MvcResult res = mockMvc.perform(req).andExpect(status().isOk()).andReturn();
-        return objectMapper.readTree(res.getResponse().getContentAsString());
+        return trackSessionSecrets(objectMapper.readTree(res.getResponse().getContentAsString()));
     }
 
     private JsonNode loginAsBusiness(String username, String password) throws Exception {
@@ -853,7 +891,18 @@ class SessionRefreshIntegrationTest {
                 .content("{\"choice\":\"BUSINESS\"}"))
             .andExpect(status().isOk())
             .andReturn();
-        return objectMapper.readTree(pick.getResponse().getContentAsString());
+        return trackSessionSecrets(objectMapper.readTree(pick.getResponse().getContentAsString()));
+    }
+
+    private JsonNode trackSessionSecrets(JsonNode node) {
+        if (node.hasNonNull("accessToken")) {
+            trackSecret(node.get("accessToken").asString());
+        }
+        if (node.hasNonNull("refreshToken")) {
+            String rt = trackSecret(node.get("refreshToken").asString());
+            trackSecret(RefreshTokens.hash(rt));
+        }
+        return node;
     }
 
     private String trackSecret(String secret) {
