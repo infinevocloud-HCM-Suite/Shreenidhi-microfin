@@ -38,6 +38,9 @@ public class CalendarService {
     private final AuditLogService auditLogService;
     private final Clock clock;
 
+    private static final int MIN_YEAR = 2000;
+    private static final int MAX_YEAR = 2100;
+
     public CalendarService(
         HolidayRepository holidayRepository,
         FinancialYearRepository financialYearRepository,
@@ -54,6 +57,9 @@ public class CalendarService {
 
     @Transactional(readOnly = true)
     public List<HolidayDto> listHolidays(Integer year) {
+        if (year != null && (year < MIN_YEAR || year > MAX_YEAR)) {
+            throw new RuleViolationException("INVALID_YEAR", "year must be between " + MIN_YEAR + " and " + MAX_YEAR);
+        }
         List<Holiday> holidays = year == null
             ? holidayRepository.findAllByOrderByHolidayDateAscStateIdAsc()
             : holidayRepository.findByHolidayDateBetweenOrderByHolidayDateAscStateIdAsc(

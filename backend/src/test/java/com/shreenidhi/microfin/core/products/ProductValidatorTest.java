@@ -145,7 +145,19 @@ class ProductValidatorTest {
             .build();
         assertThatThrownBy(() -> validator.validate(
             LoanType.BUSINESS, negativeFlat, legacyRanges(), List.of(), BL_STAGES, FILE_TYPES))
-            .isInstanceOf(RuleViolationException.class);
+            .isInstanceOf(RuleViolationException.class)
+            .hasFieldOrPropertyWithValue("code", "INVALID_PENALTY");
+
+        // review 2026-12-09: a negative amount is refused for PER_DAY_SLAB too (rule 11: amount >= 0)
+        ProductRequest negativeSlabAmount = baseRequest()
+            .allowedFrequencies(Set.of(RepaymentFrequency.WEEKLY))
+            .penalty(new PenaltyRuleDto(PenaltyRuleType.PER_DAY_SLAB, new BigDecimal("-1.00"), 0, null, null, false, List.of(
+                new SlabDto(1, null, new BigDecimal("5.00"), null))))
+            .build();
+        assertThatThrownBy(() -> validator.validate(
+            LoanType.GROUP, negativeSlabAmount, legacyRanges(), List.of(), GL_STAGES, FILE_TYPES))
+            .isInstanceOf(RuleViolationException.class)
+            .hasFieldOrPropertyWithValue("code", "INVALID_PENALTY");
 
         // Valid 3 slabs
         ProductRequest validSlabs = baseRequest()

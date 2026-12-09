@@ -178,8 +178,8 @@ class CoreAndLedgerSchemaIntegrationTest {
             String.class);
         assertThat(installedBy).hasSizeGreaterThanOrEqualTo(2).containsOnly(TestcontainersConfiguration.MIGRATE_USER);
 
-        // At least 16 T-07 tables + V1 job_run_log + flyway_schema_history + V4 stage_event = 19 in sn_core; 7 each in loan schemas.
-        assertThat(tableCount("sn_core")).isGreaterThanOrEqualTo(19);
+        // 16 T-07 tables + V1 job_run_log + flyway_schema_history + V4 stage_event + 10 T-32 tables = 29 in sn_core; 7 each in loan schemas.
+        assertThat(tableCount("sn_core")).isEqualTo(29);
         assertThat(tableCount("sn_business")).isEqualTo(7);
         assertThat(tableCount("sn_group")).isEqualTo(7);
 

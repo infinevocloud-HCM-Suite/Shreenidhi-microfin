@@ -289,19 +289,19 @@ public class ProductValidator {
         }
 
         PenaltyRuleType type = penalty.ruleType();
+        if (penalty.amount() != null && penalty.amount().compareTo(BigDecimal.ZERO) < 0) {
+            errors.add(new FieldValidationError("penalty.amount", "INVALID_PENALTY", "Penalty amount must be >= 0"));
+        }
         if (type == PenaltyRuleType.MONTHLY_FLAT || type == PenaltyRuleType.PER_MISSED_INSTALMENT) {
-            if (penalty.amount() == null || penalty.amount().compareTo(BigDecimal.ZERO) < 0) {
+            if (penalty.amount() == null) {
                 errors.add(new FieldValidationError(
-                    "penalty.amount", "INVALID_PENALTY", "Penalty amount must be >= 0 for " + type));
+                    "penalty.amount", "INVALID_PENALTY", "Penalty amount is required for " + type));
             }
             if (penalty.slabs() != null && !penalty.slabs().isEmpty()) {
                 errors.add(new FieldValidationError(
                     "penalty.slabs", "INVALID_PENALTY", "Slabs are only allowed for PER_DAY_SLAB"));
             }
         } else if (type == PenaltyRuleType.NONE) {
-            if (penalty.amount() != null && penalty.amount().compareTo(BigDecimal.ZERO) < 0) {
-                errors.add(new FieldValidationError("penalty.amount", "INVALID_PENALTY", "Penalty amount must be >= 0"));
-            }
             if (penalty.slabs() != null && !penalty.slabs().isEmpty()) {
                 errors.add(new FieldValidationError(
                     "penalty.slabs", "INVALID_PENALTY", "Slabs are not allowed when ruleType is NONE"));

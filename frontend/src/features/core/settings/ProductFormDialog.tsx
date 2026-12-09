@@ -29,7 +29,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { useTranslation } from 'react-i18next';
 import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
-import { formatMoney } from '../../../shared/format';
+import { formatMoney, toApiDate } from '../../../shared/format';
 import type { LoanType } from '../../../shared/api/types';
 import {
   settingsApi,
@@ -58,6 +58,10 @@ interface Props {
   onClose: () => void;
   onSaved: () => Promise<void> | void;
   onReloadProduct?: (id: number) => Promise<ProductResponse>;
+  /** Called after a 409 with the fresh product; the parent remounts the form from it (spec §10). */
+  onConflictReloaded?: (fresh: ProductResponse) => void;
+  /** Message shown when the form is (re)opened, e.g. after a conflict reload. */
+  initialNotice?: string | null;
 }
 
 const ALL_FREQUENCIES: readonly RepaymentFrequency[] = [
@@ -121,6 +125,8 @@ export function ProductFormDialog({
   onClose,
   onSaved,
   onReloadProduct,
+  onConflictReloaded,
+  initialNotice = null,
 }: Props) {
   const { t } = useTranslation(['settings', 'errors', 'common']);
   const theme = useTheme();
@@ -166,7 +172,7 @@ export function ProductFormDialog({
     () => product?.allowRateOverride ?? true,
   );
   const [effectiveFrom, setEffectiveFrom] = useState(
-    () => product?.effectiveFrom ?? '2026-04-01',
+    () => product?.effectiveFrom ?? toApiDate(new Date()) ?? '',
   );
   const [isDefault, setIsDefault] = useState(() => product?.isDefault ?? false);
   const [active, setActive] = useState(() => product?.active ?? true);
@@ -218,6 +224,8 @@ export function ProductFormDialog({
 
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(initialNotice);
+  const [optionsWarning, setOptionsWarning] = useState<string | null>(null);
   const [stageOptions, setStageOptions] = useState<SelectOption[]>(() => FALLBACK_STAGES[workspace]);
   const [docTypeOptions, setDocTypeOptions] = useState<SelectOption[]>(FALLBACK_DOC_TYPES);
 
@@ -234,7 +242,8 @@ export function ProductFormDialog({
         setStageOptions(sorted.map((s) => ({ code: s.code, label: `${s.name} (${s.code})` })));
       })
       .catch(() => {
-        // Keep workspace fallback stages if pipeline.stage.view is absent
+        // Keep the workspace fallback stages, but say so (review 2026-12-09)
+        if (!cancelled) setOptionsWarning(t('settings:products.optionsFallback'));
       });
 
     void settingsApi
@@ -251,13 +260,13 @@ export function ProductFormDialog({
         }
       })
       .catch(() => {
-        // Keep default FILE_TYPE fallback options
+        if (!cancelled) setOptionsWarning(t('settings:products.optionsFallback'));
       });
 
     return () => {
       cancelled = true;
     };
-  }, [open, workspace]);
+  }, [open, workspace, t]);
 
   const rangeErrors = useMemo(
     () => validateRangesClient(minAmount, maxAmount, ranges),
@@ -372,8 +381,13 @@ export function ProductFormDialog({
       if (apiErr.status === 409 && apiErr.code === 'CONFLICT' && product && onReloadProduct) {
         try {
           const fresh = await onReloadProduct(product.id);
-          setVersion(fresh.version);
-          setErrorMsg(t('settings:products.conflictReloaded'));
+          if (onConflictReloaded) {
+            // Parent remounts the form from the fresh product so every field reloads (spec §10)
+            onConflictReloaded(fresh);
+          } else {
+            setVersion(fresh.version);
+            setErrorMsg(t('settings:products.conflictReloaded'));
+          }
         } catch {
           setErrorMsg(resolveErrorMessage(apiErr, t));
         }
@@ -399,6 +413,12 @@ export function ProductFormDialog({
       <DialogTitle>{title}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={3}>
+          {notice && (
+            <Alert severity="warning" onClose={() => setNotice(null)} data-testid="product-conflict-notice">
+              {notice}
+            </Alert>
+          )}
+          {optionsWarning && <Alert severity="info">{optionsWarning}</Alert>}
           {errorMsg && <Alert severity="error">{errorMsg}</Alert>}
 
           {/* Terms */}

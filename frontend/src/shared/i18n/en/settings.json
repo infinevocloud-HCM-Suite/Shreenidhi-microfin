@@ -82,7 +82,8 @@
     "docType": "Document",
     "docAppliesTo": "Applies to",
     "docMandatory": "Mandatory",
-    "conflictReloaded": "This product was changed by another user. Reloaded the latest version.",
+    "conflictReloaded": "This product was changed by another user. The form now shows the latest version; check your changes and save again.",
+    "optionsFallback": "Stage or document lists could not be loaded; showing the standard lists.",
     "errors": {
       "rangeStart": "First range must start at product min amount.",
       "rangeEnd": "Last range must end at product max amount.",

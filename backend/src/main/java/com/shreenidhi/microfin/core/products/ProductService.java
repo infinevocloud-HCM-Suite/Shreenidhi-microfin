@@ -31,6 +31,8 @@ import com.shreenidhi.microfin.core.products.domain.LoanProductRepository;
 import com.shreenidhi.microfin.core.products.domain.PenaltyRule;
 import com.shreenidhi.microfin.core.products.domain.PenaltySlab;
 import com.shreenidhi.microfin.core.products.domain.ProductDocument;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -53,19 +55,22 @@ public class ProductService {
     private final AuditLogService auditLogService;
     private final UserRepository userRepository;
     private final Clock clock;
+    private final EntityManager entityManager;
 
     public ProductService(
         LoanProductRepository loanProductRepository,
         ProductValidator productValidator,
         AuditLogService auditLogService,
         UserRepository userRepository,
-        Clock clock
+        Clock clock,
+        EntityManager entityManager
     ) {
         this.loanProductRepository = loanProductRepository;
         this.productValidator = productValidator;
         this.auditLogService = auditLogService;
         this.userRepository = userRepository;
         this.clock = clock;
+        this.entityManager = entityManager;
     }
 
     @Transactional(readOnly = true)
@@ -205,6 +210,7 @@ public class ProductService {
         product.getRanges().clear();
         loanProductRepository.flush();
         attachRanges(product, req.ranges());
+        bumpVersion(product);
 
         LoanProduct saved = loanProductRepository.saveAndFlush(product);
         auditLogService.record(new AuditEvent(
@@ -226,11 +232,22 @@ public class ProductService {
         product.getDocuments().clear();
         loanProductRepository.flush();
         attachDocuments(product, req.documents());
+        bumpVersion(product);
 
         LoanProduct saved = loanProductRepository.saveAndFlush(product);
         auditLogService.record(new AuditEvent(
             "sn_core", "loan_product", saved.getId(), AuditAction.SETTING, before, snapshot(saved), null));
         return toResponse(saved, resolveActorNames(List.of(saved)));
+    }
+
+    /**
+     * Ranges and documents are inverse ({@code mappedBy}) collections, so Hibernate does not increment the
+     * product's {@code @Version} when only they change. Force it so a stale writer still gets 409 (rule 21).
+     * PESSIMISTIC (not OPTIMISTIC) so the increment happens now, before the response is built, not at commit.
+     */
+    private void bumpVersion(LoanProduct product) {
+        entityManager.lock(product, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
+        entityManager.flush();
     }
 
     private LoanType requireWorkspace() {

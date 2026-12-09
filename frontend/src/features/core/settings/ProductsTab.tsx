@@ -38,6 +38,7 @@ export function ProductsTab() {
   const [dialog, setDialog] = useState<{
     mode: 'add' | 'edit' | 'view';
     product: ProductResponse | null;
+    notice?: string;
   } | null>(null);
 
   const load = useCallback(async () => {
@@ -166,6 +167,10 @@ export function ProductsTab() {
             await load();
             return fresh;
           }}
+          onConflictReloaded={(fresh) =>
+            setDialog({ mode: 'edit', product: fresh, notice: t('settings:products.conflictReloaded') })
+          }
+          initialNotice={dialog.notice ?? null}
         />
       )}
     </Stack>

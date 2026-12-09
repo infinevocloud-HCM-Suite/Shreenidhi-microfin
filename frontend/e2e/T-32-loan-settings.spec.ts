@@ -329,7 +329,60 @@ test.describe('T-32 Loan Settings UI', () => {
       penalty: { ruleType: string; slabs: unknown[] };
     };
     expect(capturedPut.penalty.ruleType).toBe('PER_DAY_SLAB');
-    expect(capturedPut.penalty.slabs).toHaveLength(3);
+    expect(capturedPut.penalty.slabs).toEqual([
+      { fromDay: 1, toDay: 7, amountPerDay: '5', flatAmount: null },
+      { fromDay: 8, toDay: 30, amountPerDay: '10', flatAmount: null },
+      { fromDay: 31, toDay: null, amountPerDay: null, flatAmount: '300' },
+    ]);
+  });
+
+  test('P10: a 409 on save reloads the form from the server and the retry carries the new version', async ({
+    page,
+  }) => {
+    await seedSession(page);
+    await mockBaseApis(page);
+
+    // Another admin renamed the product and bumped the version meanwhile
+    const fresh = makeProduct({ name: 'Business loan (renamed by Ravi)', version: 1 });
+    let putCount = 0;
+    await page.route('**/api/settings/products/1', async (route) => {
+      const req = route.request();
+      if (req.method() === 'GET') {
+        await route.fulfill({ json: fresh });
+        return;
+      }
+      if (req.method() === 'PUT') {
+        putCount += 1;
+        if (putCount === 1) {
+          await route.fulfill({
+            status: 409,
+            contentType: 'application/problem+json',
+            json: { status: 409, code: 'CONFLICT', detail: 'Product has changed; reload and try again' },
+          });
+          return;
+        }
+        await route.fulfill({ json: makeProduct({ ...(req.postDataJSON() as object), id: 1, version: 2 }) });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.goto('/app/settings/loan');
+    await page.getByRole('button', { name: 'Edit' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Name').fill('My stale edit');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+
+    // Form reloaded: banner shown, stale value gone, server value in the field (spec §10)
+    await expect(dialog.getByTestId('product-conflict-notice')).toBeVisible();
+    await expect(dialog.getByLabel('Name')).toHaveValue('Business loan (renamed by Ravi)');
+
+    const [retry] = await Promise.all([
+      page.waitForRequest((req) => req.url().endsWith('/api/settings/products/1') && req.method() === 'PUT'),
+      dialog.getByRole('button', { name: 'Save' }).click(),
+    ]);
+    expect((retry.postDataJSON() as { version: number }).version).toBe(1);
+    await expect(dialog).toBeHidden();
   });
 
   test('P5: Holidays tab adds holiday and shows errors.CONFLICT banner on duplicate', async ({
