@@ -26,8 +26,7 @@ public class RefreshTokenPurgeJob {
     public JobResult run() {
         return jobRunner.runOnce(JOB_NAME, AppTime.today(clock), () -> {
             LocalDateTime cutoff = AppTime.now(clock).minusDays(authProperties.getRefresh().getPurgeAfterDays());
-            int deleted = refreshTokenRepository.deleteExpiredBefore(cutoff);
-            return JobResult.ran(deleted);
+            return refreshTokenRepository.deleteExpiredBefore(cutoff);
         });
     }
 }

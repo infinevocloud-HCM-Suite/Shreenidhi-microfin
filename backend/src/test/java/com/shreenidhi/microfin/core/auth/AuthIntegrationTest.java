@@ -199,6 +199,7 @@ class AuthIntegrationTest {
 
     private void cleanFixtures() {
         JdbcTemplate jdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        jdbc.update("DELETE FROM sn_core.refresh_token");
         jdbc.update("DELETE FROM sn_core.user_branch");
         jdbc.update("DELETE FROM sn_core.user_role");
         jdbc.update("DELETE rp FROM sn_core.role_permission rp JOIN sn_core.roles r ON r.id = rp.role_id WHERE r.code <> 'ADMIN'");
@@ -668,7 +669,7 @@ class AuthIntegrationTest {
         mutableClock.advance(Duration.ofMinutes(721));
         mockMvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + bizJwt))
             .andExpect(status().isUnauthorized())
-            .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+            .andExpect(jsonPath("$.code").value("TOKEN_EXPIRED"));
 
         assertNoSecretsInLogs(List.of(USER_PASS, NEW_PASS, rotatedPass, pwdJwt, wsJwt, grpJwt, bizJwt, rotatedJwt, TEST_SECRET, "$2a$", "$2b$"));
     }
