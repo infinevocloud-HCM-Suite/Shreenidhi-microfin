@@ -1,4 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router';
+import { AccountPage } from '../features/core/account/AccountPage';
+import { ChangePasswordPage } from '../features/core/auth/ChangePasswordPage';
 import { LoginPage } from '../features/core/auth/LoginPage';
 import { SelectWorkspacePage } from '../features/core/auth/SelectWorkspacePage';
 import { HomePage } from '../features/core/home/HomePage';
@@ -24,6 +26,10 @@ export const router = createBrowserRouter([
     element: <SelectWorkspacePage />,
   },
   {
+    path: '/change-password',
+    element: <ChangePasswordPage />,
+  },
+  {
     path: '/unauthorized',
     element: <UnauthorizedPage />,
   },
@@ -47,6 +53,14 @@ export const router = createBrowserRouter([
             element: (
               <RequireAction action="home.view">
                 <HomePage />
+              </RequireAction>
+            ),
+          },
+          {
+            path: 'account',
+            element: (
+              <RequireAction action="account.view">
+                <AccountPage />
               </RequireAction>
             ),
           },

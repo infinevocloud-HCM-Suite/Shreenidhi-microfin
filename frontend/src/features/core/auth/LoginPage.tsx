@@ -12,10 +12,10 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
-import { apiClient, toApiError } from '../../../shared/api/client';
+import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
-import type { Session } from '../../../shared/api/types';
 import type { AppDispatch, RootState } from '../../../app/store';
+import { authApi } from './authApi';
 import { clearSkipReturnTo, sessionStarted } from './authSlice';
 
 function sanitizeReturnTo(raw: string | null): string {
@@ -42,6 +42,9 @@ export function LoginPage() {
   }, []);
 
   if (auth.status === 'authenticated' && auth.user) {
+    if (auth.mustResetPassword) {
+      return <Navigate to="/change-password" replace />;
+    }
     if (!auth.workspace) {
       if (auth.user.workspaces.length === 0) {
         return <Navigate to="/unauthorized" replace />;
@@ -61,18 +64,14 @@ export function LoginPage() {
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      const response = await apiClient.post<Session>('/auth/login', {
-        username: username.trim(),
-        password,
-      });
-      const session = response.data;
+      const session = await authApi.login(username, password);
       dispatch(sessionStarted(session));
 
-      const hasSingleOrChosen =
-        session.workspace !== null || session.user.workspaces.length === 1;
-      if (session.user.workspaces.length === 0) {
+      if (session.mustResetPassword) {
+        navigate('/change-password', { replace: true });
+      } else if (session.user.workspaces.length === 0) {
         navigate('/unauthorized', { replace: true });
-      } else if (!hasSingleOrChosen) {
+      } else if (session.workspace === null) {
         navigate(`/select-workspace?returnTo=${encodeURIComponent(returnTo)}`, {
           replace: true,
         });

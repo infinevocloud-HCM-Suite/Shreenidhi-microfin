@@ -15,6 +15,10 @@ export function RequireAuth() {
     return <Navigate to={`/login?returnTo=${encodeURIComponent(returnTo)}`} replace />;
   }
 
+  if (auth.mustResetPassword) {
+    return <Navigate to="/change-password" replace />;
+  }
+
   if (!auth.workspace) {
     if (auth.user.workspaces.length === 0) {
       return <Navigate to="/unauthorized" replace />;

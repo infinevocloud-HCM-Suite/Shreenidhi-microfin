@@ -44,8 +44,38 @@ const SELF_IGNORE = new Set([
   '.claude/hooks/warn-code.js'
 ]);
 
+function extractBraceBlock(text, openBraceIdx) {
+  let depth = 0;
+  for (let i = openBraceIdx; i < text.length; i++) {
+    if (text[i] === '{') depth++;
+    else if (text[i] === '}') {
+      depth--;
+      if (depth === 0) return text.slice(openBraceIdx + 1, i);
+    }
+  }
+  return text.slice(openBraceIdx + 1);
+}
+
 const findings = [];
 const warn = (file, line, msg) => findings.push(`${file}:${line}: ${msg}`);
+
+// 0. Global repo check: no duplicate Flyway V<n>__ migration versions
+const migDir = path.join(root, 'backend', 'src', 'main', 'resources', 'db', 'migration');
+if (fs.existsSync(migDir)) {
+  const byVer = new Map();
+  for (const name of fs.readdirSync(migDir)) {
+    const m = /^V(\d+)__.+\.sql$/i.exec(name);
+    if (!m) continue;
+    const list = byVer.get(m[1]) || [];
+    list.push(name);
+    byVer.set(m[1], list);
+  }
+  for (const [ver, files] of [...byVer.entries()].sort((a, b) => Number(a[0]) - Number(b[0]))) {
+    if (files.length > 1) {
+      warn('backend/src/main/resources/db/migration', 1, `duplicate Flyway migration version V${ver} (${files.join(', ')})`);
+    }
+  }
+}
 
 for (const rel of [...changedSet].sort()) {
   if (SELF_IGNORE.has(rel) || rel.startsWith('.claude/results/')) continue;
@@ -87,14 +117,25 @@ for (const rel of [...changedSet].sort()) {
     if (/information_schema\.tables/i.test(text) && /\bNOT\s*\(/i.test(text) && /\bGRANT\b/i.test(text)) {
       warn(rel, 1, 'grant SQL uses a denylist (NOT (...)) over information_schema.tables; use an explicit allowlist so future tables stay protected');
     }
-    const silentCatch = /catch\s*\(\s*SQLException\b[^)]*\)\s*\{([\s\S]*?)\}/g;
+    const silentCatch = /catch\s*\(\s*SQLException\b[^)]*\)\s*\{/g;
     let m;
     while ((m = silentCatch.exec(text)) !== null) {
-      const body = m[1];
+      const body = extractBraceBlock(text, m.index + m[0].length - 1);
       if (/\breturn\b/.test(body) && !/\b(log|logger|LOG)\b/i.test(body) && !/\bthrow\b/.test(body)) {
         const lineNo = text.slice(0, m.index).split(/\r?\n/).length;
         warn(rel, lineNo, 'SQLException catch returns silently without logging or throwing');
       }
+    }
+    const broadIntegrityCatch = /catch\s*\(\s*DataIntegrityViolationException\b[^)]*\)\s*\{/g;
+    while ((m = broadIntegrityCatch.exec(text)) !== null) {
+      const body = extractBraceBlock(text, m.index + m[0].length - 1);
+      if (!/\bthrow\b/.test(body)) {
+        const lineNo = text.slice(0, m.index).split(/\r?\n/).length;
+        warn(rel, lineNo, 'DataIntegrityViolationException catch never rethrows non-duplicate errors; inspect SQLState/errorCode and rethrow others');
+      }
+    }
+    if (/Permissions\.java$/.test(rel) && /\bIMPLICIT\s*=\s*ImplicitGrants\./.test(text)) {
+      warn(rel, 1, 'Permissions.IMPLICIT aliases ImplicitGrants directly; define an independent Set.of(...) so U6 tests real parity');
     }
     if (/SENSITIVE_KEY|maskTree|maskNode/.test(text) && /\bObjectNode\b/.test(text) && /\bArrayNode\b/.test(text)) {
       // Check if an ArrayNode is only recursed into, missing array-of-scalars masking under a sensitive key
@@ -113,6 +154,10 @@ for (const rel of [...changedSet].sort()) {
       }
       if (/new\s+DriverManagerDataSource\s*\([^;]+,\s*"[^"]+"\s*,\s*"[^"]+"/.test(l)) {
         warn(rel, i + 1, 'hardcoded username/password literal in DriverManagerDataSource; inject from env/property/container');
+      }
+      const selfEq = /assertThat\(([^;()]+)\)\.isEqualTo\(\1\)/.exec(l) || /assertEquals\(\s*([^,()]+)\s*,\s*\1\s*\)/.exec(l);
+      if (selfEq) {
+        warn(rel, i + 1, `self-comparing assertion (${selfEq[1].trim()} compared to itself)`);
       }
     });
     if (/TestcontainersConfiguration\.java$/.test(rel) && /\.withUsername\s*\(\s*"root"\s*\)/.test(text)
@@ -133,7 +178,25 @@ for (const rel of [...changedSet].sort()) {
       if (/\$\{(FLYWAY_USER|FLYWAY_PASSWORD):\$?\{?spring\.datasource\./.test(l)) {
         warn(rel, i + 1, 'silent fallback on FLYWAY_USER/FLYWAY_PASSWORD hides missing migration credentials at startup');
       }
+      if (/\$\{APP_AUTH_(LOCKOUT|PASSWORD)_/.test(l)) {
+        warn(rel, i + 1, 'fixed policy setting (lockout/password limits) must not be overridable via env var (spec T-01 §5)');
+      }
     });
+  }
+
+  // 4b. Playwright e2e: no expect() inside page.route(...) handlers (hangs until timeout on assertion failure)
+  if (/^frontend\/e2e\/.+\.spec\.ts$/.test(rel)) {
+    const routeRe = /page\.route\s*\(/g;
+    let rm;
+    while ((rm = routeRe.exec(text)) !== null) {
+      const braceIdx = text.indexOf('{', rm.index);
+      if (braceIdx < 0) continue;
+      const body = extractBraceBlock(text, braceIdx);
+      if (/\bexpect\s*\(/.test(body)) {
+        const lineNo = text.slice(0, rm.index).split(/\r?\n/).length;
+        warn(rel, lineNo, 'expect() inside page.route() hangs until timeout on failure; capture payload and assert outside page.route()');
+      }
+    }
   }
 }
 

@@ -8,5 +8,9 @@ public class UnauthenticatedException extends ApiException {
     public UnauthenticatedException(String detail) {
         super(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", detail);
     }
+
+    public UnauthenticatedException(String code, String detail) {
+        super(HttpStatus.UNAUTHORIZED, code, detail);
+    }
 }
 

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shreenidhi.microfin.TestcontainersConfiguration;
 import com.shreenidhi.microfin.common.security.PermissionCatalogueScanner;
 import com.shreenidhi.microfin.common.security.PermissionCatalogueScanner.PermissionSpec;
+import com.shreenidhi.microfin.common.security.PublicEndpoints;
 import java.net.URL;
 import java.security.CodeSource;
 import java.util.ArrayList;
@@ -48,9 +49,11 @@ class PreAuthorizeRulesTest {
             .map(PermissionSpec::code)
             .collect(Collectors.toSet());
 
-        List<HandlerMethod> mainHandlers = handlerMapping.getHandlerMethods().values().stream()
-            .filter(hm -> hm.getBeanType().getPackageName().startsWith("com.shreenidhi.microfin"))
-            .filter(hm -> !isTestClass(hm.getBeanType()))
+        List<HandlerMethod> mainHandlers = handlerMapping.getHandlerMethods().entrySet().stream()
+            .filter(e -> e.getValue().getBeanType().getPackageName().startsWith("com.shreenidhi.microfin"))
+            .filter(e -> !isTestClass(e.getValue().getBeanType()))
+            .filter(e -> !e.getKey().getPatternValues().stream().allMatch(PublicEndpoints.PATHS::contains))
+            .map(java.util.Map.Entry::getValue)
             .toList();
 
         assertThat(mainHandlers).isNotEmpty();

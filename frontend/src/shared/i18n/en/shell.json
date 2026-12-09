@@ -11,6 +11,8 @@
     }
   },
   "topbar": {
+    "accountMenu": "Account menu",
+    "myAccount": "My account",
     "switchWorkspace": "Switch workspace",
     "language": "Language",
     "logout": "Log out"
@@ -18,7 +20,7 @@
   "login": {
     "title": "Sign in",
     "subtitle": "Sign in to Shreenidhi Microfinance",
-    "username": "Username",
+    "username": "User name or email",
     "password": "Password",
     "submit": "Sign in",
     "submitting": "Signing in..."
