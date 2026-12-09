@@ -7,6 +7,9 @@ export interface AuthState {
   status: 'anonymous' | 'authenticated';
   accessToken: string | null;
   expiresAt?: string | null;
+  refreshToken?: string | null;
+  refreshExpiresAt?: string | null;
+  idleMinutes?: number;
   user: SessionUser | null;
   workspace: LoanType | null;
   actions: string[];
@@ -17,6 +20,9 @@ export const ANONYMOUS_AUTH_STATE: AuthState = {
   status: 'anonymous',
   accessToken: null,
   expiresAt: null,
+  refreshToken: null,
+  refreshExpiresAt: null,
+  idleMinutes: undefined,
   user: null,
   workspace: null,
   actions: [],
@@ -52,6 +58,9 @@ export function isValidStoredAuthState(value: unknown): value is AuthState {
   if (!Array.isArray(s.actions) || !s.actions.every((a) => typeof a === 'string')) return false;
   if (s.mustResetPassword !== undefined && typeof s.mustResetPassword !== 'boolean') return false;
   if (s.expiresAt !== undefined && s.expiresAt !== null && typeof s.expiresAt !== 'string') return false;
+  if (s.refreshToken !== undefined && s.refreshToken !== null && typeof s.refreshToken !== 'string') return false;
+  if (s.refreshExpiresAt !== undefined && s.refreshExpiresAt !== null && typeof s.refreshExpiresAt !== 'string') return false;
+  if (s.idleMinutes !== undefined && typeof s.idleMinutes !== 'number') return false;
   return true;
 }
 
@@ -72,14 +81,22 @@ export function loadAuthState(storage: Pick<Storage, 'getItem' | 'removeItem'> |
   return ANONYMOUS_AUTH_STATE;
 }
 
+export type AuthRedirectReason = 'idle' | 'expired' | 'revoked';
+
 let skipReturnToOnRedirect = false;
+let loginRedirectReason: { reason: AuthRedirectReason; minutes?: number } | null = null;
 
 export function shouldSkipReturnTo(): boolean {
   return skipReturnToOnRedirect;
 }
 
+export function getLoginRedirectReason(): { reason: AuthRedirectReason; minutes?: number } | null {
+  return loginRedirectReason;
+}
+
 export function clearSkipReturnTo(): void {
   skipReturnToOnRedirect = false;
+  loginRedirectReason = null;
 }
 
 const authSlice = createSlice({
@@ -88,10 +105,24 @@ const authSlice = createSlice({
   reducers: {
     sessionStarted(state, action: PayloadAction<Session>) {
       skipReturnToOnRedirect = false;
-      const { accessToken, expiresAt, user, workspace, actions, mustResetPassword } = action.payload;
+      loginRedirectReason = null;
+      const {
+        accessToken,
+        expiresAt,
+        refreshToken,
+        refreshExpiresAt,
+        idleMinutes,
+        user,
+        workspace,
+        actions,
+        mustResetPassword,
+      } = action.payload;
       state.status = 'authenticated';
       state.accessToken = accessToken;
       state.expiresAt = expiresAt ?? null;
+      state.refreshToken = refreshToken ?? null;
+      state.refreshExpiresAt = refreshExpiresAt ?? null;
+      state.idleMinutes = typeof idleMinutes === 'number' ? idleMinutes : undefined;
       state.user = user;
       state.workspace = workspace ?? null;
       state.actions = actions;
@@ -111,8 +142,11 @@ const authSlice = createSlice({
       reducer() {
         return ANONYMOUS_AUTH_STATE;
       },
-      prepare(opts?: { preserveReturnTo?: boolean }) {
+      prepare(opts?: { preserveReturnTo?: boolean; reason?: AuthRedirectReason; minutes?: number }) {
         skipReturnToOnRedirect = !opts?.preserveReturnTo;
+        loginRedirectReason = opts?.reason
+          ? { reason: opts.reason, minutes: opts.minutes }
+          : null;
         return { payload: undefined };
       },
     },
@@ -139,8 +173,46 @@ export function createAuthPersistenceMiddleware(
         storage.setItem(SESSION_STORAGE_KEY, JSON.stringify(state));
       } else {
         storage.removeItem(SESSION_STORAGE_KEY);
+        storage.removeItem('sn.lastActivity');
       }
     }
     return result;
   };
+}
+
+export function attachSessionStorageListener(
+  storeApi: { dispatch: (action: unknown) => unknown },
+  target: Pick<Window, 'addEventListener' | 'removeEventListener'> | undefined =
+    typeof window !== 'undefined' ? window : undefined,
+): () => void {
+  if (!target) return () => {};
+  const handler = (event: StorageEvent) => {
+    if (event.key !== SESSION_STORAGE_KEY) return;
+    if (!event.newValue) {
+      storeApi.dispatch(loggedOut({ preserveReturnTo: true }));
+      return;
+    }
+    try {
+      const parsed: unknown = JSON.parse(event.newValue);
+      if (isValidStoredAuthState(parsed)) {
+        storeApi.dispatch(
+          sessionStarted({
+            accessToken: parsed.accessToken!,
+            expiresAt: parsed.expiresAt ?? undefined,
+            refreshToken: parsed.refreshToken ?? null,
+            refreshExpiresAt: parsed.refreshExpiresAt ?? null,
+            idleMinutes: parsed.idleMinutes,
+            user: parsed.user!,
+            workspace: parsed.workspace,
+            actions: parsed.actions,
+            mustResetPassword: parsed.mustResetPassword,
+          }),
+        );
+      }
+    } catch {
+      // Ignore malformed cross-tab payload
+    }
+  };
+  target.addEventListener('storage', handler as EventListener);
+  return () => target.removeEventListener('storage', handler as EventListener);
 }

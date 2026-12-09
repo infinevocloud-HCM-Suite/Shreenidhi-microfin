@@ -1,16 +1,21 @@
-import axios, { AxiosError, type AxiosInstance } from 'axios';
+import axios, { AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
 import i18n from '../i18n';
 import { store, type AppStore } from '../../app/store';
 import { loggedOut } from '../../features/core/auth/authSlice';
 import { showNotification } from '../notifications/notificationsSlice';
 import { resolveErrorMessage } from './errorMessage';
-import type { ApiError, ApiFieldError } from './types';
+import { runSingleFlightRefresh, type RefreshFn } from './refresh';
+import type { ApiError, ApiFieldError, Session } from './types';
 
 const DEFAULT_DEV_API_BASE_URL = 'http://localhost:8080/api';
 
-function resolveBaseUrl(): string {
+export function resolveApiBaseUrl(): string {
   const envUrl = import.meta.env.VITE_API_BASE_URL;
   return envUrl && envUrl.trim() ? envUrl.trim() : DEFAULT_DEV_API_BASE_URL;
+}
+
+export function resolveClientKind(): 'WEB' | 'APP' {
+  return import.meta.env.VITE_CLIENT_KIND === 'APP' ? 'APP' : 'WEB';
 }
 
 function generateRequestId(): string {
@@ -35,7 +40,9 @@ function isAuthEndpoint(url: string | undefined): boolean {
   return (
     url.includes('/auth/login') ||
     url.includes('/auth/workspace') ||
-    url.includes('/auth/logout')
+    url.includes('/auth/password') ||
+    url.includes('/auth/logout') ||
+    url.includes('/auth/refresh')
   );
 }
 
@@ -94,24 +101,56 @@ export function toApiError(error: unknown): ApiError {
   return { status, code, title, detail, errors, requestId };
 }
 
+export type LogoutReason = 'idle' | 'expired' | 'revoked';
+
 export interface ApiClientHooks {
   getStore: () => AppStore;
-  onUnauthorized: (returnTo: string) => void;
+  onUnauthorized: (returnTo: string, reason?: LogoutReason) => void;
   getCurrentPath: () => string;
+  refreshSession?: RefreshFn;
+}
+
+const rawAuthClient = axios.create({
+  baseURL: resolveApiBaseUrl(),
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+export async function callRefreshEndpoint(refreshToken: string): Promise<Session> {
+  try {
+    const response = await rawAuthClient.post<Session>(
+      '/auth/refresh',
+      { refreshToken },
+      {
+        headers: {
+          'X-Client': resolveClientKind(),
+          'X-Request-Id': generateRequestId(),
+          'Accept-Language': i18n.language || 'en',
+        },
+      },
+    );
+    return response.data;
+  } catch (err) {
+    throw toApiError(err);
+  }
 }
 
 const defaultHooks: ApiClientHooks = {
   getStore: () => store,
-  onUnauthorized: (returnTo: string) => {
+  onUnauthorized: (returnTo: string, reason?: LogoutReason) => {
     if (typeof window !== 'undefined') {
-      const target = `/login?returnTo=${encodeURIComponent(returnTo)}`;
-      window.location.assign(target);
+      const qs = new URLSearchParams();
+      if (reason) qs.set('reason', reason);
+      qs.set('returnTo', returnTo);
+      window.location.assign(`/login?${qs.toString()}`);
     }
   },
   getCurrentPath: () =>
     typeof window !== 'undefined'
       ? `${window.location.pathname}${window.location.search}`
       : '/',
+  refreshSession: callRefreshEndpoint,
 };
 
 let clientHooks: ApiClientHooks = { ...defaultHooks };
@@ -130,26 +169,73 @@ export function attachApiInterceptors(
 
     if (auth.status === 'authenticated' && auth.accessToken) {
       config.headers.Authorization = `Bearer ${auth.accessToken}`;
+      (config as InternalAxiosRequestConfig & { _sentRefreshToken?: string | null })._sentRefreshToken =
+        auth.refreshToken ?? null;
     }
     if (!config.headers['X-Request-Id']) {
       config.headers['X-Request-Id'] = generateRequestId();
     }
+    config.headers['X-Client'] = resolveClientKind();
     config.headers['Accept-Language'] = i18n.language || 'en';
     return config;
   });
 
   instance.interceptors.response.use(
     (response) => response,
-    (rawError) => {
+    async (rawError) => {
       const apiError = toApiError(rawError);
       const hooks = hooksResolver();
-      const requestUrl = (rawError as AxiosError | undefined)?.config?.url;
+      const axiosError = rawError as AxiosError | undefined;
+      const originalConfig = axiosError?.config as
+        | (InternalAxiosRequestConfig & { _retried?: boolean; _sentRefreshToken?: string | null })
+        | undefined;
+      const requestUrl = originalConfig?.url;
       const currentPath = hooks.getCurrentPath();
 
       if (apiError.status === 401 && !isAuthEndpoint(requestUrl)) {
-        hooks.getStore().dispatch(loggedOut({ preserveReturnTo: true }));
+        const appStore = hooks.getStore();
+        const heldRefresh = originalConfig?._sentRefreshToken ?? appStore.getState().auth.refreshToken;
+        if (
+          apiError.code === 'TOKEN_EXPIRED' &&
+          originalConfig &&
+          !originalConfig._retried &&
+          heldRefresh
+        ) {
+          try {
+            const newAccess = await runSingleFlightRefresh(
+              appStore,
+              heldRefresh,
+              hooks.refreshSession ?? callRefreshEndpoint,
+            );
+            originalConfig._retried = true;
+            originalConfig.headers = originalConfig.headers ?? {};
+            originalConfig.headers.Authorization = `Bearer ${newAccess}`;
+            return instance(originalConfig);
+          } catch (refreshErr) {
+            const refreshApiErr = toApiError(refreshErr);
+            const reason: LogoutReason =
+              refreshApiErr.code === 'SESSION_REVOKED' ? 'revoked' : 'expired';
+            appStore.dispatch(loggedOut({ preserveReturnTo: true, reason }));
+            if (!currentPath.startsWith('/login')) {
+              hooks.onUnauthorized(currentPath, reason);
+            }
+            return Promise.reject(refreshApiErr);
+          }
+        }
+
+        const reason: LogoutReason | undefined =
+          apiError.code === 'SESSION_REVOKED'
+            ? 'revoked'
+            : apiError.code === 'SESSION_EXPIRED'
+              ? 'expired'
+              : undefined;
+        appStore.dispatch(loggedOut({ preserveReturnTo: true, reason }));
         if (!currentPath.startsWith('/login')) {
-          hooks.onUnauthorized(currentPath);
+          if (reason) {
+            hooks.onUnauthorized(currentPath, reason);
+          } else {
+            hooks.onUnauthorized(currentPath);
+          }
         }
       } else if (apiError.status === 403 && !isAuthEndpoint(requestUrl)) {
         hooks.getStore().dispatch(
@@ -169,7 +255,7 @@ export function attachApiInterceptors(
 
 export const apiClient = attachApiInterceptors(
   axios.create({
-    baseURL: resolveBaseUrl(),
+    baseURL: resolveApiBaseUrl(),
     headers: {
       'Content-Type': 'application/json',
     },

@@ -13,6 +13,9 @@ export type RoleLoanType = 'BUSINESS' | 'GROUP' | 'BOTH';
 export interface Session {
   accessToken: string;
   expiresAt?: string;
+  refreshToken?: string | null;
+  refreshExpiresAt?: string | null;
+  idleMinutes?: number;
   user: SessionUser;
   workspace: LoanType | null;
   actions: string[];
