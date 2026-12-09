@@ -297,7 +297,7 @@ admin uses the reset endpoint per person (or T-46 adds a one-off bulk reset; Ope
 | `Workspaces` | `core.auth` | New | `List<LoanType> of(Long userId)` (rule 6) via `UserRoleRepository.findActiveRoleLoanTypes(userId)` |
 | `LoginService` | `core.auth` | New | `LoginOutcome attempt(String loginId, String password, String ip)` `@Transactional` (rules 1–5, 19, 20) |
 | `LoginOutcome` | `core.auth` | New | sealed: `Success(SessionView)`, `BadCredentials`, `Locked`, `NoAccess` |
-| `SessionService` | `core.auth` | New | `SessionView open(Long userId)` (picks stage per rule 7), `SessionView pick(Long userId, LoanType choice)`; uses `GrantResolver`, `Workspaces`, `AccessTokenCodec` _(note: `PasswordService.changeOwn` reissues directly via `open` / `pick` instead of a separate `reissue(CurrentUser)` wrapper)_ |
+| `SessionService` | `core.auth` | New | `SessionView open(Long userId)` (picks stage per rule 7), `SessionView pick(Long userId, LoanType choice)`; uses `GrantResolver`, `Workspaces`, `AccessTokenCodec`. > CHANGED during build: the planned `reissue(CurrentUser)` wrapper was dropped; `PasswordService.changeOwn` reissues directly via `open` / `pick` (same behaviour, one method fewer) |
 | `PasswordService` | `core.auth` | New | `SessionView changeOwn(CurrentUser, String current, String next, String ip)`; `String adminReset(Long targetUserId, CurrentUser admin, String ip)` |
 | `LoginAuditWriter` | `core.auth` | New | `void write(Long loginId, String usernameTried, LoginEvent event, String ip)` |
 | `FirstAdminBootstrap` | `core.auth` | New | `ApplicationRunner` (rule 18) |

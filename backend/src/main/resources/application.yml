@@ -52,7 +52,7 @@ app:
   auth:
     token:
       secret: ${APP_JWT_SECRET:}
-      issuer: ${APP_AUTH_TOKEN_ISSUER:shreenidhi-microfin}
+      issuer: shreenidhi-microfin
       access-minutes: ${APP_ACCESS_TOKEN_MINUTES:720}
     lockout:
       max-failures: 5

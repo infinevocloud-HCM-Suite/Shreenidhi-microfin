@@ -2,6 +2,8 @@ package com.shreenidhi.microfin.core.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -29,6 +31,7 @@ import com.shreenidhi.microfin.core.identity.domain.LoginEvent;
 import com.shreenidhi.microfin.core.identity.domain.Permission;
 import com.shreenidhi.microfin.core.identity.domain.PermissionRepository;
 import com.shreenidhi.microfin.core.identity.domain.Role;
+import com.shreenidhi.microfin.common.security.DataScope;
 import com.shreenidhi.microfin.core.identity.domain.RolePermission;
 import com.shreenidhi.microfin.core.identity.domain.RolePermissionRepository;
 import com.shreenidhi.microfin.core.identity.domain.RoleRepository;
@@ -211,7 +214,7 @@ class AuthIntegrationTest {
     }
 
     @Test
-    void migrationV4SeedsPermissionsAndCheckConstraintAndNoUsers() {
+    void migrationV5SeedsPermissionsAndCheckConstraintAndNoUsers() {
         List<String> codes = permissionRepository.findAllByOrderBySortOrderAscCodeAsc().stream()
             .map(Permission::getCode)
             .toList();
@@ -245,16 +248,17 @@ class AuthIntegrationTest {
             assertThat(child.getParentId()).isEqualTo(accountView.getId());
         }
         Role adminRole = roleRepository.findByCode("ADMIN").orElseThrow();
-        Set<Long> adminPermIds = rolePermissionRepository.findByRoleId(adminRole.getId()).stream()
-            .map(RolePermission::getPermissionId)
-            .collect(java.util.stream.Collectors.toSet());
+        List<RolePermission> adminGrants = rolePermissionRepository.findByRoleId(adminRole.getId());
         for (String t01Code : List.of("account.view", "account.password.change", "account.workspace.pick", "account.logout", "user.password.reset")) {
             Long permId = permissionRepository.findAll().stream()
                 .filter(p -> t01Code.equals(p.getCode()))
                 .findFirst()
                 .orElseThrow()
                 .getId();
-            assertThat(adminPermIds).contains(permId);
+            assertThat(adminGrants)
+                .filteredOn(rp -> permId.equals(rp.getPermissionId()))
+                .singleElement()
+                .satisfies(rp -> assertThat(rp.getScope()).isEqualTo(DataScope.ALL));
         }
         assertThat(userLoginRepository.findAll()).extracting(UserLogin::getId).containsExactly(1L);
 
@@ -281,7 +285,9 @@ class AuthIntegrationTest {
             .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
             .andExpect(jsonPath("$.workspace").value("BUSINESS"))
             .andExpect(jsonPath("$.mustResetPassword").value(false))
-            .andExpect(jsonPath("$.actions").isArray())
+            // BIZ_OFFICER holds no permission, so actions = exactly the 4 implicit account codes (rules 7, 9)
+            .andExpect(jsonPath("$.actions").value(contains(
+                "account.logout", "account.password.change", "account.view", "account.workspace.pick")))
             .andReturn();
 
         JsonNode okJson = objectMapper.readTree(okRes.getResponse().getContentAsString());
@@ -616,11 +622,16 @@ class AuthIntegrationTest {
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("WORKSPACE_NOT_ALLOWED"));
 
-        // I13: /api/auth/me returns masked phone, no passwordHash
+        // I13: /api/auth/me returns masked phone, no passwordHash, active roles, branches of the BUSINESS workspace
         MvcResult meRes = mockMvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + bizJwt))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.phoneMasked").value("••••••2345"))
             .andExpect(jsonPath("$.passwordHash").doesNotExist())
+            .andExpect(jsonPath("$.workspace").value("BUSINESS"))
+            .andExpect(jsonPath("$.workspaces").value(contains("BUSINESS", "GROUP")))
+            .andExpect(jsonPath("$.roles[*].code").value(containsInAnyOrder("ADMIN", "GRP_OFFICER")))
+            .andExpect(jsonPath("$.branches.length()").value(1))
+            .andExpect(jsonPath("$.branches[0].code").value("B001"))
             .andReturn();
         assertThat(meRes.getResponse().getContentAsString()).doesNotContain("900001");
 

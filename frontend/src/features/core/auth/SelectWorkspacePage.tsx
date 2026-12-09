@@ -19,7 +19,7 @@ import { resolveErrorMessage } from '../../../shared/api/errorMessage';
 import type { LoanType } from '../../../shared/api/types';
 import type { AppDispatch, RootState } from '../../../app/store';
 import { authApi } from './authApi';
-import { sessionStarted, workspacePicked } from './authSlice';
+import { sessionStarted } from './authSlice';
 
 function sanitizeReturnTo(raw: string | null): string {
   if (!raw || !raw.startsWith('/app')) return '/app';
@@ -56,11 +56,7 @@ export function SelectWorkspacePage() {
     setErrorMessage(null);
     try {
       const data = await authApi.pickWorkspace(choice);
-      if (data && typeof data.accessToken === 'string' && data.user) {
-        dispatch(sessionStarted({ ...data, workspace: data.workspace ?? choice }));
-      } else {
-        dispatch(workspacePicked(choice, data?.actions ?? []));
-      }
+      dispatch(sessionStarted(data));
       navigate(returnTo, { replace: true });
     } catch (err) {
       const apiError = toApiError(err);

@@ -48,11 +48,9 @@ public class SessionService {
 
     @Transactional(readOnly = true)
     public SessionView open(UserLogin login, User user) {
-        List<LoanType> allowed = workspaces.of(user.getId());
-        if (allowed.isEmpty()) {
-            throw new ForbiddenException("NO_ACCESS", "No active role assigned");
-        }
+        // Spec §8 order: must_reset_password first (PWD stage), then the workspace count.
         String displayName = formatDisplayName(user.getFirstName(), user.getLastName());
+        List<LoanType> allowed = workspaces.of(user.getId());
         if (login.isMustResetPassword()) {
             IssuedToken token = accessTokenCodec.encode(
                 TokenStage.PWD, user.getId(), login.getUsername(), displayName, null);
@@ -65,6 +63,9 @@ public class SessionService {
                 actions,
                 true
             );
+        }
+        if (allowed.isEmpty()) {
+            throw new ForbiddenException("NO_ACCESS", "No active role assigned");
         }
         if (allowed.size() == 1) {
             return issueFull(login, user, allowed, allowed.getFirst());
