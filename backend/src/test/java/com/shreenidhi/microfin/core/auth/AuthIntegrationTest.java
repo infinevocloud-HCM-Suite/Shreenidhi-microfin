@@ -218,7 +218,9 @@ class AuthIntegrationTest {
         List<String> codes = permissionRepository.findAllByOrderBySortOrderAscCodeAsc().stream()
             .map(Permission::getCode)
             .toList();
-        assertThat(codes).containsExactly(
+        // T-32 (V5) seeds its own settings.* / product.read / lookup.read rows; exactness against the code
+        // catalogue is PermissionCatalogueConsistencyTest's job, so assert T-01's rows and their order only.
+        assertThat(codes).containsSubsequence(
             "home.view",
             "permission.view",
             "pipeline.stage.view",
