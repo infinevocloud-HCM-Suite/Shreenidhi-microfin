@@ -747,7 +747,8 @@ class SessionRefreshIntegrationTest {
             "SELECT COUNT(*) FROM sn_core.login_audit WHERE login_id = ? AND event = 'SESSION_ENDED'",
             Integer.class, target.getLoginId())).isEqualTo(2);
         assertThat(jdbc.queryForObject(
-            "SELECT COUNT(*) FROM sn_core.audit_log WHERE table_name = 'user_login' AND action = 'UPDATE' AND reason = 'admin ended sessions' AND after_json LIKE '%\"liveSessions\":0%'",
+            "SELECT COUNT(*) FROM sn_core.audit_log WHERE table_name = 'user_login' AND action = 'UPDATE' "
+                + "AND reason = 'admin ended sessions' AND JSON_EXTRACT(after_json, '$.liveSessions') = 0",
             Integer.class)).isEqualTo(1);
         mockMvc.perform(get("/api/users/" + target.getId() + "/sessions")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt))
