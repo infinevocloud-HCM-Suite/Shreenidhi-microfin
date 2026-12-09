@@ -4,6 +4,7 @@ import com.shreenidhi.microfin.common.error.ForbiddenException;
 import com.shreenidhi.microfin.common.error.UnauthenticatedException;
 import com.shreenidhi.microfin.common.security.CurrentUsers;
 import com.shreenidhi.microfin.core.auth.AccountPermissions;
+import com.shreenidhi.microfin.core.auth.DefaultWorkspaceService;
 import com.shreenidhi.microfin.core.auth.LoginOutcome;
 import com.shreenidhi.microfin.core.auth.LoginService;
 import com.shreenidhi.microfin.core.auth.PasswordService;
@@ -21,6 +22,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -35,6 +37,7 @@ public class AuthController {
     private final SessionService sessionService;
     private final PasswordService passwordService;
     private final ProfileService profileService;
+    private final DefaultWorkspaceService defaultWorkspaceService;
     private final Validator validator;
 
     @PostMapping("/login")
@@ -62,6 +65,19 @@ public class AuthController {
     public ResponseEntity<SessionView> workspace(@RequestBody WorkspacePickRequest request) {
         validate(request);
         SessionView view = sessionService.pick(CurrentUsers.require().userId(), request.choice());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(view);
+    }
+
+    @PreAuthorize("hasAuthority('" + AccountPermissions.ACCOUNT_WORKSPACE_PICK + "')")
+    @PutMapping("/default-workspace")
+    public ResponseEntity<ProfileView> defaultWorkspace(@RequestBody(required = false) DefaultWorkspaceRequest request) {
+        if (request != null) {
+            validate(request);
+        }
+        ProfileView view = defaultWorkspaceService.set(
+            CurrentUsers.require(),
+            request == null ? null : request.choice()
+        );
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(view);
     }
 
