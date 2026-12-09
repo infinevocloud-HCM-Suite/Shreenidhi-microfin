@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | A. Foundation (A5) — `docs/order-of-work.md` |
 | Loan type | Both (login and accounts in `sn_core`) |
 | Branch | `feature/T-01-login-workspace` (from `develop`) |
-| PR | — |
+| PR | [#30](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/30) (merged to develop 2026-12-09) |
 | Depends on | T-07, T-03 (specs APPROVED and on `main`; code not yet merged, Assumption 1), T-00 (same); decision 4 DECIDED. Open-questions L1 and L3 are taken at their suggestion (Assumptions 6, 7) |
 | Approved by / date | Owner, 2026-12-04 (approved before T-00, T-07 and T-03 code merged; build waits for all three) |
 
