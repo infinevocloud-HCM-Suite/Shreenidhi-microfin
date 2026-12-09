@@ -8,9 +8,14 @@ import {
   Chip,
   CircularProgress,
   Divider,
+  FormControl,
   Grid,
+  InputLabel,
+  MenuItem,
+  Select,
   Stack,
   Typography,
+  type SelectChangeEvent,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useDispatch } from 'react-redux';
@@ -18,7 +23,7 @@ import { useNavigate } from 'react-router';
 import type { AppDispatch } from '../../../app/store';
 import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
-import type { ProfileView, Session } from '../../../shared/api/types';
+import type { LoanType, ProfileView, Session } from '../../../shared/api/types';
 import { formatDateTime } from '../../../shared/format';
 import { showNotification } from '../../../shared/notifications/notificationsSlice';
 import { authApi } from '../auth/authApi';
@@ -32,6 +37,7 @@ export function AccountPage() {
 
   const [profile, setProfile] = useState<ProfileView | null>(null);
   const [loading, setLoading] = useState(true);
+  const [savingDefault, setSavingDefault] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -68,6 +74,31 @@ export function AccountPage() {
         message: t('account:passwordUpdated'),
       }),
     );
+  }
+
+  async function handleDefaultWorkspaceChange(event: SelectChangeEvent<string>) {
+    const raw = event.target.value;
+    const choice: LoanType | null = raw === 'BUSINESS' || raw === 'GROUP' ? raw : null;
+    setSavingDefault(true);
+    try {
+      const updated = await authApi.setDefaultWorkspace(choice);
+      setProfile(updated);
+      dispatch(
+        showNotification({
+          severity: 'success',
+          message: t('account:startInSaved'),
+        }),
+      );
+    } catch (err) {
+      dispatch(
+        showNotification({
+          severity: 'error',
+          message: resolveErrorMessage(toApiError(err), t),
+        }),
+      );
+    } finally {
+      setSavingDefault(false);
+    }
   }
 
   return (
@@ -150,17 +181,51 @@ export function AccountPage() {
                   )}
                 </Box>
               </Grid>
+              {profile.workspaces.length > 1 ? (
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <FormControl size="small" fullWidth disabled={savingDefault}>
+                    <InputLabel id="start-in-select-label">{t('account:startIn')}</InputLabel>
+                    <Select
+                      labelId="start-in-select-label"
+                      value={profile.defaultWorkspace ?? ''}
+                      label={t('account:startIn')}
+                      onChange={(e) => void handleDefaultWorkspaceChange(e)}
+                    >
+                      <MenuItem value="">{t('account:startInAsk')}</MenuItem>
+                      <MenuItem value="BUSINESS">{t('common:workspaces.BUSINESS')}</MenuItem>
+                      <MenuItem value="GROUP">{t('common:workspaces.GROUP')}</MenuItem>
+                    </Select>
+                  </FormControl>
+                </Grid>
+              ) : null}
               <Grid size={{ xs: 12, sm: 6 }}>
                 <Typography variant="caption" color="text.secondary">
                   {t('account:roles')}
                 </Typography>
-                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 0.5 }}>
-                  {profile.roles.length > 0 ? (
-                    profile.roles.map((r) => <Chip key={r.code} label={r.name} size="small" variant="outlined" />)
-                  ) : (
-                    <Typography variant="body1">{t('account:none')}</Typography>
-                  )}
-                </Stack>
+                {profile.roles.length > 0 ? (
+                  <Stack spacing={1} sx={{ mt: 0.5 }}>
+                    {(['BUSINESS', 'GROUP'] as const)
+                      .map((ws) => ({
+                        ws,
+                        items: profile.roles.filter((r) => r.loanType === ws || r.loanType === 'BOTH'),
+                      }))
+                      .filter((group) => group.items.length > 0)
+                      .map((group) => (
+                        <Box key={group.ws} data-testid={`account-roles-${group.ws}`}>
+                          <Typography variant="subtitle2" component="div">
+                            {t(`common:workspaces.${group.ws}`)}
+                          </Typography>
+                          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 0.5 }}>
+                            {group.items.map((r) => (
+                              <Chip key={`${group.ws}-${r.code}`} label={r.name} size="small" variant="outlined" />
+                            ))}
+                          </Stack>
+                        </Box>
+                      ))}
+                  </Stack>
+                ) : (
+                  <Typography variant="body1">{t('account:none')}</Typography>
+                )}
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <Typography variant="caption" color="text.secondary">

@@ -29,7 +29,10 @@
     "title": "Select workspace",
     "subtitle": "Choose the loan workspace you want to open",
     "businessDescription": "Shop and small-business daily loans",
-    "groupDescription": "Centre-based group loans"
+    "groupDescription": "Centre-based group loans",
+    "asRoles": "As: {{roles}}",
+    "alwaysStartHere": "Always start here",
+    "saveDefaultFailed": "Could not save your start workspace"
   },
   "home": {
     "title": "Home",

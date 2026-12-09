@@ -13,6 +13,9 @@
   "lastLoginAt": "Last login",
   "none": "—",
   "switchWorkspace": "Switch workspace",
+  "startIn": "Start in",
+  "startInAsk": "Ask each time",
+  "startInSaved": "Start workspace updated.",
   "changePasswordTitle": "Change password",
   "passwordUpdated": "Password updated."
 }

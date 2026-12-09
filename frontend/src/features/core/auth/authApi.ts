@@ -15,6 +15,11 @@ export const authApi = {
     return response.data;
   },
 
+  async setDefaultWorkspace(choice: LoanType | null): Promise<ProfileView> {
+    const response = await apiClient.put<ProfileView>('/auth/default-workspace', { choice });
+    return response.data;
+  },
+
   async changePassword(currentPassword: string, newPassword: string): Promise<Session> {
     const response = await apiClient.post<Session>('/auth/password', {
       currentPassword,

@@ -6,6 +6,8 @@ export interface SessionUser {
   displayName: string;
   workspaces: LoanType[];
   branchIds: number[];
+  defaultWorkspace?: LoanType | null;
+  workspaceRoles?: Partial<Record<LoanType, string[]>>;
 }
 
 export type RoleLoanType = 'BUSINESS' | 'GROUP' | 'BOTH';
@@ -43,6 +45,7 @@ export interface ProfileView {
   designation: string | null;
   workspaces: LoanType[];
   workspace: LoanType | null;
+  defaultWorkspace: LoanType | null;
   roles: RoleRef[];
   branches: BranchRef[];
   lastLoginAt: string | null;
