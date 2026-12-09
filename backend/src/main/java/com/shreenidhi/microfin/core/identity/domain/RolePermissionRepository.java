@@ -26,6 +26,15 @@ public interface RolePermissionRepository extends JpaRepository<RolePermission, 
         """)
     List<GrantRow> findGrantRows(@Param("userId") Long userId, @Param("loanTypes") Set<RoleLoanType> loanTypes);
 
+    @Query("""
+        SELECT p.code AS code, p.loanType AS loanType
+        FROM RolePermission rp
+        JOIN Permission p ON rp.permissionId = p.id
+        WHERE rp.roleId = :roleId
+        ORDER BY p.code
+        """)
+    List<PermissionLoanTypeRow> findPermissionLoanTypes(@Param("roleId") Long roleId);
+
     /** Projection of a single role-permission grant row before scope merging. */
     interface GrantRow {
 
@@ -34,5 +43,13 @@ public interface RolePermissionRepository extends JpaRepository<RolePermission, 
         DataScope getScope();
 
         boolean isScopeApplies();
+    }
+
+    /** Projection of a role's granted permission code and loan type. */
+    interface PermissionLoanTypeRow {
+
+        String getCode();
+
+        RoleLoanType getLoanType();
     }
 }

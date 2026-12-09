@@ -5,7 +5,7 @@ import com.shreenidhi.microfin.common.security.RoleLoanType;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-/** Read-only profile view for the authenticated staff member (`GET /api/auth/me`). */
+/** Read-only profile view for the authenticated staff member (`GET /api/auth/me` and `PUT /api/auth/default-workspace`). */
 public record ProfileView(
     Long id,
     String username,
@@ -18,6 +18,7 @@ public record ProfileView(
     String designation,
     List<LoanType> workspaces,
     LoanType workspace,
+    LoanType defaultWorkspace,
     List<RoleRef> roles,
     List<BranchRef> branches,
     OffsetDateTime lastLoginAt
