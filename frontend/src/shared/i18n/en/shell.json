@@ -2,10 +2,13 @@
   "menu": {
     "groups": {
       "home": "Home",
+      "administration": "Administration",
       "settings": "Settings"
     },
     "items": {
       "home": "Home",
+      "users": "Users",
+      "roles": "Roles",
       "loanSettings": "Loan Settings",
       "more": "More"
     }

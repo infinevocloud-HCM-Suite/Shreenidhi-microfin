@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import HomeIcon from '@mui/icons-material/Home';
+import PeopleIcon from '@mui/icons-material/People';
 import TuneIcon from '@mui/icons-material/Tune';
 
 export interface MenuItem {
@@ -19,6 +21,22 @@ export const MENU_ITEMS: readonly MenuItem[] = [
     icon: <HomeIcon />,
     requiredAction: 'home.view',
     group: 'shell:menu.groups.home',
+  },
+  {
+    key: 'users',
+    labelKey: 'shell:menu.items.users',
+    path: '/app/users',
+    icon: <PeopleIcon />,
+    requiredAction: 'user.view',
+    group: 'shell:menu.groups.administration',
+  },
+  {
+    key: 'roles',
+    labelKey: 'shell:menu.items.roles',
+    path: '/app/roles',
+    icon: <AdminPanelSettingsIcon />,
+    requiredAction: 'role.view',
+    group: 'shell:menu.groups.administration',
   },
   {
     key: 'loan-settings',
