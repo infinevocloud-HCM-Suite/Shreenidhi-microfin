@@ -443,12 +443,14 @@ class DefaultWorkspaceIntegrationTest {
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
     }
 
+    private int phoneSequence = 0;
+
     private User createStaff(String username, boolean mustReset, LoanType defaultWorkspace) {
         JobActor.set(SystemUser.ID);
         UserLogin ul = new UserLogin();
         ul.setUsername(username);
         ul.setEmail(username + "@shreenidhi.local");
-        ul.setPhone("9876543210");
+        ul.setPhone(String.format("987654%04d", ++phoneSequence));
         ul.setPasswordHash(passwordEncoder.encode(PASS));
         ul.setMustResetPassword(mustReset);
         ul.setActive(true);

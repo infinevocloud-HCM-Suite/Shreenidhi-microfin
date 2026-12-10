@@ -8,6 +8,12 @@ describe('menu registry filtered by actions (rule 17/18)', () => {
     expect(getAllowedMenuItems(['home.view']).map((i) => i.key)).toContain('home');
   });
 
+  it('shows Users and Roles only with user.view and role.view', () => {
+    expect(getAllowedMenuItems(['home.view']).map((i) => i.key)).not.toContain('users');
+    expect(getAllowedMenuItems(['home.view']).map((i) => i.key)).not.toContain('roles');
+    expect(getAllowedMenuItems(['user.view', 'role.view']).map((i) => i.key)).toEqual(['users', 'roles']);
+  });
+
   it('lands on the first allowed path, or none', () => {
     expect(getFirstAllowedPath(['home.view'])).toBe('/app/home');
     expect(getFirstAllowedPath([])).toBeNull();

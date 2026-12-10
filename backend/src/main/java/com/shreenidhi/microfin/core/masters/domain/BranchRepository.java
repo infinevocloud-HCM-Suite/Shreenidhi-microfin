@@ -20,4 +20,6 @@ public interface BranchRepository extends JpaRepository<Branch, Long>, JpaSpecif
     Optional<Branch> lockById(@Param("id") Long id);
 
     List<Branch> findAllByIdIn(Collection<Long> ids);
+
+    List<Branch> findAllByActiveTrueOrderByCodeAsc();
 }
