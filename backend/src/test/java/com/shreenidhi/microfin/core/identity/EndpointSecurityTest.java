@@ -139,8 +139,8 @@ class EndpointSecurityTest {
                     int status = allowedRes.getResponse().getStatus();
                     assertThat(status).isNotEqualTo(401);
                     if (status == 403) {
-                        // Business locks on seeded id=1 (e.g. SYSTEM_ROLE_LOCKED on ADMIN) happen after @PreAuthorize passes.
-                        assertThat(allowedRes.getResponse().getContentAsString()).doesNotContain("\"code\":\"FORBIDDEN\"");
+                        // Only the system-role lock on seeded ADMIN (id=1) may answer 403 after @PreAuthorize passes (T-24 rule 7).
+                        assertThat(allowedRes.getResponse().getContentAsString()).contains("\"code\":\"SYSTEM_ROLE_LOCKED\"");
                     }
                 }
             }

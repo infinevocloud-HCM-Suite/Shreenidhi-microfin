@@ -14,8 +14,6 @@ public interface RolePermissionRepository extends JpaRepository<RolePermission, 
 
     List<RolePermission> findByRoleId(Long roleId);
 
-    void deleteByRoleIdAndPermissionIdIn(Long roleId, Collection<Long> permissionIds);
-
     @Query("""
         SELECT p.code AS code, rp.scope AS scope, p.scopeApplies AS scopeApplies
         FROM UserRole ur

@@ -145,6 +145,7 @@ class RoleAdminIntegrationTest {
         List<RolePermission> adminGrants = rolePermissionRepository.findByRoleId(adminRole.getId());
         assertThat(adminGrants.stream().map(RolePermission::getPermissionId))
             .contains(roleView.getId(), roleEdit.getId(), userView.getId(), userEdit.getId(), userDeactivate.getId());
+        assertThat(adminGrants).allMatch(g -> g.getScope() == DataScope.ALL);
 
         JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         assertThatThrownBy(() -> migrateJdbc.update(
@@ -365,6 +366,19 @@ class RoleAdminIntegrationTest {
                 && a.getAction() == AuditAction.PERMISSION)
             .toList();
         assertThat(permAudits).hasSize(2);
+        AuditLog narrowing = permAudits.getLast();
+        assertThat(narrowing.getBeforeJson()).contains("user.view");
+        assertThat(narrowing.getAfterJson()).doesNotContain("user.view").contains("role.edit");
+
+        // singleBranch omitted in the body -> defaults to false (primitive field), not 500
+        mockMvc.perform(post("/api/roles")
+                .with(authentication(adminAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"code":"NO_SB_FLAG","name":"No flag","appliesTo":"BOTH","grants":[]}
+                    """))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.singleBranch").value(false));
 
         // I9: non-system user holding role.view + role.edit cannot grant user.view
         Authentication limitedAuth = AccessAuthentications.from(

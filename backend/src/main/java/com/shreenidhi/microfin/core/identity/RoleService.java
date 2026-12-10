@@ -113,7 +113,7 @@ public class RoleService {
         role.setName(name);
         role.setDescription(description);
         role.setLoanType(req.appliesTo());
-        role.setSingleBranch(req.singleBranch());
+        role.setSingleBranch(Boolean.TRUE.equals(req.singleBranch()));
         role.setSystemRole(false);
         role.setActive(true);
         Role saved = saveAndFlushRole(role);
@@ -230,15 +230,15 @@ public class RoleService {
             beforeFields.put("appliesTo", oldLoanType);
             afterFields.put("appliesTo", req.appliesTo());
         }
-        if (role.isSingleBranch() != req.singleBranch()) {
+        if (role.isSingleBranch() != Boolean.TRUE.equals(req.singleBranch())) {
             beforeFields.put("singleBranch", role.isSingleBranch());
-            afterFields.put("singleBranch", req.singleBranch());
+            afterFields.put("singleBranch", Boolean.TRUE.equals(req.singleBranch()));
         }
 
         role.setName(name);
         role.setDescription(description);
         role.setLoanType(req.appliesTo());
-        role.setSingleBranch(req.singleBranch());
+        role.setSingleBranch(Boolean.TRUE.equals(req.singleBranch()));
         Role saved = saveAndFlushRole(role);
 
         if (!beforeFields.isEmpty()) {

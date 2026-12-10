@@ -83,7 +83,7 @@ export function RoleFormPage({ mode }: RoleFormPageProps) {
     setLoading(true);
     setPageError(null);
     try {
-      const permsPromise = rolesApi.getPermissions().catch(() => [] as PermissionNode[]);
+      const permsPromise = rolesApi.getPermissions();
       if (mode === 'new') {
         const perms = await permsPromise;
         setCatalogue(perms);

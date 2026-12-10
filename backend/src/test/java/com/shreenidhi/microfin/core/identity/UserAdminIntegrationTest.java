@@ -341,6 +341,8 @@ class UserAdminIntegrationTest {
             List.of(bizRole.getId()), List.of(b2Biz.getId()), b2Biz.getId());
         saveStaffUser("nobody.none", null, "9100000003", "Nobody", "None",
             List.of(bizRole.getId()), List.of(), null);
+        saveStaffUser("pravin.b1", "pravin.b1@example.test", "9100000004", "Pravin", "B1",
+            List.of(bizRole.getId()), List.of(b1Biz.getId()), b1Biz.getId());
 
         Authentication b1Viewer = authFor(uB1,
             Map.of(
@@ -353,7 +355,7 @@ class UserAdminIntegrationTest {
         // I15: branch viewer sees only b1 users, never id=1, never b2
         mockMvc.perform(get("/api/users").with(authentication(b1Viewer)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.content[*].username").value(org.hamcrest.Matchers.containsInAnyOrder("root.admin", "ravi.b1")))
+            .andExpect(jsonPath("$.content[*].username").value(org.hamcrest.Matchers.containsInAnyOrder("root.admin", "ravi.b1", "pravin.b1")))
             .andExpect(jsonPath("$.content[*].username").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("system"))));
 
         mockMvc.perform(get("/api/users?branchId=" + b2Biz.getId()).with(authentication(b1Viewer)))
@@ -369,8 +371,9 @@ class UserAdminIntegrationTest {
         // I16: filtering, paging, size bounds
         mockMvc.perform(get("/api/users?q=rav&active=true&page=0&size=10").with(authentication(adminAuth)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.totalElements").value(1))
-            .andExpect(jsonPath("$.content[0].username").value("ravi.b1"));
+            .andExpect(jsonPath("$.totalElements").value(2))
+            .andExpect(jsonPath("$.content[0].username").value("pravin.b1"))
+            .andExpect(jsonPath("$.content[1].username").value("ravi.b1"));
 
         mockMvc.perform(get("/api/users?size=500").with(authentication(adminAuth)))
             .andExpect(status().isBadRequest())
@@ -488,6 +491,10 @@ class UserAdminIntegrationTest {
             .andExpect(jsonPath("$.active").value(false));
 
         assertThat(userLoginRepository.findById(staff.getLoginId()).orElseThrow().isActive()).isFalse();
+        assertThat(refreshTokenRepository.findAll().stream()
+            .filter(rt -> staff.getLoginId().equals(rt.getLoginId())))
+            .allMatch(rt -> rt.getRevokedAt() != null)
+            .anyMatch(rt -> rt.getRevokeReason() == RevokeReason.DEACTIVATED);
 
         mockMvc.perform(get("/api/auth/me")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + staffJwt))
@@ -501,6 +508,9 @@ class UserAdminIntegrationTest {
         assertThat(deactAuditCount).isEqualTo(1);
 
         // Repeat deactivate -> 200, no duplicate audit row
+        long auditRowsBeforeRepeat = auditLogRepository.findAll().stream()
+            .filter(a -> "users".equals(a.getTableName()) && staff.getId().equals(a.getRowId()))
+            .count();
         mockMvc.perform(post("/api/users/" + staff.getId() + "/deactivate")
                 .with(authentication(adminAuth))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -511,9 +521,9 @@ class UserAdminIntegrationTest {
         long afterRepeatCount = auditLogRepository.findAll().stream()
             .filter(a -> "users".equals(a.getTableName()) && staff.getId().equals(a.getRowId()))
             .count();
-        assertThat(afterRepeatCount).isEqualTo(
-            auditLogRepository.findAll().stream()
-                .filter(a -> "users".equals(a.getTableName()) && staff.getId().equals(a.getRowId())).count());
+        assertThat(afterRepeatCount).isEqualTo(auditRowsBeforeRepeat);
+        assertThat(auditLogRepository.findAll().stream()
+            .noneMatch(a -> "Repeat call".equals(a.getReason()))).isTrue();
 
         // I24: reactivate when stored role becomes inactive -> 400 ROLE_INACTIVE/NO_ROLE; edit inactive user, then activate -> 200 & password hash preserved
         String hashBeforeActivate = userLoginRepository.findById(staff.getLoginId()).orElseThrow().getPasswordHash();

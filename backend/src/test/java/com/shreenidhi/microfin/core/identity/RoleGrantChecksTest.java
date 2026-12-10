@@ -23,14 +23,6 @@ class RoleGrantChecksTest {
             "user.edit", new PermissionMeta("user.edit", "user.view", RoleLoanType.BOTH, true)
         );
 
-        List<GrantRequest> requests = List.of(
-            new GrantRequest("account.view", DataScope.ALL),
-            new GrantRequest("role.edit", DataScope.ALL),
-            new GrantRequest("role.view", DataScope.OWN),
-            new GrantRequest("role.view", DataScope.ALL)
-        );
-
-        // Wait: without role.view omitted, test parent-missing separately on user.edit too
         List<RuleViolation> violations = RoleGrantChecks.validate(
             RoleLoanType.BUSINESS,
             List.of(
