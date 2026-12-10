@@ -10,10 +10,11 @@
 | Depends on | T-01 (MERGED, PR #30), T-00, T-07, T-03, T-32 (all MERGED). Open question L2 answered by the owner on 2026-12-04: the suggested answer (Assumption 2) |
 | Approved by / date | Owner, 2026-12-04 |
 
-> **CHANGED during build (2026-12-09):**
+> **CHANGED during build (2026-12-09; items 1-4 approved by the owner at review, 2026-12-10):**
 > 1. Migration renumbered from `V6` to **`V7`** because `T-32` merged as `V5` and `T-01` merged as `V6`.
 > 2. Added `AppSettingValidator` hook in `core.settings` (`AppSettingsImpl`) implemented by `SessionSettingsValidator` in `core.auth` throwing `FieldValidationException` (`400 VALIDATION_FAILED`) so `core.settings` remains independent of `core.auth`.
-> 3. Entity timestamps in `RefreshToken` (`sessionStartedAt`) and `UserLogin` (`sessionsValidAfter`) use IST `LocalDateTime` matching `T-01` (`V2`/`V6` Hibernate `validate`), while API DTOs emit `OffsetDateTime` (`+05:30`).
+> 3. Entity timestamps in `RefreshToken` (`sessionStartedAt`) and `UserLogin` (`sessionsValidAfter`) use IST `LocalDateTime` matching `T-01` (`V2`/`V6` Hibernate `validate`), while API DTOs emit `OffsetDateTime` (`+05:30`). Repository and `revoke` signatures take `LocalDateTime`, not `Instant`.
+> 4. Review 2026-12-10: `RefreshService` locks `user_login` **before** the token row (same order as `SessionRevoker`), see §8. Signatures as built: `SessionService.open(login, user, ctx)`, `pick(userId, choice, sid, ctx)`, `SessionStore.enforceLimit(loginId, username, ip)`; `RefreshService` uses a `TransactionTemplate` (same effect as `@Transactional`). Rule 19: the client refreshes on every `TOKEN_EXPIRED` except from `/auth/login|workspace|password|logout|refresh` (so `/auth/me` is retried). Rule 21: the idle redirect is `/login?reason=idle&minutes={n}`.
 
 ## 1. Requirement
 
@@ -372,8 +373,9 @@ t.hash`, `client_kind`, `workspace`, `device`, `ip`, `issued_at = session_starte
 If the computed expiry ≤ now (12 h reached) → do not insert; throw `SessionExpiredException` (→ 401
 `SESSION_EXPIRED`).
 
-**`RefreshService.refresh(value, ip)`**: rule 6, in order, one `@Transactional`; the `user_login` row is locked
-(`SELECT … FOR UPDATE`) after the token row so a concurrent `revokeAll` and refresh serialise. Outcomes are
+**`RefreshService.refresh(value, ip)`**: rule 6, in order, one transaction; the token's `login_id` is read without a
+lock, then the `user_login` row is locked (`SELECT … FOR UPDATE`), then the token row — the same order as
+`SessionRevoker`, so a concurrent `revokeAll` and refresh serialise instead of deadlocking. Outcomes are
 returned (not thrown) so the `REUSE` revocation and the `TOKEN_REUSE` row commit; the controller then throws the
 matching 401/409.
 

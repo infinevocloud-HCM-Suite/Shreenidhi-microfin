@@ -50,13 +50,19 @@ public class RefreshService {
 
     private RefreshOutcome refreshInTx(String rawToken, String ip) {
         String tokenHash = RefreshTokens.hash(rawToken);
+        // Lock order (T-04 §8): user_login first, then the token row, same as SessionRevoker, so a concurrent
+        // revokeAll and a refresh for the same person serialise instead of deadlocking.
+        Optional<Long> owner = refreshTokenRepository.findLoginIdByTokenHash(tokenHash);
+        if (owner.isEmpty()) {
+            return new RefreshOutcome.Expired();
+        }
+        UserLogin login = userLoginRepository.findForUpdateById(owner.get()).orElse(null);
         Optional<RefreshToken> found = refreshTokenRepository.findByTokenHashForUpdate(tokenHash);
         if (found.isEmpty()) {
             return new RefreshOutcome.Expired();
         }
 
         RefreshToken token = found.get();
-        UserLogin login = userLoginRepository.findForUpdateById(token.getLoginId()).orElse(null);
         User user = userRepository.findByLoginId(token.getLoginId()).orElse(null);
         Long actor = user != null ? user.getId() : SystemUser.ID;
         JobActor.set(actor);
