@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | A. Foundation (A7) — `docs/order-of-work.md` |
 | Loan type | Both (roles and users in `sn_core`) |
 | Branch | `feature/T-05-combined-roles` (from `develop`) |
-| PR | — |
+| PR | [#35](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/35), merged 2026-12-10 |
 | Depends on | T-01 (spec APPROVED and on `main`; code not yet merged, Assumption 1); T-03, T-04, T-07, T-00 (same); decision 5 DECIDED |
 | Approved by / date | Owner, 2026-12-04 (approved before T-00, T-07, T-03, T-01 and T-04 code merged; build waits for all five) |
 
