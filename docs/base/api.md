@@ -42,9 +42,10 @@ SQL text, class names and stack traces never reach the client. Code: `common/err
 |---|---|---|---|---|---|
 | GET | `/actuator/health`, `/actuator/info` | Spring Boot Actuator | none (public) | — | T-00 |
 | POST | `/api/auth/login` | `AuthController` → `LoginService.attempt(loginId, password, ip)` (`{username, password}`; `username` = user name or email, trimmed; returns a `SessionView` in stage `PWD` / `WS` / `FULL`; 401 `BAD_CREDENTIALS` / `ACCOUNT_LOCKED`, 403 `NO_ACCESS`; row lock + lockout 5 failures / 15 min) | none (public, `PublicEndpoints.PATHS`) | `authApi.login` (`LoginPage`) | T-01 |
-| POST | `/api/auth/workspace` | `AuthController` → `SessionService.pick(userId, choice)` (`{choice}`; 403 `WORKSPACE_NOT_ALLOWED`, `NO_ACCESS`; `FULL` session with `GrantResolver` grants + the 4 `account.*` codes) | `account.workspace.pick` | `authApi.pickWorkspace` (`SelectWorkspacePage`) | T-01 |
+| POST | `/api/auth/workspace` | `AuthController` → `SessionService.pick(userId, choice)` (`{choice}`; 403 `WORKSPACE_NOT_ALLOWED`, `NO_ACCESS`; `FULL` session with `GrantResolver` grants + the 4 `account.*` codes; never writes `default_workspace` _(T-05)_) | `account.workspace.pick` | `authApi.pickWorkspace` (`SelectWorkspacePage`) | T-01, T-05 |
+| PUT | `/api/auth/default-workspace` | `AuthController` → `DefaultWorkspaceService.set(user, choice)` (`{choice}` nullable `BUSINESS`/`GROUP`, `{}` clears; 403 `FORBIDDEN` in `PWD`, `WORKSPACE_NOT_ALLOWED`; writes `audit_log` `UPDATE` on change; returns `ProfileView` without modifying current token) | `account.workspace.pick` | `authApi.setDefaultWorkspace` (`SelectWorkspacePage`, `AccountPage`) | T-05 |
 | POST | `/api/auth/password` | `AuthController` → `PasswordService.changeOwn(user, current, next, ip)` (`{currentPassword, newPassword}`; 400 `CURRENT_PASSWORD_WRONG`, 400 `VALIDATION_FAILED` with `PASSWORD_LENGTH` / `PASSWORD_LETTER_DIGIT` / `PASSWORD_HAS_USERNAME` / `PASSWORD_REUSED` on `newPassword`; clears `must_reset_password`, returns a new session) | `account.password.change` | `authApi.changePassword` (`PasswordForm` on `ChangePasswordPage`, `AccountPage`) | T-01 |
-| GET | `/api/auth/me` | `AuthController` → `ProfileService.me(user)` (`ProfileView`: names, username, email, `phoneMasked`, employee code, designation, workspaces, workspace, roles, branches of the workspace, `lastLoginAt`) | `account.view` | `authApi.me` (`AccountPage`) | T-01 |
+| GET | `/api/auth/me` | `AuthController` → `ProfileService.me(user)` (`ProfileView`: names, username, email, `phoneMasked`, employee code, designation, workspaces, workspace, `defaultWorkspace` _(T-05)_, roles, branches of the workspace, `lastLoginAt`) | `account.view` | `authApi.me` (`AccountPage`) | T-01, T-05 |
 | POST | `/api/auth/logout` | `AuthController` → `LoginService.logout(user, ip)` (204; writes `LOGOUT`, token not revoked until T-04) | `account.logout` | `authApi.logout` (`AppLayout` user menu, `ChangePasswordPage`) | T-01 |
 | POST | `/api/users/{id}/password-reset` | `UserPasswordController` → `PasswordService.adminReset(id, admin, ip)` (`TemporaryPasswordView {temporaryPassword}` shown once, `Cache-Control: no-store`; unlocks and sets `must_reset_password = 1`; `audit_log` UPDATE on `user_login`; 400 `RESET_OWN_PASSWORD`, 404 for id 1 / unknown / inactive) | `user.password.reset` | — (Users screen, T-24) | T-01 |
 | GET | `/api/permissions` | `PermissionController` → `PermissionCatalogueService.tree()` | `permission.view` | Roles screen (T-24), menu (T-06) | T-03 |
@@ -98,10 +99,11 @@ pick, password change) and `loggedOut` runs after the logout call even when it f
 | POST | `/api/auth/login` | `{username, password}` (`username` = user name or email) | `200 SessionView`: stage `PWD` (`mustResetPassword: true`, `workspace` null, actions = `account.view`, `account.password.change`, `account.logout`), `WS` (`workspace` null, two workspaces, the 4 `account.*` codes) or `FULL` (one workspace → straight in) |
 | POST | `/api/auth/workspace` | `{choice}` (`BUSINESS` / `GROUP`; not `loanType`, T-03 rule 12) | `200 SessionView` `FULL` with `workspace`, `actions`, `user.branchIds` set; also used to switch from a `FULL` token |
 | POST | `/api/auth/password` | `{currentPassword, newPassword}` | `200 SessionView` (`PWD` → `WS` or `FULL`; `FULL` → same workspace re-resolved) |
-| GET | `/api/auth/me` | — | `200 ProfileView` |
+| GET | `/api/auth/me` | — | `200 ProfileView` (includes `defaultWorkspace` _(T-05)_) |
+| PUT | `/api/auth/default-workspace` | `{choice}` (`BUSINESS`, `GROUP`, or `null`) | `200 ProfileView` (sets or clears starting workspace without changing current token _(T-05)_) |
 | POST | `/api/auth/logout` | — | `204` |
 
-`Session` = `{accessToken, expiresAt, user: {id, username, displayName, workspaces: ('BUSINESS'|'GROUP')[], branchIds},
+`Session` = `{accessToken, expiresAt, user: {id, username, displayName, workspaces: ('BUSINESS'|'GROUP')[], branchIds, defaultWorkspace?, workspaceRoles?},
 workspace, actions: string[], mustResetPassword}` (`frontend/src/shared/api/types.ts`). Token: HS256 JWT, claims `iss`,
 `iat`, `exp`, `jti`, `st` (stage), `un`, `dn`, `uid`, and for `FULL` the T-03 claims `ws`, `br`, `pm`; life
 `app.auth.token.access-minutes` (default 720) for `WS` / `FULL`, 15 minutes for `PWD`. The four `account.*` codes are

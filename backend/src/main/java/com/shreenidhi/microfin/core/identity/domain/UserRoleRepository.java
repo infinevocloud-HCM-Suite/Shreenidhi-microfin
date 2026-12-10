@@ -12,15 +12,6 @@ public interface UserRoleRepository extends JpaRepository<UserRole, Long> {
     List<UserRole> findByUserId(Long userId);
 
     @Query("""
-        SELECT DISTINCT r.loanType
-        FROM UserRole ur
-        JOIN Role r ON ur.roleId = r.id
-        WHERE ur.userId = :userId
-          AND r.active = true
-        """)
-    List<RoleLoanType> findActiveRoleLoanTypes(@Param("userId") Long userId);
-
-    @Query("""
         SELECT r
         FROM UserRole ur
         JOIN Role r ON ur.roleId = r.id
@@ -29,6 +20,16 @@ public interface UserRoleRepository extends JpaRepository<UserRole, Long> {
         ORDER BY r.code
         """)
     List<Role> findActiveRolesByUserId(@Param("userId") Long userId);
+
+    @Query("""
+        SELECT r.code AS code, r.name AS name, r.loanType AS loanType
+        FROM UserRole ur
+        JOIN Role r ON ur.roleId = r.id
+        WHERE ur.userId = :userId
+          AND r.active = true
+        ORDER BY r.name, r.code
+        """)
+    List<ActiveRoleRef> findActiveRoleRefs(@Param("userId") Long userId);
 
     @Query("""
         SELECT COUNT(ur) > 0
@@ -43,4 +44,14 @@ public interface UserRoleRepository extends JpaRepository<UserRole, Long> {
           AND ul.active = true
         """)
     boolean existsActiveSystemAdmin();
+
+    /** Active role summary projection for workspace grouping. */
+    interface ActiveRoleRef {
+
+        String getCode();
+
+        String getName();
+
+        RoleLoanType getLoanType();
+    }
 }

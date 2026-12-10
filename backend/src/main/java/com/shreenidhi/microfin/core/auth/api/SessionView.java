@@ -3,6 +3,7 @@ package com.shreenidhi.microfin.core.auth.api;
 import com.shreenidhi.microfin.common.LoanType;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 
 /** Issued session snapshot returned by login, refresh, workspace pick, and password change. */
 public record SessionView(
@@ -22,7 +23,9 @@ public record SessionView(
         String username,
         String displayName,
         List<LoanType> workspaces,
-        List<Long> branchIds
+        List<Long> branchIds,
+        LoanType defaultWorkspace,
+        Map<LoanType, List<String>> workspaceRoles
     ) {
     }
 }
