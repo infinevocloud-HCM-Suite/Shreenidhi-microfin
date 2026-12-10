@@ -41,7 +41,7 @@ have no ticket because the legacy app already had them. In a new build each one 
 | A13 | Permission catalogue: every menu, screen, button and API registered once in code, with a stable code | Both | `be-main C/ActionsController.java:11` lists actions; no tree and no link to screens | New | T-03 |
 | A14 | Data scope per permission: own (assigned records only), branch, or all; enforced in every list, total and export | Both | None; scope taken from request headers in 25 endpoints | New | T-02, T-03 |
 | A11 | First admin created safely (no fixed passwords) | Both | Seed users with known passwords at every start | Changed | T-01 |
-| A12 | Assign staff to branches; lists and reports limited to those branches | Both | `be-main C/branch/BusinessBranchController.java:18` (BL only) | Changed: for both loan types | T-24 _(T-24, pending merge)_ |
+| A12 | Assign staff to branches; lists and reports limited to those branches | Both | `be-main C/branch/BusinessBranchController.java:18` (BL only) | Changed: for both loan types | T-24 _(T-24)_ |
 
 ## B. Locations
 
