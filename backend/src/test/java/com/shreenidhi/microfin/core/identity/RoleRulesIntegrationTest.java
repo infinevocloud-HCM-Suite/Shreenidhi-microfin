@@ -30,7 +30,7 @@ import org.testcontainers.mysql.MySQLContainer;
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
-class RoleRulesIT {
+class RoleRulesIntegrationTest {
 
     @Autowired RoleRules roleRules;
     @Autowired RoleRepository roleRepository;

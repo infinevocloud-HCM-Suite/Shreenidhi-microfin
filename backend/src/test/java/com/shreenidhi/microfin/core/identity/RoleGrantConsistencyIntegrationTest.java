@@ -18,7 +18,7 @@ import org.springframework.test.context.ActiveProfiles;
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
-class RoleGrantConsistencyIT {
+class RoleGrantConsistencyIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbcTemplate;

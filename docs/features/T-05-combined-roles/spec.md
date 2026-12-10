@@ -295,7 +295,7 @@ Behaviour:
 | ID | Call | User/action | Expected |
 |---|---|---|---|
 | I1 | Flyway V1..V8 on an empty DB | — | `UPDATE users SET default_workspace = 'BOTH'` fails on the CHECK; NULL, BUSINESS, GROUP accepted; T-03 I1/I2 and T-01 I1 still pass |
-| I2 | `RoleGrantConsistencyIT` | — | every `role_permission` row joined to `roles` and `permission` satisfies `RoleRules.fits`; stays as a guard for later migrations |
+| I2 | `RoleGrantConsistencyIntegrationTest` | — | every `role_permission` row joined to `roles` and `permission` satisfies `RoleRules.fits`; stays as a guard for later migrations |
 | I3 | `POST /api/auth/login` | person with a BOTH and a GROUP role, `default_workspace = GROUP` | 200, `workspace GROUP`, stage FULL; `user.defaultWorkspace GROUP`; `workspaceRoles` as U4; T-04 `refresh_token.workspace = GROUP` |
 | I4 | login | same person, `default_workspace = NULL` | `workspace null`, stage WS, `workspaceRoles` filled |
 | I5 | login | person with BUSINESS roles only, `default_workspace = GROUP` | `workspace BUSINESS`; `defaultWorkspace null` |
@@ -305,8 +305,8 @@ Behaviour:
 | I9 | `PUT … {"choice":"BOTH"}` | FULL token | 400 `VALIDATION_FAILED` |
 | I10 | `POST /api/auth/password` out of PWD | two workspaces, default BUSINESS | 200 FULL session in BUSINESS |
 | I11 | `POST /api/auth/workspace {choice: BUSINESS}` | FULL in GROUP, default GROUP | 200 BUSINESS; `default_workspace` still GROUP |
-| I12 | `UserAccessRulesIT` | — | DB rows: BUSINESS role + GROUP branch → `BRANCH_OUTSIDE_WORKSPACES`; inactive branch → same; BOTH role + GROUP branch → valid |
-| I13 | `RoleRulesIT` (test code `test.group_only`, loan type GROUP, inserted and removed by the test) | — | non-system BOTH role holding `home.view` and `test.group_only` → change to BUSINESS → one `PERMISSION_LOAN_TYPE` for `test.group_only`; change to GROUP → none; `ADMIN` → GROUP → `SYSTEM_ROLE_LOCKED`; `checkGrants(BUSINESS, {"no.such"})` → `PERMISSION_UNKNOWN` |
+| I12 | `UserAccessRulesIntegrationTest` | — | DB rows: BUSINESS role + GROUP branch → `BRANCH_OUTSIDE_WORKSPACES`; inactive branch → same; BOTH role + GROUP branch → valid |
+| I13 | `RoleRulesIntegrationTest` (test code `test.group_only`, loan type GROUP, inserted and removed by the test) | — | non-system BOTH role holding `home.view` and `test.group_only` → change to BUSINESS → one `PERMISSION_LOAN_TYPE` for `test.group_only`; change to GROUP → none; `ADMIN` → GROUP → `SYSTEM_ROLE_LOCKED`; `checkGrants(BUSINESS, {"no.such"})` → `PERMISSION_UNKNOWN` |
 | I14 | T-03 I3–I6 and I9 over all handlers | — | the new endpoint answers 401 without a token, 403 without `account.workspace.pick`; `DefaultWorkspaceRequest` has no banned field name |
 
 **Playwright (`frontend/e2e/T-05-combined-roles.spec.ts`)**, API mocked with `page.route` as in T-00
