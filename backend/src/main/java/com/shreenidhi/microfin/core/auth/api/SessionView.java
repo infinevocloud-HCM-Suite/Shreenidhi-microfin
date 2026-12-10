@@ -5,10 +5,13 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 
-/** Issued session snapshot returned by login, workspace pick, and password change. */
+/** Issued session snapshot returned by login, refresh, workspace pick, and password change. */
 public record SessionView(
     String accessToken,
     OffsetDateTime expiresAt,
+    String refreshToken,
+    OffsetDateTime refreshExpiresAt,
+    int idleMinutes,
     SessionUser user,
     LoanType workspace,
     List<String> actions,

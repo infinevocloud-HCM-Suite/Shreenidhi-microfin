@@ -1,4 +1,4 @@
--- backend/src/main/resources/db/migration/V7__T-05_default_workspace_check.sql
+-- backend/src/main/resources/db/migration/V8__T-05_default_workspace_check.sql
 -- T-05: users.default_workspace is NULL (ask each time), BUSINESS or GROUP. No data change.
 
 ALTER TABLE sn_core.users

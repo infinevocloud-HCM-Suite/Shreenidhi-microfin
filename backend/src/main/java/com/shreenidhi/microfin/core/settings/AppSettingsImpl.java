@@ -26,10 +26,16 @@ public class AppSettingsImpl implements AppSettings {
 
     private final AppSettingRepository appSettingRepository;
     private final AuditLogService auditLogService;
+    private final List<AppSettingValidator> validators;
 
-    public AppSettingsImpl(AppSettingRepository appSettingRepository, AuditLogService auditLogService) {
+    public AppSettingsImpl(
+        AppSettingRepository appSettingRepository,
+        AuditLogService auditLogService,
+        List<AppSettingValidator> validators
+    ) {
         this.appSettingRepository = appSettingRepository;
         this.auditLogService = auditLogService;
+        this.validators = validators == null ? List.of() : List.copyOf(validators);
     }
 
     @Override
@@ -48,6 +54,9 @@ public class AppSettingsImpl implements AppSettings {
             throw new ConflictException("App setting has changed; reload and try again");
         }
         String normalized = validateAndNormalize(setting.getValueType(), setting.isNullable(), request.value());
+        for (AppSettingValidator validator : validators) {
+            validator.validate(key, normalized);
+        }
         SettingSnapshot before = new SettingSnapshot(setting.getSettingKey(), setting.getSettingValue());
         setting.setSettingValue(normalized);
         AppSetting saved = appSettingRepository.saveAndFlush(setting);

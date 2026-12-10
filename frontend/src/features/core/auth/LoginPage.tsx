@@ -24,7 +24,7 @@ function sanitizeReturnTo(raw: string | null): string {
 }
 
 export function LoginPage() {
-  const { t } = useTranslation(['common', 'shell', 'errors']);
+  const { t } = useTranslation(['auth', 'common', 'shell', 'errors']);
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -36,6 +36,17 @@ export function LoginPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const returnTo = sanitizeReturnTo(searchParams.get('returnTo'));
+  const reason = searchParams.get('reason');
+  const rawMinutes = Number(searchParams.get('minutes'));
+  const idleMinutes = Number.isFinite(rawMinutes) && rawMinutes > 0 ? Math.trunc(rawMinutes) : 30;
+  const infoMessage =
+    reason === 'idle'
+      ? t('auth:sessionBanners.idle', { count: idleMinutes })
+      : reason === 'expired'
+        ? t('auth:sessionBanners.expired')
+        : reason === 'revoked'
+          ? t('auth:sessionBanners.revoked')
+          : null;
 
   useEffect(() => {
     clearSkipReturnTo();
@@ -105,6 +116,12 @@ export function LoginPage() {
             <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
               {t('shell:login.subtitle')}
             </Typography>
+
+            {infoMessage ? (
+              <Alert severity="info" sx={{ mb: 2 }}>
+                {infoMessage}
+              </Alert>
+            ) : null}
 
             {errorMessage ? (
               <Alert severity="error" sx={{ mb: 2 }}>

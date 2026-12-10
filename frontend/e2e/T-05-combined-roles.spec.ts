@@ -254,8 +254,8 @@ test.describe('T-05 combined roles and default workspace', () => {
     await page.getByLabel('Start in').click();
     await page.getByRole('option', { name: 'Ask each time' }).click();
 
-    expect(putBody).toEqual({ choice: null });
     await expect(page.getByRole('alert')).toContainText('Start workspace updated.');
+    expect(putBody).toEqual({ choice: null });
   });
 
   test('P5: My account hides Start in select for single-workspace users', async ({ page }) => {

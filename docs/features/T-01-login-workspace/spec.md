@@ -549,7 +549,7 @@ ticket nobody can log in again (T-00 deny-all).
 7. **Login id = L3 suggestion**: user name or email; phone later.
 8. **Account codes are implicit** (rule 9) rather than granted per role: every person must be able to change their
    password and pick a workspace whatever their roles. T-24's tree picker should hide `account.*` (note for T-24).
-9. **Workspaces come only from role loan types** (decision 5). `users.default_workspace` is not used yet (T-05).
+9. **Workspaces come only from role loan types** (decision 5). `users.default_workspace` is used by T-05 (default workspace, rules 6-9); superseded there.
 10. **Same origin.** The frontend calls `/api` on the same host (Front Door in production, the Vite proxy in
     development), so no CORS set-up is added.
 11. **Token in `localStorage`** as T-00 decided (`sn.session`), sent as a Bearer header; no cookie, so no CSRF

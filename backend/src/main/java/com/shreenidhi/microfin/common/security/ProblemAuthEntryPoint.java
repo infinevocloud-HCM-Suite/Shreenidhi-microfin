@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.common.security;
 
 import com.shreenidhi.microfin.common.error.ProblemDetails;
+import com.shreenidhi.microfin.common.error.UnauthenticatedException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -27,10 +28,16 @@ public class ProblemAuthEntryPoint implements AuthenticationEntryPoint {
         HttpServletResponse response,
         AuthenticationException authException
     ) throws IOException {
+        String code = "UNAUTHENTICATED";
+        String detail = "Authentication required";
+        if (authException != null && authException.getCause() instanceof UnauthenticatedException ue) {
+            code = ue.getCode();
+            detail = ue.getMessage();
+        }
         ProblemDetail pd = ProblemDetails.build(
             HttpStatus.UNAUTHORIZED,
-            "UNAUTHENTICATED",
-            "Authentication required",
+            code,
+            detail,
             ProblemDetails.pathOf(request),
             null
         );

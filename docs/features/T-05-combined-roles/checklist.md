@@ -13,7 +13,7 @@
 | **Rule 9 & 12:** `PUT /api/auth/default-workspace` guarded by `account.workspace.pick`; `PWD` → 403 `FORBIDDEN`; invalid choice → 403 `WORKSPACE_NOT_ALLOWED`; `PESSIMISTIC_WRITE` lock; `audit_log` `UPDATE` on `users` (`{defaultWorkspace}`); idempotent on same value (200, no audit) | spec §2 L85–92, L101–102, §7 L198, §8 L233–236 | | | |
 | **Rule 10:** `POST /api/auth/workspace` never modifies `default_workspace` | spec §2 L93–94 | | | |
 | **Rule 11:** `SessionUser` gains `defaultWorkspace` & `workspaceRoles` (sorted names per workspace, `BOTH` under both; empty/null in `PWD`); `ProfileView` gains `defaultWorkspace` | spec §2 L98–100, §6 L174, L177–178, §7 L199–200 | | | |
-| **Migration:** `V7__T-05_default_workspace_check.sql` (`ALTER TABLE sn_core.users ADD CONSTRAINT ck_users_default_workspace CHECK (...)`) | spec §5 L147–153 | | | |
+| **Migration:** `V8__T-05_default_workspace_check.sql` (`ALTER TABLE sn_core.users ADD CONSTRAINT ck_users_default_workspace CHECK (...)`) | spec §5 L147–153 | | | |
 | **Domain/Repos:** `RuleViolation`, `DefaultWorkspaceRequest(choice)`, `UserRepository` lock method, `UserRoleRepository.findActiveRoleRefs`, `RolePermissionRepository.findPermissionLoanTypes`, `RoleRepository.findAllByIdIn`, `BranchRepository.findAllByIdIn` | spec §6 L169–182 | | | |
 | **FE Types & API:** `SessionUser` (`defaultWorkspace`, `workspaceRoles`), `ProfileView` (`defaultWorkspace`), `authApi.setDefaultWorkspace` | spec §6 L188–189 | | | |
 | **FE SelectWorkspacePage:** `"As: ..."` role list per card; `"Always start here"` checkbox; `POST /workspace` then `PUT /default-workspace`; snackbar on failure + still navigates | spec §6 L190, §9 L244–254 | | | |
@@ -23,7 +23,7 @@
 | **U3:** `UserAccessRulesTest` — BOTH branch ok, GROUP branch refused, inactive role, only inactive roles, unknown branch id | spec §11 L289 | | | |
 | **U4:** `WorkspacesTest` — `[BOTH Branch manager, GROUP Field officer]` → `{BUSINESS:[Branch manager], GROUP:[Branch manager, Field officer]}`; effectiveDefault cases | spec §11 L290 | | | |
 | **U5:** `SessionServiceTest.open` — 2 workspaces + default GROUP → `pick(GROUP)` (`FULL`); no default → `WS`; `mustReset` → `PWD` | spec §11 L291 | | | |
-| **I1:** Flyway V1..V7 on empty DB — `ck_users_default_workspace` rejects `'BOTH'`, allows `NULL`/`BUSINESS`/`GROUP`; T-03 & T-01 I1 pass | spec §11 L297 | | | |
+| **I1:** Flyway V1..V8 on empty DB — `ck_users_default_workspace` rejects `'BOTH'`, allows `NULL`/`BUSINESS`/`GROUP`; T-03 & T-01 I1 pass | spec §11 L297 | | | |
 | **I2:** `RoleGrantConsistencyIT` — every `role_permission` row passes `RoleRules.fits` | spec §11 L298 | | | |
 | **I3:** `POST /api/auth/login` — BOTH + GROUP role, `default_workspace=GROUP` → 200, `workspace=GROUP`, `FULL`, `defaultWorkspace=GROUP`, `workspaceRoles` *(T-04 `refresh_token.workspace` deferred)* | spec §11 L299 | | | |
 | **I4:** `POST /api/auth/login` — same person, `default_workspace=NULL` → `workspace=null`, `WS`, `workspaceRoles` filled | spec §11 L300 | | | |

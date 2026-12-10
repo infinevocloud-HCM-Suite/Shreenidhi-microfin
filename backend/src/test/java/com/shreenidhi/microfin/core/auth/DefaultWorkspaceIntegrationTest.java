@@ -116,8 +116,15 @@ class DefaultWorkspaceIntegrationTest {
         cleanFixtures();
     }
 
+    private void setDefaultWorkspaceByJdbc(Long userId, LoanType value) {
+        TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer).update(
+            "UPDATE sn_core.users SET default_workspace = ? WHERE id = ?",
+            value == null ? null : value.name(), userId);
+    }
+
     private void cleanFixtures() {
         JdbcTemplate jdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        jdbc.update("DELETE FROM sn_core.refresh_token");
         jdbc.update("DELETE FROM sn_core.user_branch");
         jdbc.update("DELETE FROM sn_core.user_role");
         jdbc.update("DELETE rp FROM sn_core.role_permission rp JOIN sn_core.roles r ON r.id = rp.role_id WHERE r.code <> 'ADMIN'");
@@ -133,7 +140,7 @@ class DefaultWorkspaceIntegrationTest {
     }
 
     @Test
-    void migrationV7CheckConstraintEnforcesDefaultWorkspaceValues() {
+    void migrationV8CheckConstraintEnforcesDefaultWorkspaceValues() {
         User staff = createStaff("check.u", false, LoanType.GROUP);
         JdbcTemplate jdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
 
@@ -172,9 +179,13 @@ class DefaultWorkspaceIntegrationTest {
         DecodedToken decoded = accessTokenCodec.decode(jwt);
         assertThat(decoded.stage()).isEqualTo(TokenStage.FULL);
         assertThat(AccessClaimsCodec.decode(decoded.claims()).workspace()).isEqualTo(LoanType.GROUP);
+        // I3: T-04 stored the auto-picked workspace on the refresh-token row
+        List<String> storedWorkspaces = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer).queryForList(
+            "SELECT workspace FROM sn_core.refresh_token WHERE login_id = ?", String.class, staff.getLoginId());
+        assertThat(storedWorkspaces).containsExactly("GROUP");
 
-        staff.setDefaultWorkspace(null);
-        userRepository.save(staff);
+        // Login clears the thread-local JobActor, so later fixture writes go through JDBC.
+        setDefaultWorkspaceByJdbc(staff.getId(), null);
 
         MvcResult withoutDefault = mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -391,8 +402,7 @@ class DefaultWorkspaceIntegrationTest {
         assertThat(accessTokenCodec.decode(fullToken).stage()).isEqualTo(TokenStage.FULL);
 
         // I11: switching workspace leaves default_workspace untouched
-        resetStaff.setDefaultWorkspace(LoanType.GROUP);
-        userRepository.save(resetStaff);
+        setDefaultWorkspaceByJdbc(resetStaff.getId(), LoanType.GROUP);
         String groupToken = loginAndGetToken("reset.u", NEW_PASS);
 
         mockMvc.perform(post("/api/auth/workspace")

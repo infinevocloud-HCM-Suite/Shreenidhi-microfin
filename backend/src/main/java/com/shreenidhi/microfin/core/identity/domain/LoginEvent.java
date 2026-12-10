@@ -6,5 +6,7 @@ public enum LoginEvent {
     LOGIN_FAIL,
     LOGOUT,
     LOCKED,
-    PASSWORD_RESET
+    PASSWORD_RESET,
+    SESSION_ENDED,
+    TOKEN_REUSE
 }

@@ -33,6 +33,7 @@ class LoginServiceTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final Workspaces workspaces = mock(Workspaces.class);
     private final SessionService sessionService = mock(SessionService.class);
+    private final SessionStore sessionStore = mock(SessionStore.class);
     private final LoginAuditWriter loginAuditWriter = mock(LoginAuditWriter.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-05T04:00:00Z"), AppTime.IST);
@@ -52,6 +53,7 @@ class LoginServiceTest {
             userRepository,
             workspaces,
             sessionService,
+            sessionStore,
             loginAuditWriter,
             passwordEncoder,
             DUMMY_HASH,

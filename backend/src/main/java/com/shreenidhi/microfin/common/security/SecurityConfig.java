@@ -2,6 +2,8 @@ package com.shreenidhi.microfin.common.security;
 
 import com.shreenidhi.microfin.common.security.token.AccessTokenCodec;
 import com.shreenidhi.microfin.common.security.token.AccessTokenFilter;
+import com.shreenidhi.microfin.common.security.token.SessionGuard;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -26,9 +28,11 @@ public class SecurityConfig {
         HttpSecurity http,
         ProblemAuthEntryPoint authEntryPoint,
         ProblemAccessDeniedHandler accessDeniedHandler,
-        AccessTokenCodec accessTokenCodec
+        AccessTokenCodec accessTokenCodec,
+        ObjectProvider<SessionGuard> sessionGuardProvider
     ) throws Exception {
-        AccessTokenFilter accessTokenFilter = new AccessTokenFilter(accessTokenCodec, authEntryPoint);
+        AccessTokenFilter accessTokenFilter = new AccessTokenFilter(
+            accessTokenCodec, authEntryPoint, sessionGuardProvider.getIfAvailable());
         http
             .csrf(csrf -> csrf.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

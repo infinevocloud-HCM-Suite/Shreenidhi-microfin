@@ -1,4 +1,4 @@
-import { apiClient } from '../../../shared/api/client';
+import { apiClient, callRefreshEndpoint } from '../../../shared/api/client';
 import type { LoanType, ProfileView, Session } from '../../../shared/api/types';
 
 export const authApi = {
@@ -35,5 +35,9 @@ export const authApi = {
 
   async logout(): Promise<void> {
     await apiClient.post('/auth/logout');
+  },
+
+  refresh(refreshToken: string): Promise<Session> {
+    return callRefreshEndpoint(refreshToken);
   },
 };

@@ -64,7 +64,7 @@ export function SelectWorkspacePage() {
       const data = await authApi.pickWorkspace(choice);
       dispatch(sessionStarted(data));
       const checkboxChanged = alwaysStart !== initialAlwaysStart;
-      if (checkboxChanged || (alwaysStart && currentUser.defaultWorkspace !== choice)) {
+      if (checkboxChanged) {
         try {
           await authApi.setDefaultWorkspace(alwaysStart ? choice : null);
         } catch {

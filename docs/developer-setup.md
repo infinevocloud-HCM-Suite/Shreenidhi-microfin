@@ -94,7 +94,8 @@ Backend settings added in T-00 (all optional locally, listed in `.env.example`):
 
 Authentication settings added in T-01 (listed in `.env.example`):
 - `APP_JWT_SECRET` (**required** at startup): base64-encoded HS256 signing key, at least 32 decoded bytes (`openssl rand -base64 48`).
-- `APP_ACCESS_TOKEN_MINUTES` (default `720`): access token lifetime in minutes.
+- `APP_ACCESS_TOKEN_MINUTES` (default `15`, allowed `5`–`60`): access token lifetime in minutes.
+- Session & refresh settings (`T-04`, defaults in `application.yml`): `app.auth.refresh.reuse-grace-seconds` (`10`), `app.auth.session-check-seconds` (`30`), `app.auth.refresh.purge-after-days` (`30`); idle/cap limits (`session.idle_minutes_office`, `session.idle_minutes_app`, `session.max_hours`, `session.max_active`) are configured in `sn_core.app_setting` via Loan Settings. Frontend `VITE_CLIENT_KIND` defaults to `WEB` (`APP` in the mobile build).
 - First-admin bootstrap (when no active `system_role = 1` admin exists yet): `APP_BOOTSTRAP_ADMIN_USERNAME`, `APP_BOOTSTRAP_ADMIN_PASSWORD` (10–64 chars, letter + digit, not containing username or equal to email), optional `APP_BOOTSTRAP_ADMIN_EMAIL` and `APP_BOOTSTRAP_ADMIN_NAME` (default `Administrator`). Once the first admin logs in and changes the password, remove `APP_BOOTSTRAP_ADMIN_*` from `.env`. If the bootstrap admin is later deactivated and no other active admin remains, bootstrap again using a new `APP_BOOTSTRAP_ADMIN_USERNAME` (existing usernames are never overwritten).
 
 ## 5. Legacy reference folders (only if you have legacy access)

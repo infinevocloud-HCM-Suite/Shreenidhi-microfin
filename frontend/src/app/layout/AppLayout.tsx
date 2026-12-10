@@ -35,6 +35,8 @@ import {
 } from '../../shared/i18n';
 import { authApi } from '../../features/core/auth/authApi';
 import { loggedOut } from '../../features/core/auth/authSlice';
+import { IdleWarningDialog } from '../../shared/session/IdleWarningDialog';
+import { useIdleLogout } from '../../shared/session/useIdleLogout';
 import { getAllowedMenuItems, splitBottomNav, type MenuItem } from '../menu';
 import type { AppDispatch, RootState } from '../store';
 
@@ -86,6 +88,23 @@ export function AppLayout() {
       navigate('/login', { replace: true });
     }
   }
+
+  async function handleIdleTimeout(minutes: number) {
+    try {
+      await authApi.logout();
+    } catch {
+      // Ignore server errors during idle logout (rule 21)
+    } finally {
+      dispatch(loggedOut({ reason: 'idle', minutes }));
+      navigate(`/login?reason=idle&minutes=${minutes}`, { replace: true });
+    }
+  }
+
+  const idleLogout = useIdleLogout(
+    auth.status === 'authenticated',
+    auth.idleMinutes,
+    handleIdleTimeout,
+  );
 
   function handleLanguageSelect(lang: SupportedLanguage) {
     void i18n.changeLanguage(lang);
@@ -334,6 +353,13 @@ export function AppLayout() {
           ))}
         </Menu>
       </Paper>
+
+      <IdleWarningDialog
+        open={idleLogout.warningOpen}
+        secondsRemaining={idleLogout.secondsRemaining}
+        onStayLoggedIn={idleLogout.stayLoggedIn}
+        onLogOut={() => void handleLogout()}
+      />
     </Box>
   );
 }

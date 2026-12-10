@@ -61,37 +61,43 @@ class AccessTokenCodecTest {
         AccessTokenCodec codec = new AccessTokenCodec(propsWithSecret(secret), mutableClock);
 
         AccessClaims claims = new AccessClaims(7L, LoanType.BUSINESS, Set.of(3L, 5L), Map.of("home.view", DataScope.ALL));
-        IssuedToken fullIssued = codec.encode(TokenStage.FULL, 7L, "asha.k", "Asha K", claims);
-        assertThat(fullIssued.expiresAt().toInstant()).isEqualTo(t0.plusSeconds(720 * 60L));
+        IssuedToken fullIssued = codec.encode(TokenStage.FULL, 7L, "asha.k", "Asha K", claims, "fam-123");
+        assertThat(fullIssued.expiresAt().toInstant()).isEqualTo(t0.plusSeconds(15 * 60L));
 
         DecodedToken decodedFull = codec.decode(fullIssued.token());
         assertThat(decodedFull.stage()).isEqualTo(TokenStage.FULL);
         assertThat(decodedFull.userId()).isEqualTo(7L);
         assertThat(decodedFull.username()).isEqualTo("asha.k");
         assertThat(decodedFull.displayName()).isEqualTo("Asha K");
+        assertThat(decodedFull.sid()).isEqualTo("fam-123");
         assertThat(AccessClaimsCodec.decode(decodedFull.claims())).isEqualTo(claims);
 
-        IssuedToken pwdIssued = codec.encode(TokenStage.PWD, 7L, "asha.k", "Asha K", null);
+        IssuedToken pwdIssued = codec.encode(TokenStage.PWD, 7L, "asha.k", "Asha K", null, "ignored-sid");
         assertThat(pwdIssued.expiresAt().toInstant()).isEqualTo(t0.plusSeconds(15 * 60L));
         DecodedToken decodedPwd = codec.decode(pwdIssued.token());
         assertThat(decodedPwd.stage()).isEqualTo(TokenStage.PWD);
-        assertThat(decodedPwd.claims()).doesNotContainKeys("ws", "br", "pm");
+        assertThat(decodedPwd.sid()).isNull();
+        assertThat(decodedPwd.claims()).doesNotContainKeys("ws", "br", "pm", AccessTokenCodec.CLAIM_SID);
 
-        // Within 30s leeway still accepted; at +31s rejected
+        // Within 30s leeway still accepted; at +31s rejected with TokenExpiredException (TOKEN_EXPIRED)
         nowRef.set(pwdIssued.expiresAt().toInstant().plusSeconds(30));
         assertThat(codec.decode(pwdIssued.token()).userId()).isEqualTo(7L);
 
         nowRef.set(pwdIssued.expiresAt().toInstant().plusSeconds(31));
         assertThatThrownBy(() -> codec.decode(pwdIssued.token()))
-            .isInstanceOf(UnauthenticatedException.class);
+            .isInstanceOf(TokenExpiredException.class)
+            .satisfies(ex -> assertThat(((TokenExpiredException) ex).getCode()).isEqualTo("TOKEN_EXPIRED"));
 
-        // Reset clock; test tampered payload, other key, and alg: none
+        // Reset clock; test tampered payload, other key, and alg: none -> plain UnauthenticatedException
         nowRef.set(t0);
         String[] parts = fullIssued.token().split("\\.");
         String tamperedPayload = Base64.getUrlEncoder().withoutPadding()
             .encodeToString("{\"uid\":999,\"st\":\"FULL\"}".getBytes(StandardCharsets.UTF_8));
         String tampered = parts[0] + "." + tamperedPayload + "." + parts[2];
-        assertThatThrownBy(() -> codec.decode(tampered)).isInstanceOf(UnauthenticatedException.class);
+        assertThatThrownBy(() -> codec.decode(tampered))
+            .isInstanceOf(UnauthenticatedException.class)
+            .isNotInstanceOf(TokenExpiredException.class)
+            .satisfies(ex -> assertThat(((UnauthenticatedException) ex).getCode()).isEqualTo("UNAUTHENTICATED"));
 
         AccessTokenCodec otherCodec = new AccessTokenCodec(propsWithSecret(randomSecret(48)), mutableClock);
         assertThatThrownBy(() -> otherCodec.decode(fullIssued.token())).isInstanceOf(UnauthenticatedException.class);
@@ -113,5 +119,17 @@ class AccessTokenCodecTest {
         assertThatThrownBy(blankProps::validate)
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("app.auth.token.secret");
+
+        AccessTokenProperties tooLong = propsWithSecret(randomSecret(48));
+        tooLong.setAccessMinutes(120);
+        assertThatThrownBy(tooLong::validate)
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("5 and 60");
+
+        AccessTokenProperties tooShort = propsWithSecret(randomSecret(48));
+        tooShort.setAccessMinutes(4);
+        assertThatThrownBy(tooShort::validate)
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("5 and 60");
     }
 }

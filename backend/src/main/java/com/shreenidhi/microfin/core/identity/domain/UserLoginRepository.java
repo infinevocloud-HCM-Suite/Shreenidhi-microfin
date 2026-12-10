@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.core.identity.domain;
 
 import jakarta.persistence.LockModeType;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -25,4 +26,21 @@ public interface UserLoginRepository extends JpaRepository<UserLogin, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT ul FROM UserLogin ul WHERE ul.id = :id")
     Optional<UserLogin> findForUpdateById(@Param("id") Long id);
+
+    @Query("""
+        SELECT ul.active AS loginActive, u.active AS userActive, ul.sessionsValidAfter AS sessionsValidAfter
+          FROM User u
+          JOIN UserLogin ul ON ul.id = u.loginId
+         WHERE u.id = :userId
+        """)
+    Optional<SessionStateProjection> findSessionStateByUserId(@Param("userId") Long userId);
+
+    /** Compact active and cut-off state read by {@code CachedSessionGuard}. */
+    interface SessionStateProjection {
+        boolean isLoginActive();
+
+        boolean isUserActive();
+
+        LocalDateTime getSessionsValidAfter();
+    }
 }

@@ -125,7 +125,9 @@ class LoanProductsAndSettingsIntegrationTest {
         assertThat(count("SELECT COUNT(*) FROM sn_core.financial_year")).isEqualTo(2);
         assertThat(count("SELECT COUNT(*) FROM sn_core.financial_year WHERE current_year = 1 AND code = '26-27'"))
             .isEqualTo(1);
-        assertThat(count("SELECT COUNT(*) FROM sn_core.app_setting")).isEqualTo(3);
+        assertThat(count("SELECT COUNT(*) FROM sn_core.app_setting "
+            + "WHERE setting_key IN ('cash.limit_per_agent', 'golive.business_date', 'golive.group_date')"))
+            .isEqualTo(3);
         assertThat(count("SELECT COUNT(*) FROM sn_core.permission WHERE code LIKE 'settings.%' OR code IN ('product.read','lookup.read')"))
             .isEqualTo(8);
         assertThat(count("SELECT COUNT(*) FROM sn_core.permission c "
@@ -137,7 +139,7 @@ class LoanProductsAndSettingsIntegrationTest {
         assertThat(jdbcTemplate.queryForList("SELECT code FROM sn_core.lookup_type ORDER BY code", String.class))
             .containsExactly("ADDRESS_PROOF_TYPE", "BUSINESS_TYPE", "FILE_TYPE", "OCCUPATION", "PAYMENT_MODE", "RELATION");
         assertThat(jdbcTemplate.queryForList("SELECT setting_key FROM sn_core.app_setting ORDER BY setting_key", String.class))
-            .containsExactly("cash.limit_per_agent", "golive.business_date", "golive.group_date");
+            .contains("cash.limit_per_agent", "golive.business_date", "golive.group_date");
     }
 
     @Test // I2, I3

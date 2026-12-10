@@ -12,15 +12,6 @@ public interface UserRoleRepository extends JpaRepository<UserRole, Long> {
     List<UserRole> findByUserId(Long userId);
 
     @Query("""
-        SELECT DISTINCT r.loanType
-        FROM UserRole ur
-        JOIN Role r ON ur.roleId = r.id
-        WHERE ur.userId = :userId
-          AND r.active = true
-        """)
-    List<RoleLoanType> findActiveRoleLoanTypes(@Param("userId") Long userId);
-
-    @Query("""
         SELECT r
         FROM UserRole ur
         JOIN Role r ON ur.roleId = r.id

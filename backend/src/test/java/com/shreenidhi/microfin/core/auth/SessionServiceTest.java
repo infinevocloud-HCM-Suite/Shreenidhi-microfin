@@ -19,7 +19,9 @@ import com.shreenidhi.microfin.core.identity.Grants;
 import com.shreenidhi.microfin.core.identity.domain.User;
 import com.shreenidhi.microfin.core.identity.domain.UserLogin;
 import com.shreenidhi.microfin.core.identity.domain.UserLoginRepository;
+import com.shreenidhi.microfin.core.identity.domain.RefreshTokenRepository;
 import com.shreenidhi.microfin.core.identity.domain.UserRepository;
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
@@ -29,7 +31,7 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Unit tests for {@link SessionService#open(UserLogin, User)} (T-05 U5). */
+/** Unit tests for {@link SessionService#open(UserLogin, User, SessionContext)} (T-05 U5). */
 class SessionServiceTest {
 
     private final UserRepository userRepository = mock(UserRepository.class);
@@ -37,12 +39,20 @@ class SessionServiceTest {
     private final Workspaces workspaces = mock(Workspaces.class);
     private final GrantResolver grantResolver = mock(GrantResolver.class);
     private final AccessTokenCodec accessTokenCodec = mock(AccessTokenCodec.class);
+    private final RefreshTokenRepository refreshTokenRepository = mock(RefreshTokenRepository.class);
+    private final SessionStore sessionStore = mock(SessionStore.class);
+    private final SessionSettings sessionSettings = mock(SessionSettings.class);
+    private final SessionContext ctx = SessionContext.of(ClientKind.WEB, "test-agent", "127.0.0.1");
     private SessionService service;
 
     @BeforeEach
     void setUp() {
         service = new SessionService(
-            userRepository, userLoginRepository, workspaces, grantResolver, accessTokenCodec);
+            userRepository, userLoginRepository, refreshTokenRepository, workspaces, grantResolver,
+            accessTokenCodec, sessionStore, sessionSettings, Clock.systemUTC());
+        when(sessionStore.start(any(), any(), any(), any(), any()))
+            .thenReturn(new IssuedRefresh("fam-1", "refresh-1", OffsetDateTime.now(ZoneOffset.UTC)));
+        when(sessionSettings.idleMinutes(any())).thenReturn(30);
     }
 
     @Test
@@ -57,10 +67,10 @@ class SessionServiceTest {
         when(workspaces.effectiveDefault(7L)).thenReturn(LoanType.GROUP);
         when(grantResolver.resolve(7L, LoanType.GROUP))
             .thenReturn(new Grants(7L, LoanType.GROUP, Set.of(3L), Map.of("home.view", DataScope.BRANCH)));
-        when(accessTokenCodec.encode(eq(TokenStage.FULL), eq(7L), eq("asha.k"), eq("Asha K"), any()))
+        when(accessTokenCodec.encode(eq(TokenStage.FULL), eq(7L), eq("asha.k"), eq("Asha K"), any(), eq("fam-1")))
             .thenReturn(new IssuedToken("full-jwt", OffsetDateTime.now(ZoneOffset.UTC)));
 
-        SessionView view = service.open(login, user);
+        SessionView view = service.open(login, user, ctx);
 
         assertThat(view.workspace()).isEqualTo(LoanType.GROUP);
         assertThat(view.mustResetPassword()).isFalse();
@@ -68,7 +78,8 @@ class SessionServiceTest {
         assertThat(view.user().workspaceRoles()).isEqualTo(roleMap);
         assertThat(view.user().branchIds()).containsExactly(3L);
         verify(grantResolver).resolve(7L, LoanType.GROUP);
-        verify(accessTokenCodec).encode(eq(TokenStage.FULL), eq(7L), eq("asha.k"), eq("Asha K"), any());
+        verify(accessTokenCodec).encode(eq(TokenStage.FULL), eq(7L), eq("asha.k"), eq("Asha K"), any(), eq("fam-1"));
+        verify(sessionStore).start(eq(5L), eq(ClientKind.WEB), eq(LoanType.GROUP), any(), eq("127.0.0.1"));
     }
 
     @Test
@@ -81,17 +92,18 @@ class SessionServiceTest {
 
         when(workspaces.rolesByWorkspace(7L)).thenReturn(roleMap);
         when(workspaces.effectiveDefault(7L)).thenReturn(null);
-        when(accessTokenCodec.encode(eq(TokenStage.WS), eq(7L), eq("asha.k"), eq("Asha K"), eq(null)))
+        when(accessTokenCodec.encode(eq(TokenStage.WS), eq(7L), eq("asha.k"), eq("Asha K"), eq(null), eq("fam-1")))
             .thenReturn(new IssuedToken("ws-jwt", OffsetDateTime.now(ZoneOffset.UTC)));
 
-        SessionView view = service.open(login, user);
+        SessionView view = service.open(login, user, ctx);
 
         assertThat(view.workspace()).isNull();
         assertThat(view.mustResetPassword()).isFalse();
         assertThat(view.user().defaultWorkspace()).isNull();
         assertThat(view.user().workspaceRoles()).isEqualTo(roleMap);
         verifyNoInteractions(grantResolver);
-        verify(accessTokenCodec).encode(eq(TokenStage.WS), eq(7L), eq("asha.k"), eq("Asha K"), eq(null));
+        verify(accessTokenCodec).encode(eq(TokenStage.WS), eq(7L), eq("asha.k"), eq("Asha K"), eq(null), eq("fam-1"));
+        verify(sessionStore).start(eq(5L), eq(ClientKind.WEB), eq(null), any(), eq("127.0.0.1"));
     }
 
     @Test
@@ -104,17 +116,18 @@ class SessionServiceTest {
 
         when(workspaces.rolesByWorkspace(7L)).thenReturn(roleMap);
         when(workspaces.effectiveDefault(7L)).thenReturn(LoanType.GROUP);
-        when(accessTokenCodec.encode(eq(TokenStage.PWD), eq(7L), eq("asha.k"), eq("Asha K"), eq(null)))
+        when(accessTokenCodec.encode(eq(TokenStage.PWD), eq(7L), eq("asha.k"), eq("Asha K"), eq(null), eq(null)))
             .thenReturn(new IssuedToken("pwd-jwt", OffsetDateTime.now(ZoneOffset.UTC)));
 
-        SessionView view = service.open(login, user);
+        SessionView view = service.open(login, user, ctx);
 
         assertThat(view.workspace()).isNull();
         assertThat(view.mustResetPassword()).isTrue();
         assertThat(view.user().defaultWorkspace()).isNull();
         assertThat(view.user().workspaceRoles()).isEmpty();
         verifyNoInteractions(grantResolver);
-        verify(accessTokenCodec).encode(eq(TokenStage.PWD), eq(7L), eq("asha.k"), eq("Asha K"), eq(null));
+        verify(accessTokenCodec).encode(eq(TokenStage.PWD), eq(7L), eq("asha.k"), eq("Asha K"), eq(null), eq(null));
+        verifyNoInteractions(sessionStore);
     }
 
     private static UserLogin login(boolean mustReset) {

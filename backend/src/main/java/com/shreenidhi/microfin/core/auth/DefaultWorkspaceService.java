@@ -2,6 +2,7 @@ package com.shreenidhi.microfin.core.auth;
 
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.error.ForbiddenException;
+import com.shreenidhi.microfin.common.error.NotFoundException;
 import com.shreenidhi.microfin.common.security.CurrentUser;
 import com.shreenidhi.microfin.core.audit.AuditEvent;
 import com.shreenidhi.microfin.core.audit.AuditLogService;
@@ -33,8 +34,10 @@ public class DefaultWorkspaceService {
     @Transactional
     public ProfileView set(CurrentUser currentUser, LoanType choice) {
         User user = userRepository.lockById(currentUser.userId())
-            .filter(User::isActive)
-            .orElseThrow(() -> new ForbiddenException("NO_ACCESS", "Account is inactive"));
+            .orElseThrow(() -> new NotFoundException("User", currentUser.userId()));
+        if (!user.isActive()) {
+            throw new ForbiddenException("NO_ACCESS", "Account is inactive");
+        }
 
         if (choice != null && !workspaces.of(user.getId()).contains(choice)) {
             throw new ForbiddenException("WORKSPACE_NOT_ALLOWED", "Workspace is not allowed for your roles");

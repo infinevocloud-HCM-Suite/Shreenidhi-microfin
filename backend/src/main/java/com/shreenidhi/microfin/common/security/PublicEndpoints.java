@@ -8,7 +8,7 @@ import java.util.List;
  */
 public final class PublicEndpoints {
 
-    public static final List<String> PATHS = List.of("/api/auth/login");
+    public static final List<String> PATHS = List.of("/api/auth/login", "/api/auth/refresh");
 
     private PublicEndpoints() {
     }

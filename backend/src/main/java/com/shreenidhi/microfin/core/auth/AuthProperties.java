@@ -9,6 +9,8 @@ public class AuthProperties {
     private Lockout lockout = new Lockout();
     private Password password = new Password();
     private BootstrapAdmin bootstrapAdmin = new BootstrapAdmin();
+    private Refresh refresh = new Refresh();
+    private long sessionCheckSeconds = 30;
 
     public Lockout getLockout() {
         return lockout;
@@ -32,6 +34,44 @@ public class AuthProperties {
 
     public void setBootstrapAdmin(BootstrapAdmin bootstrapAdmin) {
         this.bootstrapAdmin = bootstrapAdmin;
+    }
+
+    public Refresh getRefresh() {
+        return refresh;
+    }
+
+    public void setRefresh(Refresh refresh) {
+        this.refresh = refresh;
+    }
+
+    public long getSessionCheckSeconds() {
+        return sessionCheckSeconds;
+    }
+
+    public void setSessionCheckSeconds(long sessionCheckSeconds) {
+        this.sessionCheckSeconds = sessionCheckSeconds;
+    }
+
+    /** Refresh-token grace and purge configuration. */
+    public static class Refresh {
+        private long reuseGraceSeconds = 10;
+        private int purgeAfterDays = 30;
+
+        public long getReuseGraceSeconds() {
+            return reuseGraceSeconds;
+        }
+
+        public void setReuseGraceSeconds(long reuseGraceSeconds) {
+            this.reuseGraceSeconds = reuseGraceSeconds;
+        }
+
+        public int getPurgeAfterDays() {
+            return purgeAfterDays;
+        }
+
+        public void setPurgeAfterDays(int purgeAfterDays) {
+            this.purgeAfterDays = purgeAfterDays;
+        }
     }
 
     /** Account lockout configuration. */
