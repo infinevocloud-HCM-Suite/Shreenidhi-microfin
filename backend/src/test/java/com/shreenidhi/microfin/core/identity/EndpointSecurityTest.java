@@ -136,7 +136,12 @@ class EndpointSecurityTest {
                         "allowed", "Allowed User");
                     MvcResult allowedRes = mockMvc.perform(buildRequest(method, path).with(authentication(allowedAuth)))
                         .andReturn();
-                    assertThat(allowedRes.getResponse().getStatus()).isNotIn(401, 403);
+                    int status = allowedRes.getResponse().getStatus();
+                    assertThat(status).isNotEqualTo(401);
+                    if (status == 403) {
+                        // Business locks on seeded id=1 (e.g. SYSTEM_ROLE_LOCKED on ADMIN) happen after @PreAuthorize passes.
+                        assertThat(allowedRes.getResponse().getContentAsString()).doesNotContain("\"code\":\"FORBIDDEN\"");
+                    }
                 }
             }
         }
@@ -160,11 +165,11 @@ class EndpointSecurityTest {
         mockMvc.perform(get("/api/permissions"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].code").value("home.view"))
-            .andExpect(jsonPath("$[1].code").value("permission.view"))
+            .andExpect(jsonPath("$[?(@.code=='role.view')].children[0].code").value("permission.view"))
             // sort_order first (z and m at 10 before a at 30), then code as the tie-break (m before z)
-            .andExpect(jsonPath("$[1].children[0].code").value("test.child_m"))
-            .andExpect(jsonPath("$[1].children[1].code").value("test.child_z"))
-            .andExpect(jsonPath("$[1].children[2].code").value("test.child_a"));
+            .andExpect(jsonPath("$[?(@.code=='role.view')].children[0].children[0].code").value("test.child_m"))
+            .andExpect(jsonPath("$[?(@.code=='role.view')].children[0].children[1].code").value("test.child_z"))
+            .andExpect(jsonPath("$[?(@.code=='role.view')].children[0].children[2].code").value("test.child_a"));
     }
 
     private static MockHttpServletRequestBuilder buildRequest(RequestMethod method, String path) {
