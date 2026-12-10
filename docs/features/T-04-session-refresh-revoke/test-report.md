@@ -12,3 +12,12 @@
 | Playwright e2e (`playwright test`) | PASS | 41 passed, 0 failed (`12` `T-00` + `10` `T-01` + `10` `T-32` + `9` merged `T-04` specs covering `P1`–`P10`) | 55s |
 
 Logs: `.claude/results/2026-12-09T14-50-17-804Z`
+
+## 2026-12-10 (Owner review fixes: lock order, I12/I15/I18 assertions, T-32 I1 exact keys)
+
+| Suite | Result | Detail |
+|---|---|---|
+| Backend (`SessionRefreshIntegrationTest`, `LoanProductsAndSettingsIntegrationTest`, `AuthIntegrationTest`) | PASS | 62 tests, 0 failed |
+| Backend full verify (pre-fix, same day) | PASS on re-run | 196 tests; 4 JDBC-pool errors in T-03 classes during a 59-min run passed in isolation |
+| Frontend lint / unit / build | PASS | unchanged by the fixes |
+| Playwright | PASS | 41 passed on re-run (first run lost the Vite dev server) |

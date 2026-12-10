@@ -500,6 +500,8 @@ class SessionRefreshIntegrationTest {
 
         assertThat(refreshTokenRepository.findByTokenHash(RefreshTokens.hash(d1.get("refreshToken").asString()))
             .orElseThrow().getRevokeReason()).isEqualTo(RevokeReason.SESSION_LIMIT);
+        assertThat(refreshTokenRepository.findLiveByLoginId(staff.getLoginId(), AppTime.now(mutableClock))
+            .stream().map(RefreshToken::getFamilyId).distinct()).hasSize(2);
         mockMvc.perform(post("/api/auth/refresh")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"refreshToken\":\"%s\"}".formatted(d1.get("refreshToken").asString())))
@@ -556,6 +558,19 @@ class SessionRefreshIntegrationTest {
         JsonNode pwdStage = login("staff.s", tempPass, "WEB", null);
         assertThat(pwdStage.get("mustResetPassword").asBoolean()).isTrue();
         assertThat(pwdStage.get("refreshToken").isNull()).isTrue();
+        // two live sessions already exist: the change out of PWD (spec §8) ends them (PASSWORD_CHANGED) and the
+        // new session is the only live one, so max_active is respected
+        LocalDateTime i15Now = AppTime.now(mutableClock);
+        RefreshToken olderLive = makeHistoricalRow(staff.getLoginId(), RefreshTokens.hash("i15-older"), i15Now.plusMinutes(20));
+        olderLive.setIssuedAt(i15Now.minusMinutes(10));
+        RefreshToken newerLive = makeHistoricalRow(staff.getLoginId(), RefreshTokens.hash("i15-newer"), i15Now.plusMinutes(25));
+        newerLive.setIssuedAt(i15Now.minusMinutes(5));
+        JobActor.set(SystemUser.ID);
+        try {
+            refreshTokenRepository.saveAll(List.of(olderLive, newerLive));
+        } finally {
+            JobActor.clear();
+        }
         mockMvc.perform(post("/api/auth/password")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + pwdStage.get("accessToken").asString())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -563,6 +578,12 @@ class SessionRefreshIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.mustResetPassword").value(false))
             .andExpect(jsonPath("$.refreshToken").isString());
+        assertThat(refreshTokenRepository.findByTokenHash(RefreshTokens.hash("i15-older")).orElseThrow().getRevokeReason())
+            .isEqualTo(RevokeReason.PASSWORD_CHANGED);
+        assertThat(refreshTokenRepository.findByTokenHash(RefreshTokens.hash("i15-newer")).orElseThrow().getRevokeReason())
+            .isEqualTo(RevokeReason.PASSWORD_CHANGED);
+        assertThat(refreshTokenRepository.findLiveByLoginId(staff.getLoginId(), AppTime.now(mutableClock))
+            .stream().map(RefreshToken::getFamilyId).distinct()).hasSize(1);
     }
 
     @Test // I16, I17, I18
@@ -600,6 +621,8 @@ class SessionRefreshIntegrationTest {
         JsonNode grpNode = objectMapper.readTree(pickGrp.getResponse().getContentAsString());
         assertThat(refreshTokenRepository.findByTokenHash(RefreshTokens.hash(grpNode.get("refreshToken").asString()))
             .orElseThrow().getFamilyId()).isEqualTo(wsFamily);
+        assertThat(refreshTokenRepository.findByTokenHash(RefreshTokens.hash(wsLogin.get("refreshToken").asString()))
+            .orElseThrow().getRevokeReason()).isEqualTo(RevokeReason.ROTATED);
 
         MvcResult pickBiz = mockMvc.perform(post("/api/auth/workspace")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + grpNode.get("accessToken").asString())
@@ -613,6 +636,8 @@ class SessionRefreshIntegrationTest {
         String bizRefresh = bizNode.get("refreshToken").asString();
         assertThat(refreshTokenRepository.findByTokenHash(RefreshTokens.hash(bizRefresh))
             .orElseThrow().getFamilyId()).isEqualTo(wsFamily);
+        assertThat(refreshTokenRepository.findByTokenHash(RefreshTokens.hash(grpNode.get("refreshToken").asString()))
+            .orElseThrow().getRevokeReason()).isEqualTo(RevokeReason.ROTATED);
 
         // I17: Remove settings.view by SQL -> refresh drops it from actions & /api/settings/products returns 403
         JdbcTemplate jdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
