@@ -141,7 +141,7 @@ first: they shape the database or the money rules.
 | # | Question | Legacy today | Suggestion | Blocks |
 |---|---|---|---|---|
 | L1 | **Password policy**: length, complexity, expiry, reuse? **Lockout** after N failures? **2FA / OTP** for admins? | Only "fields match" | 10+ chars, lockout after 5, no expiry; TOTP for admin roles later | T-01 |
-| L2 | **Idle timeout** for office and for phone? One **device / session** per user? | 24 h token, no idle timeout | 30 min office, 12 h phone (refresh token); allow 2 sessions; admin can end sessions | T-04 |
+| L2 | **Idle timeout** for office and for phone? One **device / session** per user? | 24 h token, no idle timeout | 30 min office, 12 h phone (refresh token); allow 2 sessions; admin can end sessions **Decided 2026-12-04 (owner): the suggestion, plus a 12 h maximum per session; built by T-04 (PR #33)** | T-04 |
 | L3 | **Login id**: user name, email or phone? Legacy accepts all three | `LoginForm.jsx:105` | User name or email; phone later | T-01 |
 | L4 | Which **3–4 tasks** should each role reach in one tap on the phone? | Fixed bottom bar per role name (`MainLayout.jsx:543-610`) | Bottom bar built from the first four permitted screens, ordered per role by admin | T-06 |
 | L5 | Must **login / logout** and **file views** be in the audit log? Audit **retention**? | Not logged | Yes to both; keep 7 years | T-07 |

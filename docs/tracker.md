@@ -15,16 +15,15 @@ Working days count Monday to Saturday.
 | --- | --- |
 | NOT-STARTED | 31 |
 | APPROVED | 5 |
-| IN-BUILD | 1 |
-| MERGED | 8 |
+| MERGED | 9 |
 | ABANDONED | 7 |
 | **Total** | **52** |
 
-Progress: 52 of 354 estimated days merged (15%).
+Progress: 64 of 354 estimated days merged (18%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
-| A. Foundation | 12 | 8 | 4 | 76 |
+| A. Foundation | 12 | 9 | 3 | 76 |
 | B. Money | 8 | 0 | 0 | 58 |
 | C. Business loans | 8 | 0 | 0 | 104 |
 | D. Migration and Azure | 6 | 0 | 2 | 54 |
@@ -43,7 +42,7 @@ Progress: 52 of 354 estimated days merged (15%).
 | T-32 | Loan products and settings: products, ranges, penalty rules, document checklist, app settings, holidays, financial years, lookups; Loan Settings screen | Both | High | A. Foundation | L | 8 | T-07; D-07, D-04 | MERGED | Aishwariya | S Banerjee (owner) | 2026-12-04 | 2026-12-08 | #29 | 2026-12-08 | 2026-12-09 | 1 | 2 | new; spec [T-32](features/T-32-loan-products-settings/spec.md) drafted and approved 2026-12-04; build waits for T-00 and T-07 to merge; Flyway V5 (T-03 took V3, T-47 took V4); merge after T-00, T-07; owner review 2026-12-08 sent back (V3 clash with T-03, missing SettingsPermissions and ADMIN grants, test bypassed security); fixes pushed; re-review 2026-12-09 fixed 3 LARGE + 10 SMALL in the session; merged 2026-12-09 (PR #29); Flyway V5 |
 | T-03 | Permission catalogue and check on every endpoint; data scope from the token | Both | High | A. Foundation | L | 8 | T-07 | MERGED | Sayeed | S Banerjee (owner) | 2026-12-04 | 2026-12-08 | #26 | 2026-12-08 | 2026-12-08 | 0 | 1 | T-02 folded in; spec [T-03](features/T-03-permission-catalogue/spec.md) approved 2026-12-04; built on a side branch (no developer PR, owner decision 2026-12-08); owner review 2026-12-08: quality **good** (0 LARGE, 7 SMALL fixed in the session: migration renumbered V4→V3, SecurityConfig deviation recorded, stronger tests, test report); Flyway V3; CI secret-scan red from the T-28 branch only (KNOWN_GAPS 8); merged 2026-12-08 (PR #26) |
 | T-01 | One login per person, workspace pick, first admin, password policy, lockout, login audit | Both | High | A. Foundation | L | 8 | T-07, T-03; decision 4 | MERGED | Sarthak | S Banerjee (owner) | 2026-12-04 |  | #30 | 2026-12-09 | 2026-12-09 | 0 | 1 | spec [T-01](features/T-01-login-workspace/spec.md) drafted and approved 2026-12-04 against the approved T-00/T-07/T-03 specs (owner OK); build waits for their merge; open questions 1-5 answered (Q3: stats plug-in added); Flyway V6; merge after T-07, T-03; owner review 2026-12-08 fixed 3 LARGE + 8 SMALL in the session; migration renumbered V5→V6 after T-32 merged first; PR #30 opened 2026-12-09; merged 2026-12-09 (PR #30); Flyway V6 |
-| T-04 | Short-lived token with refresh; revoke on logout or deactivation; idle timeout | Both | High | A. Foundation | M | 4 | T-01 | IN-BUILD | Aishwariya |  | 2026-12-04 | 2026-12-09 |  |  |  |  |  | spec [T-04](features/T-04-session-refresh-revoke/spec.md) drafted and approved 2026-12-04 against the approved T-01 spec (owner OK); L2 answered with the suggestion; Flyway V7; merge after T-01 |
+| T-04 | Short-lived token with refresh; revoke on logout or deactivation; idle timeout | Both | High | A. Foundation | M | 4 | T-01 | MERGED | Aishwariya | S Banerjee (owner) | 2026-12-04 | 2026-12-09 | #33 | 2026-12-10 | 2026-12-10 | 0 | 1 | spec [T-04](features/T-04-session-refresh-revoke/spec.md) drafted and approved 2026-12-04; L2 answered with the suggestion; Flyway V7; build commits pushed to `develop` directly 2026-12-09 (no PR, KNOWN_GAPS 15); owner review 2026-12-10: 0 blocking, 7 warnings, 6 SMALL fixed in the session (lock order, test assertions, spec drift); merged 2026-12-10 (PR #33), `main` fast-forwarded; docs-sync 2026-12-10 |
 | T-05 | Combined roles for staff in both loan types | Both | Medium | A. Foundation | M | 4 | T-01; decision 5 | MERGED | Biren | S Banerjee (owner) | 2026-12-04 | 2026-12-09 | #35 | 2026-12-10 | 2026-12-10 | 0 | 1 | spec [T-05](features/T-05-combined-roles/spec.md) drafted and approved 2026-12-04 against the approved T-01 spec (owner OK); open questions 1-3 answered with the suggestion; built on a side branch (no developer PR); owner review 2026-12-10 fixed 4 LARGE + 6 SMALL in the session (merge of develop/T-04, migration renumbered V7→V8, 404 on missing user, test fixture writes, `*IT` tests never ran under surefire → renamed); merged 2026-12-10 (PR #35); Flyway V8 |
 | T-24 | Roles screen with permission tree and scope; Users screen and form with branch assignment | Both | Medium | A. Foundation | L | 8 | T-03, T-01 | MERGED | Sayeed | S Banerjee (owner) | 2026-12-04 | 2026-12-10 | #37 | 2026-12-10 | 2026-12-10 | 0 | 1 | grown: tree picker, branches; spec [T-24](features/T-24-roles-users-screens/spec.md) drafted and approved 2026-12-04 against the approved T-03/T-01 specs on main (owner OK); open questions 1-6 answered with the suggestion; Flyway V9; merge after T-03, T-01; built on a side branch (no developer PR); owner review 2026-12-10 fixed 0 LARGE + 8 SMALL in the session (nullable `singleBranch` NPE, tautological I20 assertion, weak I1/I7/I16 assertions, over-broad I5 403 exemption, swallowed catalogue error, dead code, pending docs vs spec); merged 2026-12-10 (PR #37); Flyway V9 |
 | T-06 | Menu and phone bottom bar built from permissions | Both | Medium | A. Foundation | M | 4 | T-03, T-24 | APPROVED | Sarthak |  | 2026-12-04 |  |  |  |  |  |  | spec [T-06](features/T-06-menu-phone-bar/spec.md) drafted and approved 2026-12-04 against the approved T-03/T-24 specs on main (owner OK); L4 and open questions 1-4 answered with the suggestion; Flyway V10; merge after T-03, T-24 |
@@ -112,9 +111,9 @@ are not counted against the developer. Read the figures with the ticket mix in m
 
 | Developer | In progress | Merged | Est. days delivered | Actual days | On-estimate | Avg fix loops | Avg review rounds | Defects after merge | Blocked days |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Aishwariya | 2 | 1 | 8 | 2 | 400% | 1.0 | 2.0 | 0 | 0 |
+| Aishwariya | 1 | 2 | 12 | 4 | 300% | 0.5 | 1.5 | 0 | 0 |
 | Biren | 1 | 2 | 12 | 3 | 400% | 0.5 | 1.0 | 0 | 0 |
 | Mohit | 1 | 0 | 0 | - | - | - | - | 0 | 0 |
 | Sarthak | 1 | 2 | 16 | 3 | 533% | 0.5 | 1.0 | 0 | 0 |
-| Sayeed | 1 | 2 | 16 | 2 | 800% | 0.0 | 1.0 | 0 | 0 |
+| Sayeed | 0 | 3 | 24 | 3 | 800% | 0.0 | 1.0 | 0 | 0 |
 <!-- perf:end -->

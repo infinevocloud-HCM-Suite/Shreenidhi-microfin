@@ -41,12 +41,16 @@ SQL text, class names and stack traces never reach the client. Code: `common/err
 | Method | Path | Controller → service | Action | FE caller | Ticket |
 |---|---|---|---|---|---|
 | GET | `/actuator/health`, `/actuator/info` | Spring Boot Actuator | none (public) | — | T-00 |
-| POST | `/api/auth/login` | `AuthController` → `LoginService.attempt(loginId, password, ip)` (`{username, password}`; `username` = user name or email, trimmed; returns a `SessionView` in stage `PWD` / `WS` / `FULL`; 401 `BAD_CREDENTIALS` / `ACCOUNT_LOCKED`, 403 `NO_ACCESS`; row lock + lockout 5 failures / 15 min) | none (public, `PublicEndpoints.PATHS`) | `authApi.login` (`LoginPage`) | T-01 |
-| POST | `/api/auth/workspace` | `AuthController` → `SessionService.pick(userId, choice)` (`{choice}`; 403 `WORKSPACE_NOT_ALLOWED`, `NO_ACCESS`; `FULL` session with `GrantResolver` grants + the 4 `account.*` codes; never writes `default_workspace` _(T-05)_) | `account.workspace.pick` | `authApi.pickWorkspace` (`SelectWorkspacePage`) | T-01, T-05 |
+| POST | `/api/auth/login` | `AuthController` → `LoginService.attempt(loginId, password, ip)` (`{username, password}`; `username` = user name or email, trimmed; returns a `SessionView` in stage `PWD` / `WS` / `FULL`; reads `X-Client` (WEB default, APP) and `User-Agent`, applies `session.max_active` (oldest session ends, `SESSION_ENDED`) and starts a refresh-token session for `WS` / `FULL` _(T-04)_; 401 `BAD_CREDENTIALS` / `ACCOUNT_LOCKED`, 403 `NO_ACCESS`; row lock + lockout 5 failures / 15 min) | none (public, `PublicEndpoints.PATHS`) | `authApi.login` (`LoginPage`) | T-01 |
+| POST | `/api/auth/workspace` | `AuthController` → `SessionService.pick(userId, choice, sid, ctx)` (`{choice}`; 403 `WORKSPACE_NOT_ALLOWED`, `NO_ACCESS`; `FULL` session with `GrantResolver` grants + the 4 `account.*` codes; rotates the session's refresh token, 401 `SESSION_REVOKED` when the `sid` session is no longer live _(T-04)_; never writes `default_workspace` _(T-05)_) | `account.workspace.pick` | `authApi.pickWorkspace` (`SelectWorkspacePage`) | T-01, T-04, T-05 |
 | PUT | `/api/auth/default-workspace` | `AuthController` → `DefaultWorkspaceService.set(user, choice)` (`{choice}` nullable `BUSINESS`/`GROUP`, `{}` clears; 403 `FORBIDDEN` in `PWD`, `WORKSPACE_NOT_ALLOWED`; writes `audit_log` `UPDATE` on change; returns `ProfileView` without modifying current token) | `account.workspace.pick` | `authApi.setDefaultWorkspace` (`SelectWorkspacePage`, `AccountPage`) | T-05 |
-| POST | `/api/auth/password` | `AuthController` → `PasswordService.changeOwn(user, current, next, ip)` (`{currentPassword, newPassword}`; 400 `CURRENT_PASSWORD_WRONG`, 400 `VALIDATION_FAILED` with `PASSWORD_LENGTH` / `PASSWORD_LETTER_DIGIT` / `PASSWORD_HAS_USERNAME` / `PASSWORD_REUSED` on `newPassword`; clears `must_reset_password`, returns a new session) | `account.password.change` | `authApi.changePassword` (`PasswordForm` on `ChangePasswordPage`, `AccountPage`) | T-01 |
+| POST | `/api/auth/password` | `AuthController` → `PasswordService.changeOwn(user, current, next, ip)` (`{currentPassword, newPassword}`; 400 `CURRENT_PASSWORD_WRONG`, 400 `VALIDATION_FAILED` with `PASSWORD_LENGTH` / `PASSWORD_LETTER_DIGIT` / `PASSWORD_HAS_USERNAME` / `PASSWORD_REUSED` on `newPassword`; clears `must_reset_password`, returns a new session; ends every other session `PASSWORD_CHANGED` and sets `sessions_valid_after`, so only the returned token works _(T-04)_) | `account.password.change` | `authApi.changePassword` (`PasswordForm` on `ChangePasswordPage`, `AccountPage`) | T-01 |
 | GET | `/api/auth/me` | `AuthController` → `ProfileService.me(user)` (`ProfileView`: names, username, email, `phoneMasked`, employee code, designation, workspaces, workspace, `defaultWorkspace` _(T-05)_, roles, branches of the workspace, `lastLoginAt`) | `account.view` | `authApi.me` (`AccountPage`) | T-01, T-05 |
-| POST | `/api/auth/logout` | `AuthController` → `LoginService.logout(user, ip)` (204; writes `LOGOUT`, token not revoked until T-04) | `account.logout` | `authApi.logout` (`AppLayout` user menu, `ChangePasswordPage`) | T-01 |
+| POST | `/api/auth/logout` | `AuthController` → `LogoutService.logout(user, sid, ip)` (204; revokes the token's session `LOGOUT` and writes the `LOGOUT` row; the access token itself lives on ≤ 15 min, KNOWN_GAPS 17) | `account.logout` | `authApi.logout` (`AppLayout` user menu, idle logout, `ChangePasswordPage`) | T-01, T-04 |
+| POST | `/api/auth/refresh` | `AuthController` → `RefreshService.refresh(refreshToken, ip)` (`{refreshToken}` ≤ 128 chars; one transaction, locks `user_login` then the token row; rotates the token and re-resolves grants; 401 `SESSION_EXPIRED` (unknown or expired), 401 `SESSION_REVOKED` (revoked, reuse → whole family `REUSE` + `TOKEN_REUSE` row, inactive, `must_reset_password`, workspace lost → `ACCESS_CHANGED`), 409 `REFRESH_RACE` (rotated < 10 s ago); no `login_audit` row) | none (public, `PublicEndpoints.PATHS`) | `refresh.ts` (single flight, `navigator.locks` `sn.refresh`) from `client.ts` on 401 `TOKEN_EXPIRED` | T-04 |
+| GET | `/api/users/{id}/sessions` | `UserSessionController` → `SessionAdminService.list(id)` (`SessionInfo[]`: `sessionId`, `clientKind`, `device`, `ip`, `startedAt`, `lastActiveAt`, `expiresAt`, `workspace`; live sessions newest first; 404 for id 1 / unknown) | `user.session.view` | `usersApi.listSessions` (`UserSessionsPanel`) _(T-24)_ | T-04 |
+| DELETE | `/api/users/{id}/sessions/{sessionId}` | `UserSessionController` → `SessionAdminService.endOne` (204; family revoked `ADMIN_ENDED`, `SESSION_ENDED` + `audit_log` rows; 404 unknown or already ended) | `user.session.end` | `usersApi.endSession` (`UserSessionsPanel`) _(T-24)_ | T-04 |
+| DELETE | `/api/users/{id}/sessions` | `UserSessionController` → `SessionAdminService.endAll` (204; `SessionRevoker.revokeAll(…, ADMIN_ENDED)`: immediate cut-off via `sessions_valid_after`; own sessions allowed) | `user.session.end` | `usersApi.endAllSessions` (`UserSessionsPanel`) _(T-24)_ | T-04 |
 | POST | `/api/users/{id}/password-reset` | `UserPasswordController` → `PasswordService.adminReset(id, admin, ip)` (`TemporaryPasswordView {temporaryPassword}` shown once, `Cache-Control: no-store`; unlocks and sets `must_reset_password = 1`; `audit_log` UPDATE on `user_login`; 400 `RESET_OWN_PASSWORD`, 404 for id 1 / unknown / inactive) | `user.password.reset` | `usersApi.resetPassword` (`UsersPage`, `UserFormPage`) _(T-24)_ | T-01, T-24 |
 | GET | `/api/permissions` | `PermissionController` → `PermissionCatalogueService.tree()` | `permission.view` | `rolesApi.getPermissions` (`RoleFormPage`), menu (T-06) | T-03 |
 | GET | `/api/roles` | `RoleController` → `RoleService.list()` (`RoleSummary[]` with `activeUserCount`, `grantCount`) | `role.view` | `rolesApi.listRoles` (`RolesPage`) | T-24 |
@@ -95,10 +99,13 @@ type is 404 and no endpoint takes a `loanType` parameter. Rule errors (`RANGES_M
 are the constants in `core/settings/SettingsPermissions.java` _(T-32)_.
 
 `SecurityConfig` requires an authenticated principal for everything under `/api/**` except `PublicEndpoints.PATHS`
-(`POST /api/auth/login`) and actuator health/info; anything else is `denyAll` (T-03). The principal comes from
+(`POST /api/auth/login`, `POST /api/auth/refresh` _(T-04)_) and actuator health/info; anything else is `denyAll` (T-03). The principal comes from
 `AccessTokenFilter` (`common.security.token`): it verifies the HS256 `Bearer` JWT (key `APP_JWT_SECRET`, `iss`, `exp`,
-30 s leeway, no database call) and builds `CurrentUser` through `AccessAuthentications.from`; a bad or expired token is
-401 `UNAUTHENTICATED`, no header is anonymous. All `/api/auth/**` responses carry `Cache-Control: no-store` _(T-01)_.
+30 s leeway) and builds `CurrentUser` through `AccessAuthentications.from`; a bad token is 401 `UNAUTHENTICATED`, an
+expired one 401 `TOKEN_EXPIRED` (the client refreshes only on this code), no header is anonymous. After the JWT check
+`SessionGuard.accepts(userId, iat)` (`CachedSessionGuard`, Caffeine, `app.auth.session-check-seconds` = 30, evicted by
+`revokeAll`) refuses an inactive login / user or `iat < sessions_valid_after` with 401 `SESSION_REVOKED`, so deactivation
+and admin cut-off apply within 30 s on every instance _(T-04)_. All `/api/auth/**` responses carry `Cache-Control: no-store` _(T-01)_.
 Every handler must carry
 `@PreAuthorize("hasAuthority('<code>')")` or `hasAnyAuthority(...)` with codes from the catalogue; `ArchitectureTest`,
 `PreAuthorizeRulesTest` and `EndpointSecurityTest` (401 / 403 / allowed per handler) fail the build otherwise _(T-03)_.
@@ -115,11 +122,12 @@ pick, password change) and `loggedOut` runs after the logout call even when it f
 | POST | `/api/auth/password` | `{currentPassword, newPassword}` | `200 SessionView` (`PWD` → `WS` or `FULL`; `FULL` → same workspace re-resolved) |
 | GET | `/api/auth/me` | — | `200 ProfileView` (includes `defaultWorkspace` _(T-05)_) |
 | PUT | `/api/auth/default-workspace` | `{choice}` (`BUSINESS`, `GROUP`, or `null`) | `200 ProfileView` (sets or clears starting workspace without changing current token _(T-05)_) |
-| POST | `/api/auth/logout` | — | `204` |
+| POST | `/api/auth/logout` | — | `204`; the session is revoked on the server _(T-04)_ |
+| POST | `/api/auth/refresh` | `{refreshToken}` | `200 SessionView` with new `accessToken` and `refreshToken`; 401 `SESSION_EXPIRED` / `SESSION_REVOKED` → `/login?reason=expired|revoked`; 409 `REFRESH_RACE` → re-read `sn.session` _(T-04)_ |
 
-`Session` = `{accessToken, expiresAt, user: {id, username, displayName, workspaces: ('BUSINESS'|'GROUP')[], branchIds, defaultWorkspace?, workspaceRoles?},
-workspace, actions: string[], mustResetPassword}` (`frontend/src/shared/api/types.ts`). Token: HS256 JWT, claims `iss`,
-`iat`, `exp`, `jti`, `st` (stage), `un`, `dn`, `uid`, and for `FULL` the T-03 claims `ws`, `br`, `pm`; life
-`app.auth.token.access-minutes` (default 720) for `WS` / `FULL`, 15 minutes for `PWD`. The four `account.*` codes are
+`Session` = `{accessToken, expiresAt, refreshToken, refreshExpiresAt, idleMinutes, user: {id, username, displayName, workspaces: ('BUSINESS'|'GROUP')[], branchIds, defaultWorkspace?, workspaceRoles? _(T-05)_},
+workspace, actions: string[], mustResetPassword}` (`refreshToken` / `refreshExpiresAt` null for `PWD`; `idleMinutes` 30 WEB / 720 APP from `session.*` settings _(T-04)_) (`frontend/src/shared/api/types.ts`). Token: HS256 JWT, claims `iss`,
+`iat`, `exp`, `jti`, `st` (stage), `un`, `dn`, `uid`, `sid` (session = `refresh_token.family_id`, absent for `PWD` _(T-04)_), and for `FULL` the T-03 claims `ws`, `br`, `pm`; life
+`app.auth.token.access-minutes` (default **15**, allowed 5–60, was 720 _(T-04)_) for `WS` / `FULL`, 15 minutes for `PWD`. Every call carries `X-Client: WEB` (`VITE_CLIENT_KIND`; `APP` in the Capacitor build, T-30) _(T-04)_. The four `account.*` codes are
 implicit from the token stage (`ImplicitGrants`, mirrored by `core.auth.AccountPermissions.IMPLICIT`), not from roles;
 `user.password.reset` (`CorePermissions`) is a real grant held by `ADMIN` _(T-01)_.

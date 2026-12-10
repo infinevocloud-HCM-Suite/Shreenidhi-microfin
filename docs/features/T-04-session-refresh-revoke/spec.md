@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | A. Foundation (A6) — `docs/order-of-work.md` |
 | Loan type | Both (sessions in `sn_core`) |
 | Branch | `feature/T-04-session-refresh-revoke` (from `develop`) |
-| PR | — |
+| PR | #33 (review fixes; build commits were pushed to `develop` directly on 2026-12-09), merged 2026-12-10, `main` fast-forwarded |
 | Depends on | T-01 (MERGED, PR #30), T-00, T-07, T-03, T-32 (all MERGED). Open question L2 answered by the owner on 2026-12-04: the suggested answer (Assumption 2) |
 | Approved by / date | Owner, 2026-12-04 |
 
@@ -545,14 +545,14 @@ loses that part of the trail; export them first if needed.
 
 ## 13. Docs to update (docs-sync)
 
-- [ ] `docs/base/database.md`: `refresh_token` new columns and checks; `user_login.sessions_valid_after`; login-audit events; the 4 `session.*` settings
-- [ ] `docs/base/api.md`: `/api/auth/refresh`, the 3 session endpoints, `SessionView` fields, codes `TOKEN_EXPIRED`, `SESSION_EXPIRED`, `SESSION_REVOKED`, `REFRESH_RACE`
-- [ ] `docs/base/screens.md`: idle dialog, login banners
-- [ ] `docs/architecture.md` §8: token row → 15 min access, rotated refresh token, cut-off check; X4 answered (localStorage, rotation, hash at rest)
-- [ ] `docs/base/open-questions.md`: L2 answered (2026-12-04)
-- [ ] `docs/developer-setup.md`: new properties; `VITE_CLIENT_KIND`; `APP_ACCESS_TOKEN_MINUTES` default 15
-- [ ] `docs/features/T-01-login-workspace/spec.md` note: Assumptions 3–5 and 11 superseded by T-04
-- [ ] `docs/KNOWN_GAPS.md`: single-session logout leaves the access token valid ≤ 15 min (Assumption 6)
+- [x] `docs/base/database.md`: `refresh_token` new columns and checks; `user_login.sessions_valid_after`; login-audit events; the 4 `session.*` settings
+- [x] `docs/base/api.md`: `/api/auth/refresh`, the 3 session endpoints, `SessionView` fields, codes `TOKEN_EXPIRED`, `SESSION_EXPIRED`, `SESSION_REVOKED`, `REFRESH_RACE`
+- [x] `docs/base/screens.md`: idle dialog, login banners
+- [x] `docs/architecture.md` §8: token row → 15 min access, rotated refresh token, cut-off check; X4 answered (localStorage, rotation, hash at rest)
+- [x] `docs/base/open-questions.md`: L2 answered (2026-12-04)
+- [x] `docs/developer-setup.md` (done in the build): new properties; `VITE_CLIENT_KIND`; `APP_ACCESS_TOKEN_MINUTES` default 15
+- [x] `docs/features/T-01-login-workspace/spec.md` note: Assumptions 3–5 and 11 superseded by T-04
+- [x] `docs/KNOWN_GAPS.md` (row 17): single-session logout leaves the access token valid ≤ 15 min (Assumption 6)
 
 ## 14. Assumptions
 
