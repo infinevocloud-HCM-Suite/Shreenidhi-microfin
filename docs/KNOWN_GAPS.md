@@ -18,7 +18,7 @@ row when fixed.
 | 14 | T-32 review (2026-12-09) | `core.products.api.RateBasis` / `RepaymentFrequency` duplicate `ledger.domain.RateBasis` / `RepaymentFrequency` (same values); T-34/T-41 must map between them | T-09 (first consumer of both) picks one home, or adds a one-line mapper |
 | 15 | T-47 review (2026-12-08); again T-04 (2026-12-09: `develop` pushed straight to the feature head, no PR) | `develop` (and `main`) accept direct pushes: T-47 landed on `develop` with no branch, PR or CI gate | Owner turns on GitHub branch protection for `develop` and `main` (require PR + checks); developers push `feature/T-xx-*` only |
 | 16 | T-04 review (2026-12-10) | `AccessTokenFilter` compares `request.getRequestURI()` literally with `PublicEndpoints.PATHS`; a servlet context path (none today) would make `/api/auth/refresh` need a token | Use `getServletPath()` or a request matcher shared with `SecurityConfig` when a context path is introduced |
-| 17 | T-24 build (2026-12-10) | Staff cannot be blocked from leaving a branch while holding active loans until business loans exist (G-35) | `UserAccessChangeGuard` extension point added in T-24 (zero beans registered in T-24, so the hook is a no-op); T-36 provides the active-loan bean implementation _(T-24, pending merge)_ |
+| 17 | T-24 build (2026-12-10) | Staff cannot be blocked from leaving a branch while holding active loans until business loans exist (G-35) | `UserAccessChangeGuard` extension point added in T-24 (zero beans registered in T-24, so the hook is a no-op); T-36 provides the active-loan bean implementation _(T-24)_ |
 
 ## Resolved
 

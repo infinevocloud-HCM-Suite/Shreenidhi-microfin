@@ -15,8 +15,8 @@ Working days count Monday to Saturday.
 | --- | --- |
 | NOT-STARTED | 31 |
 | APPROVED | 5 |
-| IN-BUILD | 2 |
-| MERGED | 7 |
+| IN-BUILD | 1 |
+| MERGED | 8 |
 | ABANDONED | 7 |
 | **Total** | **52** |
 
@@ -24,7 +24,7 @@ Progress: 52 of 354 estimated days merged (15%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
-| A. Foundation | 12 | 7 | 5 | 76 |
+| A. Foundation | 12 | 8 | 4 | 76 |
 | B. Money | 8 | 0 | 0 | 58 |
 | C. Business loans | 8 | 0 | 0 | 104 |
 | D. Migration and Azure | 6 | 0 | 2 | 54 |
@@ -45,7 +45,7 @@ Progress: 52 of 354 estimated days merged (15%).
 | T-01 | One login per person, workspace pick, first admin, password policy, lockout, login audit | Both | High | A. Foundation | L | 8 | T-07, T-03; decision 4 | MERGED | Sarthak | S Banerjee (owner) | 2026-12-04 |  | #30 | 2026-12-09 | 2026-12-09 | 0 | 1 | spec [T-01](features/T-01-login-workspace/spec.md) drafted and approved 2026-12-04 against the approved T-00/T-07/T-03 specs (owner OK); build waits for their merge; open questions 1-5 answered (Q3: stats plug-in added); Flyway V6; merge after T-07, T-03; owner review 2026-12-08 fixed 3 LARGE + 8 SMALL in the session; migration renumbered V5→V6 after T-32 merged first; PR #30 opened 2026-12-09; merged 2026-12-09 (PR #30); Flyway V6 |
 | T-04 | Short-lived token with refresh; revoke on logout or deactivation; idle timeout | Both | High | A. Foundation | M | 4 | T-01 | IN-BUILD | Aishwariya |  | 2026-12-04 | 2026-12-09 |  |  |  |  |  | spec [T-04](features/T-04-session-refresh-revoke/spec.md) drafted and approved 2026-12-04 against the approved T-01 spec (owner OK); L2 answered with the suggestion; Flyway V7; merge after T-01 |
 | T-05 | Combined roles for staff in both loan types | Both | Medium | A. Foundation | M | 4 | T-01; decision 5 | MERGED | Biren | S Banerjee (owner) | 2026-12-04 | 2026-12-09 | #35 | 2026-12-10 | 2026-12-10 | 0 | 1 | spec [T-05](features/T-05-combined-roles/spec.md) drafted and approved 2026-12-04 against the approved T-01 spec (owner OK); open questions 1-3 answered with the suggestion; built on a side branch (no developer PR); owner review 2026-12-10 fixed 4 LARGE + 6 SMALL in the session (merge of develop/T-04, migration renumbered V7→V8, 404 on missing user, test fixture writes, `*IT` tests never ran under surefire → renamed); merged 2026-12-10 (PR #35); Flyway V8 |
-| T-24 | Roles screen with permission tree and scope; Users screen and form with branch assignment | Both | Medium | A. Foundation | L | 8 | T-03, T-01 | IN-BUILD | Sayeed |  | 2026-12-04 | 2026-12-10 |  |  |  |  |  | grown: tree picker, branches; spec [T-24](features/T-24-roles-users-screens/spec.md) drafted and approved 2026-12-04 against the approved T-03/T-01 specs on main (owner OK); open questions 1-6 answered with the suggestion; Flyway V9; merge after T-03, T-01 |
+| T-24 | Roles screen with permission tree and scope; Users screen and form with branch assignment | Both | Medium | A. Foundation | L | 8 | T-03, T-01 | MERGED | Sayeed | S Banerjee (owner) | 2026-12-04 | 2026-12-10 | #37 | 2026-12-10 | 2026-12-10 | 0 | 1 | grown: tree picker, branches; spec [T-24](features/T-24-roles-users-screens/spec.md) drafted and approved 2026-12-04 against the approved T-03/T-01 specs on main (owner OK); open questions 1-6 answered with the suggestion; Flyway V9; merge after T-03, T-01; built on a side branch (no developer PR); owner review 2026-12-10 fixed 0 LARGE + 8 SMALL in the session (nullable `singleBranch` NPE, tautological I20 assertion, weak I1/I7/I16 assertions, over-broad I5 403 exemption, swallowed catalogue error, dead code, pending docs vs spec); merged 2026-12-10 (PR #37); Flyway V9 |
 | T-06 | Menu and phone bottom bar built from permissions | Both | Medium | A. Foundation | M | 4 | T-03, T-24 | APPROVED | Sarthak |  | 2026-12-04 |  |  |  |  |  |  | spec [T-06](features/T-06-menu-phone-bar/spec.md) drafted and approved 2026-12-04 against the approved T-03/T-24 specs on main (owner OK); L4 and open questions 1-4 answered with the suggestion; Flyway V10; merge after T-03, T-24 |
 | T-23 | Locations screen: states, regions, branches | Both | Low | A. Foundation | M | 4 | T-07 | APPROVED | Aishwariya |  | 2026-12-04 |  |  |  |  |  |  | spec [T-23](features/T-23-locations-screen/spec.md) drafted and approved 2026-12-04 against the approved T-07/T-03/T-24/T-06 specs on main (owner OK); build waits for their merge; open questions 1-5 answered (Q3: stats plug-in added); Flyway V11; merge after T-07, T-03, T-24, T-04, T-06 |
 | T-25 | Shared filter bar, document preview, message pop-ups, file upload with compression | Both | Low | A. Foundation | M | 4 | T-00 | APPROVED | Biren |  | 2026-12-07 |  |  |  |  |  |  | spec [T-25](features/T-25-shared-ui-files/spec.md) drafted 2026-12-04, approved 2026-12-07 against the approved T-00/T-07/T-03/T-01/T-23 specs on main (owner OK); build waits for their merge; D2 and open questions 1-5 answered 2026-12-07 (Q1: PDF up to 10 MB; Q2: browser pre-shrink added); Flyway V12; merge after T-00, T-07, T-03, T-01, T-23 |
