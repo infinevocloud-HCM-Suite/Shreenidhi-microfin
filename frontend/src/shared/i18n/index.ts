@@ -7,6 +7,8 @@ import validationEn from './en/validation.json';
 import authEn from './en/auth.json';
 import accountEn from './en/account.json';
 import settingsEn from './en/settings.json';
+import rolesEn from './en/roles.json';
+import usersEn from './en/users.json';
 
 export const LANG_STORAGE_KEY = 'sn.lang';
 export const SUPPORTED_LANGUAGES = ['en'] as const;
@@ -35,7 +37,7 @@ export async function initI18n(): Promise<typeof i18n> {
     lng: initialLang,
     fallbackLng: 'en',
     defaultNS: 'common',
-    ns: ['common', 'shell', 'errors', 'validation', 'auth', 'account', 'settings'],
+    ns: ['common', 'shell', 'errors', 'validation', 'auth', 'account', 'settings', 'roles', 'users'],
     resources: {
       en: {
         common: commonEn,
@@ -45,6 +47,8 @@ export async function initI18n(): Promise<typeof i18n> {
         auth: authEn,
         account: accountEn,
         settings: settingsEn,
+        roles: rolesEn,
+        users: usersEn,
       },
     },
     interpolation: {

@@ -47,8 +47,10 @@ public class SessionService {
 
     @Transactional
     public SessionView open(UserLogin login, User user, SessionContext ctx) {
+        // Spec order (T-05 §8): must_reset_password first (PWD stage), then workspace count and effective default.
         String displayName = formatDisplayName(user.getFirstName(), user.getLastName());
-        List<LoanType> allowed = workspaces.of(user.getId());
+        Map<LoanType, List<String>> roleMap = workspaces.rolesByWorkspace(user.getId());
+        List<LoanType> allowed = List.copyOf(roleMap.keySet());
         if (login.isMustResetPassword()) {
             IssuedToken token = accessTokenCodec.encode(
                 TokenStage.PWD, user.getId(), login.getUsername(), displayName, null, null);
@@ -59,7 +61,7 @@ public class SessionService {
                 null,
                 null,
                 0,
-                new SessionUser(user.getId(), login.getUsername(), displayName, allowed, List.of()),
+                new SessionUser(user.getId(), login.getUsername(), displayName, allowed, List.of(), null, Map.of()),
                 null,
                 actions,
                 true
@@ -69,7 +71,11 @@ public class SessionService {
             throw new ForbiddenException("NO_ACCESS", "No active role assigned");
         }
         if (allowed.size() == 1) {
-            return issueFull(login, user, allowed, allowed.getFirst(), ctx);
+            return issueFull(login, user, allowed, allowed.getFirst(), null, roleMap, ctx);
+        }
+        LoanType defaultWorkspace = workspaces.effectiveDefault(user.getId());
+        if (defaultWorkspace != null) {
+            return issueFull(login, user, allowed, defaultWorkspace, defaultWorkspace, roleMap, ctx);
         }
 
         IssuedRefresh issued = issueOrRotate(login.getId(), null, ctx);
@@ -82,7 +88,7 @@ public class SessionService {
             issued.value(),
             issued.expiresAt(),
             sessionSettings.idleMinutes(ctx.clientKind()),
-            new SessionUser(user.getId(), login.getUsername(), displayName, allowed, List.of()),
+            new SessionUser(user.getId(), login.getUsername(), displayName, allowed, List.of(), null, roleMap),
             null,
             actions,
             false
@@ -97,7 +103,8 @@ public class SessionService {
         UserLogin login = userLoginRepository.findById(user.getLoginId())
             .filter(ul -> ul.isActive() && !ul.getId().equals(SystemUser.ID))
             .orElseThrow(() -> new ForbiddenException("NO_ACCESS", "Login is inactive"));
-        List<LoanType> allowed = workspaces.of(user.getId());
+        Map<LoanType, List<String>> roleMap = workspaces.rolesByWorkspace(user.getId());
+        List<LoanType> allowed = List.copyOf(roleMap.keySet());
         if (allowed.isEmpty()) {
             throw new ForbiddenException("NO_ACCESS", "No active role assigned");
         }
@@ -106,13 +113,16 @@ public class SessionService {
         }
 
         SessionContext ctx = resolveContextWithCurrent(login.getId(), sid, baseCtx);
-        return issueFull(login, user, allowed, choice, ctx);
+        // T-05 rule 10: picking never writes default_workspace; it is only reported.
+        LoanType defaultWorkspace = workspaces.effectiveDefault(user.getId());
+        return issueFull(login, user, allowed, choice, defaultWorkspace, roleMap, ctx);
     }
 
     /** Called by {@link RefreshService} after row locking and validity checks have passed (T-04 rule 6.7). */
     @Transactional
     public SessionView refreshSession(UserLogin login, User user, RefreshToken current, String ip) {
-        List<LoanType> allowed = workspaces.of(user.getId());
+        Map<LoanType, List<String>> roleMap = workspaces.rolesByWorkspace(user.getId());
+        List<LoanType> allowed = List.copyOf(roleMap.keySet());
         if (allowed.isEmpty()) {
             throw new UnauthenticatedException("SESSION_REVOKED", "No active role assigned");
         }
@@ -120,7 +130,9 @@ public class SessionService {
         if (current.getWorkspace() == null) {
             return open(login, user, ctx);
         }
-        return issueFull(login, user, allowed, current.getWorkspace(), ctx);
+        // T-05 rule 8: a refresh keeps the stored workspace and does not consult the default.
+        LoanType defaultWorkspace = workspaces.effectiveDefault(user.getId());
+        return issueFull(login, user, allowed, current.getWorkspace(), defaultWorkspace, roleMap, ctx);
     }
 
     private SessionContext resolveContextWithCurrent(Long loginId, String sid, SessionContext baseCtx) {
@@ -140,6 +152,8 @@ public class SessionService {
         User user,
         List<LoanType> allowed,
         LoanType workspace,
+        LoanType defaultWorkspace,
+        Map<LoanType, List<String>> workspaceRoles,
         SessionContext ctx
     ) {
         String displayName = formatDisplayName(user.getFirstName(), user.getLastName());
@@ -161,7 +175,15 @@ public class SessionService {
             issued.value(),
             issued.expiresAt(),
             sessionSettings.idleMinutes(ctx.clientKind()),
-            new SessionUser(user.getId(), login.getUsername(), displayName, allowed, branchIds),
+            new SessionUser(
+                user.getId(),
+                login.getUsername(),
+                displayName,
+                allowed,
+                branchIds,
+                defaultWorkspace,
+                workspaceRoles
+            ),
             workspace,
             actions,
             false

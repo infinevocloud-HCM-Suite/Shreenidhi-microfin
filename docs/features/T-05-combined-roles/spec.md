@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | A. Foundation (A7) — `docs/order-of-work.md` |
 | Loan type | Both (roles and users in `sn_core`) |
 | Branch | `feature/T-05-combined-roles` (from `develop`) |
-| PR | — |
+| PR | [#35](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/35), merged 2026-12-10 |
 | Depends on | T-01 (spec APPROVED and on `main`; code not yet merged, Assumption 1); T-03, T-04, T-07, T-00 (same); decision 5 DECIDED |
 | Approved by / date | Owner, 2026-12-04 (approved before T-00, T-07, T-03, T-01 and T-04 code merged; build waits for all five) |
 
@@ -140,11 +140,11 @@ No new tables, columns or permission rows (rule 12). `roles.loan_type` and `perm
 CHECKs (T-03).
 
 Version: T-00 = V1, T-07 = V2, T-32 = V3, T-03 = V4, T-01 = V5, T-04 = V6 (all approved, none built), so this
-ticket is **V7**. Confirm by listing `backend/src/main/resources/db/migration/` at build time and renumber if needed
+ticket is **V8** (T-04 took V7 after approval). Confirm by listing `backend/src/main/resources/db/migration/` at build time and renumber if needed
 (Assumption 2).
 
 ```sql
--- backend/src/main/resources/db/migration/V7__T-05_default_workspace_check.sql
+-- backend/src/main/resources/db/migration/V8__T-05_default_workspace_check.sql
 -- T-05: users.default_workspace is NULL (ask each time), BUSINESS or GROUP. No data change.
 
 ALTER TABLE sn_core.users
@@ -294,8 +294,8 @@ Behaviour:
 
 | ID | Call | User/action | Expected |
 |---|---|---|---|
-| I1 | Flyway V1..V7 on an empty DB | — | `UPDATE users SET default_workspace = 'BOTH'` fails on the CHECK; NULL, BUSINESS, GROUP accepted; T-03 I1/I2 and T-01 I1 still pass |
-| I2 | `RoleGrantConsistencyIT` | — | every `role_permission` row joined to `roles` and `permission` satisfies `RoleRules.fits`; stays as a guard for later migrations |
+| I1 | Flyway V1..V8 on an empty DB | — | `UPDATE users SET default_workspace = 'BOTH'` fails on the CHECK; NULL, BUSINESS, GROUP accepted; T-03 I1/I2 and T-01 I1 still pass |
+| I2 | `RoleGrantConsistencyIntegrationTest` | — | every `role_permission` row joined to `roles` and `permission` satisfies `RoleRules.fits`; stays as a guard for later migrations |
 | I3 | `POST /api/auth/login` | person with a BOTH and a GROUP role, `default_workspace = GROUP` | 200, `workspace GROUP`, stage FULL; `user.defaultWorkspace GROUP`; `workspaceRoles` as U4; T-04 `refresh_token.workspace = GROUP` |
 | I4 | login | same person, `default_workspace = NULL` | `workspace null`, stage WS, `workspaceRoles` filled |
 | I5 | login | person with BUSINESS roles only, `default_workspace = GROUP` | `workspace BUSINESS`; `defaultWorkspace null` |
@@ -305,8 +305,8 @@ Behaviour:
 | I9 | `PUT … {"choice":"BOTH"}` | FULL token | 400 `VALIDATION_FAILED` |
 | I10 | `POST /api/auth/password` out of PWD | two workspaces, default BUSINESS | 200 FULL session in BUSINESS |
 | I11 | `POST /api/auth/workspace {choice: BUSINESS}` | FULL in GROUP, default GROUP | 200 BUSINESS; `default_workspace` still GROUP |
-| I12 | `UserAccessRulesIT` | — | DB rows: BUSINESS role + GROUP branch → `BRANCH_OUTSIDE_WORKSPACES`; inactive branch → same; BOTH role + GROUP branch → valid |
-| I13 | `RoleRulesIT` (test code `test.group_only`, loan type GROUP, inserted and removed by the test) | — | non-system BOTH role holding `home.view` and `test.group_only` → change to BUSINESS → one `PERMISSION_LOAN_TYPE` for `test.group_only`; change to GROUP → none; `ADMIN` → GROUP → `SYSTEM_ROLE_LOCKED`; `checkGrants(BUSINESS, {"no.such"})` → `PERMISSION_UNKNOWN` |
+| I12 | `UserAccessRulesIntegrationTest` | — | DB rows: BUSINESS role + GROUP branch → `BRANCH_OUTSIDE_WORKSPACES`; inactive branch → same; BOTH role + GROUP branch → valid |
+| I13 | `RoleRulesIntegrationTest` (test code `test.group_only`, loan type GROUP, inserted and removed by the test) | — | non-system BOTH role holding `home.view` and `test.group_only` → change to BUSINESS → one `PERMISSION_LOAN_TYPE` for `test.group_only`; change to GROUP → none; `ADMIN` → GROUP → `SYSTEM_ROLE_LOCKED`; `checkGrants(BUSINESS, {"no.such"})` → `PERMISSION_UNKNOWN` |
 | I14 | T-03 I3–I6 and I9 over all handlers | — | the new endpoint answers 401 without a token, 403 without `account.workspace.pick`; `DefaultWorkspaceRequest` has no banned field name |
 
 **Playwright (`frontend/e2e/T-05-combined-roles.spec.ts`)**, API mocked with `page.route` as in T-00
@@ -326,7 +326,7 @@ Behaviour:
 
 Code: revert the PR.
 
-DB (Flyway has no undo; run by hand, then delete the V7 row from `flyway_schema_history`):
+DB (Flyway has no undo; run by hand, then delete the V8 row from `flyway_schema_history`):
 ```sql
 ALTER TABLE sn_core.users DROP CHECK ck_users_default_workspace;
 ```
@@ -347,7 +347,7 @@ Data impact: stored `default_workspace` values stay and are unused (T-01 ignores
 1. **T-01 (and T-00, T-07, T-03, T-04) are APPROVED and on `main` as specs, not built.** The owner confirmed on
    2026-12-04 that this is enough to write the spec. `/build T-05` must not start until they are merged to
    `develop`; re-check class, column and endpoint names against the merged code first.
-2. **Migration V7** follows T-04's V6. Renumber at build time if the order changes.
+2. **Migration V8** follows T-04's V7. Renumber at build time if the order changes.
 3. **No admin screen or endpoint here.** `RoleRules` and `UserAccessRules` are services with tests; T-24's Roles and
    Users endpoints call them on save. Until T-24, roles and user roles change only through migrations and T-46.
 4. **The default workspace is an explicit choice**, not the last workspace used (Open question 1).

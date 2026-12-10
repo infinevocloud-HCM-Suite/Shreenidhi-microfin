@@ -42,6 +42,7 @@ public class ProfileService {
 
         LoanType workspace = currentUser.loanType();
         List<LoanType> allowedWorkspaces = workspaces.of(user.getId());
+        LoanType defaultWorkspace = workspaces.effectiveDefault(user.getId());
         List<RoleRef> roles = userRoleRepository.findActiveRolesByUserId(user.getId()).stream()
             .map(r -> new RoleRef(r.getCode(), r.getName(), r.getLoanType()))
             .toList();
@@ -71,6 +72,7 @@ public class ProfileService {
             user.getDesignation(),
             allowedWorkspaces,
             workspace,
+            defaultWorkspace,
             roles,
             branches,
             lastLoginAt

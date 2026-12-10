@@ -42,6 +42,9 @@ public class Role extends AuditedEntity {
     @Column(name = "system_role", nullable = false)
     private boolean systemRole = false;
 
+    @Column(name = "single_branch", nullable = false)
+    private boolean singleBranch = false;
+
     @Column(name = "active", nullable = false)
     private boolean active = true;
 }

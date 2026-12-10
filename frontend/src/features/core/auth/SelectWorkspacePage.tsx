@@ -5,7 +5,9 @@ import {
   Card,
   CardActionArea,
   CardContent,
+  Checkbox,
   Container,
+  FormControlLabel,
   Grid,
   Typography,
 } from '@mui/material';
@@ -17,6 +19,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
 import type { LoanType } from '../../../shared/api/types';
+import { showNotification } from '../../../shared/notifications/notificationsSlice';
 import type { AppDispatch, RootState } from '../../../app/store';
 import { authApi } from './authApi';
 import { sessionStarted } from './authSlice';
@@ -33,6 +36,8 @@ export function SelectWorkspacePage() {
   const [searchParams] = useSearchParams();
   const auth = useSelector((state: RootState) => state.auth);
 
+  const initialAlwaysStart = Boolean(auth.user?.defaultWorkspace);
+  const [alwaysStart, setAlwaysStart] = useState(initialAlwaysStart);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -48,6 +53,7 @@ export function SelectWorkspacePage() {
     return <Navigate to="/unauthorized" replace />;
   }
 
+  const currentUser = auth.user;
   const returnTo = sanitizeReturnTo(searchParams.get('returnTo'));
 
   async function handleSelect(choice: LoanType) {
@@ -57,6 +63,19 @@ export function SelectWorkspacePage() {
     try {
       const data = await authApi.pickWorkspace(choice);
       dispatch(sessionStarted(data));
+      const checkboxChanged = alwaysStart !== initialAlwaysStart;
+      if (checkboxChanged) {
+        try {
+          await authApi.setDefaultWorkspace(alwaysStart ? choice : null);
+        } catch {
+          dispatch(
+            showNotification({
+              severity: 'error',
+              message: t('shell:workspace.saveDefaultFailed'),
+            }),
+          );
+        }
+      }
       navigate(returnTo, { replace: true });
     } catch (err) {
       const apiError = toApiError(err);
@@ -91,34 +110,60 @@ export function SelectWorkspacePage() {
         ) : null}
 
         <Grid container spacing={2}>
-          {auth.user.workspaces.map((ws) => (
-            <Grid size={{ xs: 12, sm: 6 }} key={ws}>
-              <Card>
-                <CardActionArea
-                  disabled={submitting}
-                  onClick={() => void handleSelect(ws)}
-                  sx={{ p: 2 }}
-                >
-                  <CardContent sx={{ textAlign: 'center' }}>
-                    {ws === 'BUSINESS' ? (
-                      <BusinessCenterIcon color="primary" sx={{ fontSize: 40, mb: 1 }} />
-                    ) : (
-                      <GroupsIcon color="primary" sx={{ fontSize: 40, mb: 1 }} />
-                    )}
-                    <Typography variant="h6">
-                      {t(`common:workspaces.${ws}`)}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {ws === 'BUSINESS'
-                        ? t('shell:workspace.businessDescription')
-                        : t('shell:workspace.groupDescription')}
-                    </Typography>
-                  </CardContent>
-                </CardActionArea>
-              </Card>
-            </Grid>
-          ))}
+          {currentUser.workspaces.map((ws) => {
+            const roleNames = currentUser.workspaceRoles?.[ws];
+            return (
+              <Grid size={{ xs: 12, sm: 6 }} key={ws}>
+                <Card>
+                  <CardActionArea
+                    disabled={submitting}
+                    onClick={() => void handleSelect(ws)}
+                    sx={{ p: 2 }}
+                  >
+                    <CardContent sx={{ textAlign: 'center' }}>
+                      {ws === 'BUSINESS' ? (
+                        <BusinessCenterIcon color="primary" sx={{ fontSize: 40, mb: 1 }} />
+                      ) : (
+                        <GroupsIcon color="primary" sx={{ fontSize: 40, mb: 1 }} />
+                      )}
+                      <Typography variant="h6">
+                        {t(`common:workspaces.${ws}`)}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {ws === 'BUSINESS'
+                          ? t('shell:workspace.businessDescription')
+                          : t('shell:workspace.groupDescription')}
+                      </Typography>
+                      {roleNames && roleNames.length > 0 ? (
+                        <Typography
+                          variant="body2"
+                          color="text.secondary"
+                          sx={{ mt: 1 }}
+                          data-testid={`workspace-roles-${ws}`}
+                        >
+                          {t('shell:workspace.asRoles', { roles: roleNames.join(', ') })}
+                        </Typography>
+                      ) : null}
+                    </CardContent>
+                  </CardActionArea>
+                </Card>
+              </Grid>
+            );
+          })}
         </Grid>
+
+        <Box sx={{ mt: 2, display: 'flex', justifyContent: 'center' }}>
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={alwaysStart}
+                disabled={submitting}
+                onChange={(e) => setAlwaysStart(e.target.checked)}
+              />
+            }
+            label={t('shell:workspace.alwaysStartHere')}
+          />
+        </Box>
       </Container>
     </Box>
   );
