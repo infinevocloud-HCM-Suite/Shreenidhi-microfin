@@ -10,7 +10,6 @@ public final class InterestCalculator {
 
     private static final int MONTHLY_RATE_SCALE = 8;
     private static final BigDecimal TWELVE = BigDecimal.valueOf(12);
-    private static final BigDecimal ONE_HUNDRED = BigDecimal.valueOf(100);
 
     private InterestCalculator() {
     }
@@ -31,11 +30,11 @@ public final class InterestCalculator {
         }
 
         BigDecimal monthly = monthlyRate(rate, basis);
-        // Divide by exact 100 before a single HALF_UP paise rounding at the end (T-09 rule 1).
+        // Exact division by 100, then a single HALF_UP paise rounding at the end (T-09 rule 1).
         BigDecimal unscaledInterest = principal
             .multiply(monthly)
             .multiply(BigDecimal.valueOf(tenureMonths))
-            .divide(ONE_HUNDRED);
+            .movePointLeft(2);
         BigDecimal totalInterest = Money.scale(unscaledInterest);
         BigDecimal totalReceivable = Money.scale(principal.add(totalInterest));
         return new InterestResult(monthly, totalInterest, totalReceivable);

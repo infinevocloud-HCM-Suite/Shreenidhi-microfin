@@ -60,7 +60,7 @@ import org.testcontainers.mysql.MySQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** Integration tests I1–I9 and I13 for {@code POST /api/loans/quote} and V13 permission seeds. */
+/** Integration tests I1–I9 and I13 for {@code POST /api/loans/quote} and V11 permission seeds. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, QuoteControllerIntegrationTest.FixedClockConfig.class})
@@ -120,8 +120,8 @@ class QuoteControllerIntegrationTest {
         jdbc.update("DELETE lpr FROM sn_core.loan_product_range lpr JOIN sn_core.loan_product p ON lpr.product_id = p.id WHERE p.code LIKE 'T09-%'");
         jdbc.update("DELETE pd FROM sn_core.product_document pd JOIN sn_core.loan_product p ON pd.product_id = p.id WHERE p.code LIKE 'T09-%'");
         jdbc.update("DELETE FROM sn_core.loan_product WHERE code LIKE 'T09-%'");
+        jdbc.update("DELETE FROM sn_core.audit_log WHERE table_name = 'holiday' AND row_id IN (SELECT id FROM sn_core.holiday WHERE name LIKE 'T09 %')");
         jdbc.update("DELETE FROM sn_core.holiday WHERE name LIKE 'T09 %'");
-        jdbc.update("DELETE FROM sn_core.audit_log WHERE table_name = 'holiday' AND reason = 'Holiday added'");
     }
 
     @Test // I1
@@ -271,7 +271,7 @@ class QuoteControllerIntegrationTest {
     }
 
     @Test // I9
-    void v13SeedsPermissionsAndGrantsBothToAdmin() {
+    void v11SeedsPermissionsAndGrantsBothToAdmin() {
         Permission quotePerm = permissionRepository.findByCode(LoanPermissions.LOAN_QUOTE).orElseThrow();
         Permission overridePerm = permissionRepository.findByCode(LoanPermissions.LOAN_RATE_OVERRIDE).orElseThrow();
 

@@ -4,7 +4,7 @@ import com.shreenidhi.microfin.common.security.PermissionDef;
 import com.shreenidhi.microfin.common.security.PermissionKind;
 import com.shreenidhi.microfin.common.security.RoleLoanType;
 
-/** Permission constants for loan EMI quotes and rate overrides seeded in V13. */
+/** Permission constants for loan EMI quotes and rate overrides seeded in V11. */
 public final class LoanPermissions {
 
     @PermissionDef(

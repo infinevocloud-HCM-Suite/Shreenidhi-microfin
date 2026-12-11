@@ -43,6 +43,9 @@ import org.testcontainers.mysql.MySQLContainer;
 @ActiveProfiles("test")
 class ScheduleServiceWriteIntegrationTest {
 
+    private static final String BUSINESS_LOAN = "B001/25-26/09001";
+    private static final String GROUP_LOAN = "G001/25-26/09002";
+
     @Autowired ScheduleService scheduleService;
     @Autowired BusinessLoanAccountRepository businessLoanAccounts;
     @Autowired BusinessLoanInstallmentRepository businessInstallments;
@@ -53,27 +56,28 @@ class ScheduleServiceWriteIntegrationTest {
     @BeforeEach
     void cleanLoanTables() {
         JobActor.set(SystemUser.ID);
-        JdbcTemplate jdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
-        jdbc.update("DELETE FROM sn_business.loan_installment");
-        jdbc.update("DELETE FROM sn_business.loan_account");
-        jdbc.update("DELETE FROM sn_group.loan_installment");
-        jdbc.update("DELETE FROM sn_group.loan_account");
+        deleteOwnLoans();
     }
 
     @AfterEach
     void tearDownLoanTables() {
         JobActor.clear();
+        deleteOwnLoans();
+    }
+
+    private void deleteOwnLoans() {
         JdbcTemplate jdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
-        jdbc.update("DELETE FROM sn_business.loan_installment");
-        jdbc.update("DELETE FROM sn_business.loan_account");
-        jdbc.update("DELETE FROM sn_group.loan_installment");
-        jdbc.update("DELETE FROM sn_group.loan_account");
+        jdbc.update("DELETE i FROM sn_business.loan_installment i JOIN sn_business.loan_account a ON a.id = i.loan_id WHERE a.loan_number = ?", BUSINESS_LOAN);
+        jdbc.update("DELETE FROM sn_business.loan_account WHERE loan_number = ?", BUSINESS_LOAN);
+        jdbc.update("DELETE i FROM sn_group.loan_installment i JOIN sn_group.loan_account a ON a.id = i.loan_id WHERE a.loan_number = ?", GROUP_LOAN);
+        jdbc.update("DELETE FROM sn_group.loan_account WHERE loan_number = ?", GROUP_LOAN);
     }
 
     @Test // I10, I11
     void writesBusinessScheduleRowsAndRejectsDuplicateWrite() {
+        long groupRowsBefore = groupInstallments.count();
         BusinessLoanAccount account = new BusinessLoanAccount();
-        populateLoanAccount(account, 9001L, "B001/25-26/09001", new BigDecimal("100000.00"),
+        populateLoanAccount(account, 9001L, BUSINESS_LOAN, new BigDecimal("100000.00"),
             new BigDecimal("1.5000"), RepaymentFrequency.DAILY, new BigDecimal("18000.00"),
             new BigDecimal("118000.00"), new BigDecimal("323.29"), 365);
         account = businessLoanAccounts.saveAndFlush(account);
@@ -126,13 +130,14 @@ class ScheduleServiceWriteIntegrationTest {
             .isEqualTo("SCHEDULE_EXISTS");
 
         assertThat(businessInstallments.findByLoanIdOrderBySeqNo(account.getId())).hasSize(365);
-        assertThat(groupInstallments.count()).isZero();
+        assertThat(groupInstallments.count()).isEqualTo(groupRowsBefore);
     }
 
     @Test // I12
     void writesGroupScheduleIntoGroupSchemaOnly() {
+        long businessRowsBefore = businessInstallments.count();
         GroupLoanAccount account = new GroupLoanAccount();
-        populateLoanAccount(account, 9002L, "G001/25-26/09002", new BigDecimal("30000.00"),
+        populateLoanAccount(account, 9002L, GROUP_LOAN, new BigDecimal("30000.00"),
             new BigDecimal("2.0000"), RepaymentFrequency.WEEKLY, new BigDecimal("7200.00"),
             new BigDecimal("37200.00"), new BigDecimal("715.38"), 52);
         account = groupLoanAccounts.saveAndFlush(account);
@@ -156,7 +161,7 @@ class ScheduleServiceWriteIntegrationTest {
 
         List<GroupLoanInstallment> rows = groupInstallments.findByLoanIdOrderBySeqNo(account.getId());
         assertThat(rows).hasSize(52);
-        assertThat(businessInstallments.count()).isZero();
+        assertThat(businessInstallments.count()).isEqualTo(businessRowsBefore);
     }
 
     private static void populateLoanAccount(

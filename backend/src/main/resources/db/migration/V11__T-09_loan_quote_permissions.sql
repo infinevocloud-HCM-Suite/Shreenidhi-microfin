@@ -1,5 +1,5 @@
 -- T-09: EMI quote screen permission and the rate-override permission used by the quote (T-34 / T-41 reuse it).
--- V10..V12 are reserved by the approved T-06, T-23, T-25 specs. created_by = 1 (system user).
+-- created_by = 1 (system user).
 
 SET @now = CURRENT_TIMESTAMP(3);
 
