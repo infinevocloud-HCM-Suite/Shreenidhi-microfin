@@ -23,6 +23,7 @@ row when fixed.
 | 19 | T-09 spec (2026-12-11) | `RateBasis`, `InterestMethod` and `RepaymentFrequency` exist twice: `ledger.domain` (T-07 entities) and `core.products.api` (T-32 catalogue). Every ledger caller of `ProductCatalog` must map between them | T-09 adds a small `LedgerEnums` mapper. A later cleanup ticket keeps the `core.products.api` set and points the ledger entities at it (one-line `@Enumerated` change per field, no migration) |
 | 20 | T-08 spec (2026-12-11) | `loan_receipt.status` is written once (POSTED); `sn_app` cannot update it, so cheque clearance (PENDING_CLEARANCE → POSTED) has no write path and cheques post immediately | T-38 designs clearance and bounce as reversing receipt + BOUNCE charge, or adds a `receipt_event` history table |
 | 21 | T-08 spec (2026-12-11) | `collection.record` with OWN scope cannot post until an agent-to-loan link exists: `LoanOwnership` default bean returns false | T-36 registers the real `LoanOwnership` over `agent_loan_assignment` |
+| 22 | T-06 review (2026-12-11) | T-06 was pushed straight to `develop` (no feature branch on the remote, no PR) and was carried to `main` by the T-10 spec PR before review; the review ran after the fact on `b99e9f6`, found no blocking item | Protect `develop` and `main` on GitHub (require a PR, no direct push); remind developers that only `feature/T-xx-*` branches are pushed |
 
 ## Resolved
 
