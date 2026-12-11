@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | B. Money (B1) |
 | Loan type | Both (code in `ledger`, used by business and group disbursement) |
 | Branch | `feature/T-09-schedule-interest` (from `develop`) |
