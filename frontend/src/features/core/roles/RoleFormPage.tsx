@@ -33,6 +33,7 @@ import type { ApiFieldError, RoleLoanType } from '../../../shared/api/types';
 import { showNotification } from '../../../shared/notifications/notificationsSlice';
 import { Can } from '../auth/Can';
 import { PermissionTreePicker } from './PermissionTreePicker';
+import { PhoneBarEditor } from './PhoneBarEditor';
 import {
   countIncompatibleGrants,
   flattenNodes,
@@ -383,6 +384,14 @@ export function RoleFormPage({ mode }: RoleFormPageProps) {
           </Stack>
         </CardContent>
       </Card>
+
+      {mode !== 'new' && roleId !== null && role && (
+        <PhoneBarEditor
+          roleId={roleId}
+          savedGrantCodes={role.grants.map((g) => g.code)}
+          readOnly={mode === 'view'}
+        />
+      )}
 
       <Dialog open={pendingAppliesTo !== null} onClose={() => setPendingAppliesTo(null)}>
         <DialogTitle>{t('roles:form.narrowConfirmTitle')}</DialogTitle>

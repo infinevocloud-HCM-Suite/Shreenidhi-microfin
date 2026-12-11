@@ -62,6 +62,19 @@
     "selectedCount": "{{count}} permissions selected",
     "empty": "No permissions match the current filter.",
     "scopeLabel": "Scope"
+  },
+  "phoneBar": {
+    "title": "Phone bottom bar",
+    "hint": "Staff see these first on the phone. Empty slots are filled from the menu. The first one is where they land after login.",
+    "save": "Save shortcuts",
+    "saved": "Phone shortcuts saved.",
+    "add": "Add shortcut",
+    "empty": "No pinned shortcuts. Slots are filled from the menu.",
+    "slotLabel": "Shortcut {{slot}}",
+    "moveUp": "Move shortcut {{slot}} up",
+    "moveDown": "Move shortcut {{slot}} down",
+    "remove": "Remove shortcut {{slot}}",
+    "notGrantedSkipped": "Not granted, skipped"
   }
 }
 

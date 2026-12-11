@@ -1,10 +1,12 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   AppBar,
   BottomNavigation,
   BottomNavigationAction,
   Box,
+  Button,
   Chip,
+  Collapse,
   Container,
   Drawer,
   IconButton,
@@ -16,28 +18,39 @@ import {
   Menu,
   MenuItem as MuiMenuItem,
   Paper,
+  Skeleton,
+  Stack,
   Toolbar,
   Tooltip,
   Typography,
 } from '@mui/material';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import LanguageIcon from '@mui/icons-material/Language';
 import LogoutIcon from '@mui/icons-material/Logout';
-import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
+import MenuIcon from '@mui/icons-material/Menu';
 import PersonIcon from '@mui/icons-material/Person';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import { Outlet, useLocation, useNavigate } from 'react-router';
+import { authApi } from '../../features/core/auth/authApi';
+import { loggedOut } from '../../features/core/auth/authSlice';
+import {
+  activeGroupKey,
+  activeItem,
+  moreItems,
+  titleFor,
+} from '../../features/core/menu/menuHelpers';
+import { useMenu } from '../../features/core/menu/useMenu';
 import {
   SUPPORTED_LANGUAGES,
   type SupportedLanguage,
 } from '../../shared/i18n';
-import { authApi } from '../../features/core/auth/authApi';
-import { loggedOut } from '../../features/core/auth/authSlice';
 import { IdleWarningDialog } from '../../shared/session/IdleWarningDialog';
 import { useIdleLogout } from '../../shared/session/useIdleLogout';
-import { getAllowedMenuItems, splitBottomNav, type MenuItem } from '../menu';
+import { iconFor } from '../menuIcons';
 import type { AppDispatch, RootState } from '../store';
 
 const DRAWER_WIDTH = 240;
@@ -49,33 +62,72 @@ export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const auth = useSelector((state: RootState) => state.auth);
+  const { status: menuStatus, view: menuView, retry: retryMenu } = useMenu();
 
   const [langAnchor, setLangAnchor] = useState<HTMLElement | null>(null);
   const [userMenuAnchor, setUserMenuAnchor] = useState<HTMLElement | null>(null);
-  const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
 
-  const allowedItems = getAllowedMenuItems(auth.actions);
-  const groupedItems = allowedItems.reduce<Array<{ group?: string; items: MenuItem[] }>>(
-    (acc, item) => {
-      const existing = acc.find((g) => g.group === item.group);
-      if (existing) {
-        existing.items.push(item);
-      } else {
-        acc.push({ group: item.group, items: [item] });
-      }
-      return acc;
-    },
-    [],
+  const menuItems = useMemo(() => menuView?.items ?? [], [menuView]);
+  const phoneBar = useMemo(() => menuView?.phoneBar ?? [], [menuView]);
+  const active = useMemo(
+    () => activeItem(menuItems, location.pathname),
+    [menuItems, location.pathname],
   );
+  const currentGroupKey = useMemo(
+    () => activeGroupKey(menuItems, location.pathname),
+    [menuItems, location.pathname],
+  );
+  const overflowItems = useMemo(
+    () => moreItems(menuItems, phoneBar),
+    [menuItems, phoneBar],
+  );
+  const overflowTopItems = useMemo(
+    () => overflowItems.filter((node) => node.kind === 'ITEM'),
+    [overflowItems],
+  );
+  const overflowGroups = useMemo(
+    () => overflowItems.filter((node) => node.kind === 'GROUP'),
+    [overflowItems],
+  );
+
+  useEffect(() => {
+    if (currentGroupKey) {
+      setOpenGroups((prev) => (prev[currentGroupKey] ? prev : { ...prev, [currentGroupKey]: true }));
+    }
+  }, [currentGroupKey]);
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [location.pathname]);
 
   const hasMultipleWorkspaces = (auth.user?.workspaces.length ?? 0) > 1;
   const workspaceLabel = auth.workspace
     ? t(`common:workspaces.${auth.workspace}`)
     : '';
 
-  const { main: mobileMainItems, overflow: mobileOverflowItems } = splitBottomNav(allowedItems);
-  const activeNavPath =
-    allowedItems.find((item) => location.pathname.startsWith(item.path))?.path ?? false;
+  const translateLabel = (labelKey: string, defaultValue: string) =>
+    t(`shell:${labelKey}`, { defaultValue });
+
+  const mobileTitle = titleFor(
+    menuItems,
+    location.pathname,
+    translateLabel,
+    t('common:appName'),
+  );
+
+  const showMobileBar =
+    menuStatus === 'ready' && (phoneBar.length > 0 || overflowItems.length > 0);
+  const activeBarValue = useMemo(() => {
+    if (active && phoneBar.some((item) => item.key === active.key)) {
+      return active.path ?? false;
+    }
+    if (overflowItems.length > 0 && active) {
+      return '__more__';
+    }
+    return false;
+  }, [active, overflowItems.length, phoneBar]);
 
   async function handleLogout() {
     setUserMenuAnchor(null);
@@ -112,30 +164,98 @@ export function AppLayout() {
   }
 
   function renderDrawerContent(): ReactNode {
+    if (menuStatus === 'loading' || menuStatus === 'idle') {
+      return (
+        <Stack spacing={1.5} sx={{ p: 2 }} data-testid="menu-skeleton">
+          {[0, 1, 2, 3, 4].map((idx) => (
+            <Skeleton key={idx} variant="rounded" height={36} />
+          ))}
+        </Stack>
+      );
+    }
+
+    if (menuStatus === 'error') {
+      return (
+        <Stack spacing={1.5} sx={{ p: 2 }} data-testid="menu-error">
+          <Typography variant="body2" color="text.secondary">
+            {t('shell:menu.loadFailed')}
+          </Typography>
+          <Button variant="outlined" size="small" onClick={retryMenu}>
+            {t('shell:menu.retry')}
+          </Button>
+        </Stack>
+      );
+    }
+
     return (
-      <Box sx={{ overflow: 'auto', pt: 1 }}>
-        {groupedItems.map((section, idx) => (
-          <List
-            key={section.group ?? `group-${idx}`}
-            subheader={
-              section.group ? (
-                <ListSubheader component="div">{t(section.group)}</ListSubheader>
-              ) : undefined
-            }
-          >
-            {section.items.map((item) => (
+      <List sx={{ overflow: 'auto', pt: 1 }}>
+        {menuItems.map((node) => {
+          const IconComponent = iconFor(node.icon);
+          if (node.kind === 'ITEM') {
+            const isSelected = active?.key === node.key;
+            return (
               <ListItemButton
-                key={item.key}
-                selected={location.pathname.startsWith(item.path)}
-                onClick={() => navigate(item.path)}
+                key={node.key}
+                selected={isSelected}
+                onClick={() => node.path && navigate(node.path)}
+                sx={
+                  isSelected
+                    ? { borderLeft: 3, borderColor: 'primary.main', pl: '13px' }
+                    : undefined
+                }
               >
-                <ListItemIcon>{item.icon}</ListItemIcon>
-                <ListItemText primary={t(item.labelKey)} />
+                <ListItemIcon>
+                  <IconComponent />
+                </ListItemIcon>
+                <ListItemText primary={translateLabel(node.labelKey, node.label)} />
               </ListItemButton>
-            ))}
-          </List>
-        ))}
-      </Box>
+            );
+          }
+
+          const isOpen = Boolean(openGroups[node.key]);
+          return (
+            <Box key={node.key}>
+              <ListItemButton
+                onClick={() =>
+                  setOpenGroups((prev) => ({ ...prev, [node.key]: !prev[node.key] }))
+                }
+              >
+                <ListItemIcon>
+                  <IconComponent />
+                </ListItemIcon>
+                <ListItemText primary={translateLabel(node.labelKey, node.label)} />
+                {isOpen ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+              </ListItemButton>
+              <Collapse in={isOpen} timeout="auto" unmountOnExit>
+                <List component="div" disablePadding>
+                  {node.children.map((child) => {
+                    const ChildIcon = iconFor(child.icon);
+                    const childSelected = active?.key === child.key;
+                    return (
+                      <ListItemButton
+                        key={child.key}
+                        selected={childSelected}
+                        onClick={() => child.path && navigate(child.path)}
+                        sx={{
+                          pl: childSelected ? '29px' : 4,
+                          ...(childSelected
+                            ? { borderLeft: 3, borderColor: 'primary.main' }
+                            : {}),
+                        }}
+                      >
+                        <ListItemIcon>
+                          <ChildIcon />
+                        </ListItemIcon>
+                        <ListItemText primary={translateLabel(child.labelKey, child.label)} />
+                      </ListItemButton>
+                    );
+                  })}
+                </List>
+              </Collapse>
+            </Box>
+          );
+        })}
+      </List>
     );
   }
 
@@ -146,8 +266,20 @@ export function AppLayout() {
         sx={{ zIndex: (theme) => theme.zIndex.drawer + 1 }}
       >
         <Toolbar sx={{ gap: 1 }}>
-          <Typography variant="h6" noWrap sx={{ flexGrow: 1 }}>
+          <Typography
+            variant="h6"
+            noWrap
+            sx={{ flexGrow: 1, display: { xs: 'none', md: 'block' } }}
+          >
             {t('common:appName')}
+          </Typography>
+          <Typography
+            variant="h6"
+            noWrap
+            data-testid="mobile-topbar-title"
+            sx={{ flexGrow: 1, display: { xs: 'block', md: 'none' } }}
+          >
+            {mobileTitle}
           </Typography>
 
           {workspaceLabel ? (
@@ -295,64 +427,109 @@ export function AppLayout() {
         </Container>
       </Box>
 
-      <Paper
-        data-testid="mobile-bottom-bar"
-        elevation={3}
-        sx={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          height: BOTTOM_BAR_HEIGHT,
-          display: { xs: 'block', md: 'none' },
-          zIndex: (theme) => theme.zIndex.appBar,
-        }}
-      >
-        <BottomNavigation
-          showLabels
-          value={activeNavPath}
-          sx={{ height: BOTTOM_BAR_HEIGHT }}
-          onChange={(_event, newValue: string) => {
-            if (newValue !== '__more__') {
-              navigate(newValue);
-            }
+      {showMobileBar ? (
+        <Paper
+          data-testid="mobile-bottom-bar"
+          elevation={3}
+          sx={{
+            position: 'fixed',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            pb: 'env(safe-area-inset-bottom)',
+            display: { xs: 'block', md: 'none' },
+            zIndex: (theme) => theme.zIndex.appBar,
           }}
         >
-          {mobileMainItems.map((item) => (
-            <BottomNavigationAction
-              key={item.key}
-              value={item.path}
-              label={t(item.labelKey)}
-              icon={item.icon}
-            />
-          ))}
-          {mobileOverflowItems.length > 0 ? (
-            <BottomNavigationAction
-              value="__more__"
-              label={t('shell:menu.items.more')}
-              icon={<MoreHorizIcon />}
-              onClick={(e) => setMoreAnchor(e.currentTarget)}
-            />
-          ) : null}
-        </BottomNavigation>
-        <Menu
-          anchorEl={moreAnchor}
-          open={Boolean(moreAnchor)}
-          onClose={() => setMoreAnchor(null)}
-        >
-          {mobileOverflowItems.map((item) => (
-            <MuiMenuItem
-              key={item.key}
-              onClick={() => {
-                setMoreAnchor(null);
-                navigate(item.path);
-              }}
-            >
-              {t(item.labelKey)}
-            </MuiMenuItem>
-          ))}
-        </Menu>
-      </Paper>
+          <BottomNavigation
+            showLabels
+            value={activeBarValue}
+            sx={{ height: BOTTOM_BAR_HEIGHT }}
+            onChange={(_event, newValue: string) => {
+              if (newValue === '__more__') {
+                setMoreOpen(true);
+              } else {
+                navigate(newValue);
+              }
+            }}
+          >
+            {phoneBar.map((item) => {
+              const IconComponent = iconFor(item.icon);
+              return (
+                <BottomNavigationAction
+                  key={item.key}
+                  value={item.path}
+                  label={translateLabel(item.labelKey, item.label)}
+                  icon={<IconComponent />}
+                />
+              );
+            })}
+            {overflowItems.length > 0 ? (
+              <BottomNavigationAction
+                value="__more__"
+                label={t('shell:menu.more')}
+                icon={<MenuIcon />}
+              />
+            ) : null}
+          </BottomNavigation>
+
+          <Drawer
+            anchor="bottom"
+            open={moreOpen}
+            onClose={() => setMoreOpen(false)}
+            PaperProps={{
+              sx: { maxHeight: '70vh' },
+              'data-testid': 'more-sheet',
+            }}
+          >
+            <List>
+              {overflowTopItems.map((item) => {
+                const IconComponent = iconFor(item.icon);
+                return (
+                  <ListItemButton
+                    key={item.key}
+                    selected={active?.key === item.key}
+                    onClick={() => {
+                      setMoreOpen(false);
+                      if (item.path) navigate(item.path);
+                    }}
+                  >
+                    <ListItemIcon>
+                      <IconComponent />
+                    </ListItemIcon>
+                    <ListItemText primary={translateLabel(item.labelKey, item.label)} />
+                  </ListItemButton>
+                );
+              })}
+              {overflowGroups.map((group) => (
+                <Box key={group.key}>
+                  <ListSubheader component="div">
+                    {translateLabel(group.labelKey, group.label)}
+                  </ListSubheader>
+                  {group.children.map((child) => {
+                    const ChildIcon = iconFor(child.icon);
+                    return (
+                      <ListItemButton
+                        key={child.key}
+                        selected={active?.key === child.key}
+                        onClick={() => {
+                          setMoreOpen(false);
+                          if (child.path) navigate(child.path);
+                        }}
+                      >
+                        <ListItemIcon>
+                          <ChildIcon />
+                        </ListItemIcon>
+                        <ListItemText primary={translateLabel(child.labelKey, child.label)} />
+                      </ListItemButton>
+                    );
+                  })}
+                </Box>
+              ))}
+            </List>
+          </Drawer>
+        </Paper>
+      ) : null}
 
       <IdleWarningDialog
         open={idleLogout.warningOpen}

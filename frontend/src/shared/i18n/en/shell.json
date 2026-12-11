@@ -1,17 +1,14 @@
 {
   "menu": {
-    "groups": {
-      "home": "Home",
-      "administration": "Administration",
-      "settings": "Settings"
-    },
-    "items": {
-      "home": "Home",
-      "users": "Users",
-      "roles": "Roles",
-      "loanSettings": "Loan Settings",
-      "more": "More"
-    }
+    "home": "Home",
+    "admin": "Administration",
+    "settings": "Settings",
+    "users": "Users",
+    "roles": "Roles",
+    "loan-settings": "Loan Settings",
+    "more": "More",
+    "loadFailed": "Menu could not be loaded",
+    "retry": "Retry"
   },
   "topbar": {
     "accountMenu": "Account menu",

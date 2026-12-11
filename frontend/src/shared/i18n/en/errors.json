@@ -61,6 +61,12 @@
   "PHONE_TAKEN": "This phone number is already registered.",
   "EMPLOYEE_CODE_TAKEN": "This employee code is already registered.",
   "AGENT_HAS_CUSTOMERS": "Staff member still holds active loans or customers in this branch.",
+  "PHONE_BAR_TOO_MANY": "At most 4 phone shortcuts can be pinned.",
+  "PHONE_BAR_DUPLICATE": "Each screen can be pinned only once.",
+  "PHONE_BAR_UNKNOWN": "Selected menu item was not found.",
+  "PHONE_BAR_NOT_ALLOWED": "This screen cannot be pinned to the phone bottom bar.",
+  "PHONE_BAR_LOAN_TYPE": "Selected screen does not apply to this role's loan type.",
+  "PHONE_BAR_NOT_GRANTED": "Role does not grant access to this screen.",
   "INTERNAL_ERROR": "Something went wrong. Quote the request ID to support.",
   "NETWORK": "Unable to reach the server. Check your connection and try again.",
   "UNKNOWN": "Request failed. Please try again."
