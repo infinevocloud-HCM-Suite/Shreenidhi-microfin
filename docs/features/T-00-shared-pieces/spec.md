@@ -153,7 +153,7 @@ Frontend
     title and a bottom navigation bar of up to 5 entries plus "More". The top bar shows display name, workspace chip
     (switch when the user has both), language menu, logout. Menu items come from a typed static registry
     `src/app/menu.tsx` _(corrected 2026-12-07: `.tsx` for the JSX icons, verified in frontend/src/app/menu.tsx:1)_ (`{key, labelKey, path, icon, requiredAction, group}`), filtered by `actions`; **T-06
-    replaces the registry with the server-sent tree** and keeps the same item shape. T-00 ships one real entry
+    replaces `app/menu.tsx` with the server-sent tree (`sn_core.menu_item`, `GET /api/me/menu`) and sets the phone bottom bar to up to 4 per-role shortcuts plus "More"** _(T-06, pending merge)_. T-00 ships one real entry
     (`home`, path `/app/home`, action `home.view`) and the placeholder Home page; it is a placeholder action for the
     shell only, listed here so T-03's catalogue includes it.
 19. **i18n**: `i18next` + `react-i18next`, resources `src/shared/i18n/<lang>/*.json` split by area (`common`,
