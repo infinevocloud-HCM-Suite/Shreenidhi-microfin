@@ -10,6 +10,7 @@ import settingsEn from './en/settings.json';
 import rolesEn from './en/roles.json';
 import usersEn from './en/users.json';
 import quoteEn from './en/quote.json';
+import locationsEn from './en/locations.json';
 import ledgerEn from './en/ledger.json';
 
 export const LANG_STORAGE_KEY = 'sn.lang';
@@ -39,7 +40,7 @@ export async function initI18n(): Promise<typeof i18n> {
     lng: initialLang,
     fallbackLng: 'en',
     defaultNS: 'common',
-    ns: ['common', 'shell', 'errors', 'validation', 'auth', 'account', 'settings', 'roles', 'users', 'quote', 'ledger'],
+    ns: ['common', 'shell', 'errors', 'validation', 'auth', 'account', 'settings', 'roles', 'users', 'quote', 'locations', 'ledger'],
     resources: {
       en: {
         common: commonEn,
@@ -52,6 +53,7 @@ export async function initI18n(): Promise<typeof i18n> {
         roles: rolesEn,
         users: usersEn,
         quote: quoteEn,
+        locations: locationsEn,
         ledger: ledgerEn,
       },
     },

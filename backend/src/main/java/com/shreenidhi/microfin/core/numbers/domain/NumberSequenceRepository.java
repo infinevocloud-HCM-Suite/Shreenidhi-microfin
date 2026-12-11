@@ -22,4 +22,6 @@ public interface NumberSequenceRepository extends JpaRepository<NumberSequence, 
         @Param("loanType") LoanType loanType,
         @Param("branchId") Long branchId,
         @Param("fyCode") String fyCode);
+
+    boolean existsByBranchIdAndLoanType(Long branchId, LoanType loanType);
 }
