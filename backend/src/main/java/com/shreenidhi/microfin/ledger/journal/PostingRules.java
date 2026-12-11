@@ -1,0 +1,88 @@
+package com.shreenidhi.microfin.ledger.journal;
+
+import com.shreenidhi.microfin.common.money.Money;
+import com.shreenidhi.microfin.core.accounts.api.AccountCode;
+import com.shreenidhi.microfin.ledger.domain.Direction;
+import com.shreenidhi.microfin.ledger.domain.PaymentMode;
+import com.shreenidhi.microfin.ledger.posting.AllocationPlan;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Pure double-entry posting rules mapping business money events to balanced debit/credit lines
+ * (spec T-08 section 8). Zero-amount lines are omitted.
+ */
+public final class PostingRules {
+
+    private PostingRules() {
+    }
+
+    public static List<JournalLineRequest> receiptLines(
+        AllocationPlan plan,
+        PaymentMode mode,
+        Long collectedBy
+    ) {
+        BigDecimal total = Money.scale(plan.total());
+        BigDecimal receivableApplied = Money.scale(plan.interestApplied().add(plan.principalApplied()));
+        BigDecimal penaltyApplied = Money.scale(plan.penaltyApplied());
+        BigDecimal feeApplied = Money.scale(plan.feeApplied());
+        BigDecimal interestApplied = Money.scale(plan.interestApplied());
+
+        List<JournalLineRequest> lines = new ArrayList<>(6);
+        if (total.compareTo(BigDecimal.ZERO) > 0) {
+            if (mode == PaymentMode.CASH) {
+                lines.add(new JournalLineRequest(
+                    AccountCode.CASH_IN_HAND, Direction.DEBIT, total, collectedBy, "Cash receipt"));
+            } else {
+                lines.add(new JournalLineRequest(
+                    AccountCode.BANK, Direction.DEBIT, total, null, mode.name() + " receipt"));
+            }
+        }
+        if (receivableApplied.compareTo(BigDecimal.ZERO) > 0) {
+            lines.add(new JournalLineRequest(
+                AccountCode.LOAN_RECEIVABLE, Direction.CREDIT, receivableApplied, null, "Instalment applied"));
+        }
+        if (penaltyApplied.compareTo(BigDecimal.ZERO) > 0) {
+            lines.add(new JournalLineRequest(
+                AccountCode.PENALTY_RECEIVABLE, Direction.CREDIT, penaltyApplied, null, "Penalty applied"));
+        }
+        if (feeApplied.compareTo(BigDecimal.ZERO) > 0) {
+            lines.add(new JournalLineRequest(
+                AccountCode.FEE_RECEIVABLE, Direction.CREDIT, feeApplied, null, "Fee applied"));
+        }
+        if (interestApplied.compareTo(BigDecimal.ZERO) > 0) {
+            lines.add(new JournalLineRequest(
+                AccountCode.UNEARNED_INTEREST, Direction.DEBIT, interestApplied, null, "Interest earned"));
+            lines.add(new JournalLineRequest(
+                AccountCode.INTEREST_INCOME, Direction.CREDIT, interestApplied, null, "Interest earned"));
+        }
+        return List.copyOf(lines);
+    }
+
+    public static List<JournalLineRequest> disbursementLines(
+        BigDecimal principal,
+        BigDecimal totalInterest,
+        PaymentMode mode
+    ) {
+        BigDecimal p = Money.scale(principal);
+        BigDecimal interest = Money.scale(totalInterest);
+        BigDecimal totalReceivable = Money.scale(p.add(interest));
+
+        List<JournalLineRequest> lines = new ArrayList<>(3);
+        if (totalReceivable.compareTo(BigDecimal.ZERO) > 0) {
+            lines.add(new JournalLineRequest(
+                AccountCode.LOAN_RECEIVABLE, Direction.DEBIT, totalReceivable, null, "Loan receivable"));
+        }
+        if (p.compareTo(BigDecimal.ZERO) > 0) {
+            AccountCode payoutAccount = mode == PaymentMode.CASH ? AccountCode.CASH_IN_HAND : AccountCode.BANK;
+            lines.add(new JournalLineRequest(
+                payoutAccount, Direction.CREDIT, p, null, "Loan disbursement"));
+        }
+        if (interest.compareTo(BigDecimal.ZERO) > 0) {
+            lines.add(new JournalLineRequest(
+                AccountCode.UNEARNED_INTEREST, Direction.CREDIT, interest, null, "Unearned interest"));
+        }
+        return List.copyOf(lines);
+    }
+}
