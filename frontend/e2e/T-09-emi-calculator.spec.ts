@@ -337,6 +337,10 @@ test.describe('T-09 EMI Calculator', () => {
 
     const table = page.getByRole('table', { name: 'Show instalments' });
     await expect(table).toBeVisible();
+    await expect(table.getByRole('columnheader', { name: '#' })).toBeVisible();
+    await expect(table.getByRole('columnheader', { name: 'Due date' })).toBeVisible();
+    const firstDataRow = table.getByRole('row').nth(1);
+    await expect(firstDataRow.getByRole('cell').nth(0)).toHaveText('1');
     await expect(table).toContainText('16-01-2026');
     await expect(table).toContainText('₹273.97');
     await expect(table).toContainText('₹49.32');

@@ -105,7 +105,6 @@ class ScheduleGeneratorTest {
             new BigDecimal("75000"), new BigDecimal("100000"), new BigDecimal("250000")
         };
         BigDecimal[] rates = {new BigDecimal("1.0"), new BigDecimal("1.5"), new BigDecimal("18.0")};
-        RateBasis[] bases = {RateBasis.MONTHLY, RateBasis.ANNUAL};
         int[] tenures = {6, 12, 18};
         RepaymentFrequency[] frequencies = {
             RepaymentFrequency.DAILY, RepaymentFrequency.WEEKLY,

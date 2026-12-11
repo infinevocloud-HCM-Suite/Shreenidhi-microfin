@@ -236,7 +236,7 @@ export function EmiCalculatorPage() {
                 </ToggleButtonGroup>
               </Stack>
 
-              {(showFrequencyField || showRateFields) && (
+              {(showFrequencyField || frequency !== 'DAILY' || showRateFields) && (
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                   {showFrequencyField && (
                     <TextField
@@ -254,7 +254,7 @@ export function EmiCalculatorPage() {
                     </TextField>
                   )}
 
-                  {showFrequencyField && frequency !== 'DAILY' && (
+                  {frequency !== 'DAILY' && (
                     <TextField
                       fullWidth
                       type="date"

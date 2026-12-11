@@ -202,10 +202,13 @@ public class ScheduleService {
         }
 
         if (req.interestRate() == null) {
-            throw new ScheduleException(
-                ScheduleException.RATE_REQUIRED,
-                "interestRate",
-                "Interest rate is required when overriding rate basis");
+            if (req.rateBasis() != null && req.rateBasis() != productBasis) {
+                throw new ScheduleException(
+                    ScheduleException.RATE_REQUIRED,
+                    "interestRate",
+                    "Interest rate is required when overriding rate basis");
+            }
+            return new EffectiveRate(productRate, productBasis, RateSource.PRODUCT);
         }
 
         RateBasis effectiveBasis = req.rateBasis() != null ? req.rateBasis() : productBasis;

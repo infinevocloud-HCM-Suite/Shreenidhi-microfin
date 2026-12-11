@@ -26,8 +26,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -98,9 +97,9 @@ class ScheduleServiceWriteIntegrationTest {
 
         List<BusinessLoanInstallment> rows = businessInstallments.findByLoanIdOrderBySeqNo(account.getId());
         assertThat(rows).hasSize(365);
-
-        Set<Integer> seqs = rows.stream().map(BusinessLoanInstallment::getSeqNo).collect(Collectors.toSet());
-        assertThat(seqs).hasSize(365);
+        assertThat(rows)
+            .extracting(BusinessLoanInstallment::getSeqNo)
+            .containsExactlyElementsOf(IntStream.rangeClosed(1, 365).boxed().toList());
         assertThat(rows).allSatisfy(row -> {
             assertThat(row.getStatus()).isEqualTo(InstallmentStatus.PENDING);
             assertThat(row.getPaidAmount()).isEqualByComparingTo("0.00");
