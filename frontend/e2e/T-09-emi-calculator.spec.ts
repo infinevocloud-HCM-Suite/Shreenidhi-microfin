@@ -50,6 +50,42 @@ function makeQuoteResponse(overrides: Partial<Record<string, unknown>> = {}) {
 }
 
 async function seedSession(page: Page, actions: string[] = ['home.view', 'loan.quote']) {
+  await page.route('**/api/me/menu', async (route) => {
+    const items = [];
+    if (actions.includes('home.view')) {
+      items.push({
+        key: 'home',
+        kind: 'ITEM',
+        labelKey: 'menu.home',
+        label: 'Home',
+        path: '/app/home',
+        icon: 'home',
+        children: [],
+      });
+    }
+    if (actions.includes('loan.quote')) {
+      items.push({
+        key: 'emi-calculator',
+        kind: 'ITEM',
+        labelKey: 'menu.emi-calculator',
+        label: 'EMI Calculator',
+        path: '/app/tools/emi-calculator',
+        icon: 'calculate',
+        children: [],
+      });
+    }
+    await route.fulfill({
+      json: {
+        workspace: 'BUSINESS',
+        items,
+        phoneBar: actions.includes('home.view')
+          ? [{ key: 'home', labelKey: 'menu.home', label: 'Home', path: '/app/home', icon: 'home' }]
+          : [],
+        landingPath: actions.includes('home.view') ? '/app/home' : '/app/tools/emi-calculator',
+      },
+    });
+  });
+
   const auth = {
     status: 'authenticated',
     accessToken: 'test-token',

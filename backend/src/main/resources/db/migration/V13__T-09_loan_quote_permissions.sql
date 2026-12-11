@@ -15,3 +15,9 @@ SELECT r.id, p.id, 'ALL', @now, 1
    AND p.code IN ('loan.quote', 'loan.rate.override')
    AND NOT EXISTS (SELECT 1 FROM sn_core.role_permission x
                     WHERE x.role_id = r.id AND x.permission_id = p.id);
+
+INSERT INTO sn_core.menu_item (item_key, kind, parent_id, label_key, label, path, icon, permission_id, loan_type, sort_order, phone_bar_allowed, created_at, created_by)
+SELECT 'emi-calculator', 'ITEM', NULL, 'menu.emi-calculator', 'EMI Calculator', '/app/tools/emi-calculator', 'calculate', p.id, 'BOTH', 300, 0, @now, 1
+  FROM sn_core.permission p
+ WHERE p.code = 'loan.quote'
+   AND NOT EXISTS (SELECT 1 FROM sn_core.menu_item m WHERE m.item_key = 'emi-calculator');
