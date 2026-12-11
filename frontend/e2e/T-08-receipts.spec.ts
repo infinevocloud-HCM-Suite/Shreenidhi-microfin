@@ -215,7 +215,7 @@ test.describe('T-08 Collection receipts and trial balance', () => {
     await expect(page.getByTestId('dues-instalment-due')).toContainText('₹1,839.74');
     await expect(page.getByTestId('dues-charges-due')).toContainText('₹50.00');
     await expect(page.getByTestId('dues-max-collectible')).toContainText('₹1,08,295.50');
-    await expect(page.getByTestId('dues-next-due-date')).toContainText('20/02/2026');
+    await expect(page.getByTestId('dues-next-due-date')).toContainText('20-02-2026');
 
     await page.getByTestId('receipt-amount-input').fill('1000');
     const preview = page.getByTestId('allocation-preview');
