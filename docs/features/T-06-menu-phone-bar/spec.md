@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | A. Foundation (A9) — `docs/order-of-work.md` |
 | Loan type | Both (menu data in `sn_core`) |
 | Branch | `feature/T-06-menu-phone-bar` (from `develop`) |
-| PR | — |
+| PR | none for the build (pushed to `develop` directly, on `main` via #41); review fixes [#43](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/43); merged 2026-12-11 |
 | Depends on | T-03, T-24 (specs APPROVED and on `main`; code not yet built: Assumption 1). Decision N2 (DECIDED: web app wrapped with Capacitor, layout by screen width works inside it). Open question L4 (suggestion taken: Assumption 2) |
 | Approved by / date | Owner, 2026-12-04 (approved before T-03 and T-24 are built; build waits for them) |
 
