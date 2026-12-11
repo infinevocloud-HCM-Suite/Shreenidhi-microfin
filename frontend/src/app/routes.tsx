@@ -8,6 +8,7 @@ import { HomePage } from '../features/core/home/HomePage';
 import { RoleFormPage } from '../features/core/roles/RoleFormPage';
 import { RolesPage } from '../features/core/roles/RolesPage';
 import { LoanSettingsPage } from '../features/core/settings/LoanSettingsPage';
+import { EmiCalculatorPage } from '../features/ledger/quote/EmiCalculatorPage';
 import { UserFormPage } from '../features/core/users/UserFormPage';
 import { UsersPage } from '../features/core/users/UsersPage';
 import { NotFoundPage } from '../shared/pages/NotFoundPage';
@@ -30,6 +31,7 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/users/:id': <UserFormPage mode="view" />,
   '/app/users/:id/edit': <UserFormPage mode="edit" />,
   '/app/settings/loan': <LoanSettingsPage />,
+  '/app/tools/emi-calculator': <EmiCalculatorPage />,
 };
 
 const appChildRoutes: RouteObject[] = [
