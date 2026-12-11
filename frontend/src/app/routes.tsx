@@ -1,4 +1,5 @@
-import { createBrowserRouter, Navigate } from 'react-router';
+import type { ReactNode } from 'react';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { AccountPage } from '../features/core/account/AccountPage';
 import { ChangePasswordPage } from '../features/core/auth/ChangePasswordPage';
 import { LoginPage } from '../features/core/auth/LoginPage';
@@ -11,10 +12,44 @@ import { UserFormPage } from '../features/core/users/UserFormPage';
 import { UsersPage } from '../features/core/users/UsersPage';
 import { NotFoundPage } from '../shared/pages/NotFoundPage';
 import { UnauthorizedPage } from '../shared/pages/UnauthorizedPage';
+import { APP_ROUTES } from './appRoutes';
 import { AppLayout } from './layout/AppLayout';
 import { AppIndexRedirect } from './routing/AppIndexRedirect';
 import { RequireAction } from './routing/RequireAction';
 import { RequireAuth } from './routing/RequireAuth';
+
+const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
+  '/app/home': <HomePage />,
+  '/app/account': <AccountPage />,
+  '/app/roles': <RolesPage />,
+  '/app/roles/new': <RoleFormPage mode="new" />,
+  '/app/roles/:id': <RoleFormPage mode="view" />,
+  '/app/roles/:id/edit': <RoleFormPage mode="edit" />,
+  '/app/users': <UsersPage />,
+  '/app/users/new': <UserFormPage mode="new" />,
+  '/app/users/:id': <UserFormPage mode="view" />,
+  '/app/users/:id/edit': <UserFormPage mode="edit" />,
+  '/app/settings/loan': <LoanSettingsPage />,
+};
+
+const appChildRoutes: RouteObject[] = [
+  {
+    index: true,
+    element: <AppIndexRedirect />,
+  },
+  ...APP_ROUTES.map((entry) => ({
+    path: entry.path.replace(/^\/app\//, ''),
+    element: (
+      <RequireAction action={entry.requiredAction}>
+        {APP_ROUTE_ELEMENTS[entry.path]}
+      </RequireAction>
+    ),
+  })),
+  {
+    path: '*',
+    element: <Navigate to="/not-found" replace />,
+  },
+];
 
 export const router = createBrowserRouter([
   {
@@ -47,104 +82,7 @@ export const router = createBrowserRouter([
     children: [
       {
         element: <AppLayout />,
-        children: [
-          {
-            index: true,
-            element: <AppIndexRedirect />,
-          },
-          {
-            path: 'home',
-            element: (
-              <RequireAction action="home.view">
-                <HomePage />
-              </RequireAction>
-            ),
-          },
-          {
-            path: 'account',
-            element: (
-              <RequireAction action="account.view">
-                <AccountPage />
-              </RequireAction>
-            ),
-          },
-          {
-            path: 'roles',
-            element: (
-              <RequireAction action="role.view">
-                <RolesPage />
-              </RequireAction>
-            ),
-          },
-          {
-            path: 'roles/new',
-            element: (
-              <RequireAction action="role.edit">
-                <RoleFormPage mode="new" />
-              </RequireAction>
-            ),
-          },
-          {
-            path: 'roles/:id',
-            element: (
-              <RequireAction action="role.view">
-                <RoleFormPage mode="view" />
-              </RequireAction>
-            ),
-          },
-          {
-            path: 'roles/:id/edit',
-            element: (
-              <RequireAction action="role.edit">
-                <RoleFormPage mode="edit" />
-              </RequireAction>
-            ),
-          },
-          {
-            path: 'users',
-            element: (
-              <RequireAction action="user.view">
-                <UsersPage />
-              </RequireAction>
-            ),
-          },
-          {
-            path: 'users/new',
-            element: (
-              <RequireAction action="user.edit">
-                <UserFormPage mode="new" />
-              </RequireAction>
-            ),
-          },
-          {
-            path: 'users/:id',
-            element: (
-              <RequireAction action="user.view">
-                <UserFormPage mode="view" />
-              </RequireAction>
-            ),
-          },
-          {
-            path: 'users/:id/edit',
-            element: (
-              <RequireAction action="user.edit">
-                <UserFormPage mode="edit" />
-              </RequireAction>
-            ),
-          },
-          {
-            path: 'settings/loan',
-            element: (
-              <RequireAction action="settings.view">
-                <LoanSettingsPage />
-              </RequireAction>
-            ),
-          },
-          {
-            path: '*',
-            element: <Navigate to="/not-found" replace />,
-          },
-        ],
+        children: appChildRoutes,
       },
     ],
   },

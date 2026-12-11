@@ -61,6 +61,21 @@ export interface RoleUpdateRequest {
   grants: GrantItem[];
 }
 
+export interface PhoneBarOption {
+  key: string;
+  labelKey: string;
+  label: string;
+  icon: string;
+  permissionCode: string;
+  loanType: RoleLoanType;
+}
+
+export interface RolePhoneBarView {
+  roleId: number;
+  itemKeys: string[];
+  options: PhoneBarOption[];
+}
+
 export const rolesApi = {
   async listRoles(): Promise<RoleSummary[]> {
     const response = await apiClient.get<RoleSummary[]>('/roles');
@@ -94,6 +109,16 @@ export const rolesApi = {
 
   async getPermissions(): Promise<PermissionNode[]> {
     const response = await apiClient.get<PermissionNode[]>('/permissions');
+    return response.data;
+  },
+
+  async getPhoneBar(id: number): Promise<RolePhoneBarView> {
+    const response = await apiClient.get<RolePhoneBarView>(`/roles/${id}/phone-bar`);
+    return response.data;
+  },
+
+  async putPhoneBar(id: number, itemKeys: string[]): Promise<RolePhoneBarView> {
+    const response = await apiClient.put<RolePhoneBarView>(`/roles/${id}/phone-bar`, { itemKeys });
     return response.data;
   },
 };

@@ -1,0 +1,40 @@
+import { matchPath } from 'react-router';
+
+export interface AppRouteEntry {
+  path: string;
+  requiredAction: string;
+  /** Landing-eligible root screen paths in T-00 fallback order (when /api/me/menu fails). */
+  fallbackLanding?: boolean;
+}
+
+export const APP_ROUTES: readonly AppRouteEntry[] = [
+  { path: '/app/home', requiredAction: 'home.view', fallbackLanding: true },
+  { path: '/app/users', requiredAction: 'user.view', fallbackLanding: true },
+  { path: '/app/users/new', requiredAction: 'user.edit' },
+  { path: '/app/users/:id', requiredAction: 'user.view' },
+  { path: '/app/users/:id/edit', requiredAction: 'user.edit' },
+  { path: '/app/roles', requiredAction: 'role.view', fallbackLanding: true },
+  { path: '/app/roles/new', requiredAction: 'role.edit' },
+  { path: '/app/roles/:id', requiredAction: 'role.view' },
+  { path: '/app/roles/:id/edit', requiredAction: 'role.edit' },
+  { path: '/app/settings/loan', requiredAction: 'settings.view', fallbackLanding: true },
+  { path: '/app/account', requiredAction: 'account.view' },
+];
+
+export function matchRoute(pathname: string): AppRouteEntry | null {
+  for (const route of APP_ROUTES) {
+    if (matchPath({ path: route.path, end: true }, pathname)) {
+      return route;
+    }
+  }
+  return null;
+}
+
+export function firstAllowedFallbackPath(actions: readonly string[]): string | null {
+  for (const route of APP_ROUTES) {
+    if (route.fallbackLanding && actions.includes(route.requiredAction)) {
+      return route.path;
+    }
+  }
+  return null;
+}

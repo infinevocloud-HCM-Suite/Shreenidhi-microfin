@@ -12,6 +12,33 @@ export interface SessionUser {
 
 export type RoleLoanType = 'BUSINESS' | 'GROUP' | 'BOTH';
 
+export type MenuItemKind = 'GROUP' | 'ITEM';
+
+export interface MenuNode {
+  key: string;
+  kind: MenuItemKind;
+  labelKey: string;
+  label: string;
+  path: string | null;
+  icon: string;
+  children: MenuNode[];
+}
+
+export interface MenuLeaf {
+  key: string;
+  labelKey: string;
+  label: string;
+  path: string;
+  icon: string;
+}
+
+export interface MenuView {
+  workspace: LoanType | null;
+  items: MenuNode[];
+  phoneBar: MenuLeaf[];
+  landingPath: string | null;
+}
+
 export interface Session {
   accessToken: string;
   expiresAt?: string;
