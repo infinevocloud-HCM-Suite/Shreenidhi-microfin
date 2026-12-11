@@ -111,16 +111,20 @@ class MenuIntegrationTest {
 
     private void cleanFixtures() {
         JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
-        migrateJdbc.update("DELETE FROM sn_core.audit_log WHERE user_id <> 1 OR table_name = 'role_phone_bar'");
+        // Only this class's fixtures: users 'menu.*' and the roles created by createRole (review 2026-12-11).
+        String roles = "('R1_ACTIVE', 'R2_INACTIVE', 'BIZ_AGENT', 'NO_HOME')";
+        String logins = "SELECT id FROM sn_core.user_login WHERE username LIKE 'menu.%'";
+        String users = "SELECT id FROM sn_core.users WHERE login_id IN (" + logins + ")";
+        migrateJdbc.update("DELETE FROM sn_core.audit_log WHERE user_id IN (" + users + ") OR table_name = 'role_phone_bar'");
         migrateJdbc.update("DELETE FROM sn_core.role_phone_bar");
-        migrateJdbc.update("DELETE FROM sn_core.refresh_token");
-        migrateJdbc.update("DELETE FROM sn_core.user_branch");
-        migrateJdbc.update("DELETE FROM sn_core.user_role");
-        migrateJdbc.update("DELETE FROM sn_core.users WHERE id <> 1");
-        migrateJdbc.update("DELETE FROM sn_core.user_login WHERE id <> 1");
+        migrateJdbc.update("DELETE FROM sn_core.refresh_token WHERE login_id IN (" + logins + ")");
+        migrateJdbc.update("DELETE FROM sn_core.user_branch WHERE user_id IN (" + users + ")");
+        migrateJdbc.update("DELETE FROM sn_core.user_role WHERE user_id IN (" + users + ")");
+        migrateJdbc.update("DELETE FROM sn_core.users WHERE login_id IN (" + logins + ")");
+        migrateJdbc.update("DELETE FROM sn_core.user_login WHERE username LIKE 'menu.%'");
         migrateJdbc.update(
-            "DELETE rp FROM sn_core.role_permission rp JOIN sn_core.roles r ON r.id = rp.role_id WHERE r.code <> 'ADMIN'");
-        migrateJdbc.update("DELETE FROM sn_core.roles WHERE code <> 'ADMIN'");
+            "DELETE rp FROM sn_core.role_permission rp JOIN sn_core.roles r ON r.id = rp.role_id WHERE r.code IN " + roles);
+        migrateJdbc.update("DELETE FROM sn_core.roles WHERE code IN " + roles);
         migrateJdbc.update("DELETE FROM sn_core.menu_item WHERE item_key LIKE 't-%'");
         migrateJdbc.update("DELETE FROM sn_core.permission WHERE code LIKE 'test.%'");
     }
