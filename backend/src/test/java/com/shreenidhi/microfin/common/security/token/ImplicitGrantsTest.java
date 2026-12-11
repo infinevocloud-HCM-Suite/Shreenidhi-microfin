@@ -19,7 +19,13 @@ class ImplicitGrantsTest {
             .values().containsOnly(DataScope.ALL);
 
         assertThat(ImplicitGrants.forStage(TokenStage.FULL))
-            .containsOnlyKeys("account.view", "account.password.change", "account.workspace.pick", "account.logout")
+            .containsOnlyKeys(
+                "account.view",
+                "account.password.change",
+                "account.workspace.pick",
+                "account.logout",
+                "account.menu.view"
+            )
             .values().containsOnly(DataScope.ALL);
     }
 }

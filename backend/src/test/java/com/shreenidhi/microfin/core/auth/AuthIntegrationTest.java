@@ -288,9 +288,9 @@ class AuthIntegrationTest {
             .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
             .andExpect(jsonPath("$.workspace").value("BUSINESS"))
             .andExpect(jsonPath("$.mustResetPassword").value(false))
-            // BIZ_OFFICER holds no permission, so actions = exactly the 4 implicit account codes (rules 7, 9)
+            // BIZ_OFFICER holds no permission, so actions = the 5 implicit FULL account codes (T-01 + T-06 account.menu.view)
             .andExpect(jsonPath("$.actions").value(contains(
-                "account.logout", "account.password.change", "account.view", "account.workspace.pick")))
+                "account.logout", "account.menu.view", "account.password.change", "account.view", "account.workspace.pick")))
             .andReturn();
 
         JsonNode okJson = objectMapper.readTree(okRes.getResponse().getContentAsString());
