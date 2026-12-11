@@ -312,6 +312,49 @@ class MenuIntegrationTest {
             .filter(a -> "role_phone_bar".equals(a.getTableName()) && bizRole.getId().equals(a.getRowId()))
             .count()).isEqualTo(1);
 
+        // I7 slot-order check: non-alphabetical shortcuts returned in slot order by GET
+        migrateJdbc.update(
+            """
+            INSERT INTO sn_core.permission (code, kind, label, loan_type, sort_order, scope_applies, created_at, created_by)
+            VALUES ('test.z', 'SCREEN', 'Test Z', 'BUSINESS', 210, 0, NOW(3), 1)
+            """
+        );
+        Long pZ = permissionRepository.findByCode("test.z").orElseThrow().getId();
+        migrateJdbc.update(
+            """
+            INSERT INTO sn_core.menu_item (item_key, kind, parent_id, label_key, label, path, icon, permission_id, loan_type, sort_order, phone_bar_allowed, created_at, created_by)
+            VALUES ('t-z', 'ITEM', NULL, 'menu.t-z', 'Test Z', '/app/t-z', 'circle', ?, 'BUSINESS', 210, 1, NOW(3), 1)
+            """,
+            pZ
+        );
+        RolePermission bizGrantZ = new RolePermission();
+        bizGrantZ.setRoleId(bizRole.getId());
+        bizGrantZ.setPermissionId(pZ);
+        bizGrantZ.setScope(DataScope.ALL);
+        rolePermissionRepository.saveAndFlush(bizGrantZ);
+
+        mockMvc.perform(put("/api/roles/{id}/phone-bar", bizRole.getId())
+                .with(authentication(adminAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"itemKeys":["t-z","home"]}
+                    """))
+            .andExpect(status().isOk());
+        mockMvc.perform(get("/api/roles/{id}/phone-bar", bizRole.getId()).with(authentication(adminAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.itemKeys.length()").value(2))
+            .andExpect(jsonPath("$.itemKeys[0]").value("t-z"))
+            .andExpect(jsonPath("$.itemKeys[1]").value("home"));
+
+        // Restore ["home"] before I9 so I9 asserts exact unchanged ["home"] after invalid PUT
+        mockMvc.perform(put("/api/roles/{id}/phone-bar", bizRole.getId())
+                .with(authentication(adminAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"itemKeys":["home"]}
+                    """))
+            .andExpect(status().isOk());
+
         // I9: invalid multi-fault payload reports all violation codes and leaves DB unchanged
         MvcResult badRes = mockMvc.perform(put("/api/roles/{id}/phone-bar", bizRole.getId())
                 .with(authentication(adminAuth))

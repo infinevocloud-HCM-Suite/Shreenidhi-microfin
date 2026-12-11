@@ -218,7 +218,7 @@ test.describe('T-00 shared frontend shell', () => {
     await seedSession(page, { actions: [] });
     await page.goto('/app/home');
     await expect(page).toHaveURL(/\/unauthorized$/);
-    // No Home entry anywhere for this user; the registry filter itself is unit-tested in src/app/menu.test.ts.
+    // No Home entry anywhere for this user; menu filtering is unit-tested in features/core/menu/menuHelpers.test.ts.
     await expect(page.getByRole('link', { name: 'Home' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Home' })).toHaveCount(0);
   });

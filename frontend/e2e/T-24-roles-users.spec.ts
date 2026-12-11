@@ -376,6 +376,11 @@ test.describe('T-24 Roles and Users screens', () => {
         });
         return;
       }
+      const phoneMatch = /\/api\/roles\/(\d+)\/phone-bar/.exec(req.url());
+      if (phoneMatch) {
+        await route.fulfill({ json: { roleId: Number(phoneMatch[1]), itemKeys: [], options: [] } });
+        return;
+      }
       if (/\/api\/roles\/99(\?|$)/.test(req.url())) {
         await route.fulfill({ json: { ...SAMPLE_ROLES[1], id: 99, name: 'Test Role', grants: [] } });
         return;
