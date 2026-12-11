@@ -9,12 +9,13 @@ Status values: NOT-STARTED · SPEC-DRAFT · APPROVED · IN-BUILD · PR-OPEN · M
 Working days count Monday to Saturday.
 
 <!-- summary:start -->
-## Summary _(generated 2026-12-10)_
+## Summary _(generated 2026-12-11)_
 
 | Status | Tickets |
 | --- | --- |
 | NOT-STARTED | 31 |
-| APPROVED | 5 |
+| APPROVED | 4 |
+| IN-BUILD | 1 |
 | MERGED | 9 |
 | ABANDONED | 7 |
 | **Total** | **52** |
@@ -45,7 +46,7 @@ Progress: 64 of 354 estimated days merged (18%).
 | T-04 | Short-lived token with refresh; revoke on logout or deactivation; idle timeout | Both | High | A. Foundation | M | 4 | T-01 | MERGED | Aishwariya | S Banerjee (owner) | 2026-12-04 | 2026-12-09 | #33 | 2026-12-10 | 2026-12-10 | 0 | 1 | spec [T-04](features/T-04-session-refresh-revoke/spec.md) drafted and approved 2026-12-04; L2 answered with the suggestion; Flyway V7; build commits pushed to `develop` directly 2026-12-09 (no PR, KNOWN_GAPS 15); owner review 2026-12-10: 0 blocking, 7 warnings, 6 SMALL fixed in the session (lock order, test assertions, spec drift); merged 2026-12-10 (PR #33), `main` fast-forwarded; docs-sync 2026-12-10 |
 | T-05 | Combined roles for staff in both loan types | Both | Medium | A. Foundation | M | 4 | T-01; decision 5 | MERGED | Biren | S Banerjee (owner) | 2026-12-04 | 2026-12-09 | #35 | 2026-12-10 | 2026-12-10 | 0 | 1 | spec [T-05](features/T-05-combined-roles/spec.md) drafted and approved 2026-12-04 against the approved T-01 spec (owner OK); open questions 1-3 answered with the suggestion; built on a side branch (no developer PR); owner review 2026-12-10 fixed 4 LARGE + 6 SMALL in the session (merge of develop/T-04, migration renumbered V7→V8, 404 on missing user, test fixture writes, `*IT` tests never ran under surefire → renamed); merged 2026-12-10 (PR #35); Flyway V8 |
 | T-24 | Roles screen with permission tree and scope; Users screen and form with branch assignment | Both | Medium | A. Foundation | L | 8 | T-03, T-01 | MERGED | Sayeed | S Banerjee (owner) | 2026-12-04 | 2026-12-10 | #37 | 2026-12-10 | 2026-12-10 | 0 | 1 | grown: tree picker, branches; spec [T-24](features/T-24-roles-users-screens/spec.md) drafted and approved 2026-12-04 against the approved T-03/T-01 specs on main (owner OK); open questions 1-6 answered with the suggestion; Flyway V9; merge after T-03, T-01; built on a side branch (no developer PR); owner review 2026-12-10 fixed 0 LARGE + 8 SMALL in the session (nullable `singleBranch` NPE, tautological I20 assertion, weak I1/I7/I16 assertions, over-broad I5 403 exemption, swallowed catalogue error, dead code, pending docs vs spec); merged 2026-12-10 (PR #37); Flyway V9 |
-| T-06 | Menu and phone bottom bar built from permissions | Both | Medium | A. Foundation | M | 4 | T-03, T-24 | APPROVED | Sarthak |  | 2026-12-04 |  |  |  |  |  |  | spec [T-06](features/T-06-menu-phone-bar/spec.md) drafted and approved 2026-12-04 against the approved T-03/T-24 specs on main (owner OK); L4 and open questions 1-4 answered with the suggestion; Flyway V10; merge after T-03, T-24 |
+| T-06 | Menu and phone bottom bar built from permissions | Both | Medium | A. Foundation | M | 4 | T-03, T-24 | IN-BUILD | Sarthak |  | 2026-12-04 | 2026-12-11 |  |  |  |  |  | spec [T-06](features/T-06-menu-phone-bar/spec.md) drafted and approved 2026-12-04 against the approved T-03/T-24 specs on main (owner OK); L4 and open questions 1-4 answered with the suggestion; Flyway V10; merge after T-03, T-24 |
 | T-23 | Locations screen: states, regions, branches | Both | Low | A. Foundation | M | 4 | T-07 | APPROVED | Aishwariya |  | 2026-12-04 |  |  |  |  |  |  | spec [T-23](features/T-23-locations-screen/spec.md) drafted and approved 2026-12-04 against the approved T-07/T-03/T-24/T-06 specs on main (owner OK); build waits for their merge; open questions 1-5 answered (Q3: stats plug-in added); Flyway V11; merge after T-07, T-03, T-24, T-04, T-06 |
 | T-25 | Shared filter bar, document preview, message pop-ups, file upload with compression | Both | Low | A. Foundation | M | 4 | T-00 | APPROVED | Biren |  | 2026-12-07 |  |  |  |  |  |  | spec [T-25](features/T-25-shared-ui-files/spec.md) drafted 2026-12-04, approved 2026-12-07 against the approved T-00/T-07/T-03/T-01/T-23 specs on main (owner OK); build waits for their merge; D2 and open questions 1-5 answered 2026-12-07 (Q1: PDF up to 10 MB; Q2: browser pre-shrink added); Flyway V12; merge after T-00, T-07, T-03, T-01, T-23 |
 | T-47 | Stage engine in core: stages as data, move / send back / reject, stage history | Both | High | A. Foundation | L | 8 | T-07, T-03 | MERGED | Biren | S Banerjee (owner) | 2026-12-07 | 2026-12-08 | #28 | 2026-12-08 | 2026-12-08 | 1 | 1 | new; was inside T-19; spec [T-47](features/T-47-stage-engine/spec.md) drafted and approved 2026-12-07 against the approved T-07/T-03 specs (owner OK); build waits for their merge; F5 suggestion used; open questions 1-6 answered with the suggestion; Flyway V4 (renumbered from V12 at review, 2026-12-08); merge after T-07, T-03; built by Biren and pushed straight to `develop` (no branch/PR); owner review fixes in PR #28 (rule 11 order, V12→V4, tests); built by Biren and pushed to `develop` directly; owner review fixes in PR #28; merged 2026-12-08 |
@@ -103,7 +104,7 @@ Bugs found in a ticket after its PR was merged (UAT, another ticket, production)
 | --- | --- | --- | --- | --- | --- | --- |
 
 <!-- perf:start -->
-## Developer performance _(generated 2026-12-10)_
+## Developer performance _(generated 2026-12-11)_
 
 Counts only merged tickets for delivery figures. Actual days = working days from Build start to Merged, minus blocked
 days. On-estimate = estimated ÷ actual (100% = as estimated, above 100% = faster). Blocked days are shown separately and

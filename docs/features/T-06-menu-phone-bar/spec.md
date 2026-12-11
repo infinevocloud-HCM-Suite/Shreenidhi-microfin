@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | A. Foundation (A9) — `docs/order-of-work.md` |
 | Loan type | Both (menu data in `sn_core`) |
 | Branch | `feature/T-06-menu-phone-bar` (from `develop`) |

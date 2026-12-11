@@ -33,7 +33,8 @@ public class AppGrantsFlywayCallback implements Callback {
             "user_role", "user_branch", "refresh_token", "login_audit", "state", "region",
             "branch", "number_sequence", "stage", "notification_outbox",
             "loan_product", "loan_product_range", "penalty_rule", "penalty_slab", "product_document",
-            "app_setting", "holiday", "financial_year", "lookup_type", "lookup_value"),
+            "app_setting", "holiday", "financial_year", "lookup_type", "lookup_value",
+            "menu_item", "role_phone_bar"),
         "sn_business", Set.of("loan_account", "loan_installment", "cash_handover", "loan_status_history"),
         "sn_group", Set.of("loan_account", "loan_installment", "cash_handover", "loan_status_history"));
 
