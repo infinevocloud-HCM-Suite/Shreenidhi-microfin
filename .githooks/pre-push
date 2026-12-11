@@ -1,0 +1,35 @@
+#!/bin/sh
+# Refuse pushes to main or develop unless OWNER_OK=1 is set.
+
+owner_ok="${OWNER_OK:-0}"
+remote="$1"
+
+is_protected() {
+  case "$1" in
+    refs/heads/main|refs/heads/master|refs/heads/develop|main|master|develop)
+      return 0
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+if [ "$owner_ok" = "1" ]; then
+  exit 0
+fi
+
+while IFS=' ' read -r _local_ref _local_sha remote_ref _remote_sha; do
+  [ -z "$remote_ref" ] && continue
+  if is_protected "$remote_ref"; then
+    printf 'BLOCKED by .githooks/pre-push: pushing to "%s" (remote: %s) requires OWNER_OK=1.\n' "$remote_ref" "$remote" >&2
+    exit 1
+  fi
+done
+
+if [ -n "${2:-}" ] && is_protected "$2"; then
+  printf 'BLOCKED by .githooks/pre-push: pushing to "%s" requires OWNER_OK=1.\n' "$2" >&2
+  exit 1
+fi
+
+exit 0

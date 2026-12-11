@@ -32,6 +32,7 @@ Maven is not needed: the backend uses the wrapper (`./mvnw`). On Windows, use Gi
 ```bash
 git clone https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin.git D:/shreenidhi-microfin
 cd D:/shreenidhi-microfin
+git config core.hooksPath .githooks
 git switch develop
 cp .env.example .env            # then set your own local passwords in .env
 ```
@@ -123,19 +124,14 @@ Start Claude Code **in the repo root** so the project settings, hooks and skills
 - Skills: `/deliver T-xx` is the one you use (it runs `/build`, `/test`, `/fix`, `/ship` in turn). `/design` and
   `/review` are the owner's; `/docs-sync` runs after a merge.
 
-### Using another AI tool (Antigravity, Cursor, Copilot, Codex, …)
+### Using Antigravity or another AI tool (Cursor, Copilot, Codex, …)
 
-Allowed, but the `.claude/` setup does **not** carry over: other tools do not read `CLAUDE.md`, run these hooks,
-honour `settings.json` deny rules, or have the `/design` … `/ship` skills. So with another tool:
+Antigravity automatically loads [AGENTS.md](../AGENTS.md), path-scoped rules in `.agents/rules/`, skills in `.agents/skills/` (`deliver-ticket`, `self-review`), and the `PreToolUse` guard in `.agents/hooks.json` (plus `.githooks/pre-push` once `git config core.hooksPath .githooks` is set). Other tools do not run `.claude/` hooks or skills automatically:
 
-- Make sure it reads [AGENTS.md](../AGENTS.md) (many tools do automatically; otherwise point its rules file at
-  it). AGENTS.md sends it to [CLAUDE.md](../CLAUDE.md) and lists what the hooks would have enforced.
-- You are the guard the hooks would have been: no edits to legacy folders, `.env` or merged migrations; no push
-  to `main`/`develop`; no merging.
-- Follow the same ticket flow by hand: approved spec first, tests in the repo, PR to `develop` using the PR
-  template.
-- What still protects everyone, whatever tool you use: CI (`verify` incl. ArchUnit, lint/build, gitleaks),
-  branch protection, and human review of every PR.
+- Make sure the tool reads [AGENTS.md](../AGENTS.md) ([CLAUDE.md](../CLAUDE.md) holds the single-source rules 1–11).
+- In Antigravity, use the `deliver-ticket` skill to build on `feature/T-xx-<slug>`, run `self-review` in a new conversation before final push, and never open or merge PRs (only push the feature branch; the owner reviews and merges).
+- You remain responsible for avoiding edits to legacy folders, `.env*` secrets, or migrations already on `develop`.
+- CI (`verify` incl. ArchUnit, lint/build, gitleaks), branch protection, `.githooks/pre-push`, and human review protect every push.
 
 ## 7. How a ticket flows
 
