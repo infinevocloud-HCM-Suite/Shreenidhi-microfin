@@ -36,6 +36,8 @@ class DatabasePrivilegesIntegrationTest {
     void setup() {
         JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         for (String schema : List.of("sn_business", "sn_group")) {
+            migrateJdbc.update("DELETE FROM " + schema + ".journal_line");
+            migrateJdbc.update("DELETE FROM " + schema + ".journal_entry");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_allocation");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_receipt");
             migrateJdbc.update("DELETE FROM " + schema + ".cash_handover");
@@ -85,10 +87,22 @@ class DatabasePrivilegesIntegrationTest {
         Long stageEventId = appJdbc.queryForObject("SELECT MAX(id) FROM sn_core.stage_event", Long.class);
         assertUpdateAndDeleteDenied("sn_core.stage_event", "remarks = 'tamper'", "id = " + stageEventId);
 
-        // 3..8/8: loan_charge, loan_receipt, loan_allocation in both sn_business and sn_group
+        // 3/13: sn_core.ledger_account (read-only / append-only: UPDATE & DELETE denied)
+        Long ledgerAccountId = appJdbc.queryForObject(
+            "SELECT MIN(id) FROM sn_core.ledger_account", Long.class);
+        assertThat(ledgerAccountId).isNotNull();
+        assertUpdateAndDeleteDenied("sn_core.ledger_account", "name = 'Tampered'", "id = " + ledgerAccountId);
+
+        // 4..13/13: loan_charge, loan_receipt, loan_allocation, journal_entry, journal_line in both sn_business and sn_group
         for (String schema : List.of("sn_business", "sn_group")) {
             long appId = schema.equals("sn_business") ? 3001L : 3002L;
             String prefix = schema.equals("sn_business") ? "B001" : "G001";
+
+            Integer legacyChargeCols = appJdbc.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = ? AND table_name = 'loan_charge' "
+                    + "AND column_name IN ('paid_amount', 'status')",
+                Integer.class, schema);
+            assertThat(legacyChargeCols).isZero();
 
             appJdbc.update(
                 "INSERT INTO " + schema + ".loan_account (application_id, loan_number, borrower_id, branch_id, product_id, "
@@ -109,14 +123,14 @@ class DatabasePrivilegesIntegrationTest {
             Long instId = appJdbc.queryForObject(
                 "SELECT id FROM " + schema + ".loan_installment WHERE loan_id = ? AND seq_no = 1", Long.class, loanId);
 
-            // loan_charge
+            // loan_charge (V12 dropped paid_amount & status)
             appJdbc.update(
-                "INSERT INTO " + schema + ".loan_charge (loan_id, charge_type, amount, paid_amount, status, charged_on, "
-                    + "created_at, created_by) VALUES (?, 'PROCESSING_FEE', 250.00, 0.00, 'OPEN', '2026-01-01', ?, 1)",
+                "INSERT INTO " + schema + ".loan_charge (loan_id, charge_type, amount, charged_on, "
+                    + "created_at, created_by) VALUES (?, 'PROCESSING_FEE', 250.00, '2026-01-01', ?, 1)",
                 loanId, now);
             Long chargeId = appJdbc.queryForObject(
                 "SELECT id FROM " + schema + ".loan_charge WHERE loan_id = ?", Long.class, loanId);
-            assertUpdateAndDeleteDenied(schema + ".loan_charge", "status = 'WAIVED'", "id = " + chargeId);
+            assertUpdateAndDeleteDenied(schema + ".loan_charge", "reason = 'tamper'", "id = " + chargeId);
 
             // loan_receipt
             String receiptNumber = prefix + "/25-26/00901";
@@ -137,6 +151,26 @@ class DatabasePrivilegesIntegrationTest {
             Long allocationId = appJdbc.queryForObject(
                 "SELECT id FROM " + schema + ".loan_allocation WHERE receipt_id = ?", Long.class, receiptId);
             assertUpdateAndDeleteDenied(schema + ".loan_allocation", "amount = 999.00", "id = " + allocationId);
+
+            // journal_entry
+            appJdbc.update(
+                "INSERT INTO " + schema + ".journal_entry (entry_date, entry_type, loan_id, source_table, source_id, "
+                    + "posted_at, created_at, created_by) "
+                    + "VALUES ('2026-01-20', 'RECEIPT', ?, 'loan_receipt', ?, ?, ?, 1)",
+                loanId, receiptId, now, now);
+            Long journalEntryId = appJdbc.queryForObject(
+                "SELECT id FROM " + schema + ".journal_entry WHERE source_table = 'loan_receipt' AND source_id = ?",
+                Long.class, receiptId);
+            assertUpdateAndDeleteDenied(schema + ".journal_entry", "description = 'tamper'", "id = " + journalEntryId);
+
+            // journal_line
+            appJdbc.update(
+                "INSERT INTO " + schema + ".journal_line (entry_id, line_no, account_id, direction, amount, "
+                    + "created_at, created_by) VALUES (?, 1, ?, 'DEBIT', 1000.00, ?, 1)",
+                journalEntryId, ledgerAccountId, now);
+            Long journalLineId = appJdbc.queryForObject(
+                "SELECT id FROM " + schema + ".journal_line WHERE entry_id = ?", Long.class, journalEntryId);
+            assertUpdateAndDeleteDenied(schema + ".journal_line", "amount = 999.00", "id = " + journalLineId);
         }
 
         // flyway_schema_history: SELECT allowed, INSERT / UPDATE / DELETE all denied for sn_app

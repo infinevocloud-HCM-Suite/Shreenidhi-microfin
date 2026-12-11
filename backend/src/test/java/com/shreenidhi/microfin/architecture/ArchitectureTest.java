@@ -15,6 +15,8 @@ import com.shreenidhi.microfin.common.security.PublicEndpoints;
 import com.shreenidhi.microfin.core.pipeline.StageChange;
 import com.shreenidhi.microfin.core.pipeline.StageEngine;
 import com.shreenidhi.microfin.core.pipeline.StageSubjectPort;
+import com.shreenidhi.microfin.ledger.domain.LoanAccountBase;
+import com.shreenidhi.microfin.ledger.domain.LoanInstallmentBase;
 import com.shreenidhi.microfin_arch_fixtures.BadControllerRulesFixture;
 import com.shreenidhi.microfin_arch_fixtures.ClassLevelRoleFixture;
 import com.shreenidhi.microfin_arch_fixtures.MissingCatalogEntityFixture;
@@ -34,6 +36,7 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.io.PrintStream;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -185,6 +188,27 @@ class ArchitectureTest {
             "..microfin.group..",
             "..microfin.core..domain..")
         .because("schedule module accesses products/holidays through services only and never touches concrete loan modules (T-09 U17)")
+        .allowEmptyShould(true);
+
+    @ArchTest // T-08 U16
+    static final ArchRule postingAndJournalDoNotUseLoanTypes = noClasses()
+        .that().resideInAnyPackage("..microfin.ledger.posting..", "..microfin.ledger.journal..")
+        .should().dependOnClassesThat().resideInAnyPackage("..microfin.business..", "..microfin.group..")
+        .because("posting and journal stay schema-agnostic across loan types (T-08 U16)")
+        .allowEmptyShould(true);
+
+    @ArchTest // T-08 U16
+    static final ArchRule paidAmountOnlyWrittenByPosting = noClasses()
+        .that().resideOutsideOfPackage("..microfin.ledger.posting..")
+        .should().callMethod(LoanInstallmentBase.class, "setPaidAmount", BigDecimal.class)
+        .because("instalment paid_amount cache is maintained solely by ledger.posting (T-08 U16)")
+        .allowEmptyShould(true);
+
+    @ArchTest // T-08 U16
+    static final ArchRule cachedOutstandingOnlyWrittenByPosting = noClasses()
+        .that().resideOutsideOfPackage("..microfin.ledger.posting..")
+        .should().callMethod(LoanAccountBase.class, "setCachedOutstanding", BigDecimal.class)
+        .because("loan_account.cached_outstanding is maintained solely by ledger.posting (T-08 U16)")
         .allowEmptyShould(true);
 
     @Test

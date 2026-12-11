@@ -215,8 +215,10 @@ final class PostingSupport {
             ? ReceiptStatus.REVERSED
             : receipt.getStatus();
 
-        Map<Long, String> staffNames = staffReadService.displayNames(
-            Set.of(receipt.getCollectedBy(), receipt.getRecordedBy()));
+        Set<Long> staffIds = new HashSet<>();
+        staffIds.add(receipt.getCollectedBy());
+        staffIds.add(receipt.getRecordedBy());
+        Map<Long, String> staffNames = staffReadService.displayNames(staffIds);
         String branchName = branchReadService.nameOf(loan.getBranchId()).orElse("");
         String borrowerName = borrowerNamePort.nameOf(loanType, loan.getBorrowerId()).orElse(null);
         Map<String, String> modeLabels = paymentModeLabels(lookupService);
