@@ -18,6 +18,7 @@ export const APP_ROUTES: readonly AppRouteEntry[] = [
   { path: '/app/roles/:id', requiredAction: 'role.view' },
   { path: '/app/roles/:id/edit', requiredAction: 'role.edit' },
   { path: '/app/settings/loan', requiredAction: 'settings.view', fallbackLanding: true },
+  { path: '/app/tools/emi-calculator', requiredAction: 'loan.quote', fallbackLanding: true },
   { path: '/app/account', requiredAction: 'account.view' },
 ];
 

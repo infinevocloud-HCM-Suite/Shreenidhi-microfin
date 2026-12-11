@@ -1,0 +1,54 @@
+{
+  "title": "EMI Calculator",
+  "subtitle": "Preview loan interest, instalments, and due dates before creating an application.",
+  "fields": {
+    "product": "Loan product",
+    "amount": "Loan amount (₹)",
+    "tenure": "Tenure (months)",
+    "frequency": "Repayment frequency",
+    "disbursedOn": "Disbursement date",
+    "firstDueDate": "First due date",
+    "interestRate": "Interest rate (%)",
+    "rateBasis": "Rate basis"
+  },
+  "frequencies": {
+    "DAILY": "Daily",
+    "WEEKLY": "Weekly",
+    "FORTNIGHTLY": "Fortnightly",
+    "MONTHLY": "Monthly"
+  },
+  "rateBases": {
+    "MONTHLY": "Monthly",
+    "ANNUAL": "Annual"
+  },
+  "quoteBox": {
+    "title": "Instalment quote",
+    "perUnit": {
+      "DAILY": "per day",
+      "WEEKLY": "per week",
+      "FORTNIGHTLY": "per fortnight",
+      "MONTHLY": "per month"
+    },
+    "customRate": "Custom rate",
+    "principal": "Principal",
+    "interest": "Total interest",
+    "total": "Total receivable",
+    "count": "Instalments",
+    "countValue": "{{count}} instalments",
+    "lastInstalment": "Last instalment",
+    "scheduleWindow": "Schedule window",
+    "rate": "Rate",
+    "enterInputs": "Enter amount and tenure to see the quote.",
+    "calculating": "Calculating quote..."
+  },
+  "showInstalments": "Show instalments",
+  "table": {
+    "seq": "#",
+    "dueDate": "Due date",
+    "principal": "Principal",
+    "interest": "Interest",
+    "amount": "Amount"
+  },
+  "noProducts": "No active loan products are offered in this workspace."
+}
+

@@ -61,7 +61,7 @@ months, 12 months a year. No balance changes in this ticket: the generator write
    `holiday` table directly.
 7. **Instalment count** `n` = number of due dates. `n` must be ≥ 1, else `SCHEDULE_EMPTY` (400).
 8. **Instalment amount (decision D-02).** `instalmentAmount = totalReceivable ÷ n` rounded HALF_UP to paise.
-   Rows 1..n−1 carry `instalmentAmount`; row n carries `totalReceivable − (n−1) × instalmentAmount`. If the last
+   Rows 1..n−1 carry `instalmentAmount`; row n carries `totalReceivable − (n−1) × instalmentAmount`. If any
    row would be ≤ 0 the schedule is rejected with `SCHEDULE_TOO_SMALL` (400). Rows always sum to
    `totalReceivable` (test U6).
 9. **Principal / interest split per row.** `principalPerRow = principal ÷ n` HALF_UP to paise;
@@ -131,18 +131,23 @@ Paths are under `src/main/java/sreenidhi/microfinanceSystem/`.
 ## 5. Database
 
 No new table. `loan_installment` and `loan_account` (T-07, V2) already hold every column the generator fills.
-One migration seeds the two permissions and the ADMIN grants.
+One migration seeds the two permissions, the ADMIN grants and the menu row.
+
+> CHANGED at review (owner, 2026-12-11): built as V13, renumbered to **V11**, the next free number: Flyway
+> out-of-order is off, so a lower number could not be applied after V13. The `menu_item` row was added because
+> T-06 merged first.
 
 | Schema.table | New/Changed | Columns / notes |
 |---|---|---|
 | `sn_core.permission` | rows | `loan.quote` (SCREEN, 300), `loan.rate.override` (API, 301) |
 | `sn_core.role_permission` | rows | ADMIN → both, scope ALL |
+| `sn_core.menu_item` | row | `emi-calculator` → `/app/tools/emi-calculator`, permission `loan.quote`, icon `calculate`, sort 300, not on the phone bar |
 | `sn_business.loan_installment`, `sn_group.loan_installment` | written | `seq_no, due_date, principal_due, interest_due, amount_due` by `ScheduleService.write`; DDL unchanged (`uk_loan_installment_seq (loan_id, seq_no)`, V2 line 309) |
 
 ```sql
--- backend/src/main/resources/db/migration/V13__T-09_loan_quote_permissions.sql
+-- backend/src/main/resources/db/migration/V11__T-09_loan_quote_permissions.sql
 -- T-09: EMI quote screen permission and the rate-override permission used by the quote (T-34 / T-41 reuse it).
--- V10..V12 are reserved by the approved T-06, T-23, T-25 specs. created_by = 1 (system user).
+-- created_by = 1 (system user).
 
 SET @now = CURRENT_TIMESTAMP(3);
 
@@ -158,6 +163,12 @@ SELECT r.id, p.id, 'ALL', @now, 1
    AND p.code IN ('loan.quote', 'loan.rate.override')
    AND NOT EXISTS (SELECT 1 FROM sn_core.role_permission x
                     WHERE x.role_id = r.id AND x.permission_id = p.id);
+
+INSERT INTO sn_core.menu_item (item_key, kind, parent_id, label_key, label, path, icon, permission_id, loan_type, sort_order, phone_bar_allowed, created_at, created_by)
+SELECT 'emi-calculator', 'ITEM', NULL, 'menu.emi-calculator', 'EMI Calculator', '/app/tools/emi-calculator', 'calculate', p.id, 'BOTH', 300, 0, @now, 1
+  FROM sn_core.permission p
+ WHERE p.code = 'loan.quote'
+   AND NOT EXISTS (SELECT 1 FROM sn_core.menu_item m WHERE m.item_key = 'emi-calculator');
 ```
 
 Action seeds (`sn_core.permission`, `role_permission`): the two rows above, ADMIN only. Any other role gets
@@ -194,6 +205,7 @@ All new, package `com.shreenidhi.microfin.ledger.schedule` unless stated. Enums 
 | `LoanPermissions` | `ledger.schedule` | New | constants `LOAN_QUOTE = "loan.quote"`, `LOAN_RATE_OVERRIDE = "loan.rate.override"` |
 | `QuoteRequestDto` (record) | `ledger.schedule.api` | New | `@NotNull productId, @NotNull amount, @NotNull tenureMonths, frequency (default DAILY), interestRate ∅, rateBasis ∅, disbursedOn ∅, firstDueDate ∅, stateId ∅, includeRows (default false)` |
 | `QuoteResponse` (record) | `ledger.schedule.api` | New | `productId, productCode, principal, interestRate, rateBasis, rateSource (PRODUCT, OVERRIDE), interestMethod, tenureMonths, frequency, disbursedOn, startDate, endDate, totalInterest, totalReceivable, instalmentCount, instalmentAmount, lastInstalmentAmount, firstDueDate, lastDueDate, rows ∅ (List<ScheduleRow> when includeRows)` |
+| `ProductCatalog.ProductTerms` | `core.products` | Changed | adds `boolean active` (inactive product → 404 on the quote) |
 | `QuoteController` | `ledger.schedule.api` | New | `POST /api/loans/quote` |
 
 ## 7. Endpoints
@@ -225,14 +237,14 @@ inside their disbursement transaction. Errors use the T-00 problem-details forma
    - `isCollectionDay(d)` (DAILY only) = not (`skipSundays` and `d` is Sunday) and not (`skipHolidays` and
      `calendar.isHoliday(d)`).
 4. `n = dates.size()`; `n == 0` → `SCHEDULE_EMPTY`.
-5. `instalment = totalReceivable ÷ n` HALF_UP 2; `last = totalReceivable − (n−1) × instalment`; `last ≤ 0` →
+5. `instalment = totalReceivable ÷ n` HALF_UP 2; `last = totalReceivable − (n−1) × instalment`; `instalment ≤ 0` or `last ≤ 0` →
    `SCHEDULE_TOO_SMALL`.
 6. `principalPerRow = principal ÷ n` HALF_UP 2; `interestPerRow = instalment − principalPerRow`; last row as rule 9.
 7. Return the result; the result's `endDate` is the window end.
 
 **`ScheduleService.preview`** (quote; rules 10–13), `@Transactional(readOnly = true)`
 1. `terms = productCatalog.termsOf(productId)`; `terms.loanType() != user.loanType()` → 404 `Product`
-   (`ProductCatalog` already throws 404 for unknown / inactive).
+   (`ProductCatalog` throws 404 for unknown; inactive is checked here through the new `ProductTerms.active`).
 2. Amount: `ProductValidator.isWholeRupees` → `WHOLE_RUPEES`; outside `[minAmount, maxAmount]` → `AMOUNT_OUT_OF_RANGE`.
 3. `tenureMonths ∉ productCatalog.tenuresFor(productId, amount)` → `TENURE_NOT_ALLOWED`.
 4. `frequency` default DAILY; `∉ terms.allowedFrequencies()` → `FREQUENCY_NOT_ALLOWED`.
@@ -269,7 +281,7 @@ row 49.32, last 47.52. Sums: 100 000.00 / 18 000.00 / 118 000.00.
 | Screen | `frontend/src/features/ledger/quote/EmiCalculatorPage.tsx`: product picker (`GET /api/products`, default product preselected), amount, tenure buttons from the chosen product's range for the amount (as legacy `LoanDetails.jsx`), frequency (only when the product allows more than DAILY), disbursement date (default today), optional rate / basis fields shown only when the product allows override **and** the user holds `loan.rate.override`; result card and a "Show instalments" table (`includeRows`) |
 | Shared pieces | `quoteApi.ts` (`quote(body)`), `useQuote` hook (debounced 400 ms, sequence-guarded like legacy `LoanDetails.jsx:94-125`), `QuoteBox.tsx` (result card; `data-testid="quote-box"`). T-34 / T-41 embed `QuoteBox` + `useQuote` in their application forms |
 | Route + required action | `/app/tools/emi-calculator`, `RequireAction('loan.quote')` |
-| Menu entry | Static entry "EMI Calculator" in `frontend/src/app/menu.tsx` (permission `loan.quote`), the way the T-24 / T-32 screens are listed today. The `menu_item` row moves to Flyway when T-06 merges (open question 2) |
+| Menu entry | `menu_item` row `emi-calculator` (V11, permission `loan.quote`) and `app/appRoutes.ts`, as T-06 (open question 2) |
 | i18n | Labels through the T-00 i18n files and the shared money / date formatters |
 | Replaces legacy screens | Quote box of `fe-main/src/LoanApplication/LoanDetails.jsx:337-347` (legacy has no stand-alone calculator) |
 
@@ -326,7 +338,7 @@ row 49.32, last 47.52. Sums: 100 000.00 / 18 000.00 / 118 000.00.
 | I6 | quote GROUP product from a BUSINESS workspace token | business user | 404 |
 | I7 | quote with `tenureMonths: 7` | business user | 400 `TENURE_NOT_ALLOWED` |
 | I8 | quote GROUP product, WEEKLY, `firstDueDate` next Wednesday | group user | 200, 52 rows when `includeRows` |
-| I9 | V13 seeds | — | `permission` has `loan.quote` (SCREEN) and `loan.rate.override` (API); ADMIN holds both |
+| I9 | V11 seeds | — | `permission` has `loan.quote` (SCREEN) and `loan.rate.override` (API); ADMIN holds both |
 | I10 | `ScheduleService.write(BUSINESS, loanId, req)` for a loan inserted by the test | system user | 365 `sn_business.loan_installment` rows, `seq_no` 1..365 unique, `status = PENDING`, `paid_amount = 0`, sums as U6 |
 | I11 | `write` again for the same loan | — | 409 `SCHEDULE_EXISTS`; row count still 365 |
 | I12 | `write(GROUP, …)` | — | rows land in `sn_group.loan_installment`, none in `sn_business` |
@@ -354,23 +366,25 @@ row 49.32, last 47.52. Sums: 100 000.00 / 18 000.00 / 118 000.00.
 
 Code: revert the PR. DB:
 ```sql
+DELETE rs FROM sn_core.role_phone_bar rs JOIN sn_core.menu_item m ON m.id = rs.menu_item_id
+ WHERE m.item_key = 'emi-calculator';
+DELETE FROM sn_core.menu_item WHERE item_key = 'emi-calculator';
 DELETE rp FROM sn_core.role_permission rp JOIN sn_core.permission p ON p.id = rp.permission_id
  WHERE p.code IN ('loan.quote', 'loan.rate.override');
 DELETE FROM sn_core.permission WHERE code IN ('loan.quote', 'loan.rate.override');
-DELETE FROM sn_core.flyway_schema_history WHERE version = '13';
+DELETE FROM sn_core.flyway_schema_history WHERE version = '11';
 ```
 Data impact: none in production until T-35 / T-44 disburse through `ScheduleService.write`; `loan_installment`
 rows written by tests live in test containers only.
 
 ## 13. Docs to update (docs-sync)
-- [ ] `docs/base/database.md` (V13 permission rows; `loan_installment` written by T-09)  - [ ] `docs/base/api.md` (`POST /api/loans/quote`)  - [ ] `docs/base/screens.md` (EMI Calculator)
+- [ ] `docs/base/database.md` (V11 permission and menu rows; `loan_installment` written by T-09)  - [ ] `docs/base/api.md` (`POST /api/loans/quote`)  - [ ] `docs/base/screens.md` (EMI Calculator)
 - [ ] `docs/architecture.md` (`ledger.schedule` package, `CollectionCalendar`)  - [ ] `docs/KNOWN_GAPS.md` (19: duplicate enums)
 - [ ] `docs/base/open-questions.md`: R1, R2, R3, S1, S2 closed by this spec; S3, S4, S5 stay with T-44
 
 ## 14. Assumptions
 
-1. **Flyway number V13.** V10–V12 belong to the approved T-06, T-23, T-25 specs. If one of them is renumbered at
-   review, T-09 takes the next free number at build time (as T-01 and T-05 did).
+1. **Flyway number V11**, the next free number after T-06; T-23 and T-25 take later numbers at build time.
 2. **`loan.rate.override` is defined here** although the T-32 spec deferred "override by permission" to T-34: the
    quote needs the rule now, and T-34 / T-41 reuse the same code instead of seeding their own.
 3. **Monthly series anchored on the first due date** (`firstDueDate.plusMonths(k)`), same date each month, as
@@ -382,7 +396,7 @@ rows written by tests live in test containers only.
 6. **Rounding stays in paise** (D-02); no whole-rupee rounding of the daily EMI (R3).
 7. **The quote is unaudited**; it is a read with no side effects.
 8. **`ScheduleService.write` has no HTTP endpoint**; disbursement tickets call it inside their transaction.
-9. **Static menu entry** now; the `menu_item` Flyway row comes when T-06 merges.
+9. **Menu entry** is the V11 `menu_item` row, since T-06 merged before this ticket.
 10. **Duplicate enums** (`ledger.domain` vs `core.products.api` for `RateBasis`, `InterestMethod`,
     `RepaymentFrequency`) are bridged by `LedgerEnums`, not merged, to keep the change inside the ticket
     (KNOWN_GAPS 19).
@@ -391,7 +405,7 @@ rows written by tests live in test containers only.
 
 All four answered by the owner on 2026-12-11; recorded here for the build.
 
-1. **`loan.quote` seed:** ADMIN only in V13. It is role-based like every permission: an admin grants it to other
+1. **`loan.quote` seed:** ADMIN only in V11. It is role-based like every permission: an admin grants it to other
    roles on the Roles screen; T-34 / T-41 may seed their roles' grants in their own migrations.
 2. **Menu entry:** the "EMI Calculator" link in the left side menu (and the phone "More" list) is added to the
    static list in `frontend/src/app/menu.tsx` now; T-06 moves it into the `menu_item` table when it is built.

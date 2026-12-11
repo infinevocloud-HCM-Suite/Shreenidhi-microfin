@@ -41,7 +41,8 @@ public interface ProductCatalog {
         int maxActiveLoansPerPerson,
         boolean skipSundays,
         boolean skipHolidays,
-        boolean allowRateOverride
+        boolean allowRateOverride,
+        boolean active
     ) {
     }
 

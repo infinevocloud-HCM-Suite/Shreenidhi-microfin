@@ -46,7 +46,8 @@ public class ProductCatalogImpl implements ProductCatalog {
             p.getMaxActiveLoansPerPerson(),
             p.isSkipSundays(),
             p.isSkipHolidays(),
-            p.isAllowRateOverride()
+            p.isAllowRateOverride(),
+            p.isActive()
         );
     }
 

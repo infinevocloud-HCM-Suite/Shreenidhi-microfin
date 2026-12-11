@@ -177,6 +177,16 @@ class ArchitectureTest {
         .because("only StageEngine may apply stage or status changes via StageSubjectPort (T-47 rule 12)")
         .allowEmptyShould(true);
 
+    @ArchTest // U17
+    static final ArchRule scheduleDoesNotUseCoreDomainOrLoanTypes = noClasses()
+        .that().resideInAPackage("..microfin.ledger.schedule..")
+        .should().dependOnClassesThat().resideInAnyPackage(
+            "..microfin.business..",
+            "..microfin.group..",
+            "..microfin.core..domain..")
+        .because("schedule module accesses products/holidays through services only and never touches concrete loan modules (T-09 U17)")
+        .allowEmptyShould(true);
+
     @Test
     void negativeFixturesTriggerArchitectureRules() {
         ClassFileImporter importer = new ClassFileImporter();
