@@ -51,11 +51,22 @@ public final class AccountPermissions {
     )
     public static final String ACCOUNT_LOGOUT = "account.logout";
 
+    @PermissionDef(
+        kind = PermissionKind.API,
+        parent = ACCOUNT_VIEW,
+        label = "Load own menu and phone bar",
+        loanType = RoleLoanType.BOTH,
+        sortOrder = 804,
+        scopeApplies = false
+    )
+    public static final String ACCOUNT_MENU_VIEW = "account.menu.view";
+
     public static final Set<String> IMPLICIT = Set.of(
         ACCOUNT_VIEW,
         ACCOUNT_PASSWORD_CHANGE,
         ACCOUNT_WORKSPACE_PICK,
-        ACCOUNT_LOGOUT
+        ACCOUNT_LOGOUT,
+        ACCOUNT_MENU_VIEW
     );
 
     private AccountPermissions() {

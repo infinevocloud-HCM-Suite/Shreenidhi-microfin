@@ -81,7 +81,7 @@ public class SessionService {
         IssuedRefresh issued = issueOrRotate(login.getId(), null, ctx);
         IssuedToken token = accessTokenCodec.encode(
             TokenStage.WS, user.getId(), login.getUsername(), displayName, null, issued.familyId());
-        List<String> actions = ImplicitGrants.ALL_CODES.stream().sorted().toList();
+        List<String> actions = ImplicitGrants.WS_CODES.stream().sorted().toList();
         return new SessionView(
             token.token(),
             token.expiresAt(),

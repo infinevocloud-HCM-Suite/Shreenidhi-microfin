@@ -16,6 +16,7 @@ public final class ImplicitGrants {
     public static final String ACCOUNT_PASSWORD_CHANGE = "account.password.change";
     public static final String ACCOUNT_WORKSPACE_PICK = "account.workspace.pick";
     public static final String ACCOUNT_LOGOUT = "account.logout";
+    public static final String ACCOUNT_MENU_VIEW = "account.menu.view";
 
     public static final Set<String> PWD_CODES = Set.of(
         ACCOUNT_VIEW,
@@ -23,11 +24,19 @@ public final class ImplicitGrants {
         ACCOUNT_LOGOUT
     );
 
-    public static final Set<String> ALL_CODES = Set.of(
+    public static final Set<String> WS_CODES = Set.of(
         ACCOUNT_VIEW,
         ACCOUNT_PASSWORD_CHANGE,
         ACCOUNT_WORKSPACE_PICK,
         ACCOUNT_LOGOUT
+    );
+
+    public static final Set<String> ALL_CODES = Set.of(
+        ACCOUNT_VIEW,
+        ACCOUNT_PASSWORD_CHANGE,
+        ACCOUNT_WORKSPACE_PICK,
+        ACCOUNT_LOGOUT,
+        ACCOUNT_MENU_VIEW
     );
 
     private ImplicitGrants() {
@@ -37,7 +46,11 @@ public final class ImplicitGrants {
         if (stage == null) {
             throw new IllegalArgumentException("TokenStage is required");
         }
-        Set<String> codes = stage == TokenStage.PWD ? PWD_CODES : ALL_CODES;
+        Set<String> codes = switch (stage) {
+            case PWD -> PWD_CODES;
+            case WS -> WS_CODES;
+            case FULL -> ALL_CODES;
+        };
         Map<String, DataScope> grants = new LinkedHashMap<>();
         codes.stream().sorted().forEach(code -> grants.put(code, DataScope.ALL));
         return Collections.unmodifiableMap(grants);
