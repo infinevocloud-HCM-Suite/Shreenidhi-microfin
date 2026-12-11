@@ -9,12 +9,12 @@ Status values: NOT-STARTED · SPEC-DRAFT · APPROVED · IN-BUILD · PR-OPEN · M
 Working days count Monday to Saturday.
 
 <!-- summary:start -->
-## Summary _(generated 2026-12-10)_
+## Summary _(generated 2026-12-11)_
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 31 |
-| APPROVED | 5 |
+| NOT-STARTED | 30 |
+| APPROVED | 6 |
 | MERGED | 9 |
 | ABANDONED | 7 |
 | **Total** | **52** |
@@ -24,7 +24,7 @@ Progress: 64 of 354 estimated days merged (18%).
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
 | A. Foundation | 12 | 9 | 3 | 76 |
-| B. Money | 8 | 0 | 0 | 58 |
+| B. Money | 8 | 0 | 1 | 58 |
 | C. Business loans | 8 | 0 | 0 | 104 |
 | D. Migration and Azure | 6 | 0 | 2 | 54 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
@@ -49,7 +49,7 @@ Progress: 64 of 354 estimated days merged (18%).
 | T-23 | Locations screen: states, regions, branches | Both | Low | A. Foundation | M | 4 | T-07 | APPROVED | Aishwariya |  | 2026-12-04 |  |  |  |  |  |  | spec [T-23](features/T-23-locations-screen/spec.md) drafted and approved 2026-12-04 against the approved T-07/T-03/T-24/T-06 specs on main (owner OK); build waits for their merge; open questions 1-5 answered (Q3: stats plug-in added); Flyway V11; merge after T-07, T-03, T-24, T-04, T-06 |
 | T-25 | Shared filter bar, document preview, message pop-ups, file upload with compression | Both | Low | A. Foundation | M | 4 | T-00 | APPROVED | Biren |  | 2026-12-07 |  |  |  |  |  |  | spec [T-25](features/T-25-shared-ui-files/spec.md) drafted 2026-12-04, approved 2026-12-07 against the approved T-00/T-07/T-03/T-01/T-23 specs on main (owner OK); build waits for their merge; D2 and open questions 1-5 answered 2026-12-07 (Q1: PDF up to 10 MB; Q2: browser pre-shrink added); Flyway V12; merge after T-00, T-07, T-03, T-01, T-23 |
 | T-47 | Stage engine in core: stages as data, move / send back / reject, stage history | Both | High | A. Foundation | L | 8 | T-07, T-03 | MERGED | Biren | S Banerjee (owner) | 2026-12-07 | 2026-12-08 | #28 | 2026-12-08 | 2026-12-08 | 1 | 1 | new; was inside T-19; spec [T-47](features/T-47-stage-engine/spec.md) drafted and approved 2026-12-07 against the approved T-07/T-03 specs (owner OK); build waits for their merge; F5 suggestion used; open questions 1-6 answered with the suggestion; Flyway V4 (renumbered from V12 at review, 2026-12-08); merge after T-07, T-03; built by Biren and pushed straight to `develop` (no branch/PR); owner review fixes in PR #28 (rule 11 order, V12→V4, tests); built by Biren and pushed to `develop` directly; owner review fixes in PR #28; merged 2026-12-08 |
-| T-09 | Schedule generator and interest calculator; EMI quote | Both | High | B. Money | L | 8 | T-07, T-32; decision 3 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-09 | Schedule generator and interest calculator; EMI quote | Both | High | B. Money | L | 8 | T-07, T-32; decision 3 | APPROVED | Sayeed |  | 2026-12-11 |  |  |  |  |  |  | spec [T-09](features/T-09-schedule-interest/spec.md) drafted and approved 2026-12-11 against merged T-07/T-32; assigned to Sayeed 2026-12-11; Flyway V13 (V10–V12 reserved by T-06/T-23/T-25); open questions 1-4 answered by the owner 2026-12-11 (ADMIN-only seed, static menu entry, no holiday shift for non-daily, one window rule) |
 | T-08 | Posting service: receipt, allocation, early payment, back-dating limit, request id, receipt number and print; double-entry journal and domain events | Both | High | B. Money | XL | 18 | T-09; A1, A2, A4 | NOT-STARTED |  |  |  |  |  |  |  |  |  | scope grown 2026-12-04: journal (architecture 6a) |
 | T-10 | Penalty job from the product rule; waive with limit | Both | High | B. Money | L | 8 | T-08, T-32; decision 1 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-11 | Overdue and NPA job; auto-close; write-off admin only; status history | Both | High | B. Money | M | 4 | T-08; decision 6 | NOT-STARTED |  |  |  |  |  |  |  |  |  | grown: write-off |
@@ -103,7 +103,7 @@ Bugs found in a ticket after its PR was merged (UAT, another ticket, production)
 | --- | --- | --- | --- | --- | --- | --- |
 
 <!-- perf:start -->
-## Developer performance _(generated 2026-12-10)_
+## Developer performance _(generated 2026-12-11)_
 
 Counts only merged tickets for delivery figures. Actual days = working days from Build start to Merged, minus blocked
 days. On-estimate = estimated ÷ actual (100% = as estimated, above 100% = faster). Blocked days are shown separately and
@@ -115,5 +115,5 @@ are not counted against the developer. Read the figures with the ticket mix in m
 | Biren | 1 | 2 | 12 | 3 | 400% | 0.5 | 1.0 | 0 | 0 |
 | Mohit | 1 | 0 | 0 | - | - | - | - | 0 | 0 |
 | Sarthak | 1 | 2 | 16 | 3 | 533% | 0.5 | 1.0 | 0 | 0 |
-| Sayeed | 0 | 3 | 24 | 3 | 800% | 0.0 | 1.0 | 0 | 0 |
+| Sayeed | 1 | 3 | 24 | 3 | 800% | 0.0 | 1.0 | 0 | 0 |
 <!-- perf:end -->

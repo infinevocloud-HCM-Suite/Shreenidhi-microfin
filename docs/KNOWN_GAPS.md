@@ -20,6 +20,7 @@ row when fixed.
 | 17 | T-04 spec Assumption 6 (2026-12-10) | Ending **one** session (logout, admin end-one, session limit) does not stop its access token: it works until `exp`, up to 15 min. Only the per-person cut-off (`sessions_valid_after`: reset, end-all, password change, deactivation) is immediate | Accepted for release 1; a per-request `sid` check against the cache would make it immediate if ever needed |
 | 16 | T-04 review (2026-12-10) | `AccessTokenFilter` compares `request.getRequestURI()` literally with `PublicEndpoints.PATHS`; a servlet context path (none today) would make `/api/auth/refresh` need a token | Use `getServletPath()` or a request matcher shared with `SecurityConfig` when a context path is introduced |
 | 18 | T-24 build (2026-12-10) | Staff cannot be blocked from leaving a branch while holding active loans until business loans exist (G-35) | `UserAccessChangeGuard` extension point added in T-24 (zero beans registered in T-24, so the hook is a no-op); T-36 provides the active-loan bean implementation _(T-24)_ |
+| 19 | T-09 spec (2026-12-11) | `RateBasis`, `InterestMethod` and `RepaymentFrequency` exist twice: `ledger.domain` (T-07 entities) and `core.products.api` (T-32 catalogue). Every ledger caller of `ProductCatalog` must map between them | T-09 adds a small `LedgerEnums` mapper. A later cleanup ticket keeps the `core.products.api` set and points the ledger entities at it (one-line `@Enumerated` change per field, no migration) |
 
 ## Resolved
 
