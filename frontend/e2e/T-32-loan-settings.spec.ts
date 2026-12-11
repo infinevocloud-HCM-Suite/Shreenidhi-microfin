@@ -60,6 +60,51 @@ function makeProduct(overrides: Partial<Record<string, unknown>> = {}) {
 }
 
 async function seedSession(page: Page, actions: string[] = ALL_SETTINGS_ACTIONS) {
+  await page.route('**/api/me/menu', async (route) => {
+    const items = [];
+    if (actions.includes('home.view')) {
+      items.push({
+        key: 'home',
+        kind: 'ITEM',
+        labelKey: 'menu.home',
+        label: 'Home',
+        path: '/app/home',
+        icon: 'home',
+        children: [],
+      });
+    }
+    if (actions.includes('settings.view')) {
+      items.push({
+        key: 'settings',
+        kind: 'GROUP',
+        labelKey: 'menu.settings',
+        label: 'Settings',
+        path: null,
+        icon: 'tune',
+        children: [
+          {
+            key: 'loan-settings',
+            kind: 'ITEM',
+            labelKey: 'menu.loan-settings',
+            label: 'Loan Settings',
+            path: '/app/settings/loan',
+            icon: 'tune',
+            children: [],
+          },
+        ],
+      });
+    }
+    await route.fulfill({
+      json: {
+        workspace: 'BUSINESS',
+        items,
+        phoneBar: actions.includes('home.view')
+          ? [{ key: 'home', labelKey: 'menu.home', label: 'Home', path: '/app/home', icon: 'home' }]
+          : [],
+        landingPath: '/app/home',
+      },
+    });
+  });
   const auth = {
     status: 'authenticated',
     accessToken: 'test-token',

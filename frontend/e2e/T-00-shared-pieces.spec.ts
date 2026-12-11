@@ -27,6 +27,33 @@ async function seedSession(
   overrides: Parameters<typeof makeStoredAuth>[0] = {},
 ) {
   const auth = makeStoredAuth(overrides);
+  await page.route('**/api/me/menu', async (route) => {
+    const actions = auth.actions ?? [];
+    const items = actions.includes('home.view')
+      ? [
+          {
+            key: 'home',
+            kind: 'ITEM',
+            labelKey: 'menu.home',
+            label: 'Home',
+            path: '/app/home',
+            icon: 'home',
+            children: [],
+          },
+        ]
+      : [];
+    const phoneBar = actions.includes('home.view')
+      ? [{ key: 'home', labelKey: 'menu.home', label: 'Home', path: '/app/home', icon: 'home' }]
+      : [];
+    await route.fulfill({
+      json: {
+        workspace: auth.workspace ?? 'BUSINESS',
+        items,
+        phoneBar,
+        landingPath: items.length > 0 ? '/app/home' : null,
+      },
+    });
+  });
   await page.addInitScript(
     ({ key, value }) => {
       window.localStorage.setItem(key, JSON.stringify(value));

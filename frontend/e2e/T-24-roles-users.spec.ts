@@ -183,6 +183,64 @@ const SAMPLE_USERS = [
 ];
 
 async function seedSession(page: Page, actions: string[] = ALL_ADMIN_ACTIONS, userId = 7) {
+  await page.route('**/api/me/menu', async (route) => {
+    const adminChildren = [];
+    if (actions.includes('user.view')) {
+      adminChildren.push({
+        key: 'users',
+        kind: 'ITEM',
+        labelKey: 'menu.users',
+        label: 'Users',
+        path: '/app/users',
+        icon: 'people',
+        children: [],
+      });
+    }
+    if (actions.includes('role.view')) {
+      adminChildren.push({
+        key: 'roles',
+        kind: 'ITEM',
+        labelKey: 'menu.roles',
+        label: 'Roles',
+        path: '/app/roles',
+        icon: 'shield',
+        children: [],
+      });
+    }
+    const items = [];
+    if (actions.includes('home.view')) {
+      items.push({
+        key: 'home',
+        kind: 'ITEM',
+        labelKey: 'menu.home',
+        label: 'Home',
+        path: '/app/home',
+        icon: 'home',
+        children: [],
+      });
+    }
+    if (adminChildren.length > 0) {
+      items.push({
+        key: 'admin',
+        kind: 'GROUP',
+        labelKey: 'menu.admin',
+        label: 'Administration',
+        path: null,
+        icon: 'admin',
+        children: adminChildren,
+      });
+    }
+    await route.fulfill({
+      json: {
+        workspace: 'BUSINESS',
+        items,
+        phoneBar: actions.includes('home.view')
+          ? [{ key: 'home', labelKey: 'menu.home', label: 'Home', path: '/app/home', icon: 'home' }]
+          : [],
+        landingPath: items[0]?.path ?? null,
+      },
+    });
+  });
   const auth = {
     status: 'authenticated',
     accessToken: 'test-token',
@@ -209,6 +267,11 @@ test.describe('T-24 Roles and Users screens', () => {
     await seedSession(page, ALL_ADMIN_ACTIONS);
     await page.route('**/api/roles**', async (route) => {
       const url = route.request().url();
+      const phoneMatch = /\/api\/roles\/(\d+)\/phone-bar/.exec(url);
+      if (phoneMatch) {
+        await route.fulfill({ json: { roleId: Number(phoneMatch[1]), itemKeys: [], options: [] } });
+        return;
+      }
       if (/\/api\/roles\/1(\?|$)/.test(url)) {
         await route.fulfill({ json: SAMPLE_ROLES[0] });
         return;
@@ -220,6 +283,7 @@ test.describe('T-24 Roles and Users screens', () => {
     });
 
     await page.goto('/app/home');
+    await page.getByRole('button', { name: 'Administration' }).click();
     await page.getByRole('button', { name: 'Roles' }).click();
     await expect(page).toHaveURL(/\/app\/roles$/);
 
@@ -250,6 +314,10 @@ test.describe('T-24 Roles and Users screens', () => {
       },
     );
     await page.route('**/api/roles/5**', async (route) => {
+      if (/\/phone-bar/.test(route.request().url())) {
+        await route.fulfill({ json: { roleId: 5, itemKeys: [], options: [] } });
+        return;
+      }
       await route.fulfill({ json: SAMPLE_ROLES[1] });
     });
     await page.goto('/app/roles');
