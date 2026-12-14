@@ -104,6 +104,13 @@
   "NOTHING_DUE": "There are no unpaid dues on this loan.",
   "EMI_ONLY_EXCEEDS_DUE": "Receipt amount exceeds the remaining instalment outstanding.",
   "EMI_ONLY_NOTHING_DUE": "There are no unpaid instalments on this loan.",
+  "FILE_EMPTY": "Selected file is empty.",
+  "FILE_TYPE_NOT_ALLOWED": "Only JPEG, PNG, and PDF files are allowed.",
+  "FILE_TOO_LARGE": "File exceeds the maximum allowed size.",
+  "IMAGE_TOO_LARGE_DIMENSIONS": "Image dimensions exceed the maximum allowed pixel limit.",
+  "IMAGE_NOT_COMPRESSIBLE": "Image could not be compressed small enough; please retake the photo.",
+  "FILE_LINK_INVALID": "Document link is invalid.",
+  "FILE_LINK_EXPIRED": "Document link has expired.",
   "INTERNAL_ERROR": "Something went wrong. Quote the request ID to support.",
   "NETWORK": "Unable to reach the server. Check your connection and try again.",
   "UNKNOWN": "Request failed. Please try again."

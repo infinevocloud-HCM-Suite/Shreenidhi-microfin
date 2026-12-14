@@ -3,7 +3,7 @@ import i18n from '../i18n';
 import { store, type AppStore } from '../../app/store';
 import { loggedOut } from '../../features/core/auth/authSlice';
 import { showNotification } from '../notifications/notificationsSlice';
-import { resolveErrorMessage } from './errorMessage';
+import { formatApiErrorNotification } from '../feedback/feedbackContext';
 import { runSingleFlightRefresh, type RefreshFn } from './refresh';
 import type { ApiError, ApiFieldError, Session } from './types';
 
@@ -241,7 +241,7 @@ export function attachApiInterceptors(
         hooks.getStore().dispatch(
           showNotification({
             severity: 'error',
-            message: resolveErrorMessage(apiError, i18n.t.bind(i18n)),
+            message: formatApiErrorNotification(apiError, i18n.t.bind(i18n)),
           }),
         );
       }

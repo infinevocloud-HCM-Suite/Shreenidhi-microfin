@@ -24,6 +24,9 @@ export const APP_ROUTES: readonly AppRouteEntry[] = [
   { path: '/app/receipts/:id', requiredAction: 'collection.view' },
   { path: '/app/ledger/trial-balance', requiredAction: 'ledger.trial_balance.view', fallbackLanding: true },
   { path: '/app/account', requiredAction: 'account.view' },
+  ...(import.meta.env.DEV || import.meta.env.VITE_E2E === '1'
+    ? [{ path: '/app/dev/shared-kit', requiredAction: 'home.view' }]
+    : []),
 ];
 
 export function matchRoute(pathname: string): AppRouteEntry | null {

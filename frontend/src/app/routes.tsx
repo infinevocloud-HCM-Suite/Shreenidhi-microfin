@@ -6,6 +6,7 @@ import { LoginPage } from '../features/core/auth/LoginPage';
 import { SelectWorkspacePage } from '../features/core/auth/SelectWorkspacePage';
 import { HomePage } from '../features/core/home/HomePage';
 import { LocationsPage } from '../features/core/locations/LocationsPage';
+import { SharedKitPage } from '../features/dev/SharedKitPage';
 import { RoleFormPage } from '../features/core/roles/RoleFormPage';
 import { RolesPage } from '../features/core/roles/RolesPage';
 import { LoanSettingsPage } from '../features/core/settings/LoanSettingsPage';
@@ -40,6 +41,9 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/collection/receipt': <RecordReceiptPage />,
   '/app/receipts/:id': <ReceiptPage />,
   '/app/ledger/trial-balance': <TrialBalancePage />,
+  ...(import.meta.env.DEV || import.meta.env.VITE_E2E === '1'
+    ? { '/app/dev/shared-kit': <SharedKitPage /> }
+    : {}),
 };
 
 const appChildRoutes: RouteObject[] = [
