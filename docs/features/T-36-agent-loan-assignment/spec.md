@@ -482,8 +482,8 @@ Data impact: assignment history is lost; OWN-scoped agents can no longer post re
 
 ## 14. Assumptions
 
-1. **Flyway V16.** `develop` has V1–V13; T-10's approved spec holds V15 and T-25 will renumber to V14. If those land
-   differently the builder takes the next free number at build time.
+1. **Flyway V16.** `develop` has V1–V14 (T-08 took V14); T-10's approved spec holds V15, and T-25 must renumber its
+   V11 at build time. If those land differently, the builder takes the next free number at build time.
 2. **"Agents request" (Q7) is off-system** in this ticket: an agent asks the manager, who moves the loan. No request
    table or screen.
 3. **Agent = holder of `agent_assignment.hold`** linked to the loan's branch (D1). Admins do not get it.
