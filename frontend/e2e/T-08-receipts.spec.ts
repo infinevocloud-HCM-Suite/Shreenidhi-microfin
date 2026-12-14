@@ -292,6 +292,8 @@ test.describe('T-08 Collection receipts and trial balance', () => {
 
     expect(postedBodies).toHaveLength(1);
     expect(String(postedBodies[0].requestId)).toMatch(/^[A-Za-z0-9-]{8,64}$/);
+    // Amount goes to the server as the decimal text typed, never a JS float
+    expect(postedBodies[0].amount).toBe('1000');
     expect(unexpected).toEqual([]);
   });
 
@@ -365,6 +367,13 @@ test.describe('T-08 Collection receipts and trial balance', () => {
     await page.getByRole('button', { name: 'Print Receipt' }).click();
     const printCalls = await page.evaluate(() => (window as unknown as { __printCalls: number }).__printCalls);
     expect(printCalls).toBe(1);
+
+    // Print view: action buttons hidden, receipt sheet and footer still shown
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.getByRole('button', { name: 'Print Receipt' })).toBeHidden();
+    await expect(card).toBeVisible();
+    await expect(footer).toBeVisible();
+    await page.emulateMedia({ media: 'screen' });
     expect(unexpected).toEqual([]);
   });
 
@@ -415,7 +424,8 @@ test.describe('T-08 Collection receipts and trial balance', () => {
 
     const dateInput = page.getByTestId('receipt-date-input');
     const maxDate = await dateInput.getAttribute('max');
-    expect(maxDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const todayIst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    expect(maxDate).toBe(todayIst);
 
     const maxParts = (maxDate ?? '2026-02-20').split('-').map(Number);
     const yesterdayUtc = new Date(Date.UTC(maxParts[0], maxParts[1] - 1, maxParts[2] - 1));
@@ -427,6 +437,30 @@ test.describe('T-08 Collection receipts and trial balance', () => {
     await page.getByTestId('receipt-amount-input').fill('500');
     await page.getByTestId('emi-only-toggle').click();
     await expect.poll(() => emiOnlyParams.includes('true')).toBe(true);
+    expect(unexpected).toEqual([]);
+  });
+
+  test('P13: shows an error and blocks submit when payment modes cannot be loaded', async ({ page }) => {
+    const unexpected = trackUnexpectedErrors(page, { allowStatuses: [500] });
+    await seedSession(page, ['collection.record', 'collection.view', 'lookup.read']);
+    await page.route('**/api/lookups/PAYMENT_MODE', async (route) => {
+      await route.fulfill({
+        status: 500,
+        json: { status: 500, code: 'INTERNAL_ERROR', title: 'Error', detail: 'Temporary error' },
+      });
+    });
+    await page.route('**/api/loans/by-number*', async (route) => {
+      await route.fulfill({ json: makeLoanLookup() });
+    });
+    await page.route('**/api/loans/42/dues*', async (route) => {
+      await route.fulfill({ json: makeDuesResponse() });
+    });
+
+    await searchSampleLoan(page);
+
+    await expect(page.getByTestId('receipt-modes-error')).toBeVisible();
+    await expect(page.getByTestId('mode-CASH')).toHaveCount(0);
+    await expect(page.getByTestId('submit-receipt-btn')).toBeDisabled();
     expect(unexpected).toEqual([]);
   });
 
@@ -442,12 +476,14 @@ test.describe('T-08 Collection receipts and trial balance', () => {
   test('P10: renders trial balance with 11 accounts, balanced chip, and re-queries on date change', async ({ page }) => {
     const unexpected = trackUnexpectedErrors(page);
     const queriedDates: string[] = [];
+    const queriedBooks: string[] = [];
 
     await seedSession(page, ['ledger.trial_balance.view'], ['BUSINESS', 'GROUP']);
     await page.route('**/api/ledger/trial-balance*', async (route) => {
       const url = new URL(route.request().url());
       const asOf = url.searchParams.get('asOf') ?? '';
       queriedDates.push(asOf);
+      queriedBooks.push(url.searchParams.get('book') ?? '');
       await route.fulfill({ json: makeTrialBalance({ asOf }) });
     });
 
@@ -460,6 +496,7 @@ test.describe('T-08 Collection receipts and trial balance', () => {
 
     await page.getByTestId('trial-balance-as-of').fill('2026-02-19');
     await expect.poll(() => queriedDates.includes('2026-02-19')).toBe(true);
+    expect(queriedBooks.every((b) => b.length > 0)).toBe(true);
     expect(unexpected).toEqual([]);
   });
 

@@ -61,19 +61,18 @@ public class ReceiptQueryService {
         LoanReceiptBase receipt = repos.receipts().findById(receiptId)
             .orElseThrow(() -> new NotFoundException("Receipt", receiptId));
         LoanAccountBase loan = repos.accounts().findById(receipt.getLoanId())
-            .orElseThrow(() -> new NotFoundException("Loan", receipt.getLoanId()));
+            .orElseThrow(() -> new NotFoundException("Receipt", receiptId));
 
-        PostingSupport.assertLoanInScope(scope, effectiveType, loan, receipt.getReceiptDate(), loanOwnership);
+        PostingSupport.assertLoanInScope(
+            scope, effectiveType, loan, receipt.getReceiptDate(), loanOwnership, "Receipt", receiptId);
 
         List<? extends LoanAllocationBase> allocations = repos.allocations().findByReceiptId(receipt.getId());
-        Dues dues = PostingSupport.computeCurrentDues(repos, loan.getId(), receipt.getReceiptDate());
         return PostingSupport.buildReceiptResponse(
             effectiveType,
             repos,
             loan,
             receipt,
             allocations,
-            dues,
             null,
             false,
             staffReadService,
@@ -159,7 +158,8 @@ public class ReceiptQueryService {
         }
         LoanAccountBase loan = repos.accounts().findByLoanNumber(trimmed)
             .orElseThrow(() -> new NotFoundException("Loan", trimmed));
-        PostingSupport.assertLoanInScope(scope, effectiveType, loan, AppTime.today(clock), loanOwnership);
+        PostingSupport.assertLoanInScope(
+            scope, effectiveType, loan, AppTime.today(clock), loanOwnership, "Loan", trimmed);
 
         String borrowerName = borrowerNamePort.nameOf(effectiveType, loan.getBorrowerId()).orElse(null);
         String branchName = branchReadService.nameOf(loan.getBranchId()).orElse("");

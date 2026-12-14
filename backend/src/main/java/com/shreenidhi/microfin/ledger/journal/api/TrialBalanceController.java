@@ -35,7 +35,7 @@ public class TrialBalanceController {
     @PreAuthorize("hasAuthority('" + LedgerPermissions.TRIAL_BALANCE_VIEW + "')")
     public TrialBalance trialBalance(
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf,
-        @RequestParam(required = false) String loanType
+        @RequestParam(required = false) String book
     ) {
         CurrentUser user = CurrentUsers.require();
         LocalDate today = AppTime.today(clock);
@@ -44,11 +44,11 @@ public class TrialBalanceController {
             throw new PostingException("DATE_IN_FUTURE", "asOf date cannot be in the future");
         }
 
-        LoanType resolvedType = resolveLoanType(loanType, user);
+        LoanType resolvedType = resolveBook(book, user);
         return journalService.trialBalance(resolvedType, effectiveDate);
     }
 
-    private static LoanType resolveLoanType(String raw, CurrentUser user) {
+    private static LoanType resolveBook(String raw, CurrentUser user) {
         if (raw == null || raw.isBlank()) {
             if (user.loanType() == null) {
                 throw new ForbiddenException("Active workspace is required");
@@ -66,6 +66,6 @@ public class TrialBalanceController {
             return LoanType.GROUP;
         }
         throw new FieldValidationException(List.of(
-            new FieldValidationError("loanType", "INVALID", "loanType must be BUSINESS, GROUP, or BOTH")));
+            new FieldValidationError("book", "INVALID", "book must be BUSINESS, GROUP, or BOTH")));
     }
 }

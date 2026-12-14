@@ -91,7 +91,8 @@ export interface ReceiptResponse {
 
 export interface PostReceiptRequest {
   requestId: string;
-  amount: number;
+  /** Decimal string as typed (e.g. "1000.50"); sent as text so no float rounding reaches the server. */
+  amount: string;
   mode: string;
   reference?: string | null;
   emiOnly?: boolean;
@@ -154,11 +155,11 @@ export const receiptsApi = {
 
   async getTrialBalance(params: {
     asOf?: string;
-    loanType?: LoanType | 'BOTH';
+    book?: LoanType | 'BOTH';
   } = {}): Promise<TrialBalance> {
     const query: Record<string, string> = {};
     if (params.asOf) query.asOf = params.asOf;
-    if (params.loanType) query.loanType = params.loanType;
+    if (params.book) query.book = params.book;
     const response = await apiClient.get<TrialBalance>('/ledger/trial-balance', { params: query });
     return response.data;
   },

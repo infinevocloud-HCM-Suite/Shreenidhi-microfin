@@ -10,7 +10,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -161,6 +163,87 @@ public final class DuesCalculator {
             Money.scale(feeApplied),
             Money.scale(interestApplied),
             Money.scale(principalApplied)
+        );
+    }
+
+    /**
+     * Projects post-posting dues from pre-posting {@link Dues} and an {@link AllocationPlan}
+     * so receipt snapshots can be persisted before writing allocations or mutating instalments.
+     */
+    public static Dues projectAfter(Dues before, AllocationPlan plan, LocalDate asOf) {
+        Objects.requireNonNull(before, "before must not be null");
+        Objects.requireNonNull(plan, "plan must not be null");
+        Objects.requireNonNull(asOf, "asOf must not be null");
+        BigDecimal zero = Money.scale(BigDecimal.ZERO);
+
+        Map<Long, BigDecimal> instAdded = new HashMap<>();
+        Map<Long, BigDecimal> chargeAdded = new HashMap<>();
+        for (PlannedAllocation planned : plan.allocations()) {
+            if (planned.targetKind() == TargetKind.CHARGE) {
+                chargeAdded.merge(planned.targetId(), planned.amount(), BigDecimal::add);
+            } else {
+                instAdded.merge(planned.targetId(), planned.amount(), BigDecimal::add);
+            }
+        }
+
+        BigDecimal instalmentDue = zero;
+        BigDecimal instalmentOutstanding = zero;
+        List<InstalmentBalance> nextInstalments = new ArrayList<>();
+        for (InstalmentBalance ib : before.instalments()) {
+            BigDecimal added = Money.scale(instAdded.getOrDefault(ib.installmentId(), zero));
+            BigDecimal nextBal = Money.scale(ib.balance().subtract(added));
+            if (nextBal.compareTo(zero) > 0) {
+                instalmentOutstanding = instalmentOutstanding.add(nextBal);
+                if (!ib.dueDate().isAfter(asOf)) {
+                    instalmentDue = instalmentDue.add(nextBal);
+                }
+                BigDecimal nextPaid = Money.scale(ib.paidAmount().add(added));
+                InstallmentStatus nextStatus = added.compareTo(zero) > 0 && ib.status() != InstallmentStatus.OVERDUE
+                    ? InstallmentStatus.PARTLY_PAID
+                    : ib.status();
+                nextInstalments.add(new InstalmentBalance(
+                    ib.installmentId(),
+                    ib.seqNo(),
+                    ib.dueDate(),
+                    ib.principalDue(),
+                    ib.interestDue(),
+                    ib.amountDue(),
+                    nextPaid,
+                    nextBal,
+                    nextStatus
+                ));
+            }
+        }
+
+        BigDecimal chargesDue = zero;
+        List<ChargeBalance> nextCharges = new ArrayList<>();
+        for (ChargeBalance cb : before.charges()) {
+            BigDecimal paidNow = Money.scale(chargeAdded.getOrDefault(cb.chargeId(), zero));
+            BigDecimal nextBal = Money.scale(cb.balance().subtract(paidNow));
+            if (nextBal.compareTo(zero) > 0) {
+                chargesDue = chargesDue.add(nextBal);
+                nextCharges.add(new ChargeBalance(
+                    cb.chargeId(),
+                    cb.chargeType(),
+                    cb.chargedOn(),
+                    cb.amount(),
+                    Money.scale(cb.paid().add(paidNow)),
+                    nextBal
+                ));
+            }
+        }
+
+        instalmentDue = Money.scale(instalmentDue);
+        instalmentOutstanding = Money.scale(instalmentOutstanding);
+        chargesDue = Money.scale(chargesDue);
+        return new Dues(
+            instalmentDue,
+            instalmentOutstanding,
+            chargesDue,
+            Money.scale(instalmentDue.add(chargesDue)),
+            Money.scale(instalmentOutstanding.add(chargesDue)),
+            List.copyOf(nextInstalments),
+            List.copyOf(nextCharges)
         );
     }
 }

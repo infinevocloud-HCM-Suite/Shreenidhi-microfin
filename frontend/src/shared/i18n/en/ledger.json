@@ -60,7 +60,8 @@
     "previewTitle": "Allocation Preview",
     "submit": "Record Receipt",
     "submitting": "Recording...",
-    "retry": "Retry"
+    "retry": "Retry",
+    "modesLoadError": "Payment modes could not be loaded. Reload the page or ask an admin to check the payment mode list."
   },
   "trialBalance": {
     "title": "Trial Balance",

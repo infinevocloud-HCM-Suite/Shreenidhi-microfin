@@ -56,17 +56,29 @@ final class PostingSupport {
         LocalDate on,
         LoanOwnership loanOwnership
     ) {
+        assertLoanInScope(scope, loanType, loan, on, loanOwnership, "Loan", loan.getId());
+    }
+
+    static void assertLoanInScope(
+        ScopeFilter scope,
+        LoanType loanType,
+        LoanAccountBase loan,
+        LocalDate on,
+        LoanOwnership loanOwnership,
+        String notFoundEntity,
+        Object notFoundIdentifier
+    ) {
         if (scope.isAll()) {
             return;
         }
         if (scope.isBranch()) {
             if (!scope.allowsBranch(loan.getBranchId())) {
-                throw new NotFoundException("Loan", loan.getId());
+                throw new NotFoundException(notFoundEntity, notFoundIdentifier);
             }
             return;
         }
         if (!loanOwnership.holds(loanType, loan.getId(), scope.userId(), on)) {
-            throw new NotFoundException("Loan", loan.getId());
+            throw new NotFoundException(notFoundEntity, notFoundIdentifier);
         }
     }
 
@@ -139,7 +151,6 @@ final class PostingSupport {
         LoanAccountBase loan,
         LoanReceiptBase receipt,
         List<? extends LoanAllocationBase> allocations,
-        Dues duesAfter,
         Long journalEntryId,
         boolean replayed,
         StaffReadService staffReadService,
@@ -223,6 +234,10 @@ final class PostingSupport {
         String borrowerName = borrowerNamePort.nameOf(loanType, loan.getBorrowerId()).orElse(null);
         Map<String, String> modeLabels = paymentModeLabels(lookupService);
 
+        BigDecimal outstandingAfter = Money.scale(receipt.getOutstandingAfter());
+        BigDecimal instalmentDueAfter = Money.scale(receipt.getInstalmentDueAfter());
+        BigDecimal chargesDueAfter = Money.scale(receipt.getChargesDueAfter());
+
         return new ReceiptResponse(
             receipt.getId(),
             receipt.getReceiptNumber(),
@@ -247,9 +262,9 @@ final class PostingSupport {
             Money.scale(interestApplied),
             Money.scale(principalApplied),
             List.copyOf(items),
-            duesAfter.maxCollectible(),
-            duesAfter.instalmentDue(),
-            duesAfter.chargesDue(),
+            outstandingAfter,
+            instalmentDueAfter,
+            chargesDueAfter,
             resolvedJournalId,
             replayed
         );
