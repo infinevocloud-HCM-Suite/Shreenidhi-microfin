@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | A. Foundation (A11) — `docs/order-of-work.md` |
 | Loan type | Both (`common`, `core`, frontend `shared`) |
 | Branch | `feature/T-25-shared-ui-files` (from `develop`) |
