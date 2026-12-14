@@ -5,6 +5,7 @@ import { ChangePasswordPage } from '../features/core/auth/ChangePasswordPage';
 import { LoginPage } from '../features/core/auth/LoginPage';
 import { SelectWorkspacePage } from '../features/core/auth/SelectWorkspacePage';
 import { HomePage } from '../features/core/home/HomePage';
+import { LocationsPage } from '../features/core/locations/LocationsPage';
 import { RoleFormPage } from '../features/core/roles/RoleFormPage';
 import { RolesPage } from '../features/core/roles/RolesPage';
 import { LoanSettingsPage } from '../features/core/settings/LoanSettingsPage';
@@ -33,6 +34,7 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/users/new': <UserFormPage mode="new" />,
   '/app/users/:id': <UserFormPage mode="view" />,
   '/app/users/:id/edit': <UserFormPage mode="edit" />,
+  '/app/locations': <LocationsPage />,
   '/app/settings/loan': <LoanSettingsPage />,
   '/app/tools/emi-calculator': <EmiCalculatorPage />,
   '/app/collection/receipt': <RecordReceiptPage />,

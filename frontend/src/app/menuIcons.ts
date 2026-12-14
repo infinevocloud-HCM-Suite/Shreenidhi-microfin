@@ -10,6 +10,7 @@ import DescriptionIcon from '@mui/icons-material/Description';
 import HomeIcon from '@mui/icons-material/Home';
 import PeopleIcon from '@mui/icons-material/People';
 import PhoneIcon from '@mui/icons-material/Phone';
+import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
 import ShieldIcon from '@mui/icons-material/Shield';
 import StoreIcon from '@mui/icons-material/Store';
 import TuneIcon from '@mui/icons-material/Tune';
@@ -27,6 +28,7 @@ export const MENU_ICONS: Record<string, SvgIconComponent> = {
   dashboard: DashboardIcon,
   document: DescriptionIcon,
   phone: PhoneIcon,
+  place: PlaceOutlinedIcon,
   rupee: CurrencyRupeeIcon,
   store: StoreIcon,
   report: AssessmentIcon,
