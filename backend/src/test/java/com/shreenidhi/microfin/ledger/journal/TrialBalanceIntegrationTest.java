@@ -246,7 +246,7 @@ class TrialBalanceIntegrationTest {
         grp = groupAccounts.saveAndFlush(grp);
         scheduleService.write(LoanType.GROUP, grp.getId(), new ScheduleRequest(
             new BigDecimal("25000.00"), new BigDecimal("1.5"), RateBasis.MONTHLY, InterestMethod.FLAT,
-            12, RepaymentFrequency.WEEKLY, disbursed, null, false, false, d -> false));
+            12, RepaymentFrequency.WEEKLY, disbursed, LocalDate.of(2026, 1, 22), false, false, d -> false));
 
         final Long bizId = biz.getId();
         final Long grpId = grp.getId();
@@ -285,7 +285,7 @@ class TrialBalanceIntegrationTest {
 
         // I14
         MvcResult tbRes = mockMvc.perform(get("/api/ledger/trial-balance")
-                .param("loanType", "BOTH")
+                .param("book", "BOTH")
                 .with(authentication(auth(staffId, LoanType.BUSINESS, Set.of(branch.getId()),
                     Map.of(LedgerPermissions.TRIAL_BALANCE_VIEW, DataScope.ALL)))))
             .andExpect(status().isOk())

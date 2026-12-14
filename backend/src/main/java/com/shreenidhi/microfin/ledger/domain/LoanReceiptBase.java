@@ -81,4 +81,13 @@ public abstract class LoanReceiptBase extends AuditedEntity {
 
     @Column(name = "migrated_from", length = 50)
     private String migratedFrom;
+
+    @Column(name = "outstanding_after", precision = 15, scale = 2)
+    private BigDecimal outstandingAfter;
+
+    @Column(name = "instalment_due_after", precision = 15, scale = 2)
+    private BigDecimal instalmentDueAfter;
+
+    @Column(name = "charges_due_after", precision = 15, scale = 2)
+    private BigDecimal chargesDueAfter;
 }

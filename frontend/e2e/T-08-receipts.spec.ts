@@ -442,12 +442,14 @@ test.describe('T-08 Collection receipts and trial balance', () => {
   test('P10: renders trial balance with 11 accounts, balanced chip, and re-queries on date change', async ({ page }) => {
     const unexpected = trackUnexpectedErrors(page);
     const queriedDates: string[] = [];
+    const queriedBooks: string[] = [];
 
     await seedSession(page, ['ledger.trial_balance.view'], ['BUSINESS', 'GROUP']);
     await page.route('**/api/ledger/trial-balance*', async (route) => {
       const url = new URL(route.request().url());
       const asOf = url.searchParams.get('asOf') ?? '';
       queriedDates.push(asOf);
+      queriedBooks.push(url.searchParams.get('book') ?? '');
       await route.fulfill({ json: makeTrialBalance({ asOf }) });
     });
 
@@ -460,6 +462,7 @@ test.describe('T-08 Collection receipts and trial balance', () => {
 
     await page.getByTestId('trial-balance-as-of').fill('2026-02-19');
     await expect.poll(() => queriedDates.includes('2026-02-19')).toBe(true);
+    expect(queriedBooks.every((b) => b.length > 0)).toBe(true);
     expect(unexpected).toEqual([]);
   });
 

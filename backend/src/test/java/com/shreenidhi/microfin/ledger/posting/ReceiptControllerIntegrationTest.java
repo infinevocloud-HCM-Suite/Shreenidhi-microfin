@@ -299,6 +299,36 @@ class ReceiptControllerIntegrationTest {
         assertThat(businessReceipts.count()).isEqualTo(receiptCountBefore);
         assertThat(businessAllocations.count()).isEqualTo(allocCountBefore);
         assertThat(businessJournalEntries.count()).isEqualTo(journalCountBefore);
+
+        // Second receipt reduces current balances further, but old receipt GET + replay retain original snapshots
+        String secondBody = """
+            {"requestId": "req-t08-second-02", "amount": 200.00, "mode": "CASH"}
+            """;
+        mockMvc.perform(post("/api/loans/{id}/receipts", bizLoan1.getId())
+                .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
+                    Map.of(CollectionPermissions.COLLECTION_RECORD, DataScope.ALL))))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(secondBody))
+            .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/receipts/{id}", receiptId)
+                .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
+                    Map.of(CollectionPermissions.COLLECTION_VIEW, DataScope.ALL)))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.outstandingAfter").value(created.get("outstandingAfter").doubleValue()))
+            .andExpect(jsonPath("$.instalmentDueAfter").value(created.get("instalmentDueAfter").doubleValue()))
+            .andExpect(jsonPath("$.chargesDueAfter").value(created.get("chargesDueAfter").doubleValue()));
+
+        mockMvc.perform(post("/api/loans/{id}/receipts", bizLoan1.getId())
+                .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
+                    Map.of(CollectionPermissions.COLLECTION_RECORD, DataScope.ALL))))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.replayed").value(true))
+            .andExpect(jsonPath("$.outstandingAfter").value(created.get("outstandingAfter").doubleValue()))
+            .andExpect(jsonPath("$.instalmentDueAfter").value(created.get("instalmentDueAfter").doubleValue()))
+            .andExpect(jsonPath("$.chargesDueAfter").value(created.get("chargesDueAfter").doubleValue()));
     }
 
     @Test // I3, I4, I19
@@ -408,8 +438,8 @@ class ReceiptControllerIntegrationTest {
     @Test // I6, I7, I8
     void duplicateReferenceEmiOnlyAndCollectedByOther() throws Exception {
         // I6: duplicate UPI reference across two loans -> 409 REFERENCE_ALREADY_USED
-        mockMvc.perform(post("/api/loans/{id}/receipts", bizLoan1.getId())
-                .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
+        mockMvc.perform(post("/api/loans/{id}/receipts", bizLoan2.getId())
+                .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch2.getId()),
                     Map.of(CollectionPermissions.COLLECTION_RECORD, DataScope.ALL))))
             .contentType(MediaType.APPLICATION_JSON)
             .content("""
@@ -417,8 +447,8 @@ class ReceiptControllerIntegrationTest {
                 """))
             .andExpect(status().isCreated());
 
-        mockMvc.perform(post("/api/loans/{id}/receipts", bizLoan2.getId())
-                .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch2.getId()),
+        mockMvc.perform(post("/api/loans/{id}/receipts", bizLoan1.getId())
+                .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
                     Map.of(CollectionPermissions.COLLECTION_RECORD, DataScope.ALL))))
             .contentType(MediaType.APPLICATION_JSON)
             .content("""
@@ -520,9 +550,10 @@ class ReceiptControllerIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.content.length()").value(1));
 
-        // Other branch -> 404
+        // Other branch -> 404 (must match unknown receipt 404 without leaking loanId)
         mockMvc.perform(get("/api/receipts/{id}", receipt2Id).with(authentication(branch1Viewer)))
-            .andExpect(status().isNotFound());
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.detail").value("Receipt not found: " + receipt2Id));
         // Missing permission -> 403
         mockMvc.perform(get("/api/receipts/{id}", receipt1Id)
                 .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
@@ -538,10 +569,18 @@ class ReceiptControllerIntegrationTest {
             .andExpect(jsonPath("$.loanNumber").value(bizLoan1.getLoanNumber()))
             .andExpect(jsonPath("$.productName").value("Business loan (standard)"));
 
+        // Out-of-scope loan by number -> 404 with loanNumber, matching unknown 404 (no internal id leak)
+        mockMvc.perform(get("/api/loans/by-number")
+                .param("loanNumber", bizLoan2.getLoanNumber())
+                .with(authentication(branch1Viewer)))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.detail").value("Loan not found: " + bizLoan2.getLoanNumber()));
+
         mockMvc.perform(get("/api/loans/by-number")
                 .param("loanNumber", "B001/25-26/99999")
                 .with(authentication(branch1Viewer)))
-            .andExpect(status().isNotFound());
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.detail").value("Loan not found: B001/25-26/99999"));
     }
 
     @Test // I17
@@ -759,7 +798,7 @@ class ReceiptControllerIntegrationTest {
             12,
             com.shreenidhi.microfin.ledger.domain.RepaymentFrequency.WEEKLY,
             DISBURSED_ON,
-            null,
+            LocalDate.of(2026, 1, 22),
             false,
             false,
             d -> false

@@ -342,6 +342,17 @@ ALTER TABLE sn_group.loan_charge
     DROP COLUMN status,
     ADD KEY ix_loan_charge_loan (loan_id);
 
+-- V13 (review fix): snapshot post-receipt balances on immutable loan_receipt rows so reprints/replays never drift.
+ALTER TABLE sn_business.loan_receipt
+    ADD COLUMN outstanding_after     DECIMAL(15,2) NULL AFTER migrated_from,
+    ADD COLUMN instalment_due_after  DECIMAL(15,2) NULL AFTER outstanding_after,
+    ADD COLUMN charges_due_after     DECIMAL(15,2) NULL AFTER instalment_due_after;
+
+ALTER TABLE sn_group.loan_receipt
+    ADD COLUMN outstanding_after     DECIMAL(15,2) NULL AFTER migrated_from,
+    ADD COLUMN instalment_due_after  DECIMAL(15,2) NULL AFTER outstanding_after,
+    ADD COLUMN charges_due_after     DECIMAL(15,2) NULL AFTER instalment_due_after;
+
 -- ===================================================================== permissions & menu
 INSERT INTO sn_core.permission (code, kind, parent_id, label, loan_type, sort_order, scope_applies, created_at, created_by) VALUES
  ('collection.view',   'SCREEN', NULL, 'Collection: view receipts and dues', 'BOTH', 400, 1, @now, 1),
@@ -456,7 +467,7 @@ branch names come from `core.identity` / `core.locations` read services already 
 | GET | `/api/loans/{loanId}/receipts?page=&size=` | `collection.view` (scoped) | paging | 200 `Page<ReceiptSummary>` newest first | 404 |
 | GET | `/api/receipts/{id}` | `collection.view` (scoped) | — | 200 `ReceiptResponse` | 404 (unknown or loan out of scope) |
 | GET | `/api/loans/by-number?loanNumber=` | `collection.view` (scoped) | query | 200 `LoanLookup` | 404 |
-| GET | `/api/ledger/trial-balance?asOf=&loanType=` | `ledger.trial_balance.view` | `asOf` default today; `loanType` default = caller's workspace; `BOTH` unions the two schemas | 200 `TrialBalance` | 400 `DATE_IN_FUTURE` |
+| GET | `/api/ledger/trial-balance?asOf=&book=` | `ledger.trial_balance.view` | `asOf` default today; `book` (`BUSINESS` \| `GROUP` \| `BOTH`) default = caller's workspace; `BOTH` unions the two schemas | 200 `TrialBalance` | 400 `DATE_IN_FUTURE` |
 
 Acting user comes from the security context (`CurrentUser`), never from the payload: `recorded_by`, the
 workspace (`loanType`), scope and the `collectedBy` default all come from it. `{loanId}` is resolved in the

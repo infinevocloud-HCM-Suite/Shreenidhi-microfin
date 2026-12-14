@@ -17,13 +17,16 @@ import com.shreenidhi.microfin.ledger.posting.LoanOwnership;
 import com.shreenidhi.microfin.ledger.posting.PostingService;
 import com.shreenidhi.microfin.ledger.posting.ReceiptCommand;
 import com.shreenidhi.microfin.ledger.posting.ReceiptQueryService;
-import jakarta.validation.Valid;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validator;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -48,14 +51,19 @@ public class ReceiptController {
     private final ReceiptQueryService receiptQueryService;
     private final LedgerRepositories ledgerRepositories;
     private final LoanOwnership loanOwnership;
+    private final Validator validator;
     private final Clock clock;
 
     @PostMapping("/loans/{loanId}/receipts")
     @PreAuthorize("hasAuthority('" + CollectionPermissions.COLLECTION_RECORD + "')")
     public ResponseEntity<ReceiptResponse> recordReceipt(
         @PathVariable Long loanId,
-        @Valid @RequestBody ReceiptRequestDto body
+        @RequestBody ReceiptRequestDto body
     ) {
+        Set<ConstraintViolation<ReceiptRequestDto>> violations = validator.validate(body);
+        if (!violations.isEmpty()) {
+            throw new ConstraintViolationException(violations);
+        }
         CurrentUser user = CurrentUsers.require();
         ReceiptCommand cmd = new ReceiptCommand(
             loanId,
@@ -140,7 +148,11 @@ public class ReceiptController {
 
     @GetMapping("/loans/by-number")
     @PreAuthorize("hasAuthority('" + CollectionPermissions.COLLECTION_VIEW + "')")
-    public LoanLookup findLoanByNumber(@RequestParam String loanNumber) {
+    public LoanLookup findLoanByNumber(@RequestParam(required = false) String loanNumber) {
+        if (loanNumber == null || loanNumber.isBlank()) {
+            throw new FieldValidationException(List.of(
+                new FieldValidationError("loanNumber", "REQUIRED", "loanNumber is required")));
+        }
         CurrentUser user = CurrentUsers.require();
         return receiptQueryService.byNumber(user.loanType(), loanNumber, user);
     }

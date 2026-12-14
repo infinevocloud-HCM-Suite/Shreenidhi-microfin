@@ -274,10 +274,11 @@ class PostingServiceTest {
         existing.setRecordedBy(5L);
         existing.setRecordedAt(LocalDateTime.of(2026, 2, 20, 10, 30));
         existing.setStatus(ReceiptStatus.POSTED);
+        existing.setOutstandingAfter(new BigDecimal("950.00"));
+        existing.setInstalmentDueAfter(new BigDecimal("250.00"));
+        existing.setChargesDueAfter(new BigDecimal("0.00"));
         when(receiptRepo.findByLoanIdAndRequestId(10L, "req-12345678")).thenReturn(Optional.of(existing));
         when(allocationRepo.findByReceiptId(77L)).thenReturn(List.of());
-        when(installmentRepo.findByLoanIdAndStatusNotOrderBySeqNo(10L, InstallmentStatus.PAID)).thenReturn(List.of());
-        when(chargeRepo.findByLoanIdAndAmountGreaterThanOrderByChargedOnAscIdAsc(10L, BigDecimal.ZERO)).thenReturn(List.of());
         BusinessJournalEntry entry = new BusinessJournalEntry();
         entry.setId(501L);
         when(journalEntryRepo.findBySourceTableAndSourceIdAndEntryType(eq("loan_receipt"), eq(77L), any()))
@@ -288,6 +289,9 @@ class PostingServiceTest {
             cmd(10L, "req-12345678", new BigDecimal("100.0"), "CASH", null, false, null, null, null), user);
         assertThat(replayed.replayed()).isTrue();
         assertThat(replayed.id()).isEqualTo(77L);
+        assertThat(replayed.outstandingAfter()).isEqualByComparingTo("950.00");
+        assertThat(replayed.instalmentDueAfter()).isEqualByComparingTo("250.00");
+        assertThat(replayed.chargesDueAfter()).isEqualByComparingTo("0.00");
         verify(receiptRepo, never()).saveAndFlush(any());
         verify(journalService, never()).postReceipt(any(), any(), any(), any());
 

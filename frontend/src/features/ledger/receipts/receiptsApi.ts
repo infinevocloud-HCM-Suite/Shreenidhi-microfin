@@ -154,11 +154,11 @@ export const receiptsApi = {
 
   async getTrialBalance(params: {
     asOf?: string;
-    loanType?: LoanType | 'BOTH';
+    book?: LoanType | 'BOTH';
   } = {}): Promise<TrialBalance> {
     const query: Record<string, string> = {};
     if (params.asOf) query.asOf = params.asOf;
-    if (params.loanType) query.loanType = params.loanType;
+    if (params.book) query.book = params.book;
     const response = await apiClient.get<TrialBalance>('/ledger/trial-balance', { params: query });
     return response.data;
   },

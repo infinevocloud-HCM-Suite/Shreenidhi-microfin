@@ -306,7 +306,12 @@ public class PostingService {
                 "requestId already used for a different receipt payload");
         }
         List<? extends LoanAllocationBase> allocations = repos.allocations().findByReceiptId(existing.getId());
-        Dues duesAfter = PostingSupport.computeCurrentDues(repos, loan.getId(), existing.getReceiptDate());
+        boolean hasSnapshot = existing.getOutstandingAfter() != null
+            && existing.getInstalmentDueAfter() != null
+            && existing.getChargesDueAfter() != null;
+        Dues duesAfter = hasSnapshot
+            ? null
+            : PostingSupport.computeCurrentDues(repos, loan.getId(), existing.getReceiptDate());
         return PostingSupport.buildReceiptResponse(
             loanType,
             repos,
@@ -353,6 +358,7 @@ public class PostingService {
                 "Allocation sum " + plan.total() + " does not equal receipt amount " + scaledAmount);
         }
 
+        Dues duesAfter = DuesCalculator.projectAfter(duesBefore, plan, receiptDate);
         String receiptNumber = numberGenerator.next(NumberKind.RECEIPT, loanType, loan.getBranchId(), receiptDate);
 
         LoanReceiptBase receipt = newReceipt(loanType);
@@ -371,12 +377,14 @@ public class PostingService {
         receipt.setLatitude(latitude);
         receipt.setLongitude(longitude);
         receipt.setMigratedFrom(migratedFrom);
+        receipt.setOutstandingAfter(duesAfter.maxCollectible());
+        receipt.setInstalmentDueAfter(duesAfter.instalmentDue());
+        receipt.setChargesDueAfter(duesAfter.chargesDue());
 
         LoanReceiptBase savedReceipt = saveReceipt(repos, receipt);
 
         List<LoanAllocationBase> allocationEntities = new ArrayList<>(plan.allocations().size());
         Map<Long, BigDecimal> instAdded = new HashMap<>();
-        Map<Long, BigDecimal> chargeAdded = new HashMap<>();
 
         for (PlannedAllocation planned : plan.allocations()) {
             LoanAllocationBase alloc = newAllocation(loanType);
@@ -385,7 +393,6 @@ public class PostingService {
             alloc.setAmount(planned.amount());
             if (planned.targetKind() == TargetKind.CHARGE) {
                 alloc.setChargeId(planned.targetId());
-                chargeAdded.merge(planned.targetId(), planned.amount(), BigDecimal::add);
             } else {
                 alloc.setInstallmentId(planned.targetId());
                 instAdded.merge(planned.targetId(), planned.amount(), BigDecimal::add);
@@ -415,22 +422,6 @@ public class PostingService {
 
         JournalEntryBase journalEntry = journalService.postReceipt(loanType, savedReceipt, plan, collectedBy);
 
-        List<ChargeBalance> remainingCharges = new ArrayList<>();
-        for (ChargeBalance cb : openCharges) {
-            BigDecimal paidNow = chargeAdded.getOrDefault(cb.chargeId(), BigDecimal.ZERO);
-            BigDecimal nextBal = Money.scale(cb.balance().subtract(paidNow));
-            if (nextBal.compareTo(BigDecimal.ZERO) > 0) {
-                remainingCharges.add(new ChargeBalance(
-                    cb.chargeId(),
-                    cb.chargeType(),
-                    cb.chargedOn(),
-                    cb.amount(),
-                    Money.scale(cb.paid().add(paidNow)),
-                    nextBal
-                ));
-            }
-        }
-        Dues duesAfter = DuesCalculator.compute(openInstallments, remainingCharges, receiptDate);
         loan.setCachedOutstanding(duesAfter.maxCollectible());
         saveAccount(repos, loan);
 
