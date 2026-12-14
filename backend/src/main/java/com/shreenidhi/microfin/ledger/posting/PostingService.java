@@ -306,14 +306,12 @@ public class PostingService {
                 "requestId already used for a different receipt payload");
         }
         List<? extends LoanAllocationBase> allocations = repos.allocations().findByReceiptId(existing.getId());
-        Dues duesAfter = PostingSupport.computeCurrentDues(repos, loan.getId(), existing.getReceiptDate());
         return PostingSupport.buildReceiptResponse(
             loanType,
             repos,
             loan,
             existing,
             allocations,
-            duesAfter,
             null,
             true,
             staffReadService,
@@ -348,11 +346,16 @@ public class PostingService {
 
         checkCaps(duesBefore, scaledAmount, emiOnly);
         AllocationPlan plan = DuesCalculator.plan(duesBefore, scaledAmount, emiOnly);
-        if (plan.total().compareTo(scaledAmount) != 0) {
+        BigDecimal rowSum = plan.allocations().stream()
+            .map(PlannedAllocation::amount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (plan.total().compareTo(scaledAmount) != 0 || rowSum.compareTo(scaledAmount) != 0) {
             throw new IllegalStateException(
-                "Allocation sum " + plan.total() + " does not equal receipt amount " + scaledAmount);
+                "Allocation sum " + plan.total() + " / rows " + rowSum
+                    + " does not equal receipt amount " + scaledAmount);
         }
 
+        Dues duesAfter = DuesCalculator.projectAfter(duesBefore, plan, receiptDate);
         String receiptNumber = numberGenerator.next(NumberKind.RECEIPT, loanType, loan.getBranchId(), receiptDate);
 
         LoanReceiptBase receipt = newReceipt(loanType);
@@ -371,12 +374,14 @@ public class PostingService {
         receipt.setLatitude(latitude);
         receipt.setLongitude(longitude);
         receipt.setMigratedFrom(migratedFrom);
+        receipt.setOutstandingAfter(duesAfter.maxCollectible());
+        receipt.setInstalmentDueAfter(duesAfter.instalmentDue());
+        receipt.setChargesDueAfter(duesAfter.chargesDue());
 
         LoanReceiptBase savedReceipt = saveReceipt(repos, receipt);
 
         List<LoanAllocationBase> allocationEntities = new ArrayList<>(plan.allocations().size());
         Map<Long, BigDecimal> instAdded = new HashMap<>();
-        Map<Long, BigDecimal> chargeAdded = new HashMap<>();
 
         for (PlannedAllocation planned : plan.allocations()) {
             LoanAllocationBase alloc = newAllocation(loanType);
@@ -385,7 +390,6 @@ public class PostingService {
             alloc.setAmount(planned.amount());
             if (planned.targetKind() == TargetKind.CHARGE) {
                 alloc.setChargeId(planned.targetId());
-                chargeAdded.merge(planned.targetId(), planned.amount(), BigDecimal::add);
             } else {
                 alloc.setInstallmentId(planned.targetId());
                 instAdded.merge(planned.targetId(), planned.amount(), BigDecimal::add);
@@ -415,22 +419,6 @@ public class PostingService {
 
         JournalEntryBase journalEntry = journalService.postReceipt(loanType, savedReceipt, plan, collectedBy);
 
-        List<ChargeBalance> remainingCharges = new ArrayList<>();
-        for (ChargeBalance cb : openCharges) {
-            BigDecimal paidNow = chargeAdded.getOrDefault(cb.chargeId(), BigDecimal.ZERO);
-            BigDecimal nextBal = Money.scale(cb.balance().subtract(paidNow));
-            if (nextBal.compareTo(BigDecimal.ZERO) > 0) {
-                remainingCharges.add(new ChargeBalance(
-                    cb.chargeId(),
-                    cb.chargeType(),
-                    cb.chargedOn(),
-                    cb.amount(),
-                    Money.scale(cb.paid().add(paidNow)),
-                    nextBal
-                ));
-            }
-        }
-        Dues duesAfter = DuesCalculator.compute(openInstallments, remainingCharges, receiptDate);
         loan.setCachedOutstanding(duesAfter.maxCollectible());
         saveAccount(repos, loan);
 
@@ -459,7 +447,6 @@ public class PostingService {
             loan,
             savedReceipt,
             savedAllocations,
-            duesAfter,
             journalEntry.getId(),
             false,
             staffReadService,

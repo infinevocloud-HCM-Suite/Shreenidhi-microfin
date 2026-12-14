@@ -136,8 +136,9 @@ class DatabasePrivilegesIntegrationTest {
             String receiptNumber = prefix + "/25-26/00901";
             appJdbc.update(
                 "INSERT INTO " + schema + ".loan_receipt (loan_id, receipt_number, request_id, receipt_date, amount, mode, "
-                    + "collected_by, recorded_by, recorded_at, status, created_at, created_by) "
-                    + "VALUES (?, ?, ?, '2026-01-20', 1000.00, 'CASH', 1, 1, ?, 'POSTED', ?, 1)",
+                    + "collected_by, recorded_by, recorded_at, status, outstanding_after, instalment_due_after, "
+                    + "charges_due_after, created_at, created_by) "
+                    + "VALUES (?, ?, ?, '2026-01-20', 1000.00, 'CASH', 1, 1, ?, 'POSTED', 0.00, 0.00, 0.00, ?, 1)",
                 loanId, receiptNumber, "req-i15-" + schema, now, now);
             Long receiptId = appJdbc.queryForObject(
                 "SELECT id FROM " + schema + ".loan_receipt WHERE receipt_number = ?", Long.class, receiptNumber);

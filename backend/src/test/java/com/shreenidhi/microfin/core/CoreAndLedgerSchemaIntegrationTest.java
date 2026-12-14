@@ -522,6 +522,9 @@ class CoreAndLedgerSchemaIntegrationTest {
         receipt.setCollectedBy(1L);
         receipt.setRecordedBy(1L);
         receipt.setRecordedAt(LocalDateTime.of(2026, 1, 20, 14, 0));
+        receipt.setOutstandingAfter(BigDecimal.ZERO);
+        receipt.setInstalmentDueAfter(BigDecimal.ZERO);
+        receipt.setChargesDueAfter(BigDecimal.ZERO);
         return receipt;
     }
 }
