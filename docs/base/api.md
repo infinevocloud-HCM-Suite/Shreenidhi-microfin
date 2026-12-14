@@ -109,6 +109,10 @@ SQL text, class names and stack traces never reach the client. Code: `common/err
 | POST / PUT | `/api/branches`, `/api/branches/{id}` | `BranchController` → `BranchService.create/update` (parent region locked; 409 `BRANCH_CODE_TAKEN` / `BRANCH_NAME_TAKEN` / `RECEIPT_PREFIX_TAKEN`; narrowing `branchType` → 400 `BRANCH_TYPE_IN_USE`, `BRANCH_TYPE_USERS`, guard codes) | `location.edit` | `locationsApi.createBranch/updateBranch` | T-23 |
 | POST | `/api/branches/{id}/deactivate`, `/activate` | `BranchController` → `BranchService.deactivate/activate(id)` (guard codes; after commit revokes sessions of linked logins, `ACCESS_CHANGED`) | `location.edit` | `locationsApi` | T-23 |
 | GET | `/api/locations/options` | `LocationOptionsController` → `LocationOptionsService.options()` (active states, regions, branches of the workspace or BOTH; no workspace → 403) | `location.read` or `location.view` | Regions/Branches tab filters, dialogs; pickers on other screens | T-23 |
+| GET | `/api/files/view?key=&exp=&sig=` | `FileViewController` (verifies HMAC link + expiry, streams `.jpg`/`.png`/`.pdf` with `inline`, `nosniff`, `no-store`, `Content-Length`; `403 FILE_LINK_INVALID`/`FILE_LINK_EXPIRED`, `404 NOT_FOUND`) | `account.file.view` | `DocumentPreviewDialog` | T-25 |
+| GET | `/api/me/branches?permission=` | `MyBranchesController` → `MyBranchesService.forPermission(code)` (`ALL` → active workspace/BOTH branches, `BRANCH`/`OWN`/null → active `CurrentUser.branchIds()`, sorted name/code; `400 VALIDATION_FAILED`, `403 FORBIDDEN`) | `account.branches` | `useMyBranches` (`FilterBar`) | T-25 |
+
+Upload endpoints in later feature tickets call `FileUploadService.store` and pass through T-25 upload error codes (`400 FILE_EMPTY`, `FILE_TYPE_NOT_ALLOWED`, `IMAGE_TOO_LARGE_DIMENSIONS`; `413 FILE_TOO_LARGE`; `422 IMAGE_NOT_COMPRESSIBLE`) _(T-25)_.
 
 T-32 endpoints work on the caller's workspace loan type (`CurrentUser.loanType()`); a product of the other loan
 type is 404 and no endpoint takes a `loanType` parameter. Rule errors (`RANGES_MISMATCH`, `INVALID_VALUE`,
