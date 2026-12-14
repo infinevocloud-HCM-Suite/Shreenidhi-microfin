@@ -9,6 +9,9 @@ import { RoleFormPage } from '../features/core/roles/RoleFormPage';
 import { RolesPage } from '../features/core/roles/RolesPage';
 import { LoanSettingsPage } from '../features/core/settings/LoanSettingsPage';
 import { EmiCalculatorPage } from '../features/ledger/quote/EmiCalculatorPage';
+import { TrialBalancePage } from '../features/ledger/journal/TrialBalancePage';
+import { ReceiptPage } from '../features/ledger/receipts/ReceiptPage';
+import { RecordReceiptPage } from '../features/ledger/receipts/RecordReceiptPage';
 import { UserFormPage } from '../features/core/users/UserFormPage';
 import { UsersPage } from '../features/core/users/UsersPage';
 import { NotFoundPage } from '../shared/pages/NotFoundPage';
@@ -32,6 +35,9 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/users/:id/edit': <UserFormPage mode="edit" />,
   '/app/settings/loan': <LoanSettingsPage />,
   '/app/tools/emi-calculator': <EmiCalculatorPage />,
+  '/app/collection/receipt': <RecordReceiptPage />,
+  '/app/receipts/:id': <ReceiptPage />,
+  '/app/ledger/trial-balance': <TrialBalancePage />,
 };
 
 const appChildRoutes: RouteObject[] = [

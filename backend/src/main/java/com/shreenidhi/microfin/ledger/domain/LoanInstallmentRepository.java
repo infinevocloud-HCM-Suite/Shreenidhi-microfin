@@ -10,5 +10,7 @@ public interface LoanInstallmentRepository<T extends LoanInstallmentBase> extend
 
     List<T> findByLoanIdOrderBySeqNo(Long loanId);
 
+    List<T> findByLoanIdAndStatusNotOrderBySeqNo(Long loanId, InstallmentStatus status);
+
     boolean existsByLoanId(Long loanId);
 }

@@ -263,7 +263,11 @@ export function AppLayout() {
     <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>
       <AppBar
         position="fixed"
-        sx={{ zIndex: (theme) => theme.zIndex.drawer + 1 }}
+        className="no-print"
+        sx={{
+          zIndex: (theme) => theme.zIndex.drawer + 1,
+          '@media print': { display: 'none' },
+        }}
       >
         <Toolbar sx={{ gap: 1 }}>
           <Typography
@@ -391,11 +395,13 @@ export function AppLayout() {
 
       <Box
         component="nav"
+        className="no-print"
         data-testid="desktop-drawer"
         sx={{
           width: { md: DRAWER_WIDTH },
           flexShrink: { md: 0 },
           display: { xs: 'none', md: 'block' },
+          '@media print': { display: 'none' },
         }}
       >
         <Drawer
@@ -419,9 +425,10 @@ export function AppLayout() {
           flexGrow: 1,
           width: { xs: '100%', md: `calc(100% - ${DRAWER_WIDTH}px)` },
           pb: { xs: `${BOTTOM_BAR_HEIGHT + 16}px`, md: 3 },
+          '@media print': { width: '100%', pb: 0 },
         }}
       >
-        <Toolbar />
+        <Toolbar className="no-print" sx={{ '@media print': { display: 'none' } }} />
         <Container maxWidth={false} sx={{ maxWidth: 1400, py: 3 }}>
           <Outlet />
         </Container>
@@ -430,6 +437,7 @@ export function AppLayout() {
       {showMobileBar ? (
         <Paper
           data-testid="mobile-bottom-bar"
+          className="no-print"
           elevation={3}
           sx={{
             position: 'fixed',
@@ -439,6 +447,7 @@ export function AppLayout() {
             pb: 'env(safe-area-inset-bottom)',
             display: { xs: 'block', md: 'none' },
             zIndex: (theme) => theme.zIndex.appBar,
+            '@media print': { display: 'none' },
           }}
         >
           <BottomNavigation

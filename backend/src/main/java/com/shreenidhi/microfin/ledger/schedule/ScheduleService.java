@@ -168,9 +168,8 @@ public class ScheduleService {
             throw new ConflictException("SCHEDULE_EXISTS", "Schedule already exists for loan " + loanId);
         }
         ScheduleResult result = ScheduleGenerator.generate(request);
-        BigDecimal zeroPaid = Money.scale(BigDecimal.ZERO);
         List<T> entities = result.rows().stream()
-            .map(row -> toInstallmentEntity(factory.get(), loanId, row, zeroPaid))
+            .map(row -> toInstallmentEntity(factory.get(), loanId, row))
             .toList();
         repository.saveAll(entities);
         return result;
@@ -179,8 +178,7 @@ public class ScheduleService {
     private static <T extends LoanInstallmentBase> T toInstallmentEntity(
         T entity,
         Long loanId,
-        ScheduleRow row,
-        BigDecimal zeroPaid
+        ScheduleRow row
     ) {
         entity.setLoanId(loanId);
         entity.setSeqNo(row.seqNo());
@@ -188,7 +186,6 @@ public class ScheduleService {
         entity.setPrincipalDue(row.principalDue());
         entity.setInterestDue(row.interestDue());
         entity.setAmountDue(row.amountDue());
-        entity.setPaidAmount(zeroPaid);
         entity.setStatus(InstallmentStatus.PENDING);
         return entity;
     }

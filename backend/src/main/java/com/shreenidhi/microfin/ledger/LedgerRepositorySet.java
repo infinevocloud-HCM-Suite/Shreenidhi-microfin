@@ -2,6 +2,10 @@ package com.shreenidhi.microfin.ledger;
 
 import com.shreenidhi.microfin.ledger.domain.CashHandoverBase;
 import com.shreenidhi.microfin.ledger.domain.CashHandoverRepository;
+import com.shreenidhi.microfin.ledger.domain.JournalEntryBase;
+import com.shreenidhi.microfin.ledger.domain.JournalEntryRepository;
+import com.shreenidhi.microfin.ledger.domain.JournalLineBase;
+import com.shreenidhi.microfin.ledger.domain.JournalLineRepository;
 import com.shreenidhi.microfin.ledger.domain.LoanAccountBase;
 import com.shreenidhi.microfin.ledger.domain.LoanAccountRepository;
 import com.shreenidhi.microfin.ledger.domain.LoanAllocationBase;
@@ -15,7 +19,7 @@ import com.shreenidhi.microfin.ledger.domain.LoanReceiptRepository;
 import com.shreenidhi.microfin.ledger.domain.LoanStatusHistoryBase;
 import com.shreenidhi.microfin.ledger.domain.LoanStatusHistoryRepository;
 
-/** Bundle of the seven ledger repositories for one loan schema ({@code sn_business} or {@code sn_group}). */
+/** Bundle of the nine ledger repositories for one loan schema ({@code sn_business} or {@code sn_group}). */
 public record LedgerRepositorySet(
     LoanAccountRepository<? extends LoanAccountBase> accounts,
     LoanInstallmentRepository<? extends LoanInstallmentBase> installments,
@@ -23,5 +27,7 @@ public record LedgerRepositorySet(
     LoanReceiptRepository<? extends LoanReceiptBase> receipts,
     LoanAllocationRepository<? extends LoanAllocationBase> allocations,
     CashHandoverRepository<? extends CashHandoverBase> handovers,
-    LoanStatusHistoryRepository<? extends LoanStatusHistoryBase> statusHistory) {
+    LoanStatusHistoryRepository<? extends LoanStatusHistoryBase> statusHistory,
+    JournalEntryRepository<? extends JournalEntryBase> journalEntries,
+    JournalLineRepository<? extends JournalLineBase> journalLines) {
 }

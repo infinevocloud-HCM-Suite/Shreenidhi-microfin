@@ -1,0 +1,22 @@
+@page {
+  size: A5 portrait;
+  margin: 10mm;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .receipt-print-sheet {
+    box-shadow: none !important;
+    border: 1px solid #d0d7de !important;
+    width: 100% !important;
+    max-width: 148mm !important;
+    margin: 0 auto !important;
+  }
+}

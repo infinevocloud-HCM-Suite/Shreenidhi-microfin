@@ -2,12 +2,12 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | B. Money (B2) |
 | Loan type | Both (code in `ledger`; one posting path for `sn_business` and `sn_group`) |
 | Branch | `feature/T-08-posting-service-journal` (from `develop`) |
 | PR | — |
-| Depends on | T-09 (APPROVED 2026-12-11, owner's word; must be MERGED before `/deliver`), T-07 (MERGED #24), T-32 (MERGED #29), T-03 (MERGED), T-24 (MERGED #37); decisions A1, A2, A4, D-03, D-10 (all DECIDED) |
+| Depends on | T-09 (MERGED #45), T-07 (MERGED #24), T-32 (MERGED #29), T-03 (MERGED #26), T-24 (MERGED #37); decisions A1, A2, A4, D-03, D-10 (all DECIDED) |
 | Developer | |
 | Approved by / date | Owner, 2026-12-11 |
 
@@ -204,13 +204,19 @@ Paths under `src/main/java/sreenidhi/microfinanceSystem/`.
 
 `AppGrantsFlywayCallback`: add `journal_entry`, `journal_line` to `IMMUTABLE_TABLES` for `sn_business` and
 `sn_group` (SELECT, INSERT) and `ledger_account` to `IMMUTABLE_TABLES` for `sn_core` (the app only reads it; the
-callback fails closed on an unlisted table). `DatabasePrivilegesIntegrationTest` (T-07 I15) extends to the 11
-immutable tables.
+callback fails closed on an unlisted table). `DatabasePrivilegesIntegrationTest` (T-07 I15) extends to all 13
+immutable tables (8 existing + `sn_core.ledger_account` + `journal_entry` and `journal_line` in both schemas).
+
+> CHANGED during build (owner, 2026-12-11):
+> 1. Migration renumbered **V14 → V12** per section 14 assumption 1 (T-09 merged as V11; V12 is the next free number).
+> 2. `collection.record` changed from `API` to **`SCREEN`**, and `sn_core.menu_item` rows added (`collection` group → `record-receipt`; `ledger` group → `trial-balance`), because T-06 merged (`MenuSeedIntegrationTest` requires `ITEM` permissions to be `SCREEN` or `MENU`).
+> 3. `GET /api/loans/by-number?loanNumber=` replaces `{loanNumber}` path variable (loan numbers contain `/`, which `StrictHttpFirewall` rejects as `%2F` in paths).
+> 4. `ledger.receipt.footer.*` uses temporary placeholder NBFC/registration text until the owner supplies final legal copy.
 
 ```sql
--- backend/src/main/resources/db/migration/V14__T-08_journal_and_collection_permissions.sql
+-- backend/src/main/resources/db/migration/V12__T-08_journal_and_collection_permissions.sql
 -- T-08: chart of accounts, double-entry journal in both loan schemas (decision A1), loan_charge caches dropped
--- (decision A2, T-07 open question 6), collection permissions. V10..V13 are reserved by T-06, T-23, T-25, T-09.
+-- (decision A2, T-07 open question 6), collection permissions and menu items.
 -- created_by = 1 (system user).
 
 SET @now = CURRENT_TIMESTAMP(3);
@@ -336,10 +342,10 @@ ALTER TABLE sn_group.loan_charge
     DROP COLUMN status,
     ADD KEY ix_loan_charge_loan (loan_id);
 
--- ===================================================================== permissions
+-- ===================================================================== permissions & menu
 INSERT INTO sn_core.permission (code, kind, parent_id, label, loan_type, sort_order, scope_applies, created_at, created_by) VALUES
  ('collection.view',   'SCREEN', NULL, 'Collection: view receipts and dues', 'BOTH', 400, 1, @now, 1),
- ('collection.record', 'API',    NULL, 'Collection: record a receipt',       'BOTH', 401, 1, @now, 1);
+ ('collection.record', 'SCREEN', NULL, 'Collection: record a receipt',       'BOTH', 401, 1, @now, 1);
 
 INSERT INTO sn_core.permission (code, kind, parent_id, label, loan_type, sort_order, scope_applies, created_at, created_by)
 SELECT v.code, v.kind, p.id, v.label, 'BOTH', v.sort_order, 0, @now, 1
@@ -360,6 +366,24 @@ SELECT r.id, p.id, 'ALL', @now, 1
                   'collection.record_for_other', 'ledger.trial_balance.view')
    AND NOT EXISTS (SELECT 1 FROM sn_core.role_permission x
                     WHERE x.role_id = r.id AND x.permission_id = p.id);
+
+INSERT INTO sn_core.menu_item (item_key, kind, parent_id, label_key, label, path, icon, permission_id, loan_type, sort_order, phone_bar_allowed, created_at, created_by) VALUES
+ ('collection', 'GROUP', NULL, 'menu.collection', 'Collection', NULL, 'rupee',  NULL, 'BOTH', 400, 0, @now, 1),
+ ('ledger',     'GROUP', NULL, 'menu.ledger',     'Ledger',     NULL, 'wallet', NULL, 'BOTH', 410, 0, @now, 1);
+
+INSERT INTO sn_core.menu_item (item_key, kind, parent_id, label_key, label, path, icon, permission_id, loan_type, sort_order, phone_bar_allowed, created_at, created_by)
+SELECT 'record-receipt', 'ITEM', g.id, 'menu.record-receipt', 'Record receipt', '/app/collection/receipt', 'rupee', p.id, 'BOTH', 401, 1, @now, 1
+  FROM sn_core.menu_item g
+  JOIN sn_core.permission p ON p.code = 'collection.record'
+ WHERE g.item_key = 'collection'
+   AND NOT EXISTS (SELECT 1 FROM sn_core.menu_item m WHERE m.item_key = 'record-receipt');
+
+INSERT INTO sn_core.menu_item (item_key, kind, parent_id, label_key, label, path, icon, permission_id, loan_type, sort_order, phone_bar_allowed, created_at, created_by)
+SELECT 'trial-balance', 'ITEM', g.id, 'menu.trial-balance', 'Trial balance', '/app/ledger/trial-balance', 'wallet', p.id, 'BOTH', 411, 0, @now, 1
+  FROM sn_core.menu_item g
+  JOIN sn_core.permission p ON p.code = 'ledger.trial_balance.view'
+ WHERE g.item_key = 'ledger'
+   AND NOT EXISTS (SELECT 1 FROM sn_core.menu_item m WHERE m.item_key = 'trial-balance');
 ```
 
 Action seeds (`sn_core.permission`, `role_permission`): the six rows above, ADMIN only (every other role is
@@ -431,7 +455,7 @@ branch names come from `core.identity` / `core.locations` read services already 
 | GET | `/api/loans/{loanId}/dues?asOf=&amount=&emiOnly=` | `collection.record` (scoped) | query | 200 `DuesResponse` (`plan` filled when `amount` is given: the split the post would make) | 404; 400 `DATE_IN_FUTURE` |
 | GET | `/api/loans/{loanId}/receipts?page=&size=` | `collection.view` (scoped) | paging | 200 `Page<ReceiptSummary>` newest first | 404 |
 | GET | `/api/receipts/{id}` | `collection.view` (scoped) | — | 200 `ReceiptResponse` | 404 (unknown or loan out of scope) |
-| GET | `/api/loans/by-number/{loanNumber}` | `collection.view` (scoped) | — | 200 `LoanLookup` | 404 |
+| GET | `/api/loans/by-number?loanNumber=` | `collection.view` (scoped) | query | 200 `LoanLookup` | 404 |
 | GET | `/api/ledger/trial-balance?asOf=&loanType=` | `ledger.trial_balance.view` | `asOf` default today; `loanType` default = caller's workspace; `BOTH` unions the two schemas | 200 `TrialBalance` | 400 `DATE_IN_FUTURE` |
 
 Acting user comes from the security context (`CurrentUser`), never from the payload: `recorded_by`, the
@@ -523,11 +547,11 @@ principal 273.97), last 322.44. On 2026-02-20 the loan has rows 1–30 PAID, row
 | Item | Detail |
 |---|---|
 | Screens | `frontend/src/features/ledger/receipts/ReceiptPage.tsx` (`/app/receipts/:id`): receipt card for the customer: company name (i18n), branch, receipt number, date, loan number, borrower (when known), amount in words and figures (Indian grouping), mode + reference, split (penalty / fee / interest / principal), outstanding after, collected by, recorded by and time; footer with the company's registration / NBFC details (i18n keys `ledger.receipt.footer.*`, text supplied by the owner before build) and a collector signature line. **Print** button → `window.print()` with a `@media print` stylesheet (A5 portrait, no menu). `data-testid="receipt-card"`. |
-| | `frontend/src/features/ledger/receipts/RecordReceiptPage.tsx` (`/app/collection/receipt`): loan-number search (`GET /api/loans/by-number/{n}`), dues panel (`GET …/dues`), the embedded `RecordReceiptForm`, then navigates to the receipt page. Phone layout: single column, large amount field, mode as toggle buttons (legacy `fe-gl/src/pages/AgentCollection.jsx` collect dialog). |
+| | `frontend/src/features/ledger/receipts/RecordReceiptPage.tsx` (`/app/collection/receipt`): loan-number search (`GET /api/loans/by-number?loanNumber={n}`), dues panel (`GET …/dues`), the embedded `RecordReceiptForm`, then navigates to the receipt page. Phone layout: single column, large amount field, mode as toggle buttons (legacy `fe-gl/src/pages/AgentCollection.jsx` collect dialog). |
 | Shared pieces | `RecordReceiptForm.tsx` (amount, mode from `lookup.read` `PAYMENT_MODE`, reference shown for non-cash, EMI-only switch only when the user holds `collection.emi_only`, date picker only with `collection.backdate` (max today) plus a required reason field that appears when the date is earlier than today, "collected by" picker only with `collection.record_for_other`; live split preview from `GET …/dues?amount=`; generates `requestId` with `crypto.randomUUID()` once per attempt and reuses it on retry; disables the submit while in flight). `receiptsApi.ts`, `ReceiptCard.tsx`, `useDues` hook (debounced 300 ms). T-20 embeds `RecordReceiptForm` + `ReceiptCard`. |
 | | `frontend/src/features/ledger/journal/TrialBalancePage.tsx` (`/app/ledger/trial-balance`): as-of date, loan type (BOTH when the user has both workspaces), table of accounts with debit / credit / balance and the two totals; "Balanced" chip when equal. |
 | Route + required action | `/app/receipts/:id`, `RequireAction('collection.view')`; `/app/collection/receipt`, `RequireAction('collection.record')`; `/app/ledger/trial-balance`, `RequireAction('ledger.trial_balance.view')` |
-| Menu entry | Static entries in `frontend/src/app/menu.tsx` (as T-09 does until T-06 merges): "Record receipt" (`collection.record`, group Collection) and "Trial balance" (`ledger.trial_balance.view`, group Ledger). Receipt page has no menu entry (reached from a receipt). |
+| Menu entry | `sn_core.menu_item` rows in V12 (`collection` → `record-receipt` with `collection.record`; `ledger` → `trial-balance` with `ledger.trial_balance.view`) plus `app/appRoutes.ts` (T-06 merged). |
 | i18n | New namespace `ledger` in `src/shared/i18n/<lang>/`; amount in words helper `shared/format/amountInWords.ts` (English, Indian system: lakh, crore) |
 | Replaces legacy screens | Inline receipt of `fe-gl/src/pages/AgentCollection.jsx:1817-1880`; collect dialog of the same page (the dues list and scope come with T-20) |
 
@@ -595,13 +619,13 @@ rows; 52 weekly rows), fixed clock 2026-02-20.
 | I8 | `POST` `collectedBy` = another active agent in the branch | user with `collection.record_for_other` | 201; `collected_by` = agent, `recorded_by` = caller; CASH journal line `agent_user_id` = agent |
 | I9 | `GET /api/loans/{id}/dues?amount=1000` | `collection.record` | 200; figures of U5; `plan` lists the 8 allocations before posting |
 | I10 | `GET /api/receipts/{id}`, `GET /api/loans/{id}/receipts` | `collection.view` BRANCH, own branch | 200; other branch → 404; without action → 403 |
-| I11 | `GET /api/loans/by-number/{n}` | `collection.view` | 200 `LoanLookup`; unknown → 404 |
+| I11 | `GET /api/loans/by-number?loanNumber={n}` | `collection.view` | 200 `LoanLookup`; unknown → 404 |
 | I12 | `PostingConcurrencyIT`: 8 threads post 100.00 each with distinct request ids on one loan | — | all 8 succeed one after the other; `paid_amount` sums to 800.00; 8 distinct receipt numbers `00001..00008`; no deadlock |
 | I13 | 8 threads, the **same** `requestId` | — | exactly one `loan_receipt` row; every thread gets the same `id` |
 | I14 | `TrialBalanceIT`: post disbursement (`JournalService.postDisbursement`) for both fixture loans, then I1's receipt and one group receipt | `ledger.trial_balance.view` | `GET /api/ledger/trial-balance?loanType=BOTH`: `totalDebit == totalCredit`; `LOAN_RECEIVABLE` balance = Σ (amount_due − paid_amount) over both schemas; `UNEARNED_INTEREST` = Σ total_interest − Σ interest applied; `CASH_IN_HAND` = Σ CASH receipts |
 | I15 | `GET /api/ledger/trial-balance` | user without the action | 403 |
 | I16 | `DatabasePrivilegesIntegrationTest` (extend) | `sn_app` | `UPDATE`/`DELETE` fail on `journal_entry`, `journal_line` (both schemas) and `sn_core.ledger_account`; `INSERT` succeeds on the journal tables; `loan_charge` has no `paid_amount` / `status` column |
-| I17 | V14 seeds | — | 11 `ledger_account` rows; 6 permissions with the right `kind`, `parent_id`, `scope_applies`; ADMIN holds all six |
+| I17 | V12 seeds | — | 11 `ledger_account` rows; 6 permissions with the right `kind`, `parent_id`, `scope_applies`; ADMIN holds all six; `menu_item` rows for `record-receipt` and `trial-balance` |
 | I18 | `PostingService.replay(BUSINESS, cmd)` with `receiptDate` 40 days back, product limit 0 | job actor | posts (no back-date check), `recorded_by = 1`, `migrated_from` set |
 | I19 | `POST` on a group loan id from a business workspace token | business user | 404 |
 
@@ -643,7 +667,11 @@ DELETE rp FROM sn_core.role_permission rp JOIN sn_core.permission p ON p.id = rp
  WHERE p.code IN ('collection.view','collection.record','collection.emi_only','collection.backdate','collection.record_for_other','ledger.trial_balance.view');
 DELETE FROM sn_core.permission WHERE code IN ('collection.emi_only','collection.backdate','collection.record_for_other');
 DELETE FROM sn_core.permission WHERE code IN ('collection.view','collection.record','ledger.trial_balance.view');
-DELETE FROM sn_core.flyway_schema_history WHERE version = '14';
+DELETE rs FROM sn_core.role_phone_bar rs JOIN sn_core.menu_item m ON m.id = rs.menu_item_id
+ WHERE m.item_key IN ('record-receipt', 'trial-balance');
+DELETE FROM sn_core.menu_item WHERE item_key IN ('record-receipt', 'trial-balance');
+DELETE FROM sn_core.menu_item WHERE item_key IN ('collection', 'ledger');
+DELETE FROM sn_core.flyway_schema_history WHERE version = '12';
 ```
 Data impact: none in production until T-35 / T-44 disburse loans; receipts posted by tests live in test
 containers. Once a real receipt exists, do **not** roll V14 back (its `loan_receipt` and `loan_allocation` rows
@@ -657,8 +685,7 @@ would survive without their journal entry): fix forward.
 
 ## 14. Assumptions
 
-1. **Flyway number V14.** V10–V12 (T-06, T-23, T-25) and V13 (T-09) are reserved by approved specs; if one is
-   renumbered at review, T-08 takes the next free number at build time.
+1. **Flyway number V12**, the next free number after T-09 (V11); T-23 and T-25 take later numbers at build time.
 2. **`loan_charge.paid_amount` / `status` are dropped**, not derived-but-kept: a column the app cannot maintain
    would lie. Charge balance = amount − Σ allocations; waived / reversed = another charge row names it. T-10's
    waiver therefore writes a `WAIVER` row with `reverses_charge_id`, never a status.
@@ -680,7 +707,7 @@ would survive without their journal entry): fix forward.
    shows the loan number only.
 10. **Print is browser print** with a print stylesheet; PDF with QR (question C5) and share by SMS / WhatsApp
     (T-48) are later. No new backend library.
-11. **Static menu entries** now; `menu_item` rows when T-06 merges (as T-09).
+11. **Menu entries** are `sn_core.menu_item` rows in V12 (`collection` → `record-receipt`, `ledger` → `trial-balance`), since T-06 merged before this ticket.
 12. **`AllocationKind.ADVANCE` unused** here; kept for T-12 (foreclosure settlement beyond the schedule).
 13. **One payment-mode list for both loan types** (question C2); group users can take cheques.
 14. **Replay API for migration** (`PostingService.replay`) is part of this ticket so T-13 / T-14 do not need a
