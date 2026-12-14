@@ -306,19 +306,12 @@ public class PostingService {
                 "requestId already used for a different receipt payload");
         }
         List<? extends LoanAllocationBase> allocations = repos.allocations().findByReceiptId(existing.getId());
-        boolean hasSnapshot = existing.getOutstandingAfter() != null
-            && existing.getInstalmentDueAfter() != null
-            && existing.getChargesDueAfter() != null;
-        Dues duesAfter = hasSnapshot
-            ? null
-            : PostingSupport.computeCurrentDues(repos, loan.getId(), existing.getReceiptDate());
         return PostingSupport.buildReceiptResponse(
             loanType,
             repos,
             loan,
             existing,
             allocations,
-            duesAfter,
             null,
             true,
             staffReadService,
@@ -353,9 +346,13 @@ public class PostingService {
 
         checkCaps(duesBefore, scaledAmount, emiOnly);
         AllocationPlan plan = DuesCalculator.plan(duesBefore, scaledAmount, emiOnly);
-        if (plan.total().compareTo(scaledAmount) != 0) {
+        BigDecimal rowSum = plan.allocations().stream()
+            .map(PlannedAllocation::amount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (plan.total().compareTo(scaledAmount) != 0 || rowSum.compareTo(scaledAmount) != 0) {
             throw new IllegalStateException(
-                "Allocation sum " + plan.total() + " does not equal receipt amount " + scaledAmount);
+                "Allocation sum " + plan.total() + " / rows " + rowSum
+                    + " does not equal receipt amount " + scaledAmount);
         }
 
         Dues duesAfter = DuesCalculator.projectAfter(duesBefore, plan, receiptDate);
@@ -450,7 +447,6 @@ public class PostingService {
             loan,
             savedReceipt,
             savedAllocations,
-            duesAfter,
             journalEntry.getId(),
             false,
             staffReadService,

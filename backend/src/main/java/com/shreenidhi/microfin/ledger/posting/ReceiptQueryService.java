@@ -67,16 +67,12 @@ public class ReceiptQueryService {
             scope, effectiveType, loan, receipt.getReceiptDate(), loanOwnership, "Receipt", receiptId);
 
         List<? extends LoanAllocationBase> allocations = repos.allocations().findByReceiptId(receipt.getId());
-        Dues dues = hasStoredSnapshots(receipt)
-            ? null
-            : PostingSupport.computeCurrentDues(repos, loan.getId(), receipt.getReceiptDate());
         return PostingSupport.buildReceiptResponse(
             effectiveType,
             repos,
             loan,
             receipt,
             allocations,
-            dues,
             null,
             false,
             staffReadService,
@@ -84,12 +80,6 @@ public class ReceiptQueryService {
             borrowerNamePort,
             lookupService
         );
-    }
-
-    private static boolean hasStoredSnapshots(LoanReceiptBase receipt) {
-        return receipt.getOutstandingAfter() != null
-            && receipt.getInstalmentDueAfter() != null
-            && receipt.getChargesDueAfter() != null;
     }
 
     @Transactional(readOnly = true)

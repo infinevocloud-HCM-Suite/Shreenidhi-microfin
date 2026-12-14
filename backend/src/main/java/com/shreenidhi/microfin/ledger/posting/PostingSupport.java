@@ -151,7 +151,6 @@ final class PostingSupport {
         LoanAccountBase loan,
         LoanReceiptBase receipt,
         List<? extends LoanAllocationBase> allocations,
-        Dues duesAfter,
         Long journalEntryId,
         boolean replayed,
         StaffReadService staffReadService,
@@ -235,15 +234,9 @@ final class PostingSupport {
         String borrowerName = borrowerNamePort.nameOf(loanType, loan.getBorrowerId()).orElse(null);
         Map<String, String> modeLabels = paymentModeLabels(lookupService);
 
-        BigDecimal outstandingAfter = receipt.getOutstandingAfter() != null
-            ? Money.scale(receipt.getOutstandingAfter())
-            : duesAfter.maxCollectible();
-        BigDecimal instalmentDueAfter = receipt.getInstalmentDueAfter() != null
-            ? Money.scale(receipt.getInstalmentDueAfter())
-            : duesAfter.instalmentDue();
-        BigDecimal chargesDueAfter = receipt.getChargesDueAfter() != null
-            ? Money.scale(receipt.getChargesDueAfter())
-            : duesAfter.chargesDue();
+        BigDecimal outstandingAfter = Money.scale(receipt.getOutstandingAfter());
+        BigDecimal instalmentDueAfter = Money.scale(receipt.getInstalmentDueAfter());
+        BigDecimal chargesDueAfter = Money.scale(receipt.getChargesDueAfter());
 
         return new ReceiptResponse(
             receipt.getId(),

@@ -91,7 +91,8 @@ export interface ReceiptResponse {
 
 export interface PostReceiptRequest {
   requestId: string;
-  amount: number;
+  /** Decimal string as typed (e.g. "1000.50"); sent as text so no float rounding reaches the server. */
+  amount: string;
   mode: string;
   reference?: string | null;
   emiOnly?: boolean;

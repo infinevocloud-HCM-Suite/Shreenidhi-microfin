@@ -76,6 +76,7 @@ export function RecordReceiptForm({
   const todayStr = useMemo(() => toApiDate(dayjs()) ?? '', []);
 
   const [modes, setModes] = useState<LookupValueDto[]>([]);
+  const [modesError, setModesError] = useState(false);
   const [amountInput, setAmountInput] = useState('');
   const [mode, setMode] = useState('CASH');
   const [reference, setReference] = useState('');
@@ -97,20 +98,18 @@ export function RecordReceiptForm({
     receiptsApi
       .listPaymentModes()
       .then((list) => {
-        if (!active || !list.length) return;
+        if (!active) return;
+        if (!list.length) {
+          setModesError(true);
+          return;
+        }
         setModes(list);
         if (!list.some((item) => item.code === mode)) {
           setMode(list[0].code);
         }
       })
       .catch(() => {
-        if (!active) return;
-        setModes([
-          { id: 1, code: 'CASH', label: 'Cash', sortOrder: 1, active: true, version: 0 },
-          { id: 2, code: 'UPI', label: 'UPI', sortOrder: 2, active: true, version: 0 },
-          { id: 3, code: 'BANK_TRANSFER', label: 'Bank transfer', sortOrder: 3, active: true, version: 0 },
-          { id: 4, code: 'CHEQUE', label: 'Cheque', sortOrder: 4, active: true, version: 0 },
-        ]);
+        if (active) setModesError(true);
       });
     return () => {
       active = false;
@@ -167,14 +166,7 @@ export function RecordReceiptForm({
   }, [parsedAmount, receiptDate, emiOnly, canBackdate, canEmiOnly, onPreviewChange]);
 
   const isBackdated = Boolean(canBackdate && receiptDate && todayStr && receiptDate < todayStr);
-  const modeOptions = modes.length
-    ? modes
-    : [
-        { id: 1, code: 'CASH', label: 'Cash', sortOrder: 1, active: true, version: 0 },
-        { id: 2, code: 'UPI', label: 'UPI', sortOrder: 2, active: true, version: 0 },
-        { id: 3, code: 'BANK_TRANSFER', label: 'Bank transfer', sortOrder: 3, active: true, version: 0 },
-        { id: 4, code: 'CHEQUE', label: 'Cheque', sortOrder: 4, active: true, version: 0 },
-      ];
+  const modeOptions = modes;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -225,7 +217,7 @@ export function RecordReceiptForm({
 
     const body: PostReceiptRequest = {
       requestId,
-      amount: parsedAmount,
+      amount: amountInput.trim(),
       mode,
       reference: trimmedRef || null,
       emiOnly: effectiveEmiOnly,
@@ -260,6 +252,12 @@ export function RecordReceiptForm({
     <Card variant="outlined">
       <CardContent>
         <Stack component="form" spacing={2.5} onSubmit={handleSubmit} noValidate>
+          {modesError ? (
+            <Alert severity="error" data-testid="receipt-modes-error">
+              {t('ledger:record.modesLoadError')}
+            </Alert>
+          ) : null}
+
           {submitError ? (
             <Alert severity="error" data-testid="receipt-submit-error">
               {submitError}
@@ -419,7 +417,7 @@ export function RecordReceiptForm({
             type="submit"
             variant="contained"
             size="large"
-            disabled={submitting || duesLoading}
+            disabled={submitting || duesLoading || modesError || !modes.length}
             fullWidth
             data-testid="submit-receipt-btn"
           >

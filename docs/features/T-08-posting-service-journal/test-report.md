@@ -39,3 +39,18 @@ Fixes applied:
 | Frontend build (`npm run build`) | PASS | built in 33.82s (98s, `.claude/results/2026-12-14T04-26-12-959Z`) |
 | Playwright e2e (`npx playwright test`) | PASS | 72 passed, 0 failed (519s, `.claude/results/2026-12-14T04-26-12-959Z`; no frontend code edits after this run except `T-08-receipts.spec.ts` `book` param check) |
 | Full single-JVM `mvnw verify` (remaining unrelated Testcontainers classes) | DEFERRED TO CI | Local Docker Desktop VM (3,761 MB RAM) froze upon reaching 9 concurrent `mysql:8.4` containers at `LoanProductsAndSettingsIntegrationTest`; deferred to CI on push of `feature/T-08-review-fixes`. |
+
+## Owner review fixes — 2026-12-14 (branch merged with `develop`)
+Changes: V13 → `V14__T-08_receipt_outstanding_snapshots.sql` (V13 is T-23's), snapshot columns NOT NULL and the
+"current dues" fallback removed; split check also sums allocation rows; I1 checks `cached_outstanding` against the
+instalment rows and each of the 5 journal lines (incl. CASH `agent_user_id`); I2 counts journal lines, audit rows and
+paid amounts on replay; 403/404 for the receipts list, dues and by-number; I17 parent / scope / phone-bar seeds;
+record form shows an error instead of a built-in mode list and sends the amount as typed text; P4/P8/P12/P13; T-07
+receipt fixtures carry the snapshot columns.
+
+| Suite | Result | Detail |
+|---|---|---|
+| Backend verify (`mvnw verify`) | PASS* | 307 tests, 0 failures, 3 errors: `MicrofinApplicationTests`, `ScheduleServiceWriteIntegrationTest` ×2, `Connection refused` after the local Docker VM (~4 GB) lost containers (KNOWN_GAPS 27) |
+| Same 2 classes alone | PASS | 3/3 |
+| Frontend lint / unit / build | PASS | clean / 34 passed / built |
+| Playwright e2e | PASS | 79 passed, 0 failed |

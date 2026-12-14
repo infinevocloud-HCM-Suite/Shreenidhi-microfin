@@ -42,7 +42,8 @@ Money is `BigDecimal` scale 2 `HALF_UP` (`common.money.Money`). No division happ
 figure is a sum or a difference of scale-2 amounts. Balances change **only** here (CLAUDE.md rule 7).
 
 **Input**
-1. **Amount** > 0, at most two decimals (`AMOUNT_INVALID`, 400). Legacy: `be-main .../PaymentCollectionServiceImpl.java:269-276`.
+1. **Amount** > 0, at most two decimals (`AMOUNT_INVALID`, 400; over HTTP an amount below 0.01 is caught first by
+   `@DecimalMin` on the DTO → `VALIDATION_FAILED`, 400). Legacy: `be-main .../PaymentCollectionServiceImpl.java:269-276`.
 2. **Mode** is an active `PAYMENT_MODE` lookup code (`CASH, UPI, BANK_TRANSFER, CHEQUE`, T-32) checked through
    `LookupService.exists`; else `MODE_INVALID` (400). One list for both loan types (question C2). A group loan
    accepts CHEQUE too (legacy group refused it, `be-gl .../LoanCollectionServiceImpl.java:44`; see section 4).
@@ -106,7 +107,10 @@ figure is a sum or a difference of scale-2 amounts. Balances change **only** her
 18. **Split check**: Σ allocations = receipt amount, else `IllegalStateException` and the transaction rolls back
     (`PaymentCollectionServiceImpl.java:555-556`, `LoanCollectionServiceImpl.java:325`).
 19. **`loan_account.cached_outstanding`** = instalment outstanding + charges due after the receipt. Written
-    here only; lists sort by it, reports never read it (database.md).
+    here only; lists sort by it, reports never read it (database.md). The same figures (outstanding, instalment
+    due, charges due after the receipt) are stored on the `loan_receipt` row at insert (`outstanding_after`,
+    `instalment_due_after`, `charges_due_after`, V14, NOT NULL); the receipt page and an idempotent replay show
+    these stored figures, never today's (owner, 2026-12-14).
 
 **Receipt row**
 20. `receipt_number = NumberGenerator.next(RECEIPT, loanType, loan.branchId, receiptDate)` →
@@ -187,7 +191,7 @@ Paths under `src/main/java/sreenidhi/microfinanceSystem/`.
 | 7 | Business: no receipt number; group: `RCP-<uuid>` | `<branch>/<FY>/<seq>` from `number_sequence` | D-12, question C4, L9 |
 | 8 | Group refuses CHEQUE | One `PAYMENT_MODE` list for both; cheque posts as POSTED, clearance/bounce in T-38 | Question C2; one rule set |
 | 9 | Nothing stops a double submit | `request_id` unique key; replay returns the first receipt | Architecture section 6 |
-| 10 | `loan_charge.paid_amount` / `status` caches (T-07) | **Dropped in V14** (both schemas); charge balance and status derived from allocations and reversing rows | A2: the app cannot UPDATE `loan_charge`; T-07 open question 6 |
+| 10 | `loan_charge.paid_amount` / `status` caches (T-07) | **Dropped in V12** (both schemas); charge balance and status derived from allocations and reversing rows | A2: the app cannot UPDATE `loan_charge`; T-07 open question 6 |
 | 11 | Loan closed when all EMIs paid (group) | Loan stays ACTIVE at zero balance until T-11's listener closes it | Order of work: auto-close is T-11 |
 | 12 | Group EMI status ADVANCE | `PAID` + `paid_on`; "advance" is a report figure | One status set for both (database.md) |
 
@@ -200,7 +204,7 @@ Paths under `src/main/java/sreenidhi/microfinanceSystem/`.
 | `sn_business.journal_line`, `sn_group.journal_line` | New | `id` PK · `entry_id` FK→journal_entry I · `line_no` · `account_id` (sn_core.ledger_account, no cross-schema FK) I · `direction` (DEBIT, CREDIT) · `amount` DECIMAL(15,2) > 0 · `agent_user_id` ∅ (CASH_IN_HAND sub-ledger) · `memo` ∅ · U(entry_id, line_no) |
 | `sn_business.loan_charge`, `sn_group.loan_charge` | Changed | drop `paid_amount`, `status` and index `ix_loan_charge_loan_status`; add `KEY ix_loan_charge_loan (loan_id)` |
 | `sn_core.permission`, `role_permission` | rows | six permissions below; ADMIN gets all, scope ALL |
-| `sn_business.loan_receipt`, `loan_allocation`, `loan_installment`, `loan_account` (and `sn_group`) | written | by `PostingService` only; DDL unchanged |
+| `sn_business.loan_receipt`, `loan_allocation`, `loan_installment`, `loan_account` (and `sn_group`) | written | by `PostingService` only; DDL unchanged except `loan_receipt`: V14 adds `outstanding_after`, `instalment_due_after`, `charges_due_after` DECIMAL(15,2) NOT NULL, written once at insert |
 
 `AppGrantsFlywayCallback`: add `journal_entry`, `journal_line` to `IMMUTABLE_TABLES` for `sn_business` and
 `sn_group` (SELECT, INSERT) and `ledger_account` to `IMMUTABLE_TABLES` for `sn_core` (the app only reads it; the
@@ -212,6 +216,22 @@ immutable tables (8 existing + `sn_core.ledger_account` + `journal_entry` and `j
 > 2. `collection.record` changed from `API` to **`SCREEN`**, and `sn_core.menu_item` rows added (`collection` group → `record-receipt`; `ledger` group → `trial-balance`), because T-06 merged (`MenuSeedIntegrationTest` requires `ITEM` permissions to be `SCREEN` or `MENU`).
 > 3. `GET /api/loans/by-number?loanNumber=` replaces `{loanNumber}` path variable (loan numbers contain `/`, which `StrictHttpFirewall` rejects as `%2F` in paths).
 > 4. `ledger.receipt.footer.*` uses temporary placeholder NBFC/registration text until the owner supplies final legal copy.
+>
+> CHANGED at review (owner, 2026-12-14):
+> 5. Post-receipt snapshot columns on `loan_receipt` (rule 19) in a separate migration
+>    `V14__T-08_receipt_outstanding_snapshots.sql` (V13 is T-23's). This is the receipt's own record of the balance
+>    it left, so a reprint after later payments shows the figures printed on the day; it is not the legacy running
+>    total on `loan_transaction` (02-design-detail.md:117), which nothing reads for balances.
+> 6. Trial balance query parameter is `book` (`BUSINESS | GROUP | BOTH`), not `loanType`.
+
+```sql
+-- backend/src/main/resources/db/migration/V14__T-08_receipt_outstanding_snapshots.sql
+ALTER TABLE sn_business.loan_receipt
+    ADD COLUMN outstanding_after     DECIMAL(15,2) NOT NULL AFTER migrated_from,
+    ADD COLUMN instalment_due_after  DECIMAL(15,2) NOT NULL AFTER outstanding_after,
+    ADD COLUMN charges_due_after     DECIMAL(15,2) NOT NULL AFTER instalment_due_after;
+-- same three columns on sn_group.loan_receipt
+```
 
 ```sql
 -- backend/src/main/resources/db/migration/V12__T-08_journal_and_collection_permissions.sql
@@ -342,17 +362,6 @@ ALTER TABLE sn_group.loan_charge
     DROP COLUMN status,
     ADD KEY ix_loan_charge_loan (loan_id);
 
--- V13 (review fix): snapshot post-receipt balances on immutable loan_receipt rows so reprints/replays never drift.
-ALTER TABLE sn_business.loan_receipt
-    ADD COLUMN outstanding_after     DECIMAL(15,2) NULL AFTER migrated_from,
-    ADD COLUMN instalment_due_after  DECIMAL(15,2) NULL AFTER outstanding_after,
-    ADD COLUMN charges_due_after     DECIMAL(15,2) NULL AFTER instalment_due_after;
-
-ALTER TABLE sn_group.loan_receipt
-    ADD COLUMN outstanding_after     DECIMAL(15,2) NULL AFTER migrated_from,
-    ADD COLUMN instalment_due_after  DECIMAL(15,2) NULL AFTER outstanding_after,
-    ADD COLUMN charges_due_after     DECIMAL(15,2) NULL AFTER instalment_due_after;
-
 -- ===================================================================== permissions & menu
 INSERT INTO sn_core.permission (code, kind, parent_id, label, loan_type, sort_order, scope_applies, created_at, created_by) VALUES
  ('collection.view',   'SCREEN', NULL, 'Collection: view receipts and dues', 'BOTH', 400, 1, @now, 1),
@@ -418,7 +427,8 @@ Package `com.shreenidhi.microfin.ledger.posting` unless stated; journal pieces i
 
 | Class | Package | New/Changed | Fields |
 |---|---|---|---|
-| `LoanChargeBase` | `ledger.domain` | Changed | remove `paidAmount`, `status` (V14); `ChargeStatus` enum deleted |
+| `LoanChargeBase` | `ledger.domain` | Changed | remove `paidAmount`, `status` (V12); `ChargeStatus` enum deleted |
+| `LoanReceiptBase` | `ledger.domain` | Changed | add `outstandingAfter`, `instalmentDueAfter`, `chargesDueAfter` (BigDecimal, not null; V14), set by `PostingService` before the single insert |
 | `LoanChargeRepository` | `ledger.domain` | Changed | add `List<T> findByLoanIdAndAmountGreaterThanOrderByChargedOnAscIdAsc(loanId, ZERO)`, `List<Long> findReversedChargeIds(loanId)` (ids named by another row's `reverses_charge_id`) |
 | `LoanAllocationRepository` | `ledger.domain` | Changed | add `List<T> findByChargeIdIn(Collection<Long>)`, `List<T> findByReceiptIdIn(Collection<Long>)` |
 | `LoanReceiptRepository` | `ledger.domain` | Changed | add `Optional<T> findByLoanIdAndRequestId(loanId, requestId)`, `Page<T> findByLoanId(loanId, Pageable)` |
@@ -633,7 +643,7 @@ rows; 52 weekly rows), fixed clock 2026-02-20.
 | I11 | `GET /api/loans/by-number?loanNumber={n}` | `collection.view` | 200 `LoanLookup`; unknown → 404 |
 | I12 | `PostingConcurrencyIT`: 8 threads post 100.00 each with distinct request ids on one loan | — | all 8 succeed one after the other; `paid_amount` sums to 800.00; 8 distinct receipt numbers `00001..00008`; no deadlock |
 | I13 | 8 threads, the **same** `requestId` | — | exactly one `loan_receipt` row; every thread gets the same `id` |
-| I14 | `TrialBalanceIT`: post disbursement (`JournalService.postDisbursement`) for both fixture loans, then I1's receipt and one group receipt | `ledger.trial_balance.view` | `GET /api/ledger/trial-balance?loanType=BOTH`: `totalDebit == totalCredit`; `LOAN_RECEIVABLE` balance = Σ (amount_due − paid_amount) over both schemas; `UNEARNED_INTEREST` = Σ total_interest − Σ interest applied; `CASH_IN_HAND` = Σ CASH receipts |
+| I14 | `TrialBalanceIT`: post disbursement (`JournalService.postDisbursement`) for both fixture loans, then I1's receipt and one group receipt | `ledger.trial_balance.view` | `GET /api/ledger/trial-balance?book=BOTH`: `totalDebit == totalCredit`; `LOAN_RECEIVABLE` balance = Σ (amount_due − paid_amount) over both schemas; `UNEARNED_INTEREST` = Σ total_interest − Σ interest applied; `CASH_IN_HAND` = Σ CASH receipts |
 | I15 | `GET /api/ledger/trial-balance` | user without the action | 403 |
 | I16 | `DatabasePrivilegesIntegrationTest` (extend) | `sn_app` | `UPDATE`/`DELETE` fail on `journal_entry`, `journal_line` (both schemas) and `sn_core.ledger_account`; `INSERT` succeeds on the journal tables; `loan_charge` has no `paid_amount` / `status` column |
 | I17 | V12 seeds | — | 11 `ledger_account` rows; 6 permissions with the right `kind`, `parent_id`, `scope_applies`; ADMIN holds all six; `menu_item` rows for `record-receipt` and `trial-balance` |
@@ -682,14 +692,16 @@ DELETE rs FROM sn_core.role_phone_bar rs JOIN sn_core.menu_item m ON m.id = rs.m
  WHERE m.item_key IN ('record-receipt', 'trial-balance');
 DELETE FROM sn_core.menu_item WHERE item_key IN ('record-receipt', 'trial-balance');
 DELETE FROM sn_core.menu_item WHERE item_key IN ('collection', 'ledger');
-DELETE FROM sn_core.flyway_schema_history WHERE version = '12';
+ALTER TABLE sn_business.loan_receipt DROP COLUMN outstanding_after, DROP COLUMN instalment_due_after, DROP COLUMN charges_due_after;
+ALTER TABLE sn_group.loan_receipt DROP COLUMN outstanding_after, DROP COLUMN instalment_due_after, DROP COLUMN charges_due_after;
+DELETE FROM sn_core.flyway_schema_history WHERE version IN ('12', '14');
 ```
 Data impact: none in production until T-35 / T-44 disburse loans; receipts posted by tests live in test
-containers. Once a real receipt exists, do **not** roll V14 back (its `loan_receipt` and `loan_allocation` rows
+containers. Once a real receipt exists, do **not** roll V12 / V14 back (its `loan_receipt` and `loan_allocation` rows
 would survive without their journal entry): fix forward.
 
 ## 13. Docs to update (docs-sync)
-- [ ] `docs/base/database.md` (V14: `ledger_account`, `journal_entry`, `journal_line`; `loan_charge` columns dropped; `sn_app` grants; permissions 400–410)  - [ ] `docs/base/api.md` (6 endpoints)  - [ ] `docs/base/screens.md` (Receipt, Record receipt, Trial balance)
+- [ ] `docs/base/database.md` (V12: `ledger_account`, `journal_entry`, `journal_line`; `loan_charge` columns dropped; V14: `loan_receipt` snapshot columns; `sn_app` grants; permissions 400–410)  - [ ] `docs/base/api.md` (6 endpoints)  - [ ] `docs/base/screens.md` (Receipt, Record receipt, Trial balance)
 - [ ] `docs/architecture.md` (section 6: posting table, chart of accounts, `LoanOwnership` / `BorrowerNamePort` ports; 6a A1/A2 marked built)  - [ ] `docs/KNOWN_GAPS.md` (20: `loan_receipt.status` insert-only, cheque clearance in T-38; 21: OWN scope posts refused until T-36)
 - [ ] `docs/base/open-questions.md`: C1, C2, C3, C4, C7 closed by this spec; C5 (PDF, QR) partly: print now, PDF/share with T-26 / T-48; C9, C10 recorded (request id, lat/long columns written when sent)
 - [ ] `docs/features/T-07-core-ledger-tables/spec.md` open question 6: answered here (derive + drop)
@@ -737,7 +749,7 @@ signature line on the printed receipt (section 9).
    straight to income at disbursement (simpler, overstates income on early write-offs)? Suggestion: as specified.
 2. **Chart of accounts codes and names**: the 11 accounts above are a suggestion; does the owner's accountant want
    different codes (for example Tally-style groups) or extra accounts (GST on fees for T-35)? Codes are data in
-   V14; adding one later is a new migration.
+   V12; adding one later is a new migration.
 3. **Cheque receipts**: post immediately (as specified, assumption 3) or hold as `PENDING_CLEARANCE` with no
    allocations until cleared (then T-38 must add a clearance event table)? Suggestion: post immediately; bounce =
    reversal + BOUNCE charge in T-38, as question C2 suggests.
