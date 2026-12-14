@@ -95,6 +95,20 @@ SQL text, class names and stack traces never reach the client. Code: `common/err
 | PUT | `/api/settings/lookups/{typeCode}/values/{id}` | `SettingsController` → `LookupService.update(typeCode, id, {label, sortOrder, active, version})` | `settings.lookup.edit` | `settingsApi.updateLookupValue` (Lists tab) | T-32 |
 | GET | `/api/settings/history?table=&rowId=&page=&size=` | `SettingsController` → `SettingsHistoryService.history(...)` (page of `audit_log` rows with `action = SETTING`) | `settings.history.view` | `settingsApi.listHistory` (History tab) | T-32 |
 | GET | `/api/lookups/{typeCode}?includeInactive=` | `LookupController` → `LookupService.values(typeCode, includeInactive)` | `lookup.read` | application and master forms (T-33 / T-34 / T-41) | T-32 |
+| GET | `/api/states?q=&active=&page=&size=` | `StateController` → `StateService.page(query)` (`size` 10–100, `q` ≤ 60; sorted by name; `activeRegions` per row) | `location.view` | `locationsApi.listStates` (States tab) | T-23 |
+| GET | `/api/states/{id}` | `StateController` → `StateService.get(id)` | `location.view` | `locationsApi.getState` | T-23 |
+| POST | `/api/states` | `StateController` → `StateService.create(req)` (201; code upper-cased and immutable; 409 `STATE_CODE_TAKEN` / `STATE_NAME_TAKEN`) | `location.edit` | `locationsApi.createState` | T-23 |
+| PUT | `/api/states/{id}` | `StateController` → `StateService.update(id, req)` (name only) | `location.edit` | `locationsApi.updateState` | T-23 |
+| POST | `/api/states/{id}/deactivate`, `/activate` | `StateController` → `StateService.deactivate/activate(id)` (400 `HAS_ACTIVE_CHILDREN` while a region is active) | `location.edit` | `locationsApi` | T-23 |
+| GET | `/api/regions?q=&stateId=&active=&page=&size=` | `RegionController` → `RegionService.page(query)` (sorted by state, then name; `activeBranches` per row) | `location.view` | `locationsApi.listRegions` (Regions tab) | T-23 |
+| GET | `/api/regions/{id}` | `RegionController` → `RegionService.get(id)` | `location.view` | `locationsApi.getRegion` | T-23 |
+| POST / PUT | `/api/regions`, `/api/regions/{id}` | `RegionController` → `RegionService.create/update` (parent state locked; 400 `PARENT_INACTIVE`; 409 `REGION_CODE_TAKEN` / `REGION_NAME_TAKEN` within the state; move audited) | `location.edit` | `locationsApi.createRegion/updateRegion` | T-23 |
+| POST | `/api/regions/{id}/deactivate`, `/activate` | `RegionController` → `RegionService.deactivate/activate(id)` (`HAS_ACTIVE_CHILDREN`; `PARENT_INACTIVE`) | `location.edit` | `locationsApi` | T-23 |
+| GET | `/api/branches?q=&stateId=&regionId=&branchType=&active=&page=&size=` | `BranchController` → `BranchService.page(query)` (`activeUsers`; `openLoans` summed from `BranchStatsContributor` beans, `null` with none) | `location.view` | `locationsApi.listBranches` (Branches tab) | T-23 |
+| GET | `/api/branches/{id}` | `BranchController` → `BranchService.get(id)` | `location.view` | `locationsApi.getBranch` | T-23 |
+| POST / PUT | `/api/branches`, `/api/branches/{id}` | `BranchController` → `BranchService.create/update` (parent region locked; 409 `BRANCH_CODE_TAKEN` / `BRANCH_NAME_TAKEN` / `RECEIPT_PREFIX_TAKEN`; narrowing `branchType` → 400 `BRANCH_TYPE_IN_USE`, `BRANCH_TYPE_USERS`, guard codes) | `location.edit` | `locationsApi.createBranch/updateBranch` | T-23 |
+| POST | `/api/branches/{id}/deactivate`, `/activate` | `BranchController` → `BranchService.deactivate/activate(id)` (guard codes; after commit revokes sessions of linked logins, `ACCESS_CHANGED`) | `location.edit` | `locationsApi` | T-23 |
+| GET | `/api/locations/options` | `LocationOptionsController` → `LocationOptionsService.options()` (active states, regions, branches of the workspace or BOTH; no workspace → 403) | `location.read` or `location.view` | Regions/Branches tab filters, dialogs; pickers on other screens | T-23 |
 
 T-32 endpoints work on the caller's workspace loan type (`CurrentUser.loanType()`); a product of the other loan
 type is 404 and no endpoint takes a `loanType` parameter. Rule errors (`RANGES_MISMATCH`, `INVALID_VALUE`,

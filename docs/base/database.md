@@ -50,9 +50,9 @@ Legacy sources: `users`, `roles`, `actions`, `role_action_mapping`, `user_role_m
 
 | Table | Purpose | Columns |
 |---|---|---|
-| `state` | | `id` PK · `code` U · `name` · `active` |
-| `region` | | `id` PK · `state_id` FK→state · `code` U · `name` · `active` |
-| `branch` | | `id` PK · `region_id` FK→region · `code` U · `name` · `address` ∅ · `phone` ∅ · `loan_type` (BUSINESS, GROUP, BOTH) · `receipt_prefix` ∅ · `active` |
+| `state` | | `id` PK · `code` U · `name` U (`uk_state_name`) · `active` _(T-23)_ |
+| `region` | | `id` PK · `state_id` FK→state · `code` U · `name` · `active` · U(state_id, name) `uk_region_state_name` _(T-23)_ |
+| `branch` | | `id` PK · `region_id` FK→region · `code` U · `name` · `address` ∅ · `phone` ∅ · `loan_type` (BUSINESS, GROUP, BOTH; CHECK `ck_branch_loan_type`) · `receipt_prefix` ∅ U (`uk_branch_receipt_prefix`) · `active` · U(region_id, name, loan_type) `uk_branch_region_name_type` _(T-23)_ |
 | `holiday` | Days with no collection (question S2); used by T-09 only when a product has `skip_holidays = 1` | `id` PK · `holiday_date` DATE · `name` VARCHAR(100) · `state_id` FK→state ∅ (null = all states; the Holidays tab always sends null in release 1, KNOWN_GAPS 13) · `state_key` BIGINT generated `IFNULL(state_id, 0)` · U(holiday_date, state_key) · I(state_id) · who-did-it _(T-32)_ |
 | `financial_year` | April to March; exactly one current year | `id` PK · `code` CHAR(5) U (e.g. `25-26`) · `start_date` DATE U · `end_date` DATE · `current_year` TINYINT · `current_marker` TINYINT generated `IF(current_year = 1, 1, NULL)` U · CHECK `end_date > start_date` · who-did-it. Seed `25-26`, `26-27` (current) _(T-32)_ |
 | `lookup_type` | Admin-editable lists | `id` PK · `code` VARCHAR(40) U · `name` VARCHAR(80) · `editable` TINYINT (0 = codes fixed by a Java enum: no new values, no deactivation) · who-did-it. Seed `BUSINESS_TYPE`, `ADDRESS_PROOF_TYPE`, `RELATION`, `OCCUPATION` (empty), `PAYMENT_MODE` (fixed), `FILE_TYPE` (fixed) _(T-32)_ |
