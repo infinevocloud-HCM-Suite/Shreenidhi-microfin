@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | A. Foundation (A10) — `docs/order-of-work.md` |
 | Loan type | Both (masters in `sn_core`) |
 | Branch | `feature/T-23-locations-screen` (from `develop`) |
-| PR | — |
+| PR | [#47](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/47) (merged 2026-12-14) |
 | Depends on | T-07 (spec APPROVED and on `main`; code not yet built — Assumption 1). Uses the approved specs of T-03 (catalogue, `@PreAuthorize`), T-24 (`GET /api/users?branchId=`), T-04 (`SessionRevoker`), T-06 (`menu_item`). No decision needed (B3 "keep the BOTH flag" is the suggestion in `open-questions.md`) |
 | Approved by / date | Owner, 2026-12-04 (approved before T-07, T-03, T-24, T-04 and T-06 are built; build waits for them) |
 
@@ -551,6 +551,17 @@ of `location.*` given to other roles through T-24 are removed by the second stat
 - [ ] `docs/base/screens.md`: Locations screen
 - [ ] `docs/architecture.md`: no change (structure unchanged)
 - [ ] `docs/KNOWN_GAPS.md`: open-loan count shows only after T-35/T-44 add their `BranchStatsContributor`
+
+## 13a. As built (docs-sync 2026-12-14)
+
+- Migration is **V13** (`V13__T-23_locations.sql`), not V10. The menu row is inserted with `INSERT … SELECT … WHERE
+  item_key = 'admin' AND NOT EXISTS`, so it is skipped (not an error) if the `admin` group is missing; I1 checks it.
+- Repository names: `lockById` (not `findByIdForUpdate`); `BranchRepository.findActiveForWorkspace(Collection<RoleLoanType>)`.
+- Region/branch create, move and reactivate **lock the parent row** before the active check (review 2026-12-14).
+- `PARENT_INACTIVE` is returned as the top-level `code` (400) with `errors[]`, as rule 5 and I4 say; §7's
+  "`VALIDATION_FAILED` (incl. `PARENT_INACTIVE`)" wording is superseded.
+- A `BranchChangeGuard` answering `null` counts as no violations. `GET /api/locations/options` with no workspace → 403.
+- `locationsApi.ts` uses the shared `apiClient` (same pattern as `usersApi`, `rolesApi`), not RTK Query.
 
 ## 14. Assumptions
 

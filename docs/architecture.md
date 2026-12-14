@@ -80,7 +80,7 @@ Package `com.shreenidhi.microfin`. An ArchUnit test fails the build when a bound
 |---|---|---|---|
 | `common` | none | Security set-up, `CurrentUser`, error handling, `Money`, audit columns, file and mail interfaces, job lock | nothing else |
 | `core` | `sn_core` | Login, users, roles, permissions, states / regions / branches, loan settings and **loan products**, holidays and financial years, lookup lists, number sequences, stage list, audit log, job log | `common` |
-| `ledger` | both loan schemas | The five money tables, posting service, schedule generator, interest calculator, penalty rules, status rules, write-off, **cash handover** | `common`, `core` |
+| `ledger` | both loan schemas | The five money tables, posting service, schedule generator and interest calculator (`ledger.schedule`; holidays through `CollectionCalendar`) _(T-09)_, penalty rules, status rules, write-off, **cash handover** | `common`, `core` |
 | `business` | `sn_business` | Customers, guarantors, applications, stage records (documents, tele-verification, fee, shop verification, disbursement), agent allocation (per loan) | `common`, `core`, `ledger` |
 | `group` | `sn_group` | Members, nominees, centres, member loans, stage records, foreclosure approval | `common`, `core`, `ledger` |
 | `reports` | reads all three | Dashboard figures, reports, exports, report schedules | all, read-only |

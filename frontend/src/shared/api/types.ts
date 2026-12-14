@@ -95,3 +95,75 @@ export interface ApiError {
   errors?: ApiFieldError[];
   requestId?: string;
 }
+
+export interface PageResponse<T> {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+  size: number;
+}
+
+export interface StateView {
+  id: number;
+  code: string;
+  name: string;
+  active: boolean;
+  activeRegions: number;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface RegionView {
+  id: number;
+  code: string;
+  name: string;
+  stateId: number;
+  stateName: string;
+  stateActive: boolean;
+  active: boolean;
+  activeBranches: number;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface BranchView {
+  id: number;
+  code: string;
+  name: string;
+  branchType: RoleLoanType;
+  regionId: number;
+  regionName: string;
+  stateId: number;
+  stateName: string;
+  regionActive: boolean;
+  address: string | null;
+  phone: string | null;
+  receiptPrefix: string | null;
+  active: boolean;
+  activeUsers: number;
+  openLoans: number | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface LocationOption {
+  id: number;
+  code: string;
+  name: string;
+}
+
+export interface LocationRegionOption extends LocationOption {
+  stateId: number;
+}
+
+export interface LocationBranchOption extends LocationOption {
+  regionId: number;
+  branchType: RoleLoanType;
+}
+
+export interface LocationOptions {
+  states: LocationOption[];
+  regions: LocationRegionOption[];
+  branches: LocationBranchOption[];
+}

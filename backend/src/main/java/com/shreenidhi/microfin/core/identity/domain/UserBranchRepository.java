@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.core.identity.domain;
 
 import com.shreenidhi.microfin.common.security.RoleLoanType;
+import com.shreenidhi.microfin.core.masters.domain.ActiveChildCount;
 import com.shreenidhi.microfin.core.masters.domain.Branch;
 import java.util.Collection;
 import java.util.List;
@@ -51,6 +52,46 @@ public interface UserBranchRepository extends JpaRepository<UserBranch, Long> {
         ORDER BY ub.userId ASC, ub.primaryBranch DESC, b.code ASC
         """)
     List<UserBranchDetailRow> findBranchDetailsByUserIdIn(@Param("userIds") Collection<Long> userIds);
+
+    @Query("""
+        SELECT ub.branchId AS parentId, COUNT(DISTINCT u.id) AS total
+        FROM UserBranch ub
+        JOIN User u ON ub.userId = u.id
+        WHERE ub.branchId IN :branchIds
+          AND u.active = true
+        GROUP BY ub.branchId
+        """)
+    List<ActiveChildCount> countActiveUsersByBranchIds(@Param("branchIds") Collection<Long> branchIds);
+
+    @Query("""
+        SELECT DISTINCT u.loginId
+        FROM UserBranch ub
+        JOIN User u ON ub.userId = u.id
+        JOIN UserLogin ul ON u.loginId = ul.id
+        WHERE ub.branchId = :branchId
+          AND u.active = true
+          AND ul.active = true
+        """)
+    List<Long> findActiveLoginIdsByBranchId(@Param("branchId") Long branchId);
+
+    @Query("""
+        SELECT COUNT(DISTINCT u.id)
+        FROM UserBranch ub
+        JOIN User u ON ub.userId = u.id
+        WHERE ub.branchId = :branchId
+          AND u.active = true
+          AND NOT EXISTS (
+              SELECT 1
+              FROM UserRole ur
+              JOIN Role r ON ur.roleId = r.id
+              WHERE ur.userId = u.id
+                AND r.active = true
+                AND r.loanType IN :allowedRoleTypes
+          )
+        """)
+    long countActiveUsersWithoutRoleType(
+        @Param("branchId") Long branchId,
+        @Param("allowedRoleTypes") Collection<RoleLoanType> allowedRoleTypes);
 
     /** Batched user-branch projection for user list/detail views. */
     interface UserBranchDetailRow {
