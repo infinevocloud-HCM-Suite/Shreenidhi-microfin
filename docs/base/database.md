@@ -84,6 +84,12 @@ Every change to `loan_product` (one JSON snapshot with ranges, penalty rule, sla
 | `report_download_log` | Who exported what | `id` PK · `user_id` · `report_code` · `loan_type` · `format` (SCREEN, XLSX, PDF, EMAIL) · `filters_json` JSON · `at` DATETIME I |
 | `notification_outbox` | Mail now; SMS or WhatsApp later without schema change | `id` PK · `channel` (EMAIL, SMS, WHATSAPP) · `to_address` · `template_code` · `payload_json` JSON · `status` (PENDING, SENT, FAILED) · `attempts` INT · `last_error` ∅ · `send_after` DATETIME I · `sent_at` ∅ |
 
+### Chart of accounts _(T-08)_
+
+| Table | Purpose | Columns |
+|---|---|---|
+| `ledger_account` | Accounts the journal posts to; seeded by V12, the app only reads it (`sn_app` SELECT, INSERT; listed in `AppGrantsFlywayCallback.IMMUTABLE_TABLES`) | `id` PK · `code` U (`uk_ledger_account_code`) · `name` · `account_type` (ASSET, LIABILITY, INCOME, EXPENSE; CHECK `ck_ledger_account_type`) · `active`. Seeds: 1010 Cash in hand (agents), 1020 Bank, 1100 Loan receivable, 1120 Penalty receivable, 1130 Fee receivable, 2100 Unearned interest, 2900 Suspense, 4010 Interest income, 4020 Penalty income, 4030 Fee income, 5010 Write-off expense _(T-08)_ |
+
 ---
 
 ## The five money tables (identical in `sn_business` and `sn_group`)
@@ -94,8 +100,8 @@ Owned by the `ledger` module. The posting service is the only writer of balances
 |---|---|---|
 | `loan_account` | Disbursed loan | `id` PK · `application_id` FK→(schema) application U (guards double disbursement) · `loan_number` U (readable) · `borrower_id` FK→customer / member · `branch_id` (sn_core) I · `product_id` (sn_core) · `principal` · `interest_rate` DECIMAL(9,4) · `rate_basis` · `interest_method` · `tenure_months` INT · `repayment_frequency` · `total_interest` · `total_receivable` · `instalment_amount` · `instalment_count` INT · `disbursed_on` DATE · `start_date` DATE · `end_date` DATE · `penalty_start_date` DATE ∅ (migration) · `status` (ACTIVE, OVERDUE, NPA, CLOSED, FORECLOSED, WRITTEN_OFF) I · `status_changed_at` · `closed_on` DATE ∅ · `parent_loan_id` FK→loan_account ∅ (top-up later) · `migrated_from` VARCHAR(50) ∅ (legacy id) · `cached_outstanding` ∅ (written only by posting; never read for reports) |
 | `loan_installment` | Due date; rows written by `ScheduleService.write` _(T-09)_ | `id` PK · `loan_id` FK→loan_account I · `seq_no` INT · `due_date` DATE I · `principal_due` · `interest_due` · `amount_due` (= principal + interest; the last row carries the rounding difference) · `paid_amount` · `status` (PENDING, PARTLY_PAID, PAID, OVERDUE) I · `paid_on` DATE ∅ · U(loan_id, seq_no) |
-| `loan_charge` | Fee, penalty, waiver, rebate, write-off | `id` PK · `loan_id` FK→loan_account I · `charge_type` (PROCESSING_FEE, OTHER_FEE, PENALTY, WAIVER, REBATE, WRITE_OFF, BOUNCE) · `installment_id` FK→loan_installment ∅ · `period_key` VARCHAR(20) ∅ (e.g. `2026-01` or due date; with loan_id and charge_type makes one penalty per instalment per period) · `amount` (negative for WAIVER and REBATE) · `paid_amount` · `status` (OPEN, PARTLY_PAID, PAID, WAIVED, REVERSED) · `reason` ∅ · `approved_by` ∅ · `charged_on` DATE · `reverses_charge_id` FK→loan_charge ∅ · U(loan_id, charge_type, period_key, installment_id) |
-| `loan_receipt` | Money received | `id` PK · `loan_id` FK→loan_account I · `receipt_number` U (readable) · `request_id` VARCHAR(64) U (idempotency from the screen) · `receipt_date` DATE I · `amount` · `mode` (CASH, UPI, BANK_TRANSFER, CHEQUE; list from lookup) · `reference` ∅ (required for non-cash; U with mode) · `emi_only` TINYINT · `collected_by` (agent user id) I · `recorded_by` (login user id) · `recorded_at` DATETIME · `status` (POSTED, PENDING_CLEARANCE, REVERSED) · `reverses_receipt_id` FK→loan_receipt ∅ · `reversal_reason` ∅ · `handover_id` FK→cash_handover ∅ · `latitude` DECIMAL(9,6) ∅ · `longitude` DECIMAL(9,6) ∅ · `migrated_from` ∅ |
+| `loan_charge` | Fee, penalty, waiver, rebate, write-off | `id` PK · `loan_id` FK→loan_account I · `charge_type` (PROCESSING_FEE, OTHER_FEE, PENALTY, WAIVER, REBATE, WRITE_OFF, BOUNCE) · `installment_id` FK→loan_installment ∅ · `period_key` VARCHAR(20) ∅ (e.g. `2026-01` or due date; with loan_id and charge_type makes one penalty per instalment per period) · `amount` (negative for WAIVER and REBATE) · `reason` ∅ · `approved_by` ∅ · `charged_on` DATE · `reverses_charge_id` FK→loan_charge ∅ · U(loan_id, charge_type, period_key, installment_id) · I(loan_id) `ix_loan_charge_loan`. `paid_amount` and `status` dropped by V12: balance = amount − Σ allocations, reversed / waived = named by another row's `reverses_charge_id` (A2) _(T-08)_ |
+| `loan_receipt` | Money received | `id` PK · `loan_id` FK→loan_account I · `receipt_number` U (readable) · `request_id` VARCHAR(64) U (idempotency from the screen) · `receipt_date` DATE I · `amount` · `mode` (CASH, UPI, BANK_TRANSFER, CHEQUE; list from lookup) · `reference` ∅ (required for non-cash; U with mode) · `emi_only` TINYINT · `collected_by` (agent user id) I · `recorded_by` (login user id) · `recorded_at` DATETIME · `status` (POSTED, PENDING_CLEARANCE, REVERSED) · `reverses_receipt_id` FK→loan_receipt ∅ · `reversal_reason` ∅ · `handover_id` FK→cash_handover ∅ · `latitude` DECIMAL(9,6) ∅ · `longitude` DECIMAL(9,6) ∅ · `migrated_from` ∅ · `outstanding_after` · `instalment_due_after` · `charges_due_after` (DECIMAL(15,2) NOT NULL, V14: the balance this receipt left, written once at insert; the receipt page and a replay show these) _(T-08)_ |
 | `loan_allocation` | Part of a receipt applied to one instalment or charge | `id` PK · `receipt_id` FK→loan_receipt I · `installment_id` FK→loan_installment ∅ I · `charge_id` FK→loan_charge ∅ I · `amount` · `kind` (PENALTY, INTEREST, PRINCIPAL, FEE, ADVANCE) · CHECK exactly one of installment_id / charge_id set |
 
 Supporting money tables, also in both schemas:
@@ -104,6 +110,8 @@ Supporting money tables, also in both schemas:
 |---|---|---|
 | `cash_handover` | Agent hands the day's cash to the branch (decided 2026-12-03; screen may follow) | `id` PK · `agent_user_id` I · `branch_id` · `handover_date` DATE · `cash_collected` (sum of CASH receipts) · `cash_handed` · `shortfall` · `received_by` ∅ · `received_at` ∅ · `status` (OPEN, CONFIRMED, SHORT) · `remarks` ∅ · U(agent_user_id, handover_date) |
 | `loan_status_history` | Every status change | `id` PK · `loan_id` FK→loan_account I · `from_status` ∅ · `to_status` · `changed_at` · `changed_by` · `reason` ∅ |
+| `journal_entry` | One balanced double-entry posting (decision A1); insert-only | `id` PK · `entry_date` DATE I · `entry_type` (RECEIPT, DISBURSEMENT, CHARGE, WAIVER, REBATE, REVERSAL, WRITE_OFF; CHECK) · `loan_id` FK→loan_account · `source_table` · `source_id` · `description` ∅ · `request_id` ∅ · `reversal_of_entry_id` FK→journal_entry ∅ · `posted_at` DATETIME(3) · U(source_table, source_id, entry_type) · I(loan_id, entry_date) _(T-08)_ |
+| `journal_line` | Debit or credit line of an entry; insert-only | `id` PK · `entry_id` FK→journal_entry · `line_no` INT · U(entry_id, line_no) · `account_id` (sn_core.ledger_account, no cross-schema FK) I · `direction` (DEBIT, CREDIT) · `amount` DECIMAL(15,2) CHECK > 0 · `agent_user_id` ∅ I (CASH_IN_HAND sub-ledger per agent) · `memo` ∅ _(T-08)_ |
 
 Figures are never stored twice: paid, outstanding, overdue and advance are sums over `loan_allocation` as of a date (rules in [review/05-reports.md](../review/05-reports.md), "One rule per figure"). `cached_outstanding` exists only to sort and filter lists.
 
@@ -165,10 +173,10 @@ the `migration-runner` agent reads; it holds no names or identity numbers.
 
 | Schema | Tables | Of which money |
 |---|---|---|
-| `sn_core` | 29 | 0 |
-| `sn_business` | 22 | 7 |
-| `sn_group` | 21 | 7 |
-| **Total** | **72** | 14 |
+| `sn_core` | 30 | 0 |
+| `sn_business` | 24 | 9 |
+| `sn_group` | 23 | 9 |
+| **Total** | **77** | 18 |
 
 Legacy had 58 tables in one schema. The rise comes from products, lookups, histories and the outbox, each of which
 replaces something hard-coded or missing; the ten legacy money tables shrink to seven per loan type with one shape.
