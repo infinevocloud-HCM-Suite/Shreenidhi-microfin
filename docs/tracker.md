@@ -13,8 +13,8 @@ Working days count Monday to Saturday.
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 29 |
-| APPROVED | 4 |
+| NOT-STARTED | 28 |
+| APPROVED | 5 |
 | MERGED | 13 |
 | ABANDONED | 7 |
 | **Total** | **53** |
@@ -24,7 +24,7 @@ Progress: 98 of 358 estimated days merged (27%).
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
 | A. Foundation | 12 | 11 | 1 | 76 |
-| B. Money | 8 | 2 | 1 | 58 |
+| B. Money | 8 | 2 | 2 | 58 |
 | C. Business loans | 8 | 0 | 0 | 104 |
 | D. Migration and Azure | 7 | 0 | 2 | 58 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
@@ -53,7 +53,7 @@ Progress: 98 of 358 estimated days merged (27%).
 | T-08 | Posting service: receipt, allocation, early payment, back-dating limit, request id, receipt number and print; double-entry journal and domain events | Both | High | B. Money | XL | 18 | T-09; A1, A2, A4 | MERGED | Sarthak | S Banerjee (owner) | 2026-12-11 | 2026-12-11 | #50 | 2026-12-14 | 2026-12-14 | 1 | 2 | scope grown 2026-12-04: journal (architecture 6a); spec [T-08](features/T-08-posting-service-journal/spec.md) drafted and approved 2026-12-11 against the approved (unmerged) T-09 spec on the owner's word; Flyway V12 (renumbered at build) + V14 (review); drops loan_charge.paid_amount/status (T-07 open question 6); deliver only after T-09 merges; open questions 1-5 answered by the owner 2026-12-11; built by Sarthak (git sarthak-infinevo) and pushed straight to `develop` 2026-12-11 (no PR; reached `main` unreviewed with the T-09 docs-sync, KNOWN_GAPS 22); developer review fixes on `feature/T-08-review-fixes`; owner review 2026-12-14: snapshot columns kept (V14, NOT NULL), 1 LARGE logged (KNOWN_GAPS 26, trial-balance book vs workspaces), SMALL fixed in the session (V13→V14, independent cached_outstanding and journal-line checks, 403/404 tests, split row-sum, mode-list error state, amount as text, spec aligned); merged 2026-12-14 (PR #50) |
 | T-10 | Penalty job from the product rule; waive with limit | Both | High | B. Money | L | 8 | T-08, T-32; decision 1 | APPROVED | Sarthak |  | 2026-12-11 |  |  |  |  |  |  | spec [T-10](features/T-10-penalty-job-waive/spec.md) drafted and approved 2026-12-11 against the approved (unmerged) T-08 spec on the owner's word; Flyway V15; adds roles.penalty_waive_limit and penalty.view / penalty.waive; resolves KNOWN_GAPS 6 (idempotent job body); assigned to Sarthak 2026-12-11 (free after T-06; built the T-07 ledger tables); deliver only after T-08 merges; open questions 1-5 answered by the owner 2026-12-11 (penalty-rule grace, panel grouped per instalment, ADMIN-only waive, charged_on = month end, cap base = instalment amount) |
 | T-11 | Overdue and NPA job; auto-close; write-off admin only; status history | Both | High | B. Money | M | 4 | T-08; decision 6 | NOT-STARTED |  |  |  |  |  |  |  |  |  | grown: write-off |
-| T-36 | Agent-to-loan assignment with temporary cover, history, own-scope join, nightly end job | Business | High | B. Money | L | 8 | T-07, T-03; Q7-Q9 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; spec before T-20 |
+| T-36 | Agent-to-loan assignment with temporary cover, history, own-scope join, nightly end job | Business | High | B. Money | L | 8 | T-07, T-03; Q7-Q9 | APPROVED |  |  | 2026-12-14 |  |  |  |  |  |  | new; spec before T-20; spec [T-36](features/T-36-agent-loan-assignment/spec.md) drafted and approved 2026-12-14; Flyway V16; open questions 1-4 answered by the owner 2026-12-14 (suggestions taken) |
 | T-37 | Cash handover: agent daily cash vs receipts, branch confirmation, limit | Both | Medium | B. Money | M | 4 | T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-38 | Receipt reversal with approval and window; cheque bounce | Both | Medium | B. Money | M | 4 | T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-12 | Foreclosure for both loan types: preview, approval, settlement receipt, rebate charge | Both | High | B. Money | M | 4 | T-08; decision 2 | NOT-STARTED |  |  |  |  |  |  |  |  |  | now both loan types |
