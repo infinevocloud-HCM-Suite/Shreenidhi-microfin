@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | B. Money (B1) |
 | Loan type | Both (code in `ledger`, used by business and group disbursement) |
 | Branch | `feature/T-09-schedule-interest` (from `develop`) |
-| PR | — |
+| PR | [#45](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/45) |
 | Depends on | T-07 (MERGED, PR #24), T-32 (MERGED, PR #29); decisions 3, D-01, D-02, D-07 (all DECIDED) |
 | Developer | Sayeed |
 | Approved by / date | Owner, 2026-12-11 |
@@ -378,9 +378,9 @@ Data impact: none in production until T-35 / T-44 disburse through `ScheduleServ
 rows written by tests live in test containers only.
 
 ## 13. Docs to update (docs-sync)
-- [ ] `docs/base/database.md` (V11 permission and menu rows; `loan_installment` written by T-09)  - [ ] `docs/base/api.md` (`POST /api/loans/quote`)  - [ ] `docs/base/screens.md` (EMI Calculator)
-- [ ] `docs/architecture.md` (`ledger.schedule` package, `CollectionCalendar`)  - [ ] `docs/KNOWN_GAPS.md` (19: duplicate enums)
-- [ ] `docs/base/open-questions.md`: R1, R2, R3, S1, S2 closed by this spec; S3, S4, S5 stay with T-44
+- [x] `docs/base/database.md` (V11 permission and menu rows; `loan_installment` written by T-09)  - [x] `docs/base/api.md` (`POST /api/loans/quote`)  - [x] `docs/base/screens.md` (EMI Calculator)
+- [x] `docs/architecture.md` (`ledger.schedule` package, `CollectionCalendar`)  - [x] `docs/KNOWN_GAPS.md` (19: duplicate enums)
+- [x] `docs/base/open-questions.md`: R1, R2, R3, S1, S2 closed by this spec; S3, S4, S5 stay with T-44
 
 ## 14. Assumptions
 
