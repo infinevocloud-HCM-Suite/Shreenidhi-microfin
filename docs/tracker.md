@@ -13,21 +13,20 @@ Working days count Monday to Saturday.
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 27 |
+| NOT-STARTED | 28 |
 | APPROVED | 5 |
-| IN-BUILD | 1 |
-| MERGED | 12 |
+| MERGED | 13 |
 | ABANDONED | 7 |
-| **Total** | **52** |
+| **Total** | **53** |
 
-Progress: 80 of 354 estimated days merged (23%).
+Progress: 98 of 358 estimated days merged (27%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
 | A. Foundation | 12 | 11 | 1 | 76 |
-| B. Money | 8 | 1 | 3 | 58 |
+| B. Money | 8 | 2 | 2 | 58 |
 | C. Business loans | 8 | 0 | 0 | 104 |
-| D. Migration and Azure | 6 | 0 | 2 | 54 |
+| D. Migration and Azure | 7 | 0 | 2 | 58 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
 | F. Group loans | 6 | 0 | 0 | 40 |
 | G. Later | 4 | 0 | 0 | 18 |
@@ -83,6 +82,7 @@ Progress: 80 of 354 estimated days merged (23%).
 | T-48 | Receipt to customer by SMS or WhatsApp via outbox | Both | Low | G. Later | M | 4 | T-08, T-26 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-49 | Kannada and per-user language | Both | Low | G. Later | M | 4 | T-00 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-50 | Offline collection queue on the phone | Both | Low | G. Later | L | 8 | T-20 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-51 | Join the shared platform network: Container Apps in `snet-sn-cae`, private endpoints, shared Front Door | Core | Medium | D. Migration and Azure | M | 4 | T-28, T-30 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new (owner 2026-12-14, decisions P-3, P-3b); needs the shared production network |
 | T-02 | Stop reading loan type and role from headers | Both | - | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | not needed in a new app; folded into T-03 |
 | T-15 | Remove old money tables and copied fields | Both | - | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | new schemas start clean |
 | T-16 | Numeric keys for group loans | Group | - | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | designed in from the start |
@@ -115,6 +115,6 @@ are not counted against the developer. Read the figures with the ticket mix in m
 | Aishwariya | 0 | 3 | 16 | 7 | 229% | 0.3 | 1.3 | 0 | 0 |
 | Biren | 1 | 2 | 12 | 3 | 400% | 0.5 | 1.0 | 0 | 0 |
 | Mohit | 1 | 0 | 0 | - | - | - | - | 0 | 0 |
-| Sarthak | 1 | 3 | 20 | 4 | 500% | 0.3 | 1.0 | 0 | 0 |
+| Sarthak | 1 | 4 | 38 | 7 | 543% | 0.5 | 1.3 | 0 | 0 |
 | Sayeed | 0 | 4 | 32 | 4 | 800% | 0.0 | 1.0 | 0 | 0 |
 <!-- perf:end -->
