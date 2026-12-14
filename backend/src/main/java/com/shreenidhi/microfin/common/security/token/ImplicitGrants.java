@@ -17,6 +17,8 @@ public final class ImplicitGrants {
     public static final String ACCOUNT_WORKSPACE_PICK = "account.workspace.pick";
     public static final String ACCOUNT_LOGOUT = "account.logout";
     public static final String ACCOUNT_MENU_VIEW = "account.menu.view";
+    public static final String ACCOUNT_BRANCHES = "account.branches";
+    public static final String ACCOUNT_FILE_VIEW = "account.file.view";
 
     public static final Set<String> PWD_CODES = Set.of(
         ACCOUNT_VIEW,
@@ -36,7 +38,9 @@ public final class ImplicitGrants {
         ACCOUNT_PASSWORD_CHANGE,
         ACCOUNT_WORKSPACE_PICK,
         ACCOUNT_LOGOUT,
-        ACCOUNT_MENU_VIEW
+        ACCOUNT_MENU_VIEW,
+        ACCOUNT_BRANCHES,
+        ACCOUNT_FILE_VIEW
     );
 
     private ImplicitGrants() {

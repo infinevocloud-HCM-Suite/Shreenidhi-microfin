@@ -25,6 +25,15 @@ public interface BranchRepository extends JpaRepository<Branch, Long>, JpaSpecif
 
     List<Branch> findAllByIdIn(Collection<Long> ids);
 
+    @Query("""
+        SELECT b
+        FROM Branch b
+        WHERE b.id IN :ids
+          AND b.active = true
+        ORDER BY b.name ASC, b.code ASC
+        """)
+    List<Branch> findActiveByIdIn(@Param("ids") Collection<Long> ids);
+
     List<Branch> findAllByActiveTrueOrderByCodeAsc();
 
     boolean existsByCodeIgnoreCase(String code);
