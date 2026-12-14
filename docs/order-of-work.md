@@ -100,6 +100,7 @@ T-08 is merged, so the first real loan comparison happens while the money rules 
 | D4 | T-28 | Azure for the new app, production only: Docker file, Bicep in `infra/azure/`, Container Apps, MySQL Flexible Server, Key Vault, Blob, Front Door, monitoring, alerts, cost alert; temporary test environment for trials. Can start on day one | XL | N2, N4 | T-00; decision 7 (account owner, admins, approver names still open), Q8–Q10, N1 | T-28, now new app only |
 | D5 | T-29 | Customer files in private storage: `FileStore` on Blob, expiring links, copy of legacy files | L | D4, M6 | T-28, T-33 | T-29 |
 | D6 | T-30 | Release pipeline: image per merge, production release with approval, backup first, rollback; Flyway test on an empty and a previous-version schema | L | N3 | T-28 | T-30 |
+| D7 | T-48 | Join the shared platform network: new Container Apps environment in `snet-sn-cae`, private endpoints for MySQL, Key Vault and storage in `snet-shrd-pe`, public access off, routes on the shared Front Door `afd-infinevo-shared`, admin routine updated. Needs the shared production network to exist | M | N2 | T-28, T-30; decisions P-3, P-3b, P-4 | **New** (T-28 section 4 "later", owner 2026-12-14) |
 
 ### E. Business go-live
 
