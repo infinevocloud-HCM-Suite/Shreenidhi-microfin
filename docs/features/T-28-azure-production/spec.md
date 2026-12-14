@@ -254,7 +254,7 @@ The legacy app is not on Azure. These rows are differences from the legacy hosti
 - A Container Apps environment **cannot** join a virtual network after creation. Create a new environment and move the app; it is stateless, so this takes minutes.
 - Front Door goes in front of both addresses. CORS can then be dropped by routing `/api` on the web address.
 
-**Later: joining the shared platform network — ticket T-48, not part of T-28** (owner, 2026-12-07; shaped 2026-12-14 by decisions P-1 to P-8). T-48 is specced and approved like any ticket, after T-28 and T-30 are merged and the shared production network exists:
+**Later: joining the shared platform network — ticket T-51, not part of T-28** (owner, 2026-12-07; shaped 2026-12-14 by decisions P-1 to P-8). T-51 is specced and approved like any ticket, after T-28 and T-30 are merged and the shared production network exists:
 - Join the shared production virtual network `vnet-platform-prod` (`10.30.0.0/16`, in `rg-infinevo-shared`, P-3b):
   - a new Container Apps environment in Shreenidhi's own subnet `snet-sn-cae` (`10.30.6.0/23`), app moved over (stateless);
   - MySQL, Key Vault and storage private endpoints in the shared private-endpoint subnet `snet-shrd-pe` (`10.30.3.0/24`), then `AllowAzureServices` removed and `publicNetworkAccess` disabled;
@@ -563,7 +563,7 @@ Front Door Standard would add about 40, a virtual network with private endpoints
 6. The Application Insights Java agent (codeless, in the Dockerfile) is used rather than an OpenTelemetry exporter in code.
 7. T-07's local grant file is the single source of the A2 grants. Azure runs it after the first Flyway run.
 8. T-26 reads `REPORT_DB_HOST/USER/PASSWORD` for the `reports` datasource.
-9. Simple set-up as InvoiceLLM: no Front Door, no virtual network (owner, 2026-12-07). Joining the shared platform network and Front Door is ticket T-48 (section 4; decisions P-1 to P-8, 2026-12-14).
+9. Simple set-up as InvoiceLLM: no Front Door, no virtual network (owner, 2026-12-07). Joining the shared platform network and Front Door is ticket T-51 (section 4; decisions P-1 to P-8, 2026-12-14).
 10. `/deliver T-28` starts only after T-00 is merged (owner, 2026-12-07). The Azure steps of section 8 need an HCM admin. The developer prepares the files and the admin runs the deploys.
 11. The shared registry `crinfinevo` (Standard, `rg-infinevo-shared`) and the shared workspace `law-infinevo-shared` exist (they do, live) and the subscription's Activity Log is exported to that workspace by the platform work (P-8) before the first production deploy. Renaming the subscription and tenant display names (P-1) changes nothing here: Bicep, scripts and GitHub variables use ids only.
 
