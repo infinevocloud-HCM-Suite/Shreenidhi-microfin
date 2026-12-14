@@ -25,7 +25,17 @@ interface BranchUsersPanelProps {
   onNavigate?: () => void;
 }
 
-export function BranchUsersPanel({ branch, onNavigate }: BranchUsersPanelProps) {
+// The user list is loaded only when the caller holds user.view: <Can> mounts the inner panel, so no
+// request is sent (and refused with 403) for callers who cannot see users.
+export function BranchUsersPanel(props: BranchUsersPanelProps) {
+  return (
+    <Can action="user.view">
+      <BranchUsersList {...props} />
+    </Can>
+  );
+}
+
+function BranchUsersList({ branch, onNavigate }: BranchUsersPanelProps) {
   const { t } = useTranslation(['locations', 'errors']);
   const navigate = useNavigate();
 
@@ -60,7 +70,7 @@ export function BranchUsersPanel({ branch, onNavigate }: BranchUsersPanelProps) 
   }, [branch.id, t]);
 
   return (
-    <Can action="user.view">
+    <>
       <Divider sx={{ my: 1 }} />
       <Stack spacing={1}>
         <Stack direction="row" justifyContent="space-between" alignItems="center">
@@ -121,6 +131,6 @@ export function BranchUsersPanel({ branch, onNavigate }: BranchUsersPanelProps) 
           </Typography>
         )}
       </Stack>
-    </Can>
+    </>
   );
 }

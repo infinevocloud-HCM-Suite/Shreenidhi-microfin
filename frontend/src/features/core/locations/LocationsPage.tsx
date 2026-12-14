@@ -20,7 +20,22 @@ function parseTab(raw: string | null): LocationTab {
 export function LocationsPage() {
   const { t } = useTranslation(['locations']);
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = parseTab(searchParams.get('tab'));
+  const rawTab = searchParams.get('tab');
+  const activeTab = parseTab(rawTab);
+
+  // Keep the selected tab in the URL, including the default (spec §6: ?tab=states|regions|branches).
+  useEffect(() => {
+    if (rawTab !== activeTab) {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set('tab', activeTab);
+          return next;
+        },
+        { replace: true },
+      );
+    }
+  }, [rawTab, activeTab, setSearchParams]);
 
   const [options, setOptions] = useState<LocationOptions>({
     states: [],

@@ -11,9 +11,14 @@ import org.springframework.stereotype.Component;
 class TestBranchChangeGuard implements BranchChangeGuard {
 
     static final AtomicBoolean ENABLED = new AtomicBoolean(false);
+    /** When set, the guard answers {@code null}: BranchService must treat that as "no violations". */
+    static final AtomicBoolean RETURN_NULL = new AtomicBoolean(false);
 
     @Override
     public List<RuleViolation> beforeLoanTypeRemoved(Long branchId, LoanType removed) {
+        if (RETURN_NULL.get()) {
+            return null;
+        }
         if (!ENABLED.get()) {
             return List.of();
         }
@@ -22,6 +27,9 @@ class TestBranchChangeGuard implements BranchChangeGuard {
 
     @Override
     public List<RuleViolation> beforeDeactivate(Long branchId) {
+        if (RETURN_NULL.get()) {
+            return null;
+        }
         if (!ENABLED.get()) {
             return List.of();
         }

@@ -14,6 +14,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,9 +30,13 @@ public class LocationOptionsService {
     @Transactional(readOnly = true)
     public LocationOptions options() {
         LoanType workspace = CurrentUsers.require().loanType();
-        Set<RoleLoanType> allowedTypes = workspace == LoanType.GROUP
-            ? EnumSet.of(RoleLoanType.GROUP, RoleLoanType.BOTH)
-            : EnumSet.of(RoleLoanType.BUSINESS, RoleLoanType.BOTH);
+        if (workspace == null) {
+            throw new AccessDeniedException("No workspace selected");
+        }
+        Set<RoleLoanType> allowedTypes = switch (workspace) {
+            case GROUP -> EnumSet.of(RoleLoanType.GROUP, RoleLoanType.BOTH);
+            case BUSINESS -> EnumSet.of(RoleLoanType.BUSINESS, RoleLoanType.BOTH);
+        };
 
         List<Option> states = stateRepository.findAllByActiveTrueOrderByNameAscIdAsc().stream()
             .map(s -> new Option(s.getId(), s.getCode(), s.getName()))

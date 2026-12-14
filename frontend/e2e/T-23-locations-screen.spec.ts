@@ -368,7 +368,7 @@ test.describe('T-23 Locations screen', () => {
     const drawer = page.getByTestId('desktop-drawer');
     await drawer.getByRole('button', { name: 'Administration' }).click();
     await drawer.getByRole('button', { name: 'Locations' }).click();
-    await expect(page).toHaveURL(/\/app\/locations(\?tab=branches)?$/);
+    await expect(page).toHaveURL(/\/app\/locations\?tab=branches$/);
     await expect(page.getByRole('heading', { name: 'Locations' })).toBeVisible();
 
     // P2: States tab -> add TS1 "Test State North"
@@ -403,7 +403,21 @@ test.describe('T-23 Locations screen', () => {
     await page.getByRole('option', { name: 'Central' }).click();
     await dialog.getByLabel(/Phone/i).fill('90000 00014');
     await dialog.getByLabel(/Receipt prefix/i).fill('lkv');
+    await dialog.getByRole('radio', { name: 'Both' }).check();
+    await expect(dialog.getByLabel(/Code/i)).toHaveValue('B901');
+    await expect(dialog.getByLabel(/Receipt prefix/i)).toHaveValue('LKV');
+    const createRequest = page.waitForRequest(
+      (r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/branches',
+    );
     await dialog.getByRole('button', { name: 'Save' }).click();
+    const sent = (await createRequest).postDataJSON() as {
+      code: string;
+      receiptPrefix: string | null;
+      branchType: string;
+    };
+    expect(sent.code).toBe('B901');
+    expect(sent.receiptPrefix).toBe('LKV');
+    expect(sent.branchType).toBe('BOTH');
     await expect(page.getByRole('cell', { name: 'B901' })).toBeVisible();
     await expect(page.getByRole('cell', { name: 'Both' })).toBeVisible();
   });
@@ -627,5 +641,15 @@ test.describe('T-23 Locations screen', () => {
     await sheet.getByRole('button', { name: 'Locations' }).click();
     await expect(page).toHaveURL(/\/app\/locations/);
     await expect(page.getByRole('cell', { name: 'B901' })).toBeVisible();
+
+    // Table scrolls sideways on a phone instead of squeezing the columns.
+    const tableBox = page.locator('.MuiTableContainer-root').first();
+    const overflow = await tableBox.evaluate((el) => ({
+      scroll: el.scrollWidth,
+      client: el.clientWidth,
+      overflowX: getComputedStyle(el).overflowX,
+    }));
+    expect(overflow.overflowX).toBe('auto');
+    expect(overflow.scroll).toBeGreaterThan(overflow.client);
   });
 });

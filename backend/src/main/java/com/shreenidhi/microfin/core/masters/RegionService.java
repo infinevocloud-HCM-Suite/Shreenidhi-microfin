@@ -81,7 +81,8 @@ public class RegionService {
             throw new FieldValidationException(errors);
         }
 
-        State state = stateRepository.findById(req.stateId())
+        // Lock the parent so a concurrent state deactivate cannot leave this region under an inactive state.
+        State state = stateRepository.lockById(req.stateId())
             .orElseThrow(() -> new NotFoundException("State", req.stateId()));
         if (!state.isActive()) {
             throw parentInactiveException();
@@ -116,9 +117,9 @@ public class RegionService {
             .orElseThrow(() -> new NotFoundException("Region", id));
         String name = LocationRules.normaliseName(req.name());
 
-        State targetState = stateRepository.findById(req.stateId())
-            .orElseThrow(() -> new NotFoundException("State", req.stateId()));
         boolean stateChanged = !Objects.equals(region.getStateId(), req.stateId());
+        State targetState = (stateChanged ? stateRepository.lockById(req.stateId()) : stateRepository.findById(req.stateId()))
+            .orElseThrow(() -> new NotFoundException("State", req.stateId()));
         if (stateChanged && !targetState.isActive()) {
             throw parentInactiveException();
         }
@@ -178,7 +179,7 @@ public class RegionService {
     public RegionView activate(Long id) {
         Region region = regionRepository.lockById(id)
             .orElseThrow(() -> new NotFoundException("Region", id));
-        State state = stateRepository.findById(region.getStateId())
+        State state = stateRepository.lockById(region.getStateId())
             .orElseThrow(() -> new NotFoundException("State", region.getStateId()));
         Region saved = region;
         if (!region.isActive()) {

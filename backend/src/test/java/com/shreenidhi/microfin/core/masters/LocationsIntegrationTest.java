@@ -132,6 +132,7 @@ class LocationsIntegrationTest {
     @BeforeEach
     void setUp() {
         TestBranchChangeGuard.ENABLED.set(false);
+        TestBranchChangeGuard.RETURN_NULL.set(false);
         cleanFixtures();
         JobActor.set(SystemUser.ID);
 
@@ -149,12 +150,13 @@ class LocationsIntegrationTest {
     @AfterEach
     void tearDown() {
         TestBranchChangeGuard.ENABLED.set(false);
+        TestBranchChangeGuard.RETURN_NULL.set(false);
         JobActor.clear();
         cleanFixtures();
     }
 
     @Test // I1
-    void v12MigrationSeedsPermissionsAdminGrantsAndLocationsMenu() {
+    void v13MigrationSeedsPermissionsAdminGrantsAndLocationsMenu() {
         List<String> codes = permissionRepository.findAll().stream().map(Permission::getCode).toList();
         assertThat(codes).contains(
             LocationPermissions.LOCATION_VIEW,
@@ -499,6 +501,28 @@ class LocationsIntegrationTest {
                 .with(authentication(adminAuth)))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("OPEN_LOANS_EXIST"));
+    }
+
+    @Test // I11 (review): a guard answering null counts as no violations, not a 500
+    void guardReturningNullIsTreatedAsNoViolations() throws Exception {
+        State state = saveState("TS1", "Test State", true);
+        Region region = saveRegion(state.getId(), "RG01", "Central", true);
+        Branch branch = saveBranch(region.getId(), "B915", "NullGuard", RoleLoanType.BOTH, true);
+        TestBranchChangeGuard.RETURN_NULL.set(true);
+
+        mockMvc.perform(put("/api/branches/{id}", branch.getId())
+                .with(authentication(adminAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name":"NullGuard","regionId":%d,"branchType":"BUSINESS"}
+                    """.formatted(region.getId())))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.branchType").value("BUSINESS"));
+
+        mockMvc.perform(post("/api/branches/{id}/deactivate", branch.getId())
+                .with(authentication(adminAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.active").value(false));
     }
 
     @Test // I12

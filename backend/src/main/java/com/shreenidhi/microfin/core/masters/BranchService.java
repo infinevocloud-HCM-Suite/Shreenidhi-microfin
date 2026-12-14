@@ -104,6 +104,8 @@ public class BranchService {
             throw new FieldValidationException(errors);
         }
 
+        // Lock the parent so a concurrent region deactivate cannot leave this branch under an inactive region.
+        regionRepository.lockById(req.regionId());
         Region region = regionRepository.findByIdWithState(req.regionId())
             .orElseThrow(() -> new NotFoundException("Region", req.regionId()));
         if (!region.isActive()) {
@@ -165,9 +167,12 @@ public class BranchService {
             throw new FieldValidationException(errors);
         }
 
+        boolean regionChanged = !Objects.equals(branch.getRegionId(), req.regionId());
+        if (regionChanged) {
+            regionRepository.lockById(req.regionId());
+        }
         Region targetRegion = regionRepository.findByIdWithState(req.regionId())
             .orElseThrow(() -> new NotFoundException("Region", req.regionId()));
-        boolean regionChanged = !Objects.equals(branch.getRegionId(), req.regionId());
         if (regionChanged && !targetRegion.isActive()) {
             throw parentInactiveException();
         }
@@ -218,7 +223,7 @@ public class BranchService {
 
         List<RuleViolation> violations = new ArrayList<>();
         for (BranchChangeGuard guard : branchChangeGuards) {
-            violations.addAll(guard.beforeDeactivate(id));
+            violations.addAll(nullToEmpty(guard.beforeDeactivate(id)));
         }
         if (!violations.isEmpty()) {
             RuleViolation first = violations.getFirst();
@@ -246,6 +251,7 @@ public class BranchService {
     public BranchView activate(Long id) {
         Branch branch = branchRepository.lockById(id)
             .orElseThrow(() -> new NotFoundException("Branch", id));
+        regionRepository.lockById(branch.getRegionId());
         Region region = regionRepository.findByIdWithState(branch.getRegionId())
             .orElseThrow(() -> new NotFoundException("Region", branch.getRegionId()));
         Branch saved = branch;
@@ -276,7 +282,7 @@ public class BranchService {
                     "Branch already has issued " + removedType + " numbers"));
             }
             for (BranchChangeGuard guard : branchChangeGuards) {
-                for (RuleViolation rv : guard.beforeLoanTypeRemoved(branchId, removedType)) {
+                for (RuleViolation rv : nullToEmpty(guard.beforeLoanTypeRemoved(branchId, removedType))) {
                     String field = rv.field() == null || rv.field().isBlank() ? "branchType" : rv.field();
                     violations.add(new FieldValidationError(field, rv.code(), rv.detail()));
                 }
@@ -427,5 +433,10 @@ public class BranchService {
             openLoans,
             toOffset(branch.getCreatedAt()),
             toOffset(branch.getUpdatedAt()));
+    }
+
+    /** A guard bean that answers {@code null} means "no violations" (rule 21). */
+    private static List<RuleViolation> nullToEmpty(List<RuleViolation> violations) {
+        return violations == null ? List.of() : violations;
     }
 }
