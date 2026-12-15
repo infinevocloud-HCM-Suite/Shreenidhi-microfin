@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -93,7 +94,6 @@ class PenaltyServiceTest {
         BusinessLoanAccount loan = new BusinessLoanAccount();
         loan.setId(1L);
         loan.setStatus(LoanStatus.ACTIVE);
-        when(accountRepo.findById(1L)).thenReturn(Optional.of(loan));
         when(accountRepo.lockById(1L)).thenReturn(Optional.of(loan));
 
         BusinessLoanCharge penalty = new BusinessLoanCharge();
@@ -161,5 +161,7 @@ class PenaltyServiceTest {
             assertThat(l.direction()).isEqualTo(Direction.CREDIT);
             assertThat(l.amount()).isEqualByComparingTo("500.00");
         });
+        // the locking read is the first read of the loan (no plain findById before it: REPEATABLE READ snapshot)
+        verify(accountRepo, never()).findById(any());
     }
 }

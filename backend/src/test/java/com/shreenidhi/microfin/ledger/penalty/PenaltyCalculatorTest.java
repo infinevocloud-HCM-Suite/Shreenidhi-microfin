@@ -103,8 +103,20 @@ class PenaltyCalculatorTest {
                 new PenaltySlabView(8, 30, new BigDecimal("10.00"), null)
             )
         );
-        BigDecimal cap = PenaltyCalculator.capTotal(slabWithCap, new BigDecimal("715.38"));
-        assertThat(PenaltyCalculator.accrued(slabWithCap, 30).min(cap)).isEqualByComparingTo("100.00");
-        assertThat(PenaltyCalculator.accrued(slabWithCap, 8).min(cap)).isEqualByComparingTo("45.00");
+        // min(accrued, cap) applied by production code: day 30 accrues 265.00 -> capped at 100.00; day 8 stays 45.00
+        assertThat(PenaltyCalculator.cappedAccrued(slabWithCap, 30, new BigDecimal("715.38")))
+            .isEqualByComparingTo("100.00");
+        assertThat(PenaltyCalculator.cappedAccrued(slabWithCap, 8, new BigDecimal("715.38")))
+            .isEqualByComparingTo("45.00");
+        // percent cap on the base: 10 % of 715.38 = 71.54 < 100.00 and < 265.00
+        PenaltyRuleView slabPctCap = new PenaltyRuleView(
+            PenaltyRuleType.PER_DAY_SLAB, null, 0, null, new BigDecimal("10.00"), false, slabWithCap.slabs());
+        assertThat(PenaltyCalculator.cappedAccrued(slabPctCap, 30, new BigDecimal("715.38")))
+            .isEqualByComparingTo("71.54");
+        // no cap -> accrued unchanged
+        PenaltyRuleView slabNoCap = new PenaltyRuleView(
+            PenaltyRuleType.PER_DAY_SLAB, null, 0, null, null, false, slabWithCap.slabs());
+        assertThat(PenaltyCalculator.cappedAccrued(slabNoCap, 30, new BigDecimal("715.38")))
+            .isEqualByComparingTo("265.00");
     }
 }

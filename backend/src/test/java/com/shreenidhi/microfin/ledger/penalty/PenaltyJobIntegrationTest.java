@@ -89,6 +89,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -459,6 +460,10 @@ class PenaltyJobIntegrationTest {
         // Row 1 due 01-14 (dpd 27 -> 235.00), Row 2 due 01-21 (dpd 20 -> 165.00),
         // Row 3 due 01-28 (dpd 13 -> 95.00), Row 4 due 02-04 (dpd 6 -> 30.00)
         List<GroupLoanCharge> allFeb10 = groupCharges.findByLoanIdOrderByChargedOnAscIdAsc(gl.getId());
+        List<GroupLoanCharge> feb10Rows = allFeb10.stream()
+            .filter(c -> LocalDate.of(2026, 2, 10).equals(c.getChargedOn())).toList();
+        assertThat(feb10Rows).hasSize(4); // catch-up: one row per late instalment, not one per missed night
+        assertThat(feb10Rows).extracting(GroupLoanCharge::getInstallmentId).doesNotHaveDuplicates();
         assertThat(sumForInstallment(allFeb10, gRows.get(0).getId())).isEqualByComparingTo("235.00");
         assertThat(sumForInstallment(allFeb10, gRows.get(1).getId())).isEqualByComparingTo("165.00");
         assertThat(sumForInstallment(allFeb10, gRows.get(2).getId())).isEqualByComparingTo("95.00");
@@ -521,6 +526,38 @@ class PenaltyJobIntegrationTest {
         assertThat(row1Charges).hasSize(1);
     }
 
+    @Test // I5: penalty-first allocation pays the oldest penalty charge first (T-08 rule 14)
+    void partialReceiptPaysOldestPenaltyFirst() {
+        GroupLoanAccount gl = createGroupLoanU8();
+        penaltyJob.run(); // 02-01: rows 1..3 get 145.00, 75.00, 20.00
+
+        List<GroupLoanCharge> penalties = groupCharges.findByLoanIdOrderByChargedOnAscIdAsc(gl.getId());
+        assertThat(penalties).extracting(GroupLoanCharge::getAmount)
+            .usingElementComparator(BigDecimal::compareTo)
+            .containsExactly(new BigDecimal("145.00"), new BigDecimal("75.00"), new BigDecimal("20.00"));
+
+        CurrentUser groupUser = new CurrentUser(
+            1L, "admin", "Admin", LoanType.GROUP,
+            Set.of(branch.getId()),
+            Map.of(CollectionPermissions.COLLECTION_RECORD, DataScope.ALL));
+        JobActor.set(1L);
+        try {
+            postingService.postReceipt(new ReceiptCommand(
+                gl.getId(), "REQ-T10-I5-02", new BigDecimal("200.00"), "CASH", null,
+                false, LocalDate.of(2026, 2, 1), null, null, null, null), groupUser);
+        } finally {
+            JobActor.clear();
+        }
+
+        List<GroupLoanAllocation> allocs = groupAllocations.findByChargeIdIn(
+            penalties.stream().map(GroupLoanCharge::getId).toList());
+        Map<Long, BigDecimal> paidByCharge = new java.util.HashMap<>();
+        allocs.forEach(a -> paidByCharge.merge(a.getChargeId(), a.getAmount(), BigDecimal::add));
+        assertThat(paidByCharge.get(penalties.get(0).getId())).isEqualByComparingTo("145.00");
+        assertThat(paidByCharge.get(penalties.get(1).getId())).isEqualByComparingTo("55.00");
+        assertThat(paidByCharge).doesNotContainKey(penalties.get(2).getId());
+    }
+
     @Test // I11
     void concurrentWithReceipt() throws Exception {
         BusinessLoanAccount bl = createBusinessLoanU6();
@@ -560,8 +597,8 @@ class PenaltyJobIntegrationTest {
             Future<Void> f2 = pool.submit(receiptTask);
             ready.await();
             start.countDown();
-            Integer jobRows = f1.get();
-            f2.get();
+            Integer jobRows = f1.get(120, TimeUnit.SECONDS);
+            f2.get(120, TimeUnit.SECONDS);
             assertThat(jobRows).isEqualTo(1);
         } finally {
             pool.shutdownNow();

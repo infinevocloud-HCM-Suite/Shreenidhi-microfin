@@ -178,9 +178,7 @@ public class PenaltyPlanner {
             if (row.amountDue().subtract(row.paidAsAt(runDate)).compareTo(BigDecimal.ZERO) <= 0) {
                 continue;
             }
-            BigDecimal accrued = PenaltyCalculator.accrued(rule, dpd);
-            BigDecimal cap = PenaltyCalculator.capTotal(rule, row.amountDue());
-            BigDecimal target = cap == null ? accrued : accrued.min(cap);
+            BigDecimal target = PenaltyCalculator.cappedAccrued(rule, dpd, row.amountDue());
             BigDecimal charged = existing.stream()
                 .filter(c -> c.chargeType() == ChargeType.PENALTY && Objects.equals(c.installmentId(), row.id()))
                 .map(ChargeSnapshot::amount)

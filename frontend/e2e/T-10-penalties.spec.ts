@@ -226,7 +226,7 @@ test('P3, P4 & P5: waive button visibility, validation, POST payload, and 403 er
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Penalty waived.')).toBeVisible();
   expect(waivePayloads).toEqual([{ reason: 'Medical emergency' }]);
-  expect(getCountAfterPost).toBeGreaterThan(0);
+  await expect.poll(() => getCountAfterPost).toBeGreaterThan(0);
 });
 
 test('PER_DAY_SLAB grouping: one grouped row with totals, nightly rows on expand, waive child row', async ({ page }) => {
@@ -407,9 +407,12 @@ test('P8: role form sends penaltyWaiveLimit and null when cleared', async ({ pag
 
   await page.goto('/app/roles/7/edit');
   const limitField = page.getByLabel('Penalty waive limit (₹)');
-  await limitField.fill('12.345');
-  await page.getByRole('button', { name: 'Save role' }).click();
-  await expect(page.getByText('Enter a non-negative amount with at most 2 decimal places.')).toBeVisible();
+  // typos must never save as null (= unlimited): each is rejected client-side, nothing is sent
+  for (const typo of ['12.345', '-5', '-', '1.', 'abc']) {
+    await limitField.fill(typo);
+    await page.getByRole('button', { name: 'Save role' }).click();
+    await expect(page.getByText('Enter a non-negative amount with at most 2 decimal places.')).toBeVisible();
+  }
   expect(putBodies).toHaveLength(0);
 
   await limitField.fill('300');

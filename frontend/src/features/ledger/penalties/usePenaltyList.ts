@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
@@ -14,23 +14,29 @@ export function usePenaltyList(loanId: number | null, initialFilter: PenaltyFilt
   const [data, setData] = useState<PenaltyListResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Only the latest request may update state: a slow answer for an earlier filter is dropped.
+  const requestSeq = useRef(0);
 
   const load = useCallback(async (): Promise<PenaltyListResponse | null> => {
     if (loanId === null) {
       setData(null);
       return null;
     }
+    const seq = ++requestSeq.current;
     setLoading(true);
     setError(null);
     try {
       const result = await penaltiesApi.list(loanId, filter);
+      if (seq !== requestSeq.current) return null;
       setData(result);
       return result;
     } catch (err) {
+      if (seq !== requestSeq.current) return null;
+      setData(null);
       setError(resolveErrorMessage(toApiError(err), t));
       return null;
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   }, [loanId, filter, t]);
 

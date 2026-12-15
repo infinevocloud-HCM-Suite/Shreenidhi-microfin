@@ -382,13 +382,13 @@ export function RoleFormPage({ mode }: RoleFormPageProps) {
 
               <TextField
                 label={t('roles:form.penaltyWaiveLimit')}
-                type="number"
+                type="text"
                 value={penaltyWaiveLimit}
                 onChange={(e) => setPenaltyWaiveLimit(e.target.value)}
                 disabled={isReadOnly}
                 error={Boolean(fieldErrors.penaltyWaiveLimit)}
                 helperText={fieldErrors.penaltyWaiveLimit || t('roles:form.penaltyWaiveLimitHelp')}
-                inputProps={{ min: 0, step: '0.01' }}
+                inputProps={{ inputMode: 'decimal', 'data-testid': 'role-penalty-waive-limit' }}
                 sx={{ minWidth: 240 }}
               />
             </Stack>

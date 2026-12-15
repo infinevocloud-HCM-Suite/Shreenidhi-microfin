@@ -150,13 +150,13 @@ public class PenaltyService {
         ScopeFilter waiveScope = penaltyQueryService.resolveScope(user, PenaltyPermissions.PENALTY_WAIVE);
         LedgerRepositorySet repos = penaltyRepositories.forType(loanType);
 
-        LoanAccountBase unlocked = repos.accounts().findById(loanId)
-            .orElseThrow(() -> new NotFoundException("Loan", loanId));
-        LocalDate today = AppTime.today(clock);
-        penaltyQueryService.assertLoanInScope(waiveScope, loanType, unlocked, today);
-
+        // Lock first: the locking read must be the transaction's first read of loan data, so that every
+        // later read (charges, allocations) sees rows committed by a waiver or receipt we waited for
+        // (REPEATABLE READ snapshot). Out of scope -> 404, and the rollback releases the lock.
         LoanAccountBase loan = repos.accounts().lockById(loanId)
             .orElseThrow(() -> new NotFoundException("Loan", loanId));
+        LocalDate today = AppTime.today(clock);
+        penaltyQueryService.assertLoanInScope(waiveScope, loanType, loan, today);
 
         if (!PenaltyPlanner.OPEN_STATUSES.contains(loan.getStatus())) {
             throw new ConflictException(PenaltyException.LOAN_NOT_OPEN,

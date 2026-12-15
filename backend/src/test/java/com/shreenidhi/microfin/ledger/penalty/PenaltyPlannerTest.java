@@ -180,13 +180,18 @@ class PenaltyPlannerTest {
 
     @Test // U10
     void stopsAndSkips() {
-        LoanSnapshot loan = groupLoan(LocalDate.of(2026, 1, 13), LocalDate.of(2026, 2, 1), LocalDate.of(2026, 1, 20));
+        // balance 0 as at run -> none (no penalty_start_date, so only the balance check can stop it)
+        LoanSnapshot openLoan = groupLoan(LocalDate.of(2026, 1, 13), LocalDate.of(2027, 1, 12), null);
         List<InstalmentSnapshot> paidRows = weeklyRows(LocalDate.of(2026, 1, 14), 1, d -> new BigDecimal("715.38"));
-        assertThat(planner.plan(loan, paidRows, List.of(), seededSlabRule(null, false), LocalDate.of(2026, 1, 25)).charges())
+        assertThat(planner.plan(openLoan, paidRows, List.of(), seededSlabRule(null, false), LocalDate.of(2026, 1, 25)).charges())
             .isEmpty();
+        // control: the same loan unpaid on the same run date is charged
+        List<InstalmentSnapshot> unpaidRows = weeklyRows(LocalDate.of(2026, 1, 14), 1, d -> BigDecimal.ZERO);
+        assertThat(planner.plan(openLoan, unpaidRows, List.of(), seededSlabRule(null, false), LocalDate.of(2026, 1, 25)).charges())
+            .hasSize(1);
 
         // penalty_start_date after due_date -> skipped
-        List<InstalmentSnapshot> unpaidRows = weeklyRows(LocalDate.of(2026, 1, 14), 1, d -> BigDecimal.ZERO);
+        LoanSnapshot loan = groupLoan(LocalDate.of(2026, 1, 13), LocalDate.of(2026, 2, 1), LocalDate.of(2026, 1, 20));
         assertThat(planner.plan(loan, unpaidRows, List.of(), seededSlabRule(null, false), LocalDate.of(2026, 1, 25)).charges())
             .isEmpty();
 

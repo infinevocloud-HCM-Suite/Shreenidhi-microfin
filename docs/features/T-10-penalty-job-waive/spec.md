@@ -294,7 +294,7 @@ All in `ledger.penalty` (new package) unless noted; depends on `ledger.domain`, 
 
 | Class | Package | New/Changed | Fields |
 |---|---|---|---|
-| `PenaltyCalculator` | `ledger.penalty` | New | pure, static: `BigDecimal accrued(PenaltyRuleView rule, long dpd)`; `BigDecimal capTotal(rule, BigDecimal base)` (null = none); `long dpd(LocalDate dueDate, LocalDate runDate, int graceDays)`; `LocalDate penaltyDate(YearMonth period, int graceDays)`; `List<YearMonth> duePeriods(LocalDate firstDue, LocalDate penaltyStart ∅, LocalDate endDate, boolean stopAtEnd, int graceDays, LocalDate runDate)` |
+| `PenaltyCalculator` | `ledger.penalty` | New | pure, static: `BigDecimal accrued(PenaltyRuleView rule, long dpd)`; `BigDecimal cappedAccrued(rule, long dpd, BigDecimal base)` (rule 10); `BigDecimal capTotal(rule, BigDecimal base)` (null = none); `long dpd(LocalDate dueDate, LocalDate runDate, int graceDays)`; `LocalDate penaltyDate(YearMonth period, int graceDays)`; `List<YearMonth> duePeriods(LocalDate firstDue, LocalDate penaltyStart ∅, LocalDate endDate, boolean stopAtEnd, int graceDays, LocalDate runDate)` |
 | `PenaltyPlan` / `PlannedCharge` (records) | `ledger.penalty` | New | what one loan gets on one run: `List<PlannedCharge>(installmentId ∅, periodKey, amount, chargedOn, reason, dpd)` |
 | `PenaltyPlanner` | `ledger.penalty` | New | `PenaltyPlan plan(LoanSnapshot loan, List<InstalmentSnapshot> rows, List<ChargeSnapshot> existing, PenaltyRuleView rule, LocalDate runDate)`; pure (no repositories), one method per rule type |
 | `LoanSnapshot`, `InstalmentSnapshot`, `ChargeSnapshot` (records) | `ledger.penalty` | New | the fields the planner reads: loan `id, status, startDate, endDate, penaltyStartDate, instalmentAmount, productId`; instalment `id, seqNo, dueDate, amountDue, Function<LocalDate, BigDecimal> paidAsAt`; charge `id, chargeType, installmentId, periodKey, amount, reversesChargeId` |
@@ -309,7 +309,7 @@ All in `ledger.penalty` (new package) unless noted; depends on `ledger.domain`, 
 | `PenaltyFilter` (enum) | `ledger.penalty.api` | New | `ALL, UNPAID, PARTLY_PAID, PAID, WAIVED` |
 | `PenaltyRow` (record) | `ledger.penalty.api` | New | `chargeId, installmentId ∅, instalmentSeq ∅, dueDate ∅, periodKey, chargedOn, dpd ∅, amount, paid, waived, balance, status (PenaltyFilter without ALL), statusLabel, reason, waivable (bool: open and ≤ caller's limit), waiver ∅ {waiverId, amount, reason, approvedBy, approvedByName, waivedOn}` |
 | `PenaltyListResponse` (record) | `ledger.penalty.api` | New | `loanId, loanNumber, borrowerName ∅, loanStatus, productName, filter, counts (Map<PenaltyFilter, Long>), unpaidTotal, totalCharged, totalPaid, totalWaived, canWaive, waiveLimit ∅, ruleType, items` |
-| `WaiveRequestDto` (record) | `ledger.penalty.api` | New | `@NotBlank @Size(min = 5, max = 200) reason` |
+| `WaiveRequestDto` (record) | `ledger.penalty.api` | New | `reason` (checked in `PenaltyService.waive` after the action check: trimmed, 5–200, else 400 `WAIVE_REASON_REQUIRED`; no `@Valid`, so a caller without `penalty.waive` gets 403 before any body check) |
 | `WaiverResponse` (record) | `ledger.penalty.api` | New | `waiverId, chargeId, amount, reason, approvedBy, approvedByName, waivedOn, journalEntryId, unpaidTotalAfter` |
 | `PenaltyController` | `ledger.penalty.api` | New | the endpoints of section 7 |
 | `Role` (entity), `RoleCreateRequest`, `RoleUpdateRequest`, `RoleDetail`, `RoleSummary` | `core.identity` (T-24) | Changed | `penaltyWaiveLimit` (`BigDecimal` ∅, `@DecimalMin("0.00")`, 2 decimals) read and written by `RoleService` as any other field; `null` = unlimited |
@@ -365,8 +365,10 @@ Acting user comes from the security context, never from the payload. No endpoint
    `REQUIRES_NEW` transaction rolls back cleanly and the next night retries the loan (rule 11). Return the number inserted.
 
 **`PenaltyService.waive(loanType, loanId, chargeId, dto, user)`**, `@Transactional`
-1. `DataScopes.filter("penalty.waive")` → loan must be in scope (rule 15), else 404.
-2. `loan = lockById(loanId)`; status not open → 409 `LOAN_NOT_OPEN`.
+1. `loan = lockById(loanId)` (the first read of loan data, so later reads see rows committed by a waiver or
+   receipt this one waited for; T-08 `PostingService` order); unknown → 404.
+2. `DataScopes.filter("penalty.waive")` → loan must be in scope (rule 15), else 404; status not open → 409
+   `LOAN_NOT_OPEN`.
 3. `charge = repos.charges().findById(chargeId)`; absent or `charge.loanId ≠ loanId` → 404; `chargeType ≠
    PENALTY` → 409 `NOT_A_PENALTY`.
 4. `balance = charge.amount − paidByCharge(...).get(chargeId) − Σ |existing WAIVER rows with

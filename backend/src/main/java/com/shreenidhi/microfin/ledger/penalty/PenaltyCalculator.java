@@ -87,6 +87,13 @@ public final class PenaltyCalculator {
         return Money.scale(sum);
     }
 
+    /** Rule 10: {@code min(accrued(dpd), capTotal(base))}; the accrued amount when no cap is set. */
+    public static BigDecimal cappedAccrued(PenaltyRuleView rule, long dpd, BigDecimal base) {
+        BigDecimal accrued = accrued(rule, dpd);
+        BigDecimal cap = capTotal(rule, base);
+        return cap == null ? accrued : Money.scale(accrued.min(cap));
+    }
+
     /** Effective cap for a target, or {@code null} when neither cap field is set. */
     public static BigDecimal capTotal(PenaltyRuleView rule, BigDecimal base) {
         BigDecimal cap = rule.capAmount() == null ? null : Money.scale(rule.capAmount());
