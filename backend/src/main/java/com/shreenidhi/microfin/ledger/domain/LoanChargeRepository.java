@@ -17,4 +17,10 @@ public interface LoanChargeRepository<T extends LoanChargeBase> extends JpaRepos
 
     @Query("select c.reversesChargeId from #{#entityName} c where c.loanId = :loanId and c.reversesChargeId is not null")
     List<Long> findReversedChargeIds(@Param("loanId") Long loanId);
+
+    boolean existsByLoanIdAndChargeTypeAndPeriodKeyAndInstallmentIdIsNull(
+        Long loanId, ChargeType chargeType, String periodKey);
+
+    boolean existsByLoanIdAndChargeTypeAndPeriodKeyAndInstallmentId(
+        Long loanId, ChargeType chargeType, String periodKey, Long installmentId);
 }

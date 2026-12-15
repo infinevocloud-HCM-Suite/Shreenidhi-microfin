@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | B. Money (B3) |
 | Loan type | Both (code in `ledger.penalty`; one job over `sn_business` and `sn_group`) |
 | Branch | `feature/T-10-penalty-job-waive` (from `develop`) |
@@ -76,7 +76,7 @@ ticket.
    once when **any** instalment with `due_date ≤ P.atEndOfMonth()` has a balance > 0 **as at `penaltyDate(P)`**
    (rule 5). Loans whose `start_date > P.atEndOfMonth()` are skipped (`PenaltyServiceImpl.java:281-284`).
    `period_key = "2026-01"`, `installment_id = NULL`, `charged_on = penaltyDate(P)`, reason
-   `"Monthly penalty Jan 2026"`. Periods are checked from the earlier of the loan's first due month and
+   `"Monthly penalty Jan 2026"`. Periods are checked from the later of the loan's first due month and
    `penalty_start_date`'s month up to the month whose penalty date is ≤ `D`, oldest first (catch-up,
    `be-main .../service/impl/PenaltyScheduler.java:84-100`).
 8. **`PER_MISSED_INSTALMENT`** (new type, T-32 rule 11). One flat `amount` per late instalment, charged once:
@@ -106,8 +106,9 @@ ticket.
     for an existing `PENALTY` row with the same `(loan_id, period_key, installment_id)` while holding the loan
     row lock (rule 17); the unique key `uk_loan_charge_period` (T-07) is the second guard for rows with an
     `installment_id`. (MySQL does not enforce the key across `NULL` `installment_id`, so `MONTHLY_FLAT` relies
-    on the locked check; the T-00 `job_run_log` lock stops two jobs for one date.) A `DataIntegrityViolation`
-    on insert is treated as "already charged" and counted, not failed. This is how KNOWN_GAPS 6 is resolved:
+    on the locked check; the T-00 `job_run_log` lock stops two jobs for one date.) If a `DataIntegrityViolationException`
+    still occurs on insert, the `REQUIRES_NEW` transaction is marked rollback-only, so the loan fails and the next night
+    retries it (no partial swallow). This is how KNOWN_GAPS 6 is resolved:
     the job body is idempotent, so a double run writes nothing twice.
 
 **Charge row and journal (A1, A2)**
@@ -265,6 +266,13 @@ SELECT r.id, p.id, 'ALL', @now, 1
    AND p.code IN ('penalty.view', 'penalty.waive')
    AND NOT EXISTS (SELECT 1 FROM sn_core.role_permission x
                     WHERE x.role_id = r.id AND x.permission_id = p.id);
+
+INSERT INTO sn_core.menu_item (item_key, kind, parent_id, label_key, label, path, icon, permission_id, loan_type, sort_order, phone_bar_allowed, created_at, created_by)
+SELECT 'penalties', 'ITEM', g.id, 'menu.penalties', 'Penalties', '/app/penalties', 'report', p.id, 'BOTH', 402, 0, @now, 1
+  FROM sn_core.menu_item g
+  JOIN sn_core.permission p ON p.code = 'penalty.view'
+ WHERE g.item_key = 'collection'
+   AND NOT EXISTS (SELECT 1 FROM sn_core.menu_item m WHERE m.item_key = 'penalties');
 ```
 
 Action seeds: the two rows above; `PenaltyPermissions` carries matching `@PermissionDef` constants so the T-03
@@ -286,7 +294,7 @@ All in `ledger.penalty` (new package) unless noted; depends on `ledger.domain`, 
 
 | Class | Package | New/Changed | Fields |
 |---|---|---|---|
-| `PenaltyCalculator` | `ledger.penalty` | New | pure, static: `BigDecimal accrued(PenaltyRuleView rule, long dpd)`; `BigDecimal capTotal(rule, BigDecimal base)` (null = none); `long dpd(LocalDate dueDate, LocalDate runDate, int graceDays)`; `LocalDate penaltyDate(YearMonth period, int graceDays)`; `List<YearMonth> duePeriods(LocalDate firstDue, LocalDate penaltyStart ∅, LocalDate endDate, boolean stopAtEnd, int graceDays, LocalDate runDate)` |
+| `PenaltyCalculator` | `ledger.penalty` | New | pure, static: `BigDecimal accrued(PenaltyRuleView rule, long dpd)`; `BigDecimal cappedAccrued(rule, long dpd, BigDecimal base)` (rule 10); `BigDecimal capTotal(rule, BigDecimal base)` (null = none); `long dpd(LocalDate dueDate, LocalDate runDate, int graceDays)`; `LocalDate penaltyDate(YearMonth period, int graceDays)`; `List<YearMonth> duePeriods(LocalDate firstDue, LocalDate penaltyStart ∅, LocalDate endDate, boolean stopAtEnd, int graceDays, LocalDate runDate)` |
 | `PenaltyPlan` / `PlannedCharge` (records) | `ledger.penalty` | New | what one loan gets on one run: `List<PlannedCharge>(installmentId ∅, periodKey, amount, chargedOn, reason, dpd)` |
 | `PenaltyPlanner` | `ledger.penalty` | New | `PenaltyPlan plan(LoanSnapshot loan, List<InstalmentSnapshot> rows, List<ChargeSnapshot> existing, PenaltyRuleView rule, LocalDate runDate)`; pure (no repositories), one method per rule type |
 | `LoanSnapshot`, `InstalmentSnapshot`, `ChargeSnapshot` (records) | `ledger.penalty` | New | the fields the planner reads: loan `id, status, startDate, endDate, penaltyStartDate, instalmentAmount, productId`; instalment `id, seqNo, dueDate, amountDue, Function<LocalDate, BigDecimal> paidAsAt`; charge `id, chargeType, installmentId, periodKey, amount, reversesChargeId` |
@@ -300,8 +308,8 @@ All in `ledger.penalty` (new package) unless noted; depends on `ledger.domain`, 
 | `PenaltyPermissions` | `ledger.penalty` | New | `@PermissionDef` constants `PENALTY_VIEW = "penalty.view"`, `PENALTY_WAIVE = "penalty.waive"` (both `scopeApplies`) |
 | `PenaltyFilter` (enum) | `ledger.penalty.api` | New | `ALL, UNPAID, PARTLY_PAID, PAID, WAIVED` |
 | `PenaltyRow` (record) | `ledger.penalty.api` | New | `chargeId, installmentId ∅, instalmentSeq ∅, dueDate ∅, periodKey, chargedOn, dpd ∅, amount, paid, waived, balance, status (PenaltyFilter without ALL), statusLabel, reason, waivable (bool: open and ≤ caller's limit), waiver ∅ {waiverId, amount, reason, approvedBy, approvedByName, waivedOn}` |
-| `PenaltyListResponse` (record) | `ledger.penalty.api` | New | `loanId, loanNumber, filter, counts (Map<PenaltyFilter, Long>), unpaidTotal, totalCharged, totalPaid, totalWaived, canWaive, waiveLimit ∅, ruleType, items` |
-| `WaiveRequestDto` (record) | `ledger.penalty.api` | New | `@NotBlank @Size(min = 5, max = 200) reason` |
+| `PenaltyListResponse` (record) | `ledger.penalty.api` | New | `loanId, loanNumber, borrowerName ∅, loanStatus, productName, filter, counts (Map<PenaltyFilter, Long>), unpaidTotal, totalCharged, totalPaid, totalWaived, canWaive, waiveLimit ∅, ruleType, items` |
+| `WaiveRequestDto` (record) | `ledger.penalty.api` | New | `reason` (checked in `PenaltyService.waive` after the action check: trimmed, 5–200, else 400 `WAIVE_REASON_REQUIRED`; no `@Valid`, so a caller without `penalty.waive` gets 403 before any body check) |
 | `WaiverResponse` (record) | `ledger.penalty.api` | New | `waiverId, chargeId, amount, reason, approvedBy, approvedByName, waivedOn, journalEntryId, unpaidTotalAfter` |
 | `PenaltyController` | `ledger.penalty.api` | New | the endpoints of section 7 |
 | `Role` (entity), `RoleCreateRequest`, `RoleUpdateRequest`, `RoleDetail`, `RoleSummary` | `core.identity` (T-24) | Changed | `penaltyWaiveLimit` (`BigDecimal` ∅, `@DecimalMin("0.00")`, 2 decimals) read and written by `RoleService` as any other field; `null` = unlimited |
@@ -353,12 +361,14 @@ Acting user comes from the security context, never from the payload. No endpoint
      `PlannedCharge(row.id, D.toString(), delta, D, reason, dpd)`.
 6. For each `PlannedCharge`: `penaltyExists(...)` → skip (counted as `skipped`); else insert the `loan_charge`
    row (`created_by` = job actor via `AuditedEntity`), `journalService.post(loanType, CHARGE entry, rule 13)`,
-   `publisher.publishEvent(new PenaltyCharged(...))`. A `DataIntegrityViolationException` on the insert → log
-   at INFO, skip (rule 11). Return the number inserted.
+   `publisher.publishEvent(new PenaltyCharged(...))`. Any `DataIntegrityViolationException` propagates so the
+   `REQUIRES_NEW` transaction rolls back cleanly and the next night retries the loan (rule 11). Return the number inserted.
 
 **`PenaltyService.waive(loanType, loanId, chargeId, dto, user)`**, `@Transactional`
-1. `DataScopes.filter("penalty.waive")` → loan must be in scope (rule 15), else 404.
-2. `loan = lockById(loanId)`; status not open → 409 `LOAN_NOT_OPEN`.
+1. `loan = lockById(loanId)` (the first read of loan data, so later reads see rows committed by a waiver or
+   receipt this one waited for; T-08 `PostingService` order); unknown → 404.
+2. `DataScopes.filter("penalty.waive")` → loan must be in scope (rule 15), else 404; status not open → 409
+   `LOAN_NOT_OPEN`.
 3. `charge = repos.charges().findById(chargeId)`; absent or `charge.loanId ≠ loanId` → 404; `chargeType ≠
    PENALTY` → 409 `NOT_A_PENALTY`.
 4. `balance = charge.amount − paidByCharge(...).get(chargeId) − Σ |existing WAIVER rows with
@@ -401,7 +411,7 @@ accounts back to 0 for that loan; T-08 `dues` shows `chargesDue 0`.
 | Role form | `frontend/src/features/core/roles/RoleFormPage.tsx` (T-24): new field "Penalty waive limit (₹)" with helper "Leave empty for no limit"; shown always, sent as `penaltyWaiveLimit` (string → number with 2 decimals, null when empty). Roles list shows the limit column. |
 | API | `penaltiesApi.ts` (`list`, `waive`), `usePenaltyList` hook; `rolesApi.ts` extended. i18n namespace `ledger` (`penalties.*`), `shell:menu.items.penalties`. |
 | Route + required action | `/app/penalties`, `RequireAction('penalty.view')` |
-| Menu entry | Static entry in `frontend/src/app/menu.tsx` (as T-08 / T-09 until T-06 merges): "Penalties" (`penalty.view`, group Collection, icon `GavelIcon` or `ReportProblemIcon`) |
+| Menu entry | `sn_core.menu_item` `'penalties'` seeded in V15 under `collection` (`T-06` merged); route registered in `appRoutes.ts` / `routes.tsx` |
 | Replaces legacy screens | `fe-gl .../MemberLoanCollection/GroupPenaltyList.jsx` + its waive dialog; `fe-main/src/components/collections/PenaltySection.jsx` (never wired) |
 
 ## 10. Edge cases
@@ -456,7 +466,7 @@ accounts back to 0 for that loan; T-08 `dues` shows `chargesDue 0`.
 | U12 | `PenaltyServiceTest.waiveRules` (mocks) | charge balance 0 → `PENALTY_NOT_OPEN`; limit 300 balance 500 → `WAIVE_LIMIT_EXCEEDED`; NULL limit → ok; reason 3 chars → `WAIVE_REASON_REQUIRED`; `WAIVER` row has `amount = −balance`, `reverses_charge_id` set; journal request debit `PENALTY_INCOME` / credit `PENALTY_RECEIVABLE` |
 | U13 | `PenaltyQueryServiceTest.statusAndOrder` | charges paid 0 / part / full / waived → UNPAID, PARTLY_PAID, PAID, WAIVED; counts; unpaid total; open first then due date |
 | U14 | `PenaltyQueryServiceTest.waiveLimitOf` | roles (300, NULL) → null; (300, 1000) → 1000; none holding the action → 0.00 |
-| U15 | `ArchitectureTest` (extend) | `..ledger.penalty..` depends on no `..business..` / `..group..` / `..core..domain..` class; `PenaltyJob.run` calls `JobRunner.runOnce`; no class outside `..ledger.penalty..` / `..ledger.posting..` creates a `LoanChargeBase` of type PENALTY / WAIVER |
+| U15 | `ArchitectureTest` (extend) | `..ledger.penalty..` depends on no `..business..` / `..group..` / `..core.{identity,products,settings,masters}.domain..` class (`core.audit.domain.AuditAction` allowed); `PenaltyJob.run` calls `JobRunner.runOnce`; no class outside `..ledger.penalty..` / `..ledger.posting..` creates a `LoanChargeBase` of type PENALTY / WAIVER |
 
 **Backend integration (Testcontainers)**, `ledger/penalty/PenaltyJobIT`, `PenaltyControllerIT`
 | ID | Call | User/action | Expected |
