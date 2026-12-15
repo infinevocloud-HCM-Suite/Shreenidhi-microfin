@@ -205,6 +205,13 @@ class PenaltyPlannerTest {
         PenaltyPlan capped = planner.plan(uncappedEnd, unpaidRows, List.of(), seededSlabRule(new BigDecimal("100.00"), false), LocalDate.of(2026, 2, 14));
         assertThat(capped.charges()).hasSize(1);
         assertThat(capped.charges().get(0).amount()).isEqualByComparingTo("100.00");
+
+        // second run with 100 already charged -> writes nothing
+        List<ChargeSnapshot> charged100 = List.of(
+            new ChargeSnapshot(1L, ChargeType.PENALTY, 1L, "2026-02-14", new BigDecimal("100.00"), null)
+        );
+        assertThat(planner.plan(uncappedEnd, unpaidRows, charged100, seededSlabRule(new BigDecimal("100.00"), false), LocalDate.of(2026, 2, 15)).charges())
+            .isEmpty();
     }
 
     @Test // U11
@@ -214,5 +221,9 @@ class PenaltyPlannerTest {
 
         PenaltyPlan plan = planner.plan(loan, rows, List.of(), monthlyFlatRule(false), LocalDate.of(2026, 3, 1));
         assertThat(plan.charges()).extracting(PlannedCharge::periodKey).containsExactly("2026-02");
+
+        List<InstalmentSnapshot> paidRows = dailyRows(LocalDate.of(2026, 2, 10), 20, d -> new BigDecimal("323.29"));
+        assertThat(planner.plan(loan, paidRows, List.of(), monthlyFlatRule(false), LocalDate.of(2026, 3, 1)).charges())
+            .isEmpty();
     }
 }

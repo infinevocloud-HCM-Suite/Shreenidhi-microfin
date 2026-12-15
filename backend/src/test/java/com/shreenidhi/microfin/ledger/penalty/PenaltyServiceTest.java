@@ -93,6 +93,7 @@ class PenaltyServiceTest {
         BusinessLoanAccount loan = new BusinessLoanAccount();
         loan.setId(1L);
         loan.setStatus(LoanStatus.ACTIVE);
+        when(accountRepo.findById(1L)).thenReturn(Optional.of(loan));
         when(accountRepo.lockById(1L)).thenReturn(Optional.of(loan));
 
         BusinessLoanCharge penalty = new BusinessLoanCharge();

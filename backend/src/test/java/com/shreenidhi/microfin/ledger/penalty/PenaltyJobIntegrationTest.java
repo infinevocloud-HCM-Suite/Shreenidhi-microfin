@@ -11,6 +11,7 @@ import com.shreenidhi.microfin.common.jobs.JobRunStatus;
 import com.shreenidhi.microfin.common.security.CurrentUser;
 import com.shreenidhi.microfin.common.security.DataScope;
 import com.shreenidhi.microfin.common.security.JobActor;
+import com.shreenidhi.microfin.common.security.PermissionKind;
 import com.shreenidhi.microfin.common.security.RoleLoanType;
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.common.time.AppTime;
@@ -38,23 +39,34 @@ import com.shreenidhi.microfin.ledger.domain.LoanStatus;
 import com.shreenidhi.microfin.ledger.domain.PaymentMode;
 import com.shreenidhi.microfin.ledger.domain.RateBasis;
 import com.shreenidhi.microfin.ledger.domain.RepaymentFrequency;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalEntry;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalEntryRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccount;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccountRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAllocation;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAllocationRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanCharge;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanChargeRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanInstallment;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanInstallmentRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceipt;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceiptRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupJournalEntry;
 import com.shreenidhi.microfin.ledger.domain.group.GroupJournalEntryRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAccount;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAccountRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAllocation;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAllocationRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanCharge;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanChargeRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanInstallment;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanInstallmentRepository;
+import com.shreenidhi.microfin.ledger.domain.ReceiptStatus;
 import com.shreenidhi.microfin.ledger.journal.JournalService;
 import com.shreenidhi.microfin.ledger.journal.api.TrialBalance;
 import com.shreenidhi.microfin.ledger.journal.api.TrialBalanceRow;
+import com.shreenidhi.microfin.ledger.penalty.api.PenaltyFilter;
+import com.shreenidhi.microfin.ledger.penalty.api.PenaltyListResponse;
 import com.shreenidhi.microfin.ledger.posting.CollectionPermissions;
 import com.shreenidhi.microfin.ledger.posting.PostingService;
 import com.shreenidhi.microfin.ledger.posting.ReceiptCommand;
@@ -133,6 +145,7 @@ class PenaltyJobIntegrationTest {
 
     @Autowired MutableClock testClock;
     @Autowired PenaltyJob penaltyJob;
+    @Autowired PenaltyQueryService penaltyQueryService;
     @Autowired ScheduleService scheduleService;
     @Autowired PostingService postingService;
     @Autowired JournalService journalService;
@@ -151,10 +164,13 @@ class PenaltyJobIntegrationTest {
     @Autowired BusinessLoanAccountRepository businessAccounts;
     @Autowired BusinessLoanInstallmentRepository businessInstallments;
     @Autowired BusinessLoanChargeRepository businessCharges;
+    @Autowired BusinessLoanAllocationRepository businessAllocations;
+    @Autowired BusinessLoanReceiptRepository businessReceipts;
     @Autowired BusinessJournalEntryRepository businessJournalEntries;
     @Autowired GroupLoanAccountRepository groupAccounts;
     @Autowired GroupLoanInstallmentRepository groupInstallments;
     @Autowired GroupLoanChargeRepository groupCharges;
+    @Autowired GroupLoanAllocationRepository groupAllocations;
     @Autowired GroupJournalEntryRepository groupJournalEntries;
 
     private Branch branch;
@@ -197,6 +213,7 @@ class PenaltyJobIntegrationTest {
             rootJdbc.update("DELETE FROM " + schema + ".loan_allocation");
             rootJdbc.update("DELETE FROM " + schema + ".loan_receipt");
             rootJdbc.update("DELETE FROM " + schema + ".cash_handover");
+            rootJdbc.update("DELETE FROM " + schema + ".loan_charge WHERE reverses_charge_id IS NOT NULL");
             rootJdbc.update("DELETE FROM " + schema + ".loan_charge");
             rootJdbc.update("DELETE FROM " + schema + ".loan_installment");
             rootJdbc.update("DELETE FROM " + schema + ".loan_status_history");
@@ -328,13 +345,17 @@ class PenaltyJobIntegrationTest {
 
         Permission view = permissionRepository.findByCode(PenaltyPermissions.PENALTY_VIEW).orElseThrow();
         Permission waive = permissionRepository.findByCode(PenaltyPermissions.PENALTY_WAIVE).orElseThrow();
+        assertThat(view.getKind()).isEqualTo(PermissionKind.SCREEN);
+        assertThat(waive.getKind()).isEqualTo(PermissionKind.BUTTON);
         assertThat(view.isScopeApplies()).isTrue();
+        assertThat(waive.isScopeApplies()).isTrue();
         assertThat(waive.getParentId()).isEqualTo(view.getId());
 
         Role admin = roleRepository.findByCode("ADMIN").orElseThrow();
         assertThat(rolePermissionRepository.findByRoleId(admin.getId()))
-            .extracting(rp -> rp.getPermissionId())
-            .contains(view.getId(), waive.getId());
+            .filteredOn(rp -> rp.getPermissionId().equals(view.getId()) || rp.getPermissionId().equals(waive.getId()))
+            .hasSize(2)
+            .allSatisfy(rp -> assertThat(rp.getScope()).isEqualTo(DataScope.ALL));
     }
 
     @Test // I2, I3
@@ -353,17 +374,33 @@ class PenaltyJobIntegrationTest {
         assertThat(bCharges.get(0).getChargeType()).isEqualTo(ChargeType.PENALTY);
         assertThat(bCharges.get(0).getAmount()).isEqualByComparingTo("500.00");
         assertThat(bCharges.get(0).getPeriodKey()).isEqualTo("2026-01");
+        assertThat(bCharges.get(0).getChargedOn()).isEqualTo(LocalDate.of(2026, 1, 31));
 
         // Group rows due <= 2026-01-31: 01-14 (dpd 18 -> 145.00), 01-21 (dpd 11 -> 75.00), 01-28 (dpd 4 -> 20.00)
+        List<GroupLoanInstallment> gRows = groupInstallments.findByLoanIdOrderBySeqNo(gl.getId());
         List<GroupLoanCharge> gCharges = groupCharges.findByLoanIdOrderByChargedOnAscIdAsc(gl.getId());
         assertThat(gCharges).hasSize(3);
+        assertThat(gCharges.stream().filter(c -> c.getInstallmentId().equals(gRows.get(0).getId()))
+            .map(GroupLoanCharge::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo("145.00");
+        assertThat(gCharges.stream().filter(c -> c.getInstallmentId().equals(gRows.get(1).getId()))
+            .map(GroupLoanCharge::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo("75.00");
+        assertThat(gCharges.stream().filter(c -> c.getInstallmentId().equals(gRows.get(2).getId()))
+            .map(GroupLoanCharge::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo("20.00");
         BigDecimal groupSum = gCharges.stream().map(GroupLoanCharge::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         assertThat(groupSum).isEqualByComparingTo("240.00");
 
-        assertThat(businessJournalEntries.findAll()).anySatisfy(je ->
-            assertThat(je.getEntryType()).isEqualTo(JournalEntryType.CHARGE));
-        assertThat(groupJournalEntries.findAll()).anySatisfy(je ->
-            assertThat(je.getEntryType()).isEqualTo(JournalEntryType.CHARGE));
+        List<BusinessJournalEntry> bChargeEntries = businessJournalEntries.findAll().stream()
+            .filter(je -> je.getEntryType() == JournalEntryType.CHARGE).toList();
+        assertThat(bChargeEntries).hasSize(1);
+        assertThat(bChargeEntries.get(0).getSourceTable()).isEqualTo("loan_charge");
+        assertThat(bChargeEntries.get(0).getSourceId()).isEqualTo(bCharges.get(0).getId());
+
+        List<GroupJournalEntry> gChargeEntries = groupJournalEntries.findAll().stream()
+            .filter(je -> je.getEntryType() == JournalEntryType.CHARGE).toList();
+        assertThat(gChargeEntries).hasSize(3);
+        assertThat(gChargeEntries).allSatisfy(je -> assertThat(je.getSourceTable()).isEqualTo("loan_charge"));
+        assertThat(gChargeEntries).extracting(GroupJournalEntry::getSourceId)
+            .containsExactlyInAnyOrderElementsOf(gCharges.stream().map(GroupLoanCharge::getId).toList());
 
         List<AuditLog> audits = auditLogRepository.findAll().stream()
             .filter(a -> "loan_charge".equals(a.getTableName()) && a.getAction() == AuditAction.POST)
@@ -398,21 +435,41 @@ class PenaltyJobIntegrationTest {
         BusinessLoanAccount bl = createBusinessLoanU6();
         GroupLoanAccount gl = createGroupLoanU8();
 
+        List<GroupLoanInstallment> gRows = groupInstallments.findByLoanIdOrderBySeqNo(gl.getId());
+
         penaltyJob.run(); // 02-01
         testClock.setDate(LocalDate.of(2026, 2, 2));
         penaltyJob.run(); // 02-02: no business row, 1 day delta for group
+        assertThat(businessCharges.findByLoanIdOrderByChargedOnAscIdAsc(bl.getId())).hasSize(1);
+        List<GroupLoanCharge> feb2Charges = groupCharges.findByLoanIdOrderByChargedOnAscIdAsc(gl.getId()).stream()
+            .filter(c -> LocalDate.of(2026, 2, 2).equals(c.getChargedOn())).toList();
+        assertThat(feb2Charges).hasSize(3);
+        assertThat(feb2Charges.stream().filter(c -> c.getInstallmentId().equals(gRows.get(0).getId()))
+            .findFirst().orElseThrow().getAmount()).isEqualByComparingTo("10.00");
+        assertThat(feb2Charges.stream().filter(c -> c.getInstallmentId().equals(gRows.get(1).getId()))
+            .findFirst().orElseThrow().getAmount()).isEqualByComparingTo("10.00");
+        assertThat(feb2Charges.stream().filter(c -> c.getInstallmentId().equals(gRows.get(2).getId()))
+            .findFirst().orElseThrow().getAmount()).isEqualByComparingTo("5.00");
+
         testClock.setDate(LocalDate.of(2026, 2, 10));
         penaltyJob.run(); // 02-10: 8-day catch-up in 1 row per instalment
 
         assertThat(businessCharges.findByLoanIdOrderByChargedOnAscIdAsc(bl.getId())).hasSize(1);
 
-        // Row 1 due 01-14 -> on 02-10 dpd 27 -> accrued 35 + 20*10 = 235.00
-        List<GroupLoanInstallment> gRows = groupInstallments.findByLoanIdOrderBySeqNo(gl.getId());
-        BigDecimal row1Sum = groupCharges.findByLoanIdOrderByChargedOnAscIdAsc(gl.getId()).stream()
-            .filter(c -> c.getInstallmentId().equals(gRows.get(0).getId()))
+        // Row 1 due 01-14 (dpd 27 -> 235.00), Row 2 due 01-21 (dpd 20 -> 165.00),
+        // Row 3 due 01-28 (dpd 13 -> 95.00), Row 4 due 02-04 (dpd 6 -> 30.00)
+        List<GroupLoanCharge> allFeb10 = groupCharges.findByLoanIdOrderByChargedOnAscIdAsc(gl.getId());
+        assertThat(sumForInstallment(allFeb10, gRows.get(0).getId())).isEqualByComparingTo("235.00");
+        assertThat(sumForInstallment(allFeb10, gRows.get(1).getId())).isEqualByComparingTo("165.00");
+        assertThat(sumForInstallment(allFeb10, gRows.get(2).getId())).isEqualByComparingTo("95.00");
+        assertThat(sumForInstallment(allFeb10, gRows.get(3).getId())).isEqualByComparingTo("30.00");
+    }
+
+    private static BigDecimal sumForInstallment(List<GroupLoanCharge> charges, Long installmentId) {
+        return charges.stream()
+            .filter(c -> installmentId.equals(c.getInstallmentId()))
             .map(GroupLoanCharge::getAmount)
             .reduce(BigDecimal.ZERO, BigDecimal::add);
-        assertThat(row1Sum).isEqualByComparingTo("235.00");
     }
 
     @Test // I5
@@ -434,6 +491,25 @@ class PenaltyJobIntegrationTest {
         } finally {
             JobActor.clear();
         }
+
+        List<GroupLoanCharge> feb1Charges = groupCharges.findByLoanIdOrderByChargedOnAscIdAsc(gl.getId());
+        List<GroupLoanAllocation> allocs = groupAllocations.findByChargeIdIn(
+            feb1Charges.stream().map(GroupLoanCharge::getId).toList());
+        assertThat(allocs).hasSize(3);
+        assertThat(allocs).extracting(GroupLoanAllocation::getChargeId, GroupLoanAllocation::getAmount)
+            .containsExactlyInAnyOrder(
+                org.assertj.core.groups.Tuple.tuple(feb1Charges.get(0).getId(), new BigDecimal("145.00")),
+                org.assertj.core.groups.Tuple.tuple(feb1Charges.get(1).getId(), new BigDecimal("75.00")),
+                org.assertj.core.groups.Tuple.tuple(feb1Charges.get(2).getId(), new BigDecimal("20.00"))
+            );
+
+        CurrentUser viewUser = new CurrentUser(
+            1L, "admin", "Admin", LoanType.GROUP,
+            Set.of(branch.getId()),
+            Map.of(PenaltyPermissions.PENALTY_VIEW, DataScope.ALL));
+        PenaltyListResponse afterPay = penaltyQueryService.list(LoanType.GROUP, gl.getId(), PenaltyFilter.ALL, viewUser);
+        assertThat(afterPay.items()).allSatisfy(item -> assertThat(item.balance()).isEqualByComparingTo("0.00"));
+        assertThat(afterPay.unpaidTotal()).isEqualByComparingTo("0.00");
 
         testClock.setDate(LocalDate.of(2026, 2, 5));
         penaltyJob.run();
@@ -484,10 +560,37 @@ class PenaltyJobIntegrationTest {
             Future<Void> f2 = pool.submit(receiptTask);
             ready.await();
             start.countDown();
-            f1.get();
+            Integer jobRows = f1.get();
             f2.get();
+            assertThat(jobRows).isEqualTo(1);
         } finally {
             pool.shutdownNow();
         }
+
+        List<BusinessLoanReceipt> receipts = businessReceipts.findAll();
+        assertThat(receipts).hasSize(1);
+        assertThat(receipts.get(0).getStatus()).isEqualTo(ReceiptStatus.POSTED);
+
+        List<BusinessLoanCharge> charges = businessCharges.findByLoanIdOrderByChargedOnAscIdAsc(bl.getId());
+        assertThat(charges).hasSize(1);
+        assertThat(charges.get(0).getChargeType()).isEqualTo(ChargeType.PENALTY);
+        assertThat(charges.get(0).getAmount()).isEqualByComparingTo("500.00");
+
+        List<BusinessLoanAllocation> receiptAllocs = businessAllocations.findByReceiptId(receipts.get(0).getId());
+        assertThat(receiptAllocs).isNotEmpty();
+        BigDecimal paidToPenalty = receiptAllocs.stream()
+            .filter(a -> charges.get(0).getId().equals(a.getChargeId()))
+            .map(BusinessLoanAllocation::getAmount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal expectedUnpaid = charges.get(0).getAmount().subtract(paidToPenalty);
+
+        CurrentUser viewUser = new CurrentUser(
+            1L, "admin", "Admin", LoanType.BUSINESS,
+            Set.of(branch.getId()),
+            Map.of(PenaltyPermissions.PENALTY_VIEW, DataScope.ALL));
+        PenaltyListResponse list = penaltyQueryService.list(LoanType.BUSINESS, bl.getId(), PenaltyFilter.ALL, viewUser);
+        assertThat(list.items()).hasSize(1);
+        assertThat(list.items().get(0).balance()).isEqualByComparingTo(expectedUnpaid);
+        assertThat(list.unpaidTotal()).isEqualByComparingTo(expectedUnpaid);
     }
 }

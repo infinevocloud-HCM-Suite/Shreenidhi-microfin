@@ -90,5 +90,21 @@ class PenaltyCalculatorTest {
         PenaltyRuleView none = new PenaltyRuleView(
             PenaltyRuleType.PER_DAY_SLAB, null, 0, null, null, false, List.of());
         assertThat(PenaltyCalculator.capTotal(none, new BigDecimal("715.38"))).isNull();
+
+        PenaltyRuleView slabWithCap = new PenaltyRuleView(
+            PenaltyRuleType.PER_DAY_SLAB,
+            null,
+            0,
+            new BigDecimal("100.00"),
+            null,
+            false,
+            List.of(
+                new PenaltySlabView(1, 7, new BigDecimal("5.00"), null),
+                new PenaltySlabView(8, 30, new BigDecimal("10.00"), null)
+            )
+        );
+        BigDecimal cap = PenaltyCalculator.capTotal(slabWithCap, new BigDecimal("715.38"));
+        assertThat(PenaltyCalculator.accrued(slabWithCap, 30).min(cap)).isEqualByComparingTo("100.00");
+        assertThat(PenaltyCalculator.accrued(slabWithCap, 8).min(cap)).isEqualByComparingTo("45.00");
     }
 }

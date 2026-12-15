@@ -17,7 +17,10 @@ import com.shreenidhi.microfin.common.security.JobActor;
 import com.shreenidhi.microfin.common.security.RoleLoanType;
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.common.time.AppTime;
+import com.shreenidhi.microfin.core.accounts.ChartOfAccounts;
+import com.shreenidhi.microfin.core.accounts.api.AccountCode;
 import com.shreenidhi.microfin.core.audit.domain.AuditAction;
+import com.shreenidhi.microfin.core.audit.domain.AuditLog;
 import com.shreenidhi.microfin.core.audit.domain.AuditLogRepository;
 import com.shreenidhi.microfin.core.identity.domain.Permission;
 import com.shreenidhi.microfin.core.identity.domain.PermissionRepository;
@@ -40,12 +43,16 @@ import com.shreenidhi.microfin.core.masters.domain.StateRepository;
 import com.shreenidhi.microfin.core.products.domain.LoanProduct;
 import com.shreenidhi.microfin.core.products.domain.LoanProductRepository;
 import com.shreenidhi.microfin.ledger.domain.ChargeType;
+import com.shreenidhi.microfin.ledger.domain.Direction;
 import com.shreenidhi.microfin.ledger.domain.InterestMethod;
 import com.shreenidhi.microfin.ledger.domain.JournalEntryType;
 import com.shreenidhi.microfin.ledger.domain.LoanStatus;
 import com.shreenidhi.microfin.ledger.domain.RateBasis;
 import com.shreenidhi.microfin.ledger.domain.RepaymentFrequency;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalEntry;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalEntryRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalLine;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalLineRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccount;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccountRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanCharge;
@@ -103,6 +110,8 @@ class PenaltyControllerIntegrationTest {
     @Autowired BusinessLoanAccountRepository businessAccounts;
     @Autowired BusinessLoanChargeRepository businessCharges;
     @Autowired BusinessJournalEntryRepository businessJournalEntries;
+    @Autowired BusinessJournalLineRepository businessJournalLines;
+    @Autowired ChartOfAccounts chartOfAccounts;
     @Autowired AuditLogRepository auditLogRepository;
     @Autowired PermissionRepository permissionRepository;
     @Autowired RoleRepository roleRepository;
@@ -360,7 +369,8 @@ class PenaltyControllerIntegrationTest {
                 .with(authentication(roleAdmin))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(badNeg))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
         String badDecimals = """
             {"name":"T10 Manager","appliesTo":"BUSINESS","singleBranch":false,"grants":[{"code":"penalty.view","dataScope":"ALL"},{"code":"penalty.waive","dataScope":"ALL"}],"penaltyWaiveLimit":12.345}
@@ -369,7 +379,21 @@ class PenaltyControllerIntegrationTest {
                 .with(authentication(roleAdmin))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(badDecimals))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+        String clearLimit = """
+            {"name":"T10 Manager","appliesTo":"BUSINESS","singleBranch":false,"grants":[{"code":"penalty.view","dataScope":"ALL"},{"code":"penalty.waive","dataScope":"ALL"}],"penaltyWaiveLimit":null}
+            """;
+        mockMvc.perform(put("/api/roles/{id}", customRole.getId())
+                .with(authentication(roleAdmin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(clearLimit))
+            .andExpect(status().isOk());
+        assertThat(roleRepository.findById(customRole.getId()).orElseThrow().getPenaltyWaiveLimit()).isNull();
+        mockMvc.perform(get("/api/roles/{id}", customRole.getId()).with(authentication(roleAdmin)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.penaltyWaiveLimit").value(org.hamcrest.Matchers.nullValue()));
 
         String raiseLimit = """
             {"name":"T10 Manager","appliesTo":"BUSINESS","singleBranch":false,"grants":[{"code":"penalty.view","dataScope":"ALL"},{"code":"penalty.waive","dataScope":"ALL"}],"penaltyWaiveLimit":1000.00}
@@ -390,10 +414,37 @@ class PenaltyControllerIntegrationTest {
             .andExpect(jsonPath("$.amount").value(500.00))
             .andExpect(jsonPath("$.unpaidTotalAfter").value(0.00));
 
-        assertThat(businessJournalEntries.findAll()).anySatisfy(je ->
-            assertThat(je.getEntryType()).isEqualTo(JournalEntryType.WAIVER));
-        assertThat(auditLogRepository.findAll()).anySatisfy(a ->
-            assertThat(a.getAction()).isEqualTo(AuditAction.REVERSE));
+        BusinessLoanCharge waiverRow = businessCharges.findByLoanIdOrderByChargedOnAscIdAsc(loan.getId()).stream()
+            .filter(c -> c.getChargeType() == ChargeType.WAIVER && penaltyCharge.getId().equals(c.getReversesChargeId()))
+            .findFirst().orElseThrow();
+        assertThat(waiverRow.getAmount()).isEqualByComparingTo("-500.00");
+        assertThat(waiverRow.getApprovedBy()).isEqualTo(staffUser.getId());
+
+        BusinessJournalEntry waiverEntry = businessJournalEntries.findAll().stream()
+            .filter(je -> je.getEntryType() == JournalEntryType.WAIVER)
+            .findFirst().orElseThrow();
+        assertThat(waiverEntry.getSourceTable()).isEqualTo("loan_charge");
+        assertThat(waiverEntry.getSourceId()).isEqualTo(waiverRow.getId());
+
+        List<BusinessJournalLine> waiverLines = businessJournalLines.findByEntryIdOrderByLineNoAsc(waiverEntry.getId());
+        assertThat(waiverLines).hasSize(2);
+        Long incomeId = chartOfAccounts.idOf(AccountCode.PENALTY_INCOME);
+        Long receivableId = chartOfAccounts.idOf(AccountCode.PENALTY_RECEIVABLE);
+        assertThat(waiverLines).anySatisfy(l -> {
+            assertThat(l.getAccountId()).isEqualTo(incomeId);
+            assertThat(l.getDirection()).isEqualTo(Direction.DEBIT);
+            assertThat(l.getAmount()).isEqualByComparingTo("500.00");
+        });
+        assertThat(waiverLines).anySatisfy(l -> {
+            assertThat(l.getAccountId()).isEqualTo(receivableId);
+            assertThat(l.getDirection()).isEqualTo(Direction.CREDIT);
+            assertThat(l.getAmount()).isEqualByComparingTo("500.00");
+        });
+
+        AuditLog reverseAudit = auditLogRepository.findAll().stream()
+            .filter(a -> a.getAction() == AuditAction.REVERSE && penaltyCharge.getId().equals(a.getRowId()))
+            .findFirst().orElseThrow();
+        assertThat(reverseAudit.getReason()).isEqualTo("Customer hardship");
 
         mockMvc.perform(get("/api/loans/{id}/dues", loan.getId()).with(authentication(waiveAuth)))
             .andExpect(status().isOk())
@@ -434,5 +485,59 @@ class PenaltyControllerIntegrationTest {
                 .content("{\"reason\":\"Closed loan\"}"))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("LOAN_NOT_OPEN"));
+    }
+
+    @Test // U14 (DB verification of RoleRepository.findActiveByUserIdHoldingPermission)
+    void roleRepositoryFiltersInactiveAndOtherWorkspaceRoles() {
+        JobActor.set(SystemUser.ID);
+        try {
+            Permission waivePerm = permissionRepository.findByCode(PenaltyPermissions.PENALTY_WAIVE).orElseThrow();
+
+            Role inactiveBiz = new Role();
+            inactiveBiz.setCode("T10_INACT");
+            inactiveBiz.setName("T10 Inactive");
+            inactiveBiz.setLoanType(RoleLoanType.BUSINESS);
+            inactiveBiz.setPenaltyWaiveLimit(null);
+            inactiveBiz.setActive(false);
+            inactiveBiz = roleRepository.saveAndFlush(inactiveBiz);
+
+            RolePermission rpInact = new RolePermission();
+            rpInact.setRoleId(inactiveBiz.getId());
+            rpInact.setPermissionId(waivePerm.getId());
+            rpInact.setScope(DataScope.ALL);
+            rolePermissionRepository.saveAndFlush(rpInact);
+
+            UserRole urInact = new UserRole();
+            urInact.setUserId(staffUser.getId());
+            urInact.setRoleId(inactiveBiz.getId());
+            userRoleRepository.saveAndFlush(urInact);
+
+            Role groupRole = new Role();
+            groupRole.setCode("T10_GRP");
+            groupRole.setName("T10 Group");
+            groupRole.setLoanType(RoleLoanType.GROUP);
+            groupRole.setPenaltyWaiveLimit(new BigDecimal("9999.00"));
+            groupRole.setActive(true);
+            groupRole = roleRepository.saveAndFlush(groupRole);
+
+            RolePermission rpGrp = new RolePermission();
+            rpGrp.setRoleId(groupRole.getId());
+            rpGrp.setPermissionId(waivePerm.getId());
+            rpGrp.setScope(DataScope.ALL);
+            rolePermissionRepository.saveAndFlush(rpGrp);
+
+            UserRole urGrp = new UserRole();
+            urGrp.setUserId(staffUser.getId());
+            urGrp.setRoleId(groupRole.getId());
+            userRoleRepository.saveAndFlush(urGrp);
+        } finally {
+            JobActor.clear();
+        }
+
+        List<Role> bizRoles = roleRepository.findActiveByUserIdHoldingPermission(
+            staffUser.getId(),
+            PenaltyPermissions.PENALTY_WAIVE,
+            List.of(RoleLoanType.BOTH, RoleLoanType.BUSINESS));
+        assertThat(bizRoles).extracting(Role::getCode).containsExactly("T10_MGR");
     }
 }
