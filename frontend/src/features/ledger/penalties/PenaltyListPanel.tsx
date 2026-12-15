@@ -68,6 +68,10 @@ function statusColor(status: Exclude<PenaltyFilter, 'ALL'>): 'error' | 'warning'
   }
 }
 
+function toPaise(value: number): number {
+  return Math.round(value * 100);
+}
+
 function groupRows(
   items: PenaltyRow[],
   instalmentLabelFn: (seq: number) => string,
@@ -86,10 +90,14 @@ function groupRows(
   const result: PenaltyGroup[] = [];
   for (const [key, rows] of groups.entries()) {
     const first = rows[0];
-    const amount = rows.reduce((s, r) => s + r.amount, 0);
-    const paid = rows.reduce((s, r) => s + r.paid, 0);
-    const waived = rows.reduce((s, r) => s + r.waived, 0);
-    const balance = rows.reduce((s, r) => s + r.balance, 0);
+    const amountPaise = rows.reduce((s, r) => s + toPaise(r.amount), 0);
+    const paidPaise = rows.reduce((s, r) => s + toPaise(r.paid), 0);
+    const waivedPaise = rows.reduce((s, r) => s + toPaise(r.waived), 0);
+    const balancePaise = rows.reduce((s, r) => s + toPaise(r.balance), 0);
+    const amount = amountPaise / 100;
+    const paid = paidPaise / 100;
+    const waived = waivedPaise / 100;
+    const balance = balancePaise / 100;
     const maxDpd = rows.reduce<number | null>(
       (m, r) => (r.dpd === null ? m : m === null ? r.dpd : Math.max(m, r.dpd)),
       null,
@@ -98,13 +106,13 @@ function groupRows(
 
     let status: Exclude<PenaltyFilter, 'ALL'> = 'UNPAID';
     let statusLabel = 'Unpaid';
-    if (waived > 0 && balance === 0) {
+    if (waivedPaise > 0 && balancePaise === 0) {
       status = 'WAIVED';
       statusLabel = 'Waived';
-    } else if (balance === 0) {
+    } else if (balancePaise === 0) {
       status = 'PAID';
       statusLabel = 'Paid';
-    } else if (paid > 0) {
+    } else if (paidPaise > 0) {
       status = 'PARTLY_PAID';
       statusLabel = 'Partly paid';
     }
@@ -150,10 +158,11 @@ export function PenaltyListPanel({ loanId, onChanged }: PenaltyListPanelProps) {
     setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleWaived = () => {
-    void reload().then(() => {
-      if (data && onChanged) onChanged(data);
-    });
+  const handleWaived = async () => {
+    const fresh = await reload();
+    if (fresh && onChanged) {
+      onChanged(fresh);
+    }
   };
 
   return (

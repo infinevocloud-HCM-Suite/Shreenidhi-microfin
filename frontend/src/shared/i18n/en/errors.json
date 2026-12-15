@@ -81,7 +81,6 @@
   "PENALTY_NOT_OPEN": "This penalty has no open balance.",
   "WAIVE_LIMIT_EXCEEDED": "Penalty balance exceeds your role's waive limit.",
   "WAIVE_REASON_REQUIRED": "Enter a waive reason between 5 and 200 characters.",
-  "LOAN_NOT_OPEN": "Penalties cannot be waived on a closed or written-off loan.",
   "NOT_A_PENALTY": "Only penalty charges can be waived.",
   "SCHEDULE_EXISTS": "Repayment schedule has already been generated for this loan.",
   "STATE_CODE_TAKEN": "This code is already used.",

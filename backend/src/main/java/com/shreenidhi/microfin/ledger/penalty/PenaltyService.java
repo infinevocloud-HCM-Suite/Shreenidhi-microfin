@@ -38,7 +38,6 @@ import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -113,17 +112,7 @@ public class PenaltyService {
             charge.setReason(pc.reason());
             charge.setApprovedBy(null);
 
-            LoanChargeBase saved;
-            try {
-                saved = saveAndFlushCharge(repos, charge);
-            } catch (DataIntegrityViolationException ex) {
-                if (isDuplicateKey(ex)) {
-                    log.info("Skipping duplicate penalty charge loanType={} loanId={} periodKey={}",
-                        loanType, loanId, pc.periodKey());
-                    continue;
-                }
-                throw ex;
-            }
+            LoanChargeBase saved = saveAndFlushCharge(repos, charge);
 
             journalService.post(loanType, new JournalEntryRequest(
                 JournalEntryType.CHARGE,
@@ -161,10 +150,13 @@ public class PenaltyService {
         ScopeFilter waiveScope = penaltyQueryService.resolveScope(user, PenaltyPermissions.PENALTY_WAIVE);
         LedgerRepositorySet repos = penaltyRepositories.forType(loanType);
 
-        LoanAccountBase loan = repos.accounts().lockById(loanId)
+        LoanAccountBase unlocked = repos.accounts().findById(loanId)
             .orElseThrow(() -> new NotFoundException("Loan", loanId));
         LocalDate today = AppTime.today(clock);
-        penaltyQueryService.assertLoanInScope(waiveScope, loanType, loan, today);
+        penaltyQueryService.assertLoanInScope(waiveScope, loanType, unlocked, today);
+
+        LoanAccountBase loan = repos.accounts().lockById(loanId)
+            .orElseThrow(() -> new NotFoundException("Loan", loanId));
 
         if (!PenaltyPlanner.OPEN_STATUSES.contains(loan.getStatus())) {
             throw new ConflictException(PenaltyException.LOAN_NOT_OPEN,
@@ -297,10 +289,5 @@ public class PenaltyService {
 
     private static LoanChargeBase newCharge(LoanType loanType) {
         return loanType == LoanType.BUSINESS ? new BusinessLoanCharge() : new GroupLoanCharge();
-    }
-
-    private static boolean isDuplicateKey(DataIntegrityViolationException ex) {
-        String msg = ex.getMostSpecificCause() != null ? ex.getMostSpecificCause().getMessage() : "";
-        return msg != null && (msg.contains("uk_loan_charge_period") || msg.contains("Duplicate entry"));
     }
 }

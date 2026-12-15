@@ -15,18 +15,20 @@ export function usePenaltyList(loanId: number | null, initialFilter: PenaltyFilt
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<PenaltyListResponse | null> => {
     if (loanId === null) {
       setData(null);
-      return;
+      return null;
     }
     setLoading(true);
     setError(null);
     try {
       const result = await penaltiesApi.list(loanId, filter);
       setData(result);
+      return result;
     } catch (err) {
       setError(resolveErrorMessage(toApiError(err), t));
+      return null;
     } finally {
       setLoading(false);
     }

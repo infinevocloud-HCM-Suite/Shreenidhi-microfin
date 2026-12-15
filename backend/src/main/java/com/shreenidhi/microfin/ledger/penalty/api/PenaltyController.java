@@ -5,7 +5,6 @@ import com.shreenidhi.microfin.common.security.CurrentUsers;
 import com.shreenidhi.microfin.ledger.penalty.PenaltyPermissions;
 import com.shreenidhi.microfin.ledger.penalty.PenaltyQueryService;
 import com.shreenidhi.microfin.ledger.penalty.PenaltyService;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -43,7 +42,7 @@ public class PenaltyController {
     public WaiverResponse waive(
         @PathVariable Long loanId,
         @PathVariable Long chargeId,
-        @Valid @RequestBody WaiveRequestDto request
+        @RequestBody WaiveRequestDto request
     ) {
         CurrentUser user = CurrentUsers.require();
         return penaltyService.waive(user.loanType(), loanId, chargeId, request, user);

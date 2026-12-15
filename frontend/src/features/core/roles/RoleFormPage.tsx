@@ -194,7 +194,11 @@ export function RoleFormPage({ mode }: RoleFormPageProps) {
       const grantItems = toGrantPayload(catalogue, grants);
       const descValue = description.trim() || null;
       const trimmedLimit = penaltyWaiveLimit.trim();
-      const limitValue = trimmedLimit === '' ? null : Number(Number(trimmedLimit).toFixed(2));
+      if (trimmedLimit !== '' && !/^\d+(\.\d{1,2})?$/.test(trimmedLimit)) {
+        setFieldErrors({ penaltyWaiveLimit: t('roles:form.penaltyWaiveLimitInvalid') });
+        return;
+      }
+      const limitValue = trimmedLimit === '' ? null : Number(trimmedLimit);
       if (mode === 'new') {
         const created = await rolesApi.createRole({
           code: code.trim().toUpperCase(),
@@ -259,7 +263,7 @@ export function RoleFormPage({ mode }: RoleFormPageProps) {
         : t('roles:form.viewTitle');
 
   return (
-    <Stack spacing={2.5} component="form" onSubmit={handleSubmit}>
+    <Stack spacing={2.5} component="form" noValidate onSubmit={handleSubmit}>
       <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
         <Stack direction="row" alignItems="center" spacing={1}>
           <Button

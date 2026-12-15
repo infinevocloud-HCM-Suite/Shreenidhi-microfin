@@ -45,6 +45,7 @@
     "singleBranch": "Staff with only this role work in one branch",
     "penaltyWaiveLimit": "Penalty waive limit (₹)",
     "penaltyWaiveLimitHelp": "Leave empty for no limit",
+    "penaltyWaiveLimitInvalid": "Enter a non-negative amount with at most 2 decimal places.",
     "systemRoleBadge": "System role",
     "systemRoleHint": "System role: holds every permission and cannot be changed.",
     "narrowConfirmTitle": "Remove incompatible permissions?",
