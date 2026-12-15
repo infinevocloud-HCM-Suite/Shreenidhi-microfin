@@ -2,13 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED (2026-12-15, PR #56) |
 | Phase | B. Money (B3) |
 | Loan type | Both (code in `ledger.penalty`; one job over `sn_business` and `sn_group`) |
 | Branch | `feature/T-10-penalty-job-waive` (from `develop`) |
-| PR | — |
+| PR | [#56](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/56) |
 | Depends on | T-08 (APPROVED 2026-12-11, owner's word; must be MERGED before `/deliver`), T-32 (MERGED #29), T-07 (MERGED #24), T-03 (MERGED #26), T-24 (MERGED #37); decisions 1, D-04, A1, A2, A4 (all DECIDED) |
-| Developer | |
+| Developer | Sarthak (review fixes by owner) |
 | Approved by / date | Owner, 2026-12-11 |
 
 ## 1. Requirement
@@ -519,9 +519,9 @@ Data impact: `PENALTY` / `WAIVER` charge rows, their journal entries and audit r
 to undo one. `job_run_log` rows for `penalty-charge` stay as history.
 
 ## 13. Docs to update (docs-sync)
-- [ ] `docs/base/database.md` (V15: `roles.penalty_waive_limit`, two permissions; `loan_charge` written by T-10; `job_run_log` job `penalty-charge`)  - [ ] `docs/base/api.md` (two endpoints; role body field)  - [ ] `docs/base/screens.md` (Penalties page and panel; role form field)
-- [ ] `docs/architecture.md` (section 6 "Penalty rule" row: evaluated per rule type; `ledger.penalty` in the module table)  - [ ] `docs/KNOWN_GAPS.md` (resolve 6: idempotent body; add the items in section 14 that stay open)
-- [ ] `docs/base/features.md` H7, K1 → built; `docs/decisions.md` D-04 → implemented by T-10
+- [x] `docs/base/database.md` (V15: `roles.penalty_waive_limit`, two permissions; `loan_charge` written by T-10; `job_run_log` job `penalty-charge`)  - [x] `docs/base/api.md` (two endpoints; role body field)  - [x] `docs/base/screens.md` (Penalties page and panel; role form field)
+- [x] `docs/architecture.md` (section 6 "Penalty rule" row: evaluated per rule type; `ledger.penalty` in the module table)  - [x] `docs/KNOWN_GAPS.md` (resolve 6: idempotent body; add the items in section 14 that stay open)
+- [x] `docs/base/features.md` H7, K1 → built; `docs/decisions.md` D-04 → implemented by T-10
 
 ## 14. Assumptions
 
