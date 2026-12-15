@@ -111,7 +111,7 @@ have no ticket because the legacy app already had them. In a new build each one 
 | H4 | One Collection screen: today's dues, collect, history; scope decides what each user sees (an agent: own loans; a manager: branch; group: centres the user holds) | Both | 3 screens | Changed | T-20 (depends on I1 and A14) |
 | H5 | Receipt for each payment (view, print) | Both | GL only, in `be-gl` | Changed: for both | T-08, T-20 |
 | H6 | Correct or reverse a wrong payment, with approval | Both | BL edits collection rows in place (`/collections/status`) | Changed: a reversing entry, never an edit | **NEW** |
-| H7 | Penalty: charged by a nightly job from the rule on the product (type, slabs, grace, cap, start date for migrated loans); one charge per instalment per period; list per loan; waive with reason | Both | BL: `be-main C/collection/PenaltyController.java:31`, monthly flat from settings. GL: `be-gl C/groupLoans/LoanPenaltyController.java:11`, slab hard-coded (`LoanPenaltyServiceImpl.java:151-175`) | Changed: configurable, run once per date | T-10 |
+| H7 | Penalty: charged by a nightly job from the rule on the product (type, slabs, grace, cap, start date for migrated loans); one charge per instalment per period; list per loan; waive with reason | Both | BL: `be-main C/collection/PenaltyController.java:31`, monthly flat from settings. GL: `be-gl C/groupLoans/LoanPenaltyController.java:11`, slab hard-coded (`LoanPenaltyServiceImpl.java:151-175`) | Changed: configurable, run once per date | T-10 (built 2026-12-15) |
 | H8 | Overdue and NPA status after the days set on the product | Both | None | New | T-11 |
 | H9 | Close a loan: automatic when the balance is zero (decision 6) | Both | BL by hand (`/loan-schedule/{id}/close`); GL `/member-loans/{id}/close` | Changed | T-11 |
 | H9a | Write-off: close a loan with money still owed; admin only, with a comment; shortfall recorded as a charge; status WRITTEN_OFF | Both | BL close has no balance check and no permission (`LoanScheduleController.java:68`) | New (decided 2026-12-03) | T-11 |
@@ -147,7 +147,7 @@ have no ticket because the legacy app already had them. In a new build each one 
 
 | # | Job | Type | Legacy | New app | Ticket |
 |---|---|---|---|---|---|
-| K1 | Penalty run | Both | BL monthly `be-main …/service/impl/PenaltyScheduler.java:61`; GL nightly `…/Scheduler/LoanEmiScheduler/EmiDueAndPenaltyScheduler.java:37` | One job, once per date, logged | T-10 |
+| K1 | Penalty run | Both | BL monthly `be-main …/service/impl/PenaltyScheduler.java:61`; GL nightly `…/Scheduler/LoanEmiScheduler/EmiDueAndPenaltyScheduler.java:37` | One job, once per date, logged | T-10 (built 2026-12-15) |
 | K2 | Overdue and NPA status | Both | GL marks EMIs DUE in the job above; BL none | New | T-11 |
 | K3 | End temporary agent allocations | BL | `…/Scheduler/TemporaryAllocationReversionScheduler.java:28` | Same | with I2 |
 | K4 | Send scheduled reports by email | Both | 2 jobs, every minute (`ReportSchedulerRunner.java:16`, `EmailScheduleRunner.java:52`) | One job | T-26 |

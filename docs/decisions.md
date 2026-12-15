@@ -61,7 +61,7 @@ Detail: [architecture.md section 6a](architecture.md#6a-scaling-concurrency-and-
 | D-01 | Interest method | DECIDED | Flat on the original amount, monthly rate × months; annual ÷ 12 (as legacy). Method stored per loan | T-09 |
 | D-02 | Rounding | DECIDED | Instalments to paise; the last instalment carries the difference | T-09 |
 | D-03 | Allocation order | DECIDED | Penalty first, then oldest instalment; "apply to EMI only" toggle kept, behind a permission | T-08 |
-| D-04 | Penalty rule | DECIDED | Configurable per product; one charge per instalment per period; start date for migrated loans | T-10 |
+| D-04 | Penalty rule | DECIDED | Configurable per product; one charge per instalment per period; start date for migrated loans. Implemented by T-10 (merged 2026-12-15, #56) | T-10 |
 | D-05 | Overdue and NPA days | DECIDED | Configurable per product | T-11 |
 | D-06 | Close with balance | DECIDED | Admin only, as a write-off with a comment | T-11 |
 | D-07 | Loan products | DECIDED | Yes; one default product per loan type carrying today's settings | T-32 |
