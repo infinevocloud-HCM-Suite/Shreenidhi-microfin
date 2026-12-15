@@ -1,9 +1,14 @@
 package com.shreenidhi.microfin.core.identity;
 
+import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.security.RoleLoanType;
 import com.shreenidhi.microfin.common.security.SystemUser;
+import com.shreenidhi.microfin.core.identity.domain.Role;
+import com.shreenidhi.microfin.core.identity.domain.RoleRepository;
 import com.shreenidhi.microfin.core.identity.domain.User;
 import com.shreenidhi.microfin.core.identity.domain.UserBranchRepository;
 import com.shreenidhi.microfin.core.identity.domain.UserRepository;
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -20,6 +25,20 @@ public class StaffReadService {
 
     private final UserRepository userRepository;
     private final UserBranchRepository userBranchRepository;
+    private final RoleRepository roleRepository;
+
+    @Transactional(readOnly = true)
+    public List<BigDecimal> penaltyWaiveLimitsFor(Long userId, LoanType loanType, String permissionCode) {
+        if (userId == null || loanType == null) {
+            return List.of();
+        }
+        RoleLoanType workspaceType = loanType == LoanType.BUSINESS ? RoleLoanType.BUSINESS : RoleLoanType.GROUP;
+        return roleRepository.findActiveByUserIdHoldingPermission(
+                userId, permissionCode, List.of(RoleLoanType.BOTH, workspaceType))
+            .stream()
+            .map(Role::getPenaltyWaiveLimit)
+            .toList();
+    }
 
     @Transactional(readOnly = true)
     public boolean isActiveInBranch(Long userId, Long branchId) {

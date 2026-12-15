@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.core.identity.api;
 
 import com.shreenidhi.microfin.common.security.RoleLoanType;
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -13,6 +14,7 @@ public record RoleDetail(
     RoleLoanType appliesTo,
     boolean systemRole,
     boolean singleBranch,
+    BigDecimal penaltyWaiveLimit,
     boolean active,
     List<GrantView> grants,
     OffsetDateTime updatedAt
