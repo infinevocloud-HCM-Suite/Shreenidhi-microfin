@@ -26,6 +26,7 @@ export interface RoleSummary {
   appliesTo: RoleLoanType;
   systemRole: boolean;
   singleBranch: boolean;
+  penaltyWaiveLimit?: number | null;
   active: boolean;
   activeUserCount: number;
   grantCount: number;
@@ -39,6 +40,7 @@ export interface RoleDetail {
   appliesTo: RoleLoanType;
   systemRole: boolean;
   singleBranch: boolean;
+  penaltyWaiveLimit: number | null;
   active: boolean;
   grants: GrantItem[];
   updatedAt: string | null;
@@ -51,6 +53,7 @@ export interface RoleCreateRequest {
   appliesTo: RoleLoanType;
   singleBranch: boolean;
   grants: GrantItem[];
+  penaltyWaiveLimit: number | null;
 }
 
 export interface RoleUpdateRequest {
@@ -59,6 +62,7 @@ export interface RoleUpdateRequest {
   appliesTo: RoleLoanType;
   singleBranch: boolean;
   grants: GrantItem[];
+  penaltyWaiveLimit: number | null;
 }
 
 export interface PhoneBarOption {

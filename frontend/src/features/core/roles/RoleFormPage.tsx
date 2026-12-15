@@ -69,6 +69,7 @@ export function RoleFormPage({ mode }: RoleFormPageProps) {
   const [description, setDescription] = useState('');
   const [appliesTo, setAppliesTo] = useState<RoleLoanType>('BUSINESS');
   const [singleBranch, setSingleBranch] = useState(false);
+  const [penaltyWaiveLimit, setPenaltyWaiveLimit] = useState('');
   const [grants, setGrants] = useState<Record<string, DataScope>>({});
 
   const [pageError, setPageError] = useState<string | null>(null);
@@ -104,6 +105,11 @@ export function RoleFormPage({ mode }: RoleFormPageProps) {
         setDescription(detail.description ?? '');
         setAppliesTo(detail.appliesTo);
         setSingleBranch(detail.singleBranch);
+        setPenaltyWaiveLimit(
+          detail.penaltyWaiveLimit === null || detail.penaltyWaiveLimit === undefined
+            ? ''
+            : String(detail.penaltyWaiveLimit),
+        );
         const map: Record<string, DataScope> = {};
         for (const g of detail.grants) {
           map[g.code] = g.dataScope;
@@ -187,6 +193,8 @@ export function RoleFormPage({ mode }: RoleFormPageProps) {
     try {
       const grantItems = toGrantPayload(catalogue, grants);
       const descValue = description.trim() || null;
+      const trimmedLimit = penaltyWaiveLimit.trim();
+      const limitValue = trimmedLimit === '' ? null : Number(Number(trimmedLimit).toFixed(2));
       if (mode === 'new') {
         const created = await rolesApi.createRole({
           code: code.trim().toUpperCase(),
@@ -195,6 +203,7 @@ export function RoleFormPage({ mode }: RoleFormPageProps) {
           appliesTo,
           singleBranch,
           grants: grantItems,
+          penaltyWaiveLimit: limitValue,
         });
         dispatch(showNotification({ severity: 'success', message: t('roles:form.created') }));
         navigate(`/app/roles/${created.id}`);
@@ -205,6 +214,7 @@ export function RoleFormPage({ mode }: RoleFormPageProps) {
           appliesTo,
           singleBranch,
           grants: grantItems,
+          penaltyWaiveLimit: limitValue,
         });
         dispatch(showNotification({ severity: 'success', message: t('roles:form.saved') }));
         navigate(`/app/roles/${roleId}`);
@@ -364,6 +374,18 @@ export function RoleFormPage({ mode }: RoleFormPageProps) {
                   />
                 }
                 label={t('roles:form.singleBranch')}
+              />
+
+              <TextField
+                label={t('roles:form.penaltyWaiveLimit')}
+                type="number"
+                value={penaltyWaiveLimit}
+                onChange={(e) => setPenaltyWaiveLimit(e.target.value)}
+                disabled={isReadOnly}
+                error={Boolean(fieldErrors.penaltyWaiveLimit)}
+                helperText={fieldErrors.penaltyWaiveLimit || t('roles:form.penaltyWaiveLimitHelp')}
+                inputProps={{ min: 0, step: '0.01' }}
+                sx={{ minWidth: 240 }}
               />
             </Stack>
 

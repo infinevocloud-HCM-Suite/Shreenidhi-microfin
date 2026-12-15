@@ -85,13 +85,14 @@ export function RolesPage() {
                 <TableCell>{t('roles:table.appliesTo')}</TableCell>
                 <TableCell align="right">{t('roles:table.users')}</TableCell>
                 <TableCell align="right">{t('roles:table.permissions')}</TableCell>
+                <TableCell align="right">{t('roles:table.waiveLimit')}</TableCell>
                 <TableCell>{t('roles:table.status')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {!loading && roles.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6}>
+                  <TableCell colSpan={7}>
                     <Typography variant="body2" color="text.secondary" sx={{ py: 2, textAlign: 'center' }}>
                       {t('roles:table.empty')}
                     </Typography>
@@ -127,6 +128,11 @@ export function RolesPage() {
                     </TableCell>
                     <TableCell align="right">{role.activeUserCount}</TableCell>
                     <TableCell align="right">{role.grantCount}</TableCell>
+                    <TableCell align="right">
+                      {role.penaltyWaiveLimit === null || role.penaltyWaiveLimit === undefined
+                        ? t('roles:table.noLimit')
+                        : `₹${role.penaltyWaiveLimit.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                    </TableCell>
                     <TableCell>
                       <Chip
                         size="small"
