@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | B. Money (B3) |
 | Loan type | Both (code in `ledger.penalty`; one job over `sn_business` and `sn_group`) |
 | Branch | `feature/T-10-penalty-job-waive` (from `develop`) |
