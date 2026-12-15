@@ -80,8 +80,8 @@ rows that touch this repo are binding here; the rest are recorded so the specs c
 |---|---|---|---|---|---|
 | P-1 | Azure naming | DECIDED | Rename the tenant and the subscription **display names** to `Infinevo-Platform`; no management group for now. Ids unchanged, so nothing in this repo changes | 2026-12-14 | — |
 | P-2 | InvoiceLLM dev network | DECIDED | Shares the HCM dev virtual network. Not Shreenidhi's concern | 2026-12-14 | — |
-| P-3 | Database connectivity in production | DECIDED | Private endpoints for all three apps' databases, in the shared subnet `snet-shrd-pe` | 2026-12-14 | T-48 |
-| P-3b | Where the shared production network lives | DECIDED | `vnet-platform-prod` `10.30.0.0/16` in `rg-infinevo-shared` (not in HCM's resource group); Shreenidhi's subnet `snet-sn-cae` `10.30.6.0/23` | 2026-12-14 | T-48 |
+| P-3 | Database connectivity in production | DECIDED | Private endpoints for all three apps' databases, in the shared subnet `snet-shrd-pe` | 2026-12-14 | T-51 |
+| P-3b | Where the shared production network lives | DECIDED | `vnet-platform-prod` `10.30.0.0/16` in `rg-infinevo-shared` (not in HCM's resource group); Shreenidhi's subnet `snet-sn-cae` `10.30.6.0/23` | 2026-12-14 | T-51 |
 | P-4 | Container registry | DECIDED | One shared registry `crinfinevo` (Standard) for the three apps; Shreenidhi images under `shreenidhi/`; `acrsnprod` dropped from T-28 | 2026-12-14 | T-28, T-30 |
 | P-5 | Key Vaults | DECIDED | One environment per app, each app its own vault (`kv-sn-prod` unchanged); the orphan `kv-invoice-llm-dev-rb6z` is deleted | 2026-12-14 | — |
 | P-6 | GitHub organisation | DECIDED | New organisation `Infinevo-Platform` with the three app repos; Mohit (mbirla) creates it and transfers, after dual OIDC trust exists. `id-sn-github-prod` trusts both organisations until then | 2026-12-14 | T-28, T-30 |

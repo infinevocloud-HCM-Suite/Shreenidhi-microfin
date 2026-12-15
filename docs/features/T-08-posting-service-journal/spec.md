@@ -2,13 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | B. Money (B2) |
 | Loan type | Both (code in `ledger`; one posting path for `sn_business` and `sn_group`) |
 | Branch | `feature/T-08-posting-service-journal` (from `develop`) |
-| PR | — |
+| PR | #50 (review fixes; build pushed to `develop` directly, KNOWN_GAPS 22) |
 | Depends on | T-09 (MERGED #45), T-07 (MERGED #24), T-32 (MERGED #29), T-03 (MERGED #26), T-24 (MERGED #37); decisions A1, A2, A4, D-03, D-10 (all DECIDED) |
-| Developer | |
+| Developer | Sarthak |
 | Approved by / date | Owner, 2026-12-11 |
 
 ## 1. Requirement
