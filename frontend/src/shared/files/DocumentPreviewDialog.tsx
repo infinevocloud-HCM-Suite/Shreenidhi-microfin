@@ -27,7 +27,7 @@ import RotateRightIcon from '@mui/icons-material/RotateRight';
 import ZoomInIcon from '@mui/icons-material/ZoomIn';
 import ZoomOutIcon from '@mui/icons-material/ZoomOut';
 import { useTranslation } from 'react-i18next';
-import { apiClient, toApiError } from '../api/client';
+import { apiClient, toApiErrorAsync } from '../api/client';
 import { resolveErrorMessage } from '../api/errorMessage';
 import { toRelativeApiPath, type FileViewLink, type PreviewDocument } from './types';
 
@@ -101,7 +101,10 @@ export function DocumentPreviewDialog({
 
         const apiPath = toRelativeApiPath(link.url);
         if (apiPath !== null) {
-          const response = await apiClient.get<Blob>(apiPath, { responseType: 'blob' });
+          const response = await apiClient.get<Blob>(apiPath, {
+            responseType: 'blob',
+            suppressForbiddenNotification: true,
+          });
           if (cancelled) return;
           const objUrl = URL.createObjectURL(response.data);
           objectUrlRef.current = objUrl;
@@ -111,7 +114,7 @@ export function DocumentPreviewDialog({
         }
       } catch (err) {
         if (cancelled) return;
-        const apiError = toApiError(err);
+        const apiError = await toApiErrorAsync(err);
         setErrorText(resolveErrorMessage(apiError, t) || t('shared:preview.loadError'));
       } finally {
         if (!cancelled) {

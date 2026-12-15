@@ -32,7 +32,6 @@ export async function uploadFiles<T>(
         options.onProgress(pct);
       },
     });
-    options.onProgress?.(100);
     return response.data;
   } catch (err) {
     throw toApiError(err);

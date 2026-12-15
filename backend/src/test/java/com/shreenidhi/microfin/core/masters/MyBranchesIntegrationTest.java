@@ -14,7 +14,12 @@ import com.shreenidhi.microfin.common.security.RoleLoanType;
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.common.security.token.AccessTokenCodec;
 import com.shreenidhi.microfin.common.security.token.ImplicitGrants;
+import com.shreenidhi.microfin.common.security.token.SessionGuard;
 import com.shreenidhi.microfin.common.security.token.TokenStage;
+import com.shreenidhi.microfin.core.identity.domain.User;
+import com.shreenidhi.microfin.core.identity.domain.UserLogin;
+import com.shreenidhi.microfin.core.identity.domain.UserLoginRepository;
+import com.shreenidhi.microfin.core.identity.domain.UserRepository;
 import com.shreenidhi.microfin.core.masters.domain.Branch;
 import com.shreenidhi.microfin.core.masters.domain.BranchRepository;
 import com.shreenidhi.microfin.core.masters.domain.Region;
@@ -33,6 +38,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.mysql.MySQLContainer;
@@ -51,14 +57,37 @@ class MyBranchesIntegrationTest {
     @Autowired StateRepository stateRepository;
     @Autowired RegionRepository regionRepository;
     @Autowired BranchRepository branchRepository;
+    @Autowired UserLoginRepository userLoginRepository;
+    @Autowired UserRepository userRepository;
+    @Autowired PasswordEncoder passwordEncoder;
     @Autowired AccessTokenCodec accessTokenCodec;
+    @Autowired SessionGuard sessionGuard;
 
     private Region region;
+    private User staff;
 
     @BeforeEach
     void setUp() {
         cleanFixtures();
         JobActor.set(SystemUser.ID);
+
+        UserLogin ul = new UserLogin();
+        ul.setUsername("branches.u");
+        ul.setEmail("branches.u@shreenidhi.local");
+        ul.setPhone("9876543211");
+        ul.setPasswordHash(passwordEncoder.encode("Tulip2026river"));
+        ul.setMustResetPassword(false);
+        ul.setActive(true);
+        ul = userLoginRepository.save(ul);
+
+        User u = new User();
+        u.setLoginId(ul.getId());
+        u.setFirstName("Branch");
+        u.setLastName("User");
+        u.setActive(true);
+        staff = userRepository.save(u);
+        sessionGuard.evict(staff.getId());
+
         State state = new State();
         state.setCode("KA");
         state.setName("Karnataka");
@@ -75,12 +104,20 @@ class MyBranchesIntegrationTest {
 
     @AfterEach
     void tearDown() {
+        if (staff != null) {
+            sessionGuard.evict(staff.getId());
+        }
         JobActor.clear();
         cleanFixtures();
     }
 
     private void cleanFixtures() {
         JdbcTemplate jdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        jdbc.update("DELETE FROM sn_core.refresh_token");
+        jdbc.update("DELETE FROM sn_core.user_branch");
+        jdbc.update("DELETE FROM sn_core.user_role");
+        jdbc.update("DELETE FROM sn_core.users WHERE id > 1");
+        jdbc.update("DELETE FROM sn_core.user_login WHERE id > 1");
         jdbc.update("DELETE FROM sn_core.number_sequence");
         jdbc.update("DELETE FROM sn_core.branch");
         jdbc.update("DELETE FROM sn_core.region");
@@ -88,13 +125,12 @@ class MyBranchesIntegrationTest {
     }
 
     @Test
-    void enforcesScopesWorkspaceFilteringSortingFormatAndPermissions() throws Exception {
+    void i7AllScopeFiltersWorkspaceAndSortsByNameThenCode() throws Exception {
         Branch b2 = saveBranch("B2", "Alpha Both", RoleLoanType.BOTH, true);
         Branch b1 = saveBranch("B1", "Zulu Business", RoleLoanType.BUSINESS, true);
         saveBranch("B3", "Group Only", RoleLoanType.GROUP, true);
         saveBranch("B4", "Inactive Biz", RoleLoanType.BUSINESS, false);
 
-        // I7: t.list scope ALL in BUSINESS workspace -> [Alpha Both, Zulu Business] sorted by name
         String allToken = fullToken(LoanType.BUSINESS, Set.of(b1.getId()), Map.of("t.list", DataScope.ALL));
         mockMvc.perform(get("/api/me/branches")
                 .param("permission", "t.list")
@@ -102,8 +138,13 @@ class MyBranchesIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[*].id", contains(b2.getId().intValue(), b1.getId().intValue())))
             .andExpect(jsonPath("$[*].name", contains("Alpha Both", "Zulu Business")));
+    }
 
-        // I8: t.list scope BRANCH -> [Zulu Business] only; null permission -> assigned branches
+    @Test
+    void i8BranchScopeAndNullPermissionReturnAssignedBranches() throws Exception {
+        Branch b1 = saveBranch("B1", "Zulu Business", RoleLoanType.BUSINESS, true);
+        saveBranch("B2", "Alpha Both", RoleLoanType.BOTH, true);
+
         String branchToken = fullToken(LoanType.BUSINESS, Set.of(b1.getId()), Map.of("t.list", DataScope.BRANCH));
         mockMvc.perform(get("/api/me/branches")
                 .param("permission", "t.list")
@@ -115,23 +156,36 @@ class MyBranchesIntegrationTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + branchToken))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[*].id", contains(b1.getId().intValue())));
+    }
 
-        // I9: missing requested permission -> 403 FORBIDDEN
+    @Test
+    void i9MissingRequestedPermissionReturns403Forbidden() throws Exception {
+        Branch b1 = saveBranch("B1", "Zulu Business", RoleLoanType.BUSINESS, true);
+        String allToken = fullToken(LoanType.BUSINESS, Set.of(b1.getId()), Map.of("t.list", DataScope.ALL));
+
         mockMvc.perform(get("/api/me/branches")
                 .param("permission", "t.other")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + allToken))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
 
-        // I10: bad permission code format -> 400 VALIDATION_FAILED
+    @Test
+    void i10InvalidPermissionFormatReturns400ValidationFailed() throws Exception {
+        Branch b1 = saveBranch("B1", "Zulu Business", RoleLoanType.BUSINESS, true);
+        String allToken = fullToken(LoanType.BUSINESS, Set.of(b1.getId()), Map.of("t.list", DataScope.ALL));
+
         mockMvc.perform(get("/api/me/branches")
                 .param("permission", "Bad Code")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + allToken))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
 
-        // I11: stage WS lacks account.branches -> 403 FORBIDDEN; no token -> 401 UNAUTHENTICATED
-        String wsToken = accessTokenCodec.encode(TokenStage.WS, 1L, "admin", "Admin", null, null).token();
+    @Test
+    void i11WsStageWithoutAccountBranchesReturns403AndAnonymousReturns401() throws Exception {
+        String wsToken = accessTokenCodec.encode(
+            TokenStage.WS, staff.getId(), "branches.u", "Branch User", null, null).token();
         mockMvc.perform(get("/api/me/branches")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + wsToken))
             .andExpect(status().isForbidden())
@@ -145,8 +199,9 @@ class MyBranchesIntegrationTest {
     private String fullToken(LoanType workspace, Set<Long> branchIds, Map<String, DataScope> extraGrants) {
         Map<String, DataScope> grants = new LinkedHashMap<>(ImplicitGrants.forStage(TokenStage.FULL));
         grants.putAll(extraGrants);
-        AccessClaims claims = new AccessClaims(1L, workspace, branchIds, grants);
-        return accessTokenCodec.encode(TokenStage.FULL, 1L, "admin", "Admin", claims, null).token();
+        AccessClaims claims = new AccessClaims(staff.getId(), workspace, branchIds, grants);
+        return accessTokenCodec.encode(
+            TokenStage.FULL, staff.getId(), "branches.u", "Branch User", claims, null).token();
     }
 
     private Branch saveBranch(String code, String name, RoleLoanType loanType, boolean active) {

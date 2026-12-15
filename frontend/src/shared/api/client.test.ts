@@ -279,4 +279,56 @@ describe('apiClient interceptors and error mapping', () => {
     expect(failStore.getState().auth.status).toBe('anonymous');
     expect(onUnauthorized).toHaveBeenCalledWith('/app/account', 'revoked');
   });
+
+  it('decodes Blob problem bodies on 403 and skips global popup when suppressForbiddenNotification is set', async () => {
+    const testStore = createAppStore(makeAuthState('ref-1'));
+    const blobProblem = new Blob(
+      [
+        JSON.stringify({
+          status: 403,
+          code: 'FILE_LINK_EXPIRED',
+          title: 'Forbidden',
+          detail: 'File link has expired',
+        }),
+      ],
+      { type: 'application/problem+json' },
+    );
+
+    const instance = attachApiInterceptors(
+      axios.create({
+        baseURL: 'http://localhost:8080/api',
+        adapter: async (config: InternalAxiosRequestConfig) => {
+          throw new axios.AxiosError(
+            'Forbidden',
+            'ERR_BAD_REQUEST',
+            config,
+            undefined,
+            {
+              status: 403,
+              statusText: 'Forbidden',
+              headers: new AxiosHeaders(),
+              config,
+              data: blobProblem,
+            },
+          );
+        },
+      }),
+      () => ({
+        getStore: () => testStore,
+        onUnauthorized: vi.fn(),
+        getCurrentPath: () => '/app/home',
+      }),
+    );
+
+    await expect(
+      instance.get('/files/view', {
+        responseType: 'blob',
+        suppressForbiddenNotification: true,
+      }),
+    ).rejects.toMatchObject({
+      status: 403,
+      code: 'FILE_LINK_EXPIRED',
+    });
+    expect(testStore.getState().notifications.current).toBeNull();
+  });
 });

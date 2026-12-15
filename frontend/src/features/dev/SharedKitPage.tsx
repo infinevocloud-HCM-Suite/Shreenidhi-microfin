@@ -59,13 +59,17 @@ export function SharedKitPage() {
         id: 1,
         fileName: 'shop-front.jpg',
         contentType: 'image/jpeg',
-        getLink: async () => (await apiClient.get<FileViewLink>('/dev/links/1')).data,
+        getLink: async () =>
+          (await apiClient.get<FileViewLink>('/dev/links/1', { suppressForbiddenNotification: true }))
+            .data,
       },
       {
         id: 2,
         fileName: 'statement.pdf',
         contentType: 'application/pdf',
-        getLink: async () => (await apiClient.get<FileViewLink>('/dev/links/2')).data,
+        getLink: async () =>
+          (await apiClient.get<FileViewLink>('/dev/links/2', { suppressForbiddenNotification: true }))
+            .data,
       },
     ],
     [],
@@ -76,7 +80,12 @@ export function SharedKitPage() {
       id: 3,
       fileName: 'expired-doc.jpg',
       contentType: 'image/jpeg',
-      getLink: async () => (await apiClient.get<FileViewLink>('/dev/links/expired')).data,
+      getLink: async () =>
+        (
+          await apiClient.get<FileViewLink>('/dev/links/expired', {
+            suppressForbiddenNotification: true,
+          })
+        ).data,
     }),
     [],
   );

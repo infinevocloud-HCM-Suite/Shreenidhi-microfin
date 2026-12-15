@@ -30,6 +30,8 @@ export interface FilterField {
   maxSpanDays?: number;
   fromName?: string;
   toName?: string;
+  fromLabelKey?: string;
+  toLabelKey?: string;
   render?: (props: CustomFieldRenderProps) => ReactNode;
 }
 

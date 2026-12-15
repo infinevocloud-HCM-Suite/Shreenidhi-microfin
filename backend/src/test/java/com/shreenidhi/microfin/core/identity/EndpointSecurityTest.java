@@ -139,8 +139,14 @@ class EndpointSecurityTest {
                     int status = allowedRes.getResponse().getStatus();
                     assertThat(status).isNotEqualTo(401);
                     if (status == 403) {
-                        // Only the system-role lock on seeded ADMIN (id=1) may answer 403 after @PreAuthorize passes (T-24 rule 7).
-                        assertThat(allowedRes.getResponse().getContentAsString()).contains("\"code\":\"SYSTEM_ROLE_LOCKED\"");
+                        String body = allowedRes.getResponse().getContentAsString();
+                        if ("/api/files/view".equals(path)) {
+                            // Unsigned request passes @PreAuthorize and stops at signed-link verification (T-25 rule 10).
+                            assertThat(body).contains("\"code\":\"FILE_LINK_INVALID\"");
+                        } else {
+                            // Only the system-role lock on seeded ADMIN (id=1) may answer 403 after @PreAuthorize passes (T-24 rule 7).
+                            assertThat(body).contains("\"code\":\"SYSTEM_ROLE_LOCKED\"");
+                        }
                     }
                 }
             }

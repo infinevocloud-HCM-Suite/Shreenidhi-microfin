@@ -5,6 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { APP_TIMEZONE, dayjs, toApiDate } from '../../format/date';
 
 interface DateRangeFieldProps {
+  labelKey?: string;
+  fromLabelKey?: string;
+  toLabelKey?: string;
   fromValue: string | null;
   toValue: string | null;
   maxSpanDays?: number;
@@ -18,12 +21,25 @@ function parseIsoDate(iso: string | null) {
 }
 
 export function DateRangeField({
+  labelKey,
+  fromLabelKey,
+  toLabelKey,
   fromValue,
   toValue,
   maxSpanDays,
   onChange,
 }: DateRangeFieldProps) {
   const { t } = useTranslation(['shared']);
+  const fromLabel = fromLabelKey
+    ? t(fromLabelKey)
+    : labelKey && labelKey !== 'shared:filters.from'
+      ? `${t(labelKey)} (${t('shared:filters.from')})`
+      : t(labelKey ?? 'shared:filters.from');
+  const toLabel = toLabelKey
+    ? t(toLabelKey)
+    : labelKey && labelKey !== 'shared:filters.from'
+      ? `${t(labelKey)} (${t('shared:filters.to')})`
+      : t('shared:filters.to');
   const [draftFrom, setDraftFrom] = useState<string | null>(fromValue);
   const [draftTo, setDraftTo] = useState<string | null>(toValue);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -66,7 +82,7 @@ export function DateRangeField({
     <Box>
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
         <DatePicker
-          label={t('shared:filters.from')}
+          label={fromLabel}
           format="DD-MM-YYYY"
           enableAccessibleFieldDOMStructure={false}
           value={parseIsoDate(draftFrom)}
@@ -74,7 +90,7 @@ export function DateRangeField({
           slotProps={{ textField: { size: 'small', sx: { width: 155 } } }}
         />
         <DatePicker
-          label={t('shared:filters.to')}
+          label={toLabel}
           format="DD-MM-YYYY"
           enableAccessibleFieldDOMStructure={false}
           value={parseIsoDate(draftTo)}

@@ -84,6 +84,9 @@ export function FilterBar({ fields }: FilterBarProps) {
       return (
         <DateRangeField
           key={field.name}
+          labelKey={field.labelKey}
+          fromLabelKey={field.fromLabelKey}
+          toLabelKey={field.toLabelKey}
           fromValue={typeof values[fromKey] === 'string' ? (values[fromKey] as string) : null}
           toValue={typeof values[toKey] === 'string' ? (values[toKey] as string) : null}
           maxSpanDays={field.maxSpanDays}

@@ -1,9 +1,10 @@
 package com.shreenidhi.microfin.common.files;
 
 import com.shreenidhi.microfin.common.files.ImageCompressor.CompressedImage;
+import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.util.Arrays;
+import java.io.InputStream;
 import java.util.Iterator;
 import java.util.Objects;
 import javax.imageio.ImageIO;
@@ -44,66 +45,84 @@ public class FileUploadService {
             throw new FileRejectedException("FILE_EMPTY", HttpStatus.BAD_REQUEST, "Uploaded file is empty");
         }
 
-        byte[] raw = readBytes(file);
-        if (raw.length == 0) {
-            throw new FileRejectedException("FILE_EMPTY", HttpStatus.BAD_REQUEST, "Uploaded file is empty");
-        }
-
-        byte[] head = Arrays.copyOf(raw, Math.min(SNIFF_BYTES, raw.length));
-        DetectedType type = FileTypeSniffer.sniff(head)
-            .orElseThrow(() -> new FileRejectedException(
-                "FILE_TYPE_NOT_ALLOWED", HttpStatus.BAD_REQUEST, "Only JPEG, PNG, and PDF files are allowed"));
-
-        String cleanName = FileNames.clean(file.getOriginalFilename(), type);
+        long inputSize = file.getSize();
+        DetectedType type;
+        String cleanName;
         StoredFile stored;
         boolean compressed;
 
-        if (type == DetectedType.PDF) {
-            if (raw.length > properties.getMaxPdfBytes()) {
-                throw new FileRejectedException(
-                    "FILE_TOO_LARGE", HttpStatus.valueOf(413), "PDF exceeds maximum allowed size");
+        try (BufferedInputStream bis = new BufferedInputStream(file.getInputStream())) {
+            bis.mark(SNIFF_BYTES + 1);
+            byte[] head = bis.readNBytes(SNIFF_BYTES);
+            if (head.length == 0) {
+                throw new FileRejectedException("FILE_EMPTY", HttpStatus.BAD_REQUEST, "Uploaded file is empty");
             }
-            stored = fileStore.put(
-                category, cleanName, type.contentType(), new ByteArrayInputStream(raw), raw.length);
-            compressed = false;
-        } else {
-            if (raw.length > properties.getMaxImageInputBytes()) {
-                throw new FileRejectedException(
-                    "FILE_TOO_LARGE", HttpStatus.valueOf(413), "Image exceeds maximum input size");
+            type = FileTypeSniffer.sniff(head)
+                .orElseThrow(() -> new FileRejectedException(
+                    "FILE_TYPE_NOT_ALLOWED", HttpStatus.BAD_REQUEST, "Only JPEG, PNG, and PDF files are allowed"));
+
+            bis.reset();
+
+            if (type == DetectedType.PDF) {
+                cleanName = FileNames.clean(file.getOriginalFilename(), DetectedType.PDF);
+                if (inputSize > properties.getMaxPdfBytes()) {
+                    throw new FileRejectedException(
+                        "FILE_TOO_LARGE", HttpStatus.valueOf(413), "PDF exceeds maximum allowed size");
+                }
+                stored = fileStore.put(category, cleanName, type.contentType(), bis, inputSize);
+                compressed = false;
+            } else {
+                cleanName = FileNames.clean(file.getOriginalFilename(), DetectedType.JPEG);
+                if (inputSize > properties.getMaxImageInputBytes()) {
+                    throw new FileRejectedException(
+                        "FILE_TOO_LARGE", HttpStatus.valueOf(413), "Image exceeds maximum input size");
+                }
+                byte[] imageBytes = readBounded(bis, properties.getMaxImageInputBytes());
+                inputSize = imageBytes.length;
+                checkPixelDimensions(imageBytes);
+                CompressedImage result = imageCompressor.compress(new ByteArrayInputStream(imageBytes), imageBytes.length);
+                stored = fileStore.put(
+                    category,
+                    cleanName,
+                    DetectedType.JPEG.contentType(),
+                    new ByteArrayInputStream(result.jpeg()),
+                    result.jpeg().length);
+                compressed = true;
             }
-            checkPixelDimensions(raw);
-            CompressedImage result = imageCompressor.compress(new ByteArrayInputStream(raw), raw.length);
-            stored = fileStore.put(
-                category,
-                cleanName,
-                DetectedType.JPEG.contentType(),
-                new ByteArrayInputStream(result.jpeg()),
-                result.jpeg().length);
-            compressed = true;
+        } catch (FileRejectedException ex) {
+            throw ex;
+        } catch (IOException ex) {
+            throw new FileRejectedException(
+                "FILE_TYPE_NOT_ALLOWED", HttpStatus.BAD_REQUEST, "Unable to read uploaded file");
         }
 
         registerRollbackCleanup(stored.key());
 
         long elapsedMs = (System.nanoTime() - startedNanos) / 1_000_000L;
         log.info("file.stored key={} category={} in={} out={} ms={}",
-            stored.key(), category.folderName(), raw.length, stored.size(), elapsedMs);
+            stored.key(), category.folderName(), inputSize, stored.size(), elapsedMs);
 
         return new UploadedFile(
             stored,
             cleanName,
             stored.contentType(),
             stored.size(),
-            raw.length,
+            inputSize,
             compressed);
     }
 
-    private static byte[] readBytes(MultipartFile file) {
-        try {
-            return file.getBytes();
-        } catch (IOException ex) {
+    private static byte[] readBounded(InputStream in, long maxBytes) throws IOException {
+        if (maxBytes > Integer.MAX_VALUE - 8) {
             throw new FileRejectedException(
-                "FILE_TYPE_NOT_ALLOWED", HttpStatus.BAD_REQUEST, "Unable to read uploaded file");
+                "FILE_TOO_LARGE", HttpStatus.valueOf(413), "Image exceeds maximum input size");
         }
+        int limit = (int) maxBytes;
+        byte[] data = in.readNBytes(limit + 1);
+        if (data.length > limit) {
+            throw new FileRejectedException(
+                "FILE_TOO_LARGE", HttpStatus.valueOf(413), "Image exceeds maximum input size");
+        }
+        return data;
     }
 
     private void checkPixelDimensions(byte[] raw) {
@@ -151,7 +170,7 @@ public class FileUploadService {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
-                if (status != STATUS_COMMITTED) {
+                if (status == STATUS_ROLLED_BACK) {
                     try {
                         fileStore.delete(key);
                     } catch (RuntimeException ex) {

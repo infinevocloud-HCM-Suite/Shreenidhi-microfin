@@ -12,16 +12,16 @@ import com.shreenidhi.microfin.TestcontainersConfiguration;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.files.FileCategory;
 import com.shreenidhi.microfin.common.files.FileStore;
+import com.shreenidhi.microfin.common.files.LinkSignature;
 import com.shreenidhi.microfin.common.files.StoredFile;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
-import com.shreenidhi.microfin.common.security.DataScope;
 import com.shreenidhi.microfin.common.security.JobActor;
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.common.security.token.AccessTokenCodec;
 import com.shreenidhi.microfin.common.security.token.ImplicitGrants;
+import com.shreenidhi.microfin.common.security.token.SessionGuard;
 import com.shreenidhi.microfin.common.security.token.TokenStage;
-import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.core.audit.domain.AuditAction;
 import com.shreenidhi.microfin.core.audit.domain.AuditLog;
 import com.shreenidhi.microfin.core.audit.domain.AuditLogRepository;
@@ -30,25 +30,20 @@ import com.shreenidhi.microfin.core.identity.domain.UserLogin;
 import com.shreenidhi.microfin.core.identity.domain.UserLoginRepository;
 import com.shreenidhi.microfin.core.identity.domain.UserRepository;
 import java.io.ByteArrayInputStream;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -56,61 +51,25 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.util.UriComponentsBuilder;
 import org.testcontainers.mysql.MySQLContainer;
 
 /**
  * Integration tests for {@link FileLinks} and {@code GET /api/files/view} against Testcontainers MySQL
- * (T-25 I1–I6).
+ * (T-25 I1–I6). Reuses the shared base test context so no extra Hikari connection pool is created.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, FileViewAndLinksIntegrationTest.MutableClockConfig.class})
+@Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 class FileViewAndLinksIntegrationTest {
 
-    @TestConfiguration(proxyBeanMethods = false)
-    static class MutableClockConfig {
-        @Bean
-        @Primary
-        MutableClock testMutableClock() {
-            return new MutableClock(Instant.parse("2026-12-14T04:00:00Z"));
-        }
-    }
-
-    static class MutableClock extends Clock {
-        private final AtomicReference<Instant> ref;
-
-        MutableClock(Instant initial) {
-            this.ref = new AtomicReference<>(initial);
-        }
-
-        void set(Instant instant) {
-            ref.set(instant);
-        }
-
-        void advance(Duration duration) {
-            ref.updateAndGet(i -> i.plus(duration));
-        }
-
-        @Override
-        public ZoneId getZone() {
-            return AppTime.IST;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public Instant instant() {
-            return ref.get();
-        }
-    }
+    private static final byte[] SAMPLE_PDF = "%PDF-1.7\n1 0 obj\n%%EOF\n".getBytes(StandardCharsets.US_ASCII);
 
     @Autowired MockMvc mockMvc;
     @Autowired MySQLContainer mysqlContainer;
-    @Autowired MutableClock mutableClock;
+    @Autowired Clock clock;
+    @Autowired LinkSignature linkSignature;
     @Autowired FileStore fileStore;
     @Autowired FileLinks fileLinks;
     @Autowired AuditLogRepository auditLogRepository;
@@ -118,12 +77,13 @@ class FileViewAndLinksIntegrationTest {
     @Autowired UserRepository userRepository;
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired AccessTokenCodec accessTokenCodec;
+    @Autowired SessionGuard sessionGuard;
 
     private final List<String> createdKeys = new ArrayList<>();
+    private final List<Long> createdUserIds = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
-        mutableClock.set(Instant.parse("2026-12-14T04:00:00Z"));
         cleanFixtures();
     }
 
@@ -135,6 +95,10 @@ class FileViewAndLinksIntegrationTest {
             fileStore.delete(key);
         }
         createdKeys.clear();
+        for (Long userId : createdUserIds) {
+            sessionGuard.evict(userId);
+        }
+        createdUserIds.clear();
         cleanFixtures();
     }
 
@@ -149,43 +113,13 @@ class FileViewAndLinksIntegrationTest {
     }
 
     @Test
-    void issueWritesFileViewAuditAndServesSignedUrlWithSecurityAndExpiryChecks() throws Exception {
-        User staff = createStaff("files.u");
-        byte[] pdfBytes = "%PDF-1.7\n1 0 obj\n%%EOF\n".getBytes(StandardCharsets.US_ASCII);
-        StoredFile stored = fileStore.put(
-            FileCategory.CUSTOMER_DOCUMENT,
-            "pan-card.pdf",
-            "application/pdf",
-            new ByteArrayInputStream(pdfBytes),
-            pdfBytes.length
-        );
-        createdKeys.add(stored.key());
+    void i1IssueWritesFileViewAuditAndServesSignedUrlWithRule11Headers() throws Exception {
+        User staff = createStaff("files.i1");
+        StoredFile stored = storeSamplePdf();
+        String fullToken = fullTokenFor(staff);
+        FileViewLink link = issueLinkAs(staff, stored.key());
 
-        String fullToken = accessTokenCodec.encode(
-            TokenStage.FULL,
-            staff.getId(),
-            "files.u",
-            "Files User",
-            new AccessClaims(staff.getId(), LoanType.BUSINESS, Set.of(1L), ImplicitGrants.forStage(TokenStage.FULL)),
-            null
-        ).token();
-
-        SecurityContextHolder.getContext().setAuthentication(
-            AccessAuthentications.from(
-                new AccessClaims(staff.getId(), LoanType.BUSINESS, Set.of(1L), ImplicitGrants.forStage(TokenStage.FULL)),
-                "files.u",
-                "Files User"
-            ));
-        FileViewLink link;
-        try {
-            link = fileLinks.issue(new FileRef(
-                "sn_business", "customer_file", 42L, stored.key(), "pan-card.pdf", "application/pdf"));
-        } finally {
-            SecurityContextHolder.clearContext();
-        }
-
-        // I1: GET signed URL -> 200, exact bytes, rule 11 headers, 1 FILE_VIEW audit row
-        MvcResult asyncResult = mockMvc.perform(get(link.url())
+        MvcResult asyncResult = mockMvc.perform(get(URI.create(link.url()))
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + fullToken))
             .andExpect(request().asyncStarted())
             .andReturn();
@@ -196,9 +130,9 @@ class FileViewAndLinksIntegrationTest {
             .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, "inline"))
             .andExpect(header().string("X-Content-Type-Options", "nosniff"))
             .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
-            .andExpect(header().longValue(HttpHeaders.CONTENT_LENGTH, pdfBytes.length))
+            .andExpect(header().longValue(HttpHeaders.CONTENT_LENGTH, SAMPLE_PDF.length))
             .andReturn();
-        assertThat(served.getResponse().getContentAsByteArray()).isEqualTo(pdfBytes);
+        assertThat(served.getResponse().getContentAsByteArray()).isEqualTo(SAMPLE_PDF);
 
         List<AuditLog> audits = auditLogRepository.findAll();
         assertThat(audits).hasSize(1);
@@ -208,54 +142,133 @@ class FileViewAndLinksIntegrationTest {
         assertThat(audit.getTableName()).isEqualTo("customer_file");
         assertThat(audit.getRowId()).isEqualTo(42L);
         assertThat(audit.getUserId()).isEqualTo(staff.getId());
+    }
 
-        // I2: tampered signature -> 403 FILE_LINK_INVALID
+    @Test
+    void i2TamperedSignatureOrNonNumericExpReturns403FileLinkInvalid() throws Exception {
+        User staff = createStaff("files.i2");
+        StoredFile stored = storeSamplePdf();
+        String fullToken = fullTokenFor(staff);
+        FileViewLink link = issueLinkAs(staff, stored.key());
+
         String tamperedSigUrl = link.url().substring(0, link.url().length() - 1)
             + (link.url().endsWith("0") ? "1" : "0");
-        mockMvc.perform(get(tamperedSigUrl)
+        mockMvc.perform(get(URI.create(tamperedSigUrl))
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + fullToken))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("FILE_LINK_INVALID"));
 
-        // I5: no token -> 401 UNAUTHENTICATED
-        mockMvc.perform(get(link.url()))
-            .andExpect(status().isUnauthorized())
-            .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
-
-        // I6: WS-stage token without account.file.view -> 403 FORBIDDEN
-        String wsToken = accessTokenCodec.encode(
-            TokenStage.WS, staff.getId(), "files.u", "Files User", null, null).token();
-        mockMvc.perform(get(link.url())
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + wsToken))
+        URI nonNumericExpUri = UriComponentsBuilder.fromPath("/api/files/view")
+            .queryParam("key", stored.key())
+            .queryParam("exp", "not-a-number")
+            .queryParam("sig", "deadbeef")
+            .build()
+            .encode()
+            .toUri();
+        mockMvc.perform(get(nonNumericExpUri)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + fullToken))
             .andExpect(status().isForbidden())
-            .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+            .andExpect(jsonPath("$.code").value("FILE_LINK_INVALID"));
+    }
 
-        // I3: clock advances +6 minutes -> 403 FILE_LINK_EXPIRED
-        mutableClock.advance(Duration.ofMinutes(6));
-        mockMvc.perform(get(link.url())
+    @Test
+    void i3ExpiredLinkReturns403FileLinkExpired() throws Exception {
+        User staff = createStaff("files.i3");
+        StoredFile stored = storeSamplePdf();
+        String fullToken = fullTokenFor(staff);
+
+        long expiredExp = clock.instant().minus(Duration.ofMinutes(6)).getEpochSecond();
+        String sig = linkSignature.sign(stored.key(), expiredExp);
+        URI expiredUri = UriComponentsBuilder.fromPath("/api/files/view")
+            .queryParam("key", stored.key())
+            .queryParam("exp", expiredExp)
+            .queryParam("sig", sig)
+            .build()
+            .encode()
+            .toUri();
+
+        mockMvc.perform(get(expiredUri)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + fullToken))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("FILE_LINK_EXPIRED"));
+    }
 
-        // I4: fresh valid link for deleted key -> 404 NOT_FOUND
+    @Test
+    void i4DeletedKeyReturns404NotFound() throws Exception {
+        User staff = createStaff("files.i4");
+        StoredFile stored = storeSamplePdf();
+        String fullToken = fullTokenFor(staff);
+        FileViewLink link = issueLinkAs(staff, stored.key());
+
+        fileStore.delete(stored.key());
+
+        mockMvc.perform(get(URI.create(link.url()))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + fullToken))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void i5MissingTokenReturns401Unauthenticated() throws Exception {
+        User staff = createStaff("files.i5");
+        StoredFile stored = storeSamplePdf();
+        FileViewLink link = issueLinkAs(staff, stored.key());
+
+        mockMvc.perform(get(URI.create(link.url())))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    @Test
+    void i6WsStageTokenWithoutAccountFileViewReturns403Forbidden() throws Exception {
+        User staff = createStaff("files.i6");
+        StoredFile stored = storeSamplePdf();
+        FileViewLink link = issueLinkAs(staff, stored.key());
+
+        String wsToken = accessTokenCodec.encode(
+            TokenStage.WS, staff.getId(), "files.i6", "Files User", null, null).token();
+        mockMvc.perform(get(URI.create(link.url()))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + wsToken))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    private StoredFile storeSamplePdf() {
+        StoredFile stored = fileStore.put(
+            FileCategory.CUSTOMER_DOCUMENT,
+            "pan-card.pdf",
+            "application/pdf",
+            new ByteArrayInputStream(SAMPLE_PDF),
+            SAMPLE_PDF.length
+        );
+        createdKeys.add(stored.key());
+        return stored;
+    }
+
+    private String fullTokenFor(User staff) {
+        return accessTokenCodec.encode(
+            TokenStage.FULL,
+            staff.getId(),
+            "files.u",
+            "Files User",
+            new AccessClaims(staff.getId(), LoanType.BUSINESS, Set.of(1L), ImplicitGrants.forStage(TokenStage.FULL)),
+            null
+        ).token();
+    }
+
+    private FileViewLink issueLinkAs(User staff, String key) {
         SecurityContextHolder.getContext().setAuthentication(
             AccessAuthentications.from(
                 new AccessClaims(staff.getId(), LoanType.BUSINESS, Set.of(1L), ImplicitGrants.forStage(TokenStage.FULL)),
                 "files.u",
                 "Files User"
             ));
-        FileViewLink secondLink;
         try {
-            secondLink = fileLinks.issue(new FileRef(
-                "sn_business", "customer_file", 42L, stored.key(), "pan-card.pdf", "application/pdf"));
+            return fileLinks.issue(new FileRef(
+                "sn_business", "customer_file", 42L, key, "pan-card.pdf", "application/pdf"));
         } finally {
             SecurityContextHolder.clearContext();
         }
-        fileStore.delete(stored.key());
-        mockMvc.perform(get(secondLink.url())
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + fullToken))
-            .andExpect(status().isNotFound())
-            .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }
 
     private User createStaff(String username) {
@@ -274,6 +287,9 @@ class FileViewAndLinksIntegrationTest {
         u.setFirstName("Files");
         u.setLastName("User");
         u.setActive(true);
-        return userRepository.save(u);
+        u = userRepository.save(u);
+        createdUserIds.add(u.getId());
+        sessionGuard.evict(u.getId());
+        return u;
     }
 }

@@ -37,14 +37,15 @@ public class FileViewController {
     @GetMapping("/view")
     public ResponseEntity<StreamingResponseBody> view(
         @RequestParam(required = false) String key,
-        @RequestParam(required = false) Long exp,
+        @RequestParam(required = false) String exp,
         @RequestParam(required = false) String sig
     ) {
-        if (key == null || exp == null || sig == null || !linkSignature.verify(key, exp, sig)) {
+        Long expSeconds = parseEpochSecond(exp);
+        if (key == null || expSeconds == null || sig == null || !linkSignature.verify(key, expSeconds, sig)) {
             throw new FileRejectedException("FILE_LINK_INVALID", HttpStatus.FORBIDDEN,
                 "File link signature is invalid");
         }
-        if (exp < clock.instant().getEpochSecond()) {
+        if (expSeconds < clock.instant().getEpochSecond()) {
             throw new FileRejectedException("FILE_LINK_EXPIRED", HttpStatus.FORBIDDEN,
                 "File link has expired");
         }
@@ -70,6 +71,17 @@ public class FileViewController {
             }
         };
         return new ResponseEntity<>(body, headers, HttpStatus.OK);
+    }
+
+    private static Long parseEpochSecond(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(raw.trim());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     private static Optional<MediaType> resolveAllowedMediaType(String key) {

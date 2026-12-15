@@ -149,6 +149,7 @@ test.describe('T-25 shared filter bar, preview, notify, confirm, and upload', ()
     await expect(page).toHaveURL(/\/app\/dev\/shared-kit$/);
 
     await page.getByRole('button', { name: 'Apply' }).click();
+    await expect(page.getByRole('button', { name: 'Apply' })).toBeHidden();
     await expect(page).toHaveURL(/status=ACTIVE/);
     await expect(page.getByTestId('filters-badge')).toContainText('1');
   });
@@ -233,13 +234,13 @@ test.describe('T-25 shared filter bar, preview, notify, confirm, and upload', ()
       .poll(() => img.evaluate((el) => window.getComputedStyle(el).transform))
       .not.toBe(zoomedTransform);
 
-    await page.keyboard.press('ArrowRight');
-    await expect(page.getByTestId('preview-pdf-frame')).toBeVisible();
-
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download' }).click();
     const download = await downloadPromise;
-    expect(download.suggestedFilename()).toBe('statement.pdf');
+    expect(download.suggestedFilename()).toBe('shop-front.jpg');
+
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('preview-pdf-frame')).toBeVisible();
   });
 
   test('P7: expired link 403 FILE_LINK_EXPIRED shows Try again and reloads on second click', async ({
@@ -315,6 +316,47 @@ test.describe('T-25 shared filter bar, preview, notify, confirm, and upload', ()
     await expect(page.getByTestId('preview-pdf-frame')).toHaveCount(0);
   });
 
+  test('P7b: preview file fetch 403 FILE_LINK_EXPIRED shows inline error and no global popup', async ({
+    page,
+  }) => {
+    await seedAuthenticatedSession(page);
+    await mockThreeBranches(page);
+
+    await page.route('**/api/dev/links/1', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          url: '/api/files/view?key=expired-doc.jpg&exp=1&sig=bad',
+          fileName: 'shop-front.jpg',
+          contentType: 'image/jpeg',
+          expiresAt: '2026-12-14T10:00:00Z',
+        }),
+      });
+    });
+
+    await page.route('**/api/files/view*', async (route) => {
+      await route.fulfill({
+        status: 403,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          status: 403,
+          code: 'FILE_LINK_EXPIRED',
+          title: 'Forbidden',
+          detail: 'File link has expired',
+        }),
+      });
+    });
+
+    await page.goto('/app/dev/shared-kit');
+    await page.getByRole('button', { name: 'Open preview' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Document link has expired.')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(page.locator('.MuiSnackbar-root')).toHaveCount(0);
+  });
+
   test('P9: notify.success hides after 4s and notify.apiError shows Ref and stays until closed', async ({
     page,
   }) => {
@@ -324,15 +366,19 @@ test.describe('T-25 shared filter bar, preview, notify, confirm, and upload', ()
     await page.goto('/app/dev/shared-kit');
     await page.getByRole('button', { name: 'Notify success' }).click();
     await expect(page.getByRole('alert')).toContainText('Saved cleanly');
-    await expect(page.getByRole('alert')).toBeHidden({ timeout: 7000 });
+    await page.waitForTimeout(2500);
+    await expect(page.getByRole('alert')).toContainText('Saved cleanly');
+    await expect(page.getByRole('alert')).toBeHidden({ timeout: 2500 });
 
     await page.getByRole('button', { name: 'Notify API error' }).click();
     const errorAlert = page.getByRole('alert');
     await expect(errorAlert).toContainText('File exceeds the maximum allowed size.');
     await expect(errorAlert).toContainText('Ref: 3f9a01bc');
 
-    await page.waitForTimeout(4500);
+    await page.waitForTimeout(6500);
     await expect(errorAlert).toBeVisible();
+    await errorAlert.getByRole('button', { name: 'Close' }).click();
+    await expect(errorAlert).toBeHidden();
   });
 
   test('P10: confirm requires non-blank reason, resolves reason on confirm, and false on Escape', async ({
@@ -418,11 +464,39 @@ test.describe('T-25 shared filter bar, preview, notify, confirm, and upload', ()
   }) => {
     await seedAuthenticatedSession(page);
     await mockThreeBranches(page);
+    // Playwright page.route intercepts before Chromium's network socket, so emit real XHR upload ProgressEvents.
+    await page.addInitScript(() => {
+      const origOpen = XMLHttpRequest.prototype.open;
+      const origSend = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = function (method: string, url: string | URL, ...rest: unknown[]) {
+        (this as XMLHttpRequest & { _snUrl?: string })._snUrl = String(url);
+        return origOpen.apply(this, [method, url, ...rest] as Parameters<typeof origOpen>);
+      };
+      XMLHttpRequest.prototype.send = function (body?: Document | XMLHttpRequestBodyInit | null) {
+        const xhr = this as XMLHttpRequest & { _snUrl?: string };
+        if (xhr._snUrl?.includes('/dev/upload') && xhr.upload) {
+          window.setTimeout(() => {
+            xhr.upload.dispatchEvent(
+              new ProgressEvent('progress', { lengthComputable: true, loaded: 50, total: 100 }),
+            );
+          }, 10);
+          window.setTimeout(() => {
+            xhr.upload.dispatchEvent(
+              new ProgressEvent('progress', { lengthComputable: true, loaded: 100, total: 100 }),
+            );
+            xhr.upload.dispatchEvent(
+              new ProgressEvent('loadend', { lengthComputable: true, loaded: 100, total: 100 }),
+            );
+          }, 60);
+        }
+        return origSend.apply(this, [body]);
+      };
+    });
 
     let uploadCall = 0;
     await page.route('**/api/dev/upload', async (route) => {
       uploadCall += 1;
-      await new Promise((resolve) => setTimeout(resolve, 120));
+      await new Promise((resolve) => setTimeout(resolve, 300));
       if (uploadCall === 1) {
         await route.fulfill({
           status: 200,
@@ -509,6 +583,7 @@ test.describe('T-25 shared filter bar, preview, notify, confirm, and upload', ()
       mimeType: 'image/png',
       buffer: pngBuffer,
     });
+    await expect(page.getByText('Preparing…')).toBeVisible();
 
     const info = page.getByTestId('picked-file-info');
     await expect(info).toContainText('highres.jpg');

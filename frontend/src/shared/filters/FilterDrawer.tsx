@@ -65,6 +65,9 @@ export function FilterDrawer({
             return (
               <DateRangeField
                 key={field.name}
+                labelKey={field.labelKey}
+                fromLabelKey={field.fromLabelKey}
+                toLabelKey={field.toLabelKey}
                 fromValue={typeof draft[fromKey] === 'string' ? (draft[fromKey] as string) : null}
                 toValue={typeof draft[toKey] === 'string' ? (draft[toKey] as string) : null}
                 maxSpanDays={field.maxSpanDays}

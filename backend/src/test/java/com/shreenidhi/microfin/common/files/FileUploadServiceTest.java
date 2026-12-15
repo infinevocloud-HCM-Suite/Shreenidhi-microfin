@@ -87,8 +87,25 @@ class FileUploadServiceTest {
             new MockMultipartFile("file", "camera.jpeg", "image/jpeg", rawJpeg));
         assertThat(compressedImg.compressed()).isTrue();
         assertThat(compressedImg.contentType()).isEqualTo("image/jpeg");
+        assertThat(compressedImg.fileName()).isEqualTo("camera.jpg");
         assertThat(compressedImg.sizeBytes()).isLessThanOrEqualTo(1024L * 1024L);
         assertThat(store.exists(compressedImg.stored().key())).isTrue();
+
+        // PNG re-encoded as JPEG -> caller metadata filename renamed to .jpg
+        BufferedImage png = new BufferedImage(100, 80, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D pngG = png.createGraphics();
+        pngG.setColor(Color.BLUE);
+        pngG.fillRect(0, 0, 100, 80);
+        pngG.dispose();
+        ByteArrayOutputStream pngOut = new ByteArrayOutputStream();
+        ImageIO.write(png, "png", pngOut);
+        UploadedFile convertedPng = service.store(
+            FileCategory.CUSTOMER_DOCUMENT,
+            new MockMultipartFile("file", "scan.png", "image/png", pngOut.toByteArray()));
+        assertThat(convertedPng.compressed()).isTrue();
+        assertThat(convertedPng.contentType()).isEqualTo("image/jpeg");
+        assertThat(convertedPng.fileName()).isEqualTo("scan.jpg");
+        assertThat(convertedPng.stored().key()).endsWith(".jpg");
     }
 
     @Test

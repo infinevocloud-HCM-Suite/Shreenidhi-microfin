@@ -6,9 +6,16 @@ import com.shreenidhi.microfin.TestcontainersConfiguration;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.AccessClaims;
 import com.shreenidhi.microfin.common.security.DataScope;
+import com.shreenidhi.microfin.common.security.JobActor;
+import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.common.security.token.AccessTokenCodec;
 import com.shreenidhi.microfin.common.security.token.ImplicitGrants;
+import com.shreenidhi.microfin.common.security.token.SessionGuard;
 import com.shreenidhi.microfin.common.security.token.TokenStage;
+import com.shreenidhi.microfin.core.identity.domain.User;
+import com.shreenidhi.microfin.core.identity.domain.UserLogin;
+import com.shreenidhi.microfin.core.identity.domain.UserLoginRepository;
+import com.shreenidhi.microfin.core.identity.domain.UserRepository;
 import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -18,19 +25,25 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.testcontainers.mysql.MySQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -38,9 +51,13 @@ import tools.jackson.databind.ObjectMapper;
  * Verifies Spring multipart limits reject a 20 MB upload with {@code 413 FILE_TOO_LARGE} problem details
  * through {@code ApiExceptionHandler} against real embedded Tomcat + Testcontainers MySQL (T-25 I12).
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = "spring.datasource.hikari.maximum-pool-size=2"
+)
 @Import({TestcontainersConfiguration.class, FileUploadMultipartIntegrationTest.TestUploadControllerConfig.class})
 @ActiveProfiles("test")
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class FileUploadMultipartIntegrationTest {
 
     @TestConfiguration(proxyBeanMethods = false)
@@ -64,14 +81,57 @@ class FileUploadMultipartIntegrationTest {
         }
     }
 
-    @LocalServerPort
-    int port;
+    @LocalServerPort int port;
+    @Autowired MySQLContainer mysqlContainer;
+    @Autowired UserLoginRepository userLoginRepository;
+    @Autowired UserRepository userRepository;
+    @Autowired PasswordEncoder passwordEncoder;
+    @Autowired AccessTokenCodec accessTokenCodec;
+    @Autowired SessionGuard sessionGuard;
+    @Autowired ObjectMapper objectMapper;
 
-    @Autowired
-    AccessTokenCodec accessTokenCodec;
+    private User staff;
 
-    @Autowired
-    ObjectMapper objectMapper;
+    @BeforeEach
+    void setUp() {
+        cleanFixtures();
+        JobActor.set(SystemUser.ID);
+
+        UserLogin ul = new UserLogin();
+        ul.setUsername("upload.i12");
+        ul.setEmail("upload.i12@shreenidhi.local");
+        ul.setPhone("9876543212");
+        ul.setPasswordHash(passwordEncoder.encode("Tulip2026river"));
+        ul.setMustResetPassword(false);
+        ul.setActive(true);
+        ul = userLoginRepository.save(ul);
+
+        User u = new User();
+        u.setLoginId(ul.getId());
+        u.setFirstName("Upload");
+        u.setLastName("User");
+        u.setActive(true);
+        staff = userRepository.save(u);
+        sessionGuard.evict(staff.getId());
+    }
+
+    @AfterEach
+    void tearDown() {
+        if (staff != null) {
+            sessionGuard.evict(staff.getId());
+        }
+        JobActor.clear();
+        cleanFixtures();
+    }
+
+    private void cleanFixtures() {
+        JdbcTemplate jdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        jdbc.update("DELETE FROM sn_core.refresh_token");
+        jdbc.update("DELETE FROM sn_core.user_branch");
+        jdbc.update("DELETE FROM sn_core.user_role");
+        jdbc.update("DELETE FROM sn_core.users WHERE id > 1");
+        jdbc.update("DELETE FROM sn_core.user_login WHERE id > 1");
+    }
 
     @Test
     void returns413FileTooLargeProblemDetailsWhenMultipartExceeds15Mb() throws Exception {
@@ -79,10 +139,10 @@ class FileUploadMultipartIntegrationTest {
         grants.put("home.view", DataScope.ALL);
         String token = accessTokenCodec.encode(
             TokenStage.FULL,
-            1L,
-            "admin",
-            "Admin",
-            new AccessClaims(1L, LoanType.BUSINESS, Set.of(1L), grants),
+            staff.getId(),
+            "upload.i12",
+            "Upload User",
+            new AccessClaims(staff.getId(), LoanType.BUSINESS, Set.of(1L), grants),
             null
         ).token();
 
