@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | B5 (`docs/order-of-work.md`, B. Money) |
 | Loan type | Business (group loans get the same link through the centre's agent in T-42) |
 | Branch | `feature/T-36-agent-loan-assignment` (from `develop`) |
-| PR | #… |
+| PR | #59 (merged 2026-12-16) |
 | Depends on | T-07 (MERGED), T-03 (MERGED); decisions Q7, Q8a, Q9a, D-09 (DECIDED). Uses T-24's `UserAccessChangeGuard` and T-08's `LoanOwnership` port, both already on `develop` |
 | Approved by / date | Owner, 2026-12-14 |
 
@@ -475,12 +475,12 @@ DELETE FROM sn_core.flyway_schema_history WHERE version = '16';
 Data impact: assignment history is lost; OWN-scoped agents can no longer post receipts.
 
 ## 13. Docs to update (docs-sync)
-- [ ] `docs/base/database.md` (`agent_loan_assignment` columns; grants line adds the table)
-- [ ] `docs/base/api.md` (8 endpoints)  - [ ] `docs/base/screens.md` (Agent allocation)
-- [ ] `docs/architecture.md` (8a: design no longer pending, Q7–Q9 answers, `LoanTypeOwnership` / `BusinessOwnLoans`;
+- [x] `docs/base/database.md` (`agent_loan_assignment` columns; grants line adds the table)
+- [x] `docs/base/api.md` (8 endpoints)  - [x] `docs/base/screens.md` (Agent allocation)
+- [x] `docs/architecture.md` (8a: design no longer pending, Q7–Q9 answers, `LoanTypeOwnership` / `BusinessOwnLoans`;
   job list: `agent-cover-end` 00:15 IST)
-- [ ] `docs/KNOWN_GAPS.md` (close 18 and 21; add D7 phone/Aadhaar search → T-33)
-- [ ] `docs/base/features.md` (I1, I2, K3 built)
+- [x] `docs/KNOWN_GAPS.md` (close 18 and 21; add D7 phone/Aadhaar search → T-33)
+- [x] `docs/base/features.md` (I1, I2, K3 built)
 
 ## 14. Assumptions
 

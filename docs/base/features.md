@@ -125,8 +125,8 @@ have no ticket because the legacy app already had them. In a new build each one 
 
 | # | Feature | Type | Legacy | New app | Ticket |
 |---|---|---|---|---|---|
-| I1 | Agent-to-loan link (per loan, as legacy; decided 2026-12-03): assign, move and remove loans between agents; a new loan defaults to the agent of the customer's latest loan; unassigned list; history. The record that "own" scope reads (architecture 8a) | BL | `be-main C/AgentAssignmentController.java:21` (per loan, PERMANENT / TEMPORARY) | Same; designed as a feature, not a role setting | **NEW** (spec first; T-20 depends on it) |
-| I2 | Temporary allocation that ends by itself | BL | Nightly job `be-main …/Scheduler/TemporaryAllocationReversionScheduler.java:28` | Same | **NEW** (with I1) |
+| I1 | Agent-to-loan link (per loan, as legacy; decided 2026-12-03): assign, move and remove loans between agents; a new loan defaults to the agent of the customer's latest loan; unassigned list; history. The record that "own" scope reads (architecture 8a) | BL | `be-main C/AgentAssignmentController.java:21` (per loan, PERMANENT / TEMPORARY) | Same; designed as a feature, not a role setting | **NEW** (spec first; T-20 depends on it); T-36 (built 2026-12-16) |
+| I2 | Temporary allocation that ends by itself | BL | Nightly job `be-main …/Scheduler/TemporaryAllocationReversionScheduler.java:28` | Same | **NEW** (with I1); T-36 (built 2026-12-16) |
 | I3 | Agent for a centre, with the agent's centres and members following from it | GL | Field on the centre | Same, with history (F5) | **NEW** (with F2) |
 
 ## J. Viewing loans, dashboards and reports
@@ -149,7 +149,7 @@ have no ticket because the legacy app already had them. In a new build each one 
 |---|---|---|---|---|---|
 | K1 | Penalty run | Both | BL monthly `be-main …/service/impl/PenaltyScheduler.java:61`; GL nightly `…/Scheduler/LoanEmiScheduler/EmiDueAndPenaltyScheduler.java:37` | One job, once per date, logged | T-10 (built 2026-12-15) |
 | K2 | Overdue and NPA status | Both | GL marks EMIs DUE in the job above; BL none | New | T-11 |
-| K3 | End temporary agent allocations | BL | `…/Scheduler/TemporaryAllocationReversionScheduler.java:28` | Same | with I2 |
+| K3 | End temporary agent allocations | BL | `…/Scheduler/TemporaryAllocationReversionScheduler.java:28` | Same | with I2; T-36 (built 2026-12-16, job `agent-cover-end` 00:15 IST) |
 | K4 | Send scheduled reports by email | Both | 2 jobs, every minute (`ReportSchedulerRunner.java:16`, `EmailScheduleRunner.java:52`) | One job | T-26 |
 | K5 | Lock and run log for every job | Both | None (jobs can run twice) | New | T-00 |
 

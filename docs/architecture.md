@@ -231,18 +231,18 @@ One stage engine for both loan types; the stages are data, not code.
 | Hiding is not security | Hiding a button is for convenience. Every API still checks the permission and the data scope |
 | Permission catalogue and data scope _(T-03)_ | Codes are `public static final String` constants with `@PermissionDef` in a `*Permissions` class per module and the same rows in Flyway; a test fails the build if they differ. `DataScope`, `PermissionKind`, `RoleLoanType` live in `common.security` (moved from `core.identity.domain`) so `CurrentUser` can use them. Access claims `AccessClaims(userId, workspace, branchIds, grants)` are encoded by `AccessClaimsCodec` (`uid`, `ws`, `br`, `pm`) and turned into the principal by `AccessAuthentications.from` (one path for T-01's filter and `@WithCurrentUser`). Queries get their scope from `DataScopes.filter(code)` → `ScopeFilter` / `ScopeSpecifications`; `BRANCH` with no branches matches nothing (`{-1}`), `OWN` needs the module's own-predicate and the branch; list filters only narrow (`narrowToBranch`). Nothing about identity, workspace or scope is read from a header, parameter or body (ArchUnit + reflection tests) |
 
-### 8a. Agent-to-customer link (design pending)
+### 8a. Agent-to-customer link _(T-36)_
 
 The data scope "own" needs a record of which customers and loans each agent holds. That is a feature, designed
 with the agent allocation feature (features I1–I3), not a role setting:
 
-| Part | Design (Proposed) |
+| Part | Design (built in T-36 for business loans; group loans through the centre's agent in T-42) |
 |---|---|
 | Assignment record | **Per loan, as legacy (decided 2026-12-03):** one row per agent and loan, with start date, end date (blank for permanent) and reason, in `sn_business`. A new loan defaults to the agent of the customer's latest loan. Centres give the same link in `sn_group` through the centre's agent, with history |
-| Rule in code | "Own" means the query joins to the assignment rows for the logged-in user, on the date of the query. A temporary assignment ends by date with no manual step |
-| Who moves customers | Open: business decision (features.md, question Q7) |
-| Shared customers | Open: whether an agent can see other agents' customers in their branch (features.md, question Q8) |
-| Temporary cover | Open: end by date or by a manager (features.md, question Q9) |
+| Rule in code | "Own" means the query joins to the assignment rows for the logged-in user, on the date of the query. A temporary assignment ends by date with no manual step. Built as `LoanTypeOwnership` beans behind the single `CompositeLoanOwnership` (`ledger.posting`; no provider → false), `BusinessLoanOwnership` and the list predicate `BusinessOwnLoans.spec(filter, date)`; "holds on date D" also checks `planned_end_date ≥ D` _(T-36)_ |
+| Who moves customers | **Decided (Q7):** holders of `agent_assignment.manage` at BRANCH or ALL scope (branch managers, admins); OWN scope on manage allows nothing; agents ask the manager off-system _(T-36)_ |
+| Shared customers | **Decided (Q8a):** managers see their branch through BRANCH scope; agents see only their own loans _(T-36)_ |
+| Temporary cover | **Decided (Q9a):** ends by date (nightly job `agent-cover-end`, 00:15 IST, `JobRunner`, one transaction per row under the loan lock; reverts to the permanent holder if still eligible, else the pool) or earlier by a manager (`end-cover`). The same job ends rows of CLOSED / FORECLOSED loans `LOAN_CLOSED`. A user holding loans in a branch cannot be unlinked from it or deactivated (`BusinessAgentAccessGuard`, G-35) _(T-36)_ |
 
 Roles only choose the scope. The link itself is data and is built as a feature, so it is designed and
 approved in the agent allocation spec before the Collection screen (T-20) depends on it.
