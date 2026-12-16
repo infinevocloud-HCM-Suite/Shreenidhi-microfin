@@ -4,5 +4,6 @@ export function shouldHideBranchField(
   branches: readonly BranchOption[],
   scope?: DataScope | null,
 ): boolean {
-  return branches.length === 1 && scope !== 'ALL';
+  // Spec rule 15 (one branch, scope not ALL) and §10 edge case (only branch deactivated → [] → no field).
+  return branches.length === 0 || (branches.length === 1 && scope !== 'ALL');
 }

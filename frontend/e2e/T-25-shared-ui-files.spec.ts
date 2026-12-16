@@ -200,7 +200,7 @@ test.describe('T-25 shared filter bar, preview, notify, confirm, and upload', ()
     await expect(page).toHaveURL(/branchId=1/);
   });
 
-  test('P5c: empty branch list does not hide the Branch filter field', async ({ page }) => {
+  test('P5c: empty branch list (only branch deactivated) hides the Branch filter field', async ({ page }) => {
     await seedAuthenticatedSession(page);
     await page.route('**/api/me/branches*', async (route) => {
       await route.fulfill({
@@ -214,7 +214,8 @@ test.describe('T-25 shared filter bar, preview, notify, confirm, and upload', ()
     });
 
     await page.goto('/app/dev/shared-kit');
-    await expect(page.getByLabel('Branch')).toBeVisible();
+    await expect(page.getByLabel('Search')).toBeVisible();
+    await expect(page.getByLabel('Branch')).toHaveCount(0);
   });
 
   test('P5d: /api/me/branches failure shows error snackbar instead of hiding silently', async ({
@@ -474,6 +475,61 @@ test.describe('T-25 shared filter bar, preview, notify, confirm, and upload', ()
     await page.getByRole('button', { name: 'Confirm action' }).click();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('confirm-result')).toContainText('{"confirmed":false}');
+  });
+
+  test('P10b: destructive confirm shows the Confirm button in the error (red) colour', async ({ page }) => {
+    await seedAuthenticatedSession(page);
+    await mockThreeBranches(page);
+
+    await page.goto('/app/dev/shared-kit');
+    await page.getByRole('button', { name: 'Confirm action' }).click();
+
+    const confirmBtn = page.getByRole('dialog').getByRole('button', { name: 'Confirm' });
+    await expect(confirmBtn).toHaveClass(/MuiButton-containedError/);
+  });
+
+  test('P3b: date range longer than maxSpanDays shows the span error and leaves URL unchanged', async ({
+    page,
+  }) => {
+    await seedAuthenticatedSession(page);
+    await mockThreeBranches(page);
+
+    await page.goto('/app/dev/shared-kit?from=2026-01-01&to=2026-01-31');
+    await page.getByLabel('To').fill('15-04-2026');
+
+    await expect(page.getByText('Date range cannot exceed 90 days.')).toBeVisible();
+    await expect(page).toHaveURL(/from=2026-01-01&to=2026-01-31$/);
+  });
+
+  test('P6b: one-document preview hides Previous/Next, and Esc closes the preview', async ({ page }) => {
+    await seedAuthenticatedSession(page);
+    await mockThreeBranches(page);
+
+    await page.route('**/api/dev/links/2', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          url: '/api/files/view?key=customer_document/2026/12/22222222-2222-2222-2222-222222222222.pdf&exp=9999999999&sig=ok',
+          fileName: 'statement.pdf',
+          contentType: 'application/pdf',
+        }),
+      });
+    });
+    await page.route(/\/api\/files\/view/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/pdf', body: TINY_PDF_BYTES });
+    });
+
+    await page.goto('/app/dev/shared-kit');
+    await page.getByTestId('open-pdf-preview-btn').click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('preview-pdf-frame')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Previous' })).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Next' })).toHaveCount(0);
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
   test('P11: picking a .gif shows field type error and triggers no change', async ({ page }) => {

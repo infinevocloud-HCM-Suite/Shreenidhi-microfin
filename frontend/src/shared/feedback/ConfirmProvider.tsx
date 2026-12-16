@@ -19,8 +19,11 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const guardRef = useRef(new ConfirmGuard());
 
   const confirm = useCallback<ConfirmFn>((options) => {
-    setReasonText('');
-    return guardRef.current.open(options, setActive);
+    // Clear only when this call actually opens; a rejected second call must not wipe the open dialog's reason.
+    return guardRef.current.open(options, (next) => {
+      if (next) setReasonText('');
+      setActive(next);
+    });
   }, []);
 
   function closeWith(result: ConfirmResult) {

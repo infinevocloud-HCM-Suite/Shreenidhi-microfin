@@ -12,6 +12,8 @@ describe('shared/feedback/ConfirmGuard single-open rule', () => {
     await expect(guard.open({ title: 'T2', message: 'M2' }, (s) => states.push(s))).rejects.toThrow(
       'Confirm dialog is already open',
     );
+    // The rejected call never touches state, so ConfirmProvider keeps the open dialog's typed reason.
+    expect(states).toHaveLength(1);
 
     guard.close({ confirmed: true, reason: 'ok' }, (s) => states.push(s));
     await expect(first).resolves.toEqual({ confirmed: true, reason: 'ok' });

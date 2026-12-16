@@ -1,8 +1,9 @@
 import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppStore } from '../../app/store';
-import { loggedOut, workspacePicked } from '../../features/core/auth/authSlice';
+import { loggedOut, sessionStarted, workspacePicked } from '../../features/core/auth/authSlice';
 import { apiClient } from '../api/client';
+import type { Session } from '../api/types';
 import { shouldHideBranchField } from './fields/branchVisibility';
 import type { BranchOption } from './types';
 import { myBranchesApi } from './useMyBranches';
@@ -91,13 +92,42 @@ describe('shared/filters/useMyBranches RTK Query & BranchField hide rule', () =>
     expect(fetchSpy).toHaveBeenCalledTimes(5);
   });
 
-  it('shouldHideBranchField hides only when branches.length === 1 and scope !== ALL', () => {
+  it('keeps the cache on a silent token refresh and resets it when the branches change', async () => {
+    const fetchSpy = vi.fn(async (config: InternalAxiosRequestConfig) => ({
+      data: { scope: 'ALL', branches: SAMPLE_BRANCHES },
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      config,
+    }));
+    apiClient.defaults.adapter = fetchSpy as unknown as AxiosAdapter;
+    const auth = makeAuthState();
+    const testStore = createAppStore(auth);
+
+    await testStore.dispatch(myBranchesApi.endpoints.getMyBranches.initiate('user.view'));
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    // Silent refresh: new token, same user, workspace, branches and actions → cache kept.
+    testStore.dispatch(sessionStarted({ ...auth, accessToken: 'jwt-456' } as Session));
+    await testStore.dispatch(myBranchesApi.endpoints.getMyBranches.initiate('user.view'));
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    // Same user, branch list changed by an admin → cache reset.
+    testStore.dispatch(
+      sessionStarted({ ...auth, accessToken: 'jwt-789', user: { ...auth.user, branchIds: [1, 2] } } as Session),
+    );
+    await testStore.dispatch(myBranchesApi.endpoints.getMyBranches.initiate('user.view'));
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('shouldHideBranchField hides for one branch without ALL scope, and for an empty list', () => {
     expect(shouldHideBranchField(SAMPLE_BRANCHES, 'BRANCH')).toBe(true);
     expect(shouldHideBranchField(SAMPLE_BRANCHES, 'OWN')).toBe(true);
     expect(shouldHideBranchField(SAMPLE_BRANCHES, null)).toBe(true);
     expect(shouldHideBranchField(SAMPLE_BRANCHES, 'ALL')).toBe(false);
-    expect(shouldHideBranchField([], 'BRANCH')).toBe(false);
-    expect(shouldHideBranchField([], 'ALL')).toBe(false);
+    // Spec §10: the user's only branch was deactivated → [] → no branch field.
+    expect(shouldHideBranchField([], 'BRANCH')).toBe(true);
+    expect(shouldHideBranchField([], 'ALL')).toBe(true);
     expect(
       shouldHideBranchField(
         [
