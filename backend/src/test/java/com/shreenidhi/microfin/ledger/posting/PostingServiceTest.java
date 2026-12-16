@@ -136,7 +136,7 @@ class PostingServiceTest {
             staffReadService,
             branchReadService,
             new NoBorrowerNamePort(),
-            new NoLoanOwnership(),
+            new CompositeLoanOwnership(java.util.List.of()),
             eventPublisher,
             FIXED_CLOCK
         );

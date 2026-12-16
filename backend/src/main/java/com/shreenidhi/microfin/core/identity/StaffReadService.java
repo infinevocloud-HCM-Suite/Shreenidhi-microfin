@@ -52,12 +52,36 @@ public class StaffReadService {
     }
 
     @Transactional(readOnly = true)
+    public boolean holdsPermissionInBranch(Long userId, String permissionCode, Long branchId) {
+        if (!isActiveInBranch(userId, branchId) || permissionCode == null || permissionCode.isBlank()) {
+            return false;
+        }
+        return !roleRepository.findActiveByUserIdHoldingPermission(
+                userId, permissionCode, List.of(RoleLoanType.BOTH, RoleLoanType.BUSINESS))
+            .isEmpty();
+    }
+
+    @Transactional(readOnly = true)
+    public List<StaffRef> activeHoldersInBranch(String permissionCode, Long branchId) {
+        if (branchId == null || permissionCode == null || permissionCode.isBlank()) {
+            return List.of();
+        }
+        return userRepository.findActiveHoldersInBranch(permissionCode, branchId, SystemUser.ID).stream()
+            .map(u -> new StaffRef(u.getId(), formatDisplayName(u)))
+            .toList();
+    }
+
+    @Transactional(readOnly = true)
     public Map<Long, String> displayNames(Collection<Long> userIds) {
         if (userIds == null || userIds.isEmpty()) {
             return Collections.emptyMap();
         }
         return userRepository.findAllById(userIds).stream()
             .collect(Collectors.toMap(User::getId, StaffReadService::formatDisplayName, (a, b) -> a));
+    }
+
+    /** Lightweight staff reference exposed across module boundaries. */
+    public record StaffRef(Long id, String displayName) {
     }
 
     private static String formatDisplayName(User user) {
