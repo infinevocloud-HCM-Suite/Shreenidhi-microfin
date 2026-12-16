@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | A. Foundation (A11) — `docs/order-of-work.md` |
 | Loan type | Both (`common`, `core`, frontend `shared`) |
 | Branch | `feature/T-25-shared-ui-files` (from `develop`) |
-| PR | — |
+| PR | #61 (merged 2026-12-16) |
 | Depends on | T-00 (spec APPROVED and on `main`; code not yet built — Assumption 1). Uses the approved specs of T-07 (`AuditLogService`, `FILE_VIEW`), T-03 (catalogue, `DataScopes`), T-01 (`ImplicitGrants`, `AccountPermissions`), T-23 (`branch` table, `BranchRepository`). Open question D2 (file types and sizes) answered by the owner 2026-12-07 (section 15) |
 | Approved by / date | Owner, 2026-12-07 (approved before T-00, T-07, T-03, T-01 and T-23 are built; build waits for them. D2 and open questions 1-5 answered by the owner 2026-12-07, section 15) |
 
