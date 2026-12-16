@@ -7,7 +7,12 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.error.NotFoundException;
+import com.shreenidhi.microfin.common.security.AccessAuthentications;
+import com.shreenidhi.microfin.common.security.AccessClaims;
+import com.shreenidhi.microfin.common.security.token.ImplicitGrants;
+import com.shreenidhi.microfin.common.security.token.TokenStage;
 import com.shreenidhi.microfin.common.files.FileCategory;
 import com.shreenidhi.microfin.common.files.FileStore;
 import com.shreenidhi.microfin.common.files.FileUploadService;
@@ -23,6 +28,8 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Objects;
+import java.util.Set;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,6 +37,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.annotation.Profile;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.util.UriComponentsBuilder;
 
 @ExtendWith(MockitoExtension.class)
 class DevSharedKitControllerTest {
@@ -42,12 +51,24 @@ class DevSharedKitControllerTest {
     private Clock clock;
     private DevSharedKitController controller;
 
+    private static final long DEV_USER_ID = 7L;
+
     @BeforeEach
     void setUp() {
         clock = Clock.fixed(Instant.parse("2026-12-16T09:00:00Z"), ZoneOffset.UTC);
         linkSignature = new LinkSignature(
             "test-dev-signing-secret-32-bytes-minimum".getBytes(StandardCharsets.UTF_8));
         controller = new DevSharedKitController(fileUploadService, fileStore, fileLinks, linkSignature, clock);
+        // Links are signed for the acting user (spec rule 10), so the controller needs a logged-in user.
+        SecurityContextHolder.getContext().setAuthentication(AccessAuthentications.from(
+            new AccessClaims(DEV_USER_ID, LoanType.BUSINESS, Set.of(1L), ImplicitGrants.forStage(TokenStage.FULL)),
+            "dev.user",
+            "Dev User"));
+    }
+
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test
@@ -94,6 +115,12 @@ class DevSharedKitControllerTest {
         assertThat(expiredLink).isNotNull();
         assertThat(expiredLink.url()).contains("exp=" + clock.instant().minusSeconds(60).getEpochSecond());
         assertThat(expiredLink.expiresAt()).isBefore(OffsetDateTime.now(clock));
+        var expiredParams = UriComponentsBuilder.fromUriString(expiredLink.url()).build().getQueryParams();
+        String expiredKey = java.net.URLDecoder.decode(expiredParams.getFirst("key"), StandardCharsets.UTF_8);
+        long expiredExp = Long.parseLong(expiredParams.getFirst("exp"));
+        assertThat(linkSignature.verify(expiredKey, expiredExp, DEV_USER_ID, expiredParams.getFirst("sig"))).isTrue();
+        assertThat(linkSignature.verify(expiredKey, expiredExp, DEV_USER_ID + 1, expiredParams.getFirst("sig")))
+            .isFalse();
 
         MockMultipartFile multipart = new MockMultipartFile("file", "camera.jpg", "image/jpeg", new byte[] {1, 2, 3});
         StoredFile storedUpload = new StoredFile(

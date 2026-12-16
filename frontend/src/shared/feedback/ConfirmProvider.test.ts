@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { ConfirmGuard } from './confirmGuard';
+import { describe, expect, it, vi } from 'vitest';
+import { ConfirmGuard, openConfirm } from './confirmGuard';
 
 describe('shared/feedback/ConfirmGuard single-open rule', () => {
   it('rejects a second concurrent confirm and allows opening again after close', async () => {
@@ -22,5 +22,22 @@ describe('shared/feedback/ConfirmGuard single-open rule', () => {
     const second = guard.open({ title: 'T3', message: 'M3' }, (s) => states.push(s));
     guard.close({ confirmed: false }, (s) => states.push(s));
     await expect(second).resolves.toEqual({ confirmed: false });
+  });
+
+  it('openConfirm clears the reason on a real open only, never on a rejected second call', async () => {
+    const guard = new ConfirmGuard();
+    const setActive = vi.fn();
+    const clearReason = vi.fn();
+
+    void openConfirm(guard, { title: 'T', message: 'M' }, setActive, clearReason);
+    expect(clearReason).toHaveBeenCalledTimes(1);
+    expect(setActive).toHaveBeenCalledTimes(1);
+
+    // The user has typed a reason into the open dialog; a second confirm() is a developer mistake.
+    await expect(openConfirm(guard, { title: 'T2', message: 'M2' }, setActive, clearReason)).rejects.toThrow(
+      'Confirm dialog is already open',
+    );
+    expect(clearReason).toHaveBeenCalledTimes(1);
+    expect(setActive).toHaveBeenCalledTimes(1);
   });
 });

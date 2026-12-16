@@ -5,6 +5,22 @@ export interface ActiveConfirm {
   resolve: (result: ConfirmResult) => void;
 }
 
+/**
+ * Opens a confirm through the guard and clears the reason box only when it actually opens: a rejected second
+ * call must leave the open dialog's typed reason alone (spec rule 18).
+ */
+export function openConfirm(
+  guard: ConfirmGuard,
+  options: ConfirmOptions,
+  setActive: (active: ActiveConfirm | null) => void,
+  clearReason: () => void,
+): Promise<ConfirmResult> {
+  return guard.open(options, (next) => {
+    if (next) clearReason();
+    setActive(next);
+  });
+}
+
 export class ConfirmGuard {
   private current: ActiveConfirm | null = null;
 

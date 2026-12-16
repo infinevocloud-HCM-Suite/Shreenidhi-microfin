@@ -9,7 +9,7 @@ import {
   TextField,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { ConfirmGuard, type ActiveConfirm } from './confirmGuard';
+import { ConfirmGuard, openConfirm, type ActiveConfirm } from './confirmGuard';
 import { ConfirmContext, type ConfirmFn, type ConfirmResult } from './feedbackContext';
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
@@ -18,13 +18,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [reasonText, setReasonText] = useState('');
   const guardRef = useRef(new ConfirmGuard());
 
-  const confirm = useCallback<ConfirmFn>((options) => {
-    // Clear only when this call actually opens; a rejected second call must not wipe the open dialog's reason.
-    return guardRef.current.open(options, (next) => {
-      if (next) setReasonText('');
-      setActive(next);
-    });
-  }, []);
+  const confirm = useCallback<ConfirmFn>(
+    (options) => openConfirm(guardRef.current, options, setActive, () => setReasonText('')),
+    [],
+  );
 
   function closeWith(result: ConfirmResult) {
     setReasonText('');

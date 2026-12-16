@@ -204,7 +204,7 @@ class MyBranchesIntegrationTest {
     }
 
     @Test
-    void i8dBranchUnderInactiveRegionIsLeftOutOnBothAllAndBranchPaths() throws Exception {
+    void i8dBranchUnderInactiveRegionOrStateIsLeftOutOnBothAllAndBranchPaths() throws Exception {
         Branch live = saveBranch("B1", "Zulu Business", RoleLoanType.BUSINESS, true);
         Region closed = new Region();
         closed.setStateId(region.getStateId());
@@ -215,7 +215,23 @@ class MyBranchesIntegrationTest {
         Branch hidden = saveBranch("B2", "Alpha Business", RoleLoanType.BUSINESS, true);
         hidden.setRegionId(closed.getId());
         hidden = branchRepository.save(hidden);
-        Set<Long> assigned = Set.of(live.getId(), hidden.getId());
+
+        State closedState = new State();
+        closedState.setCode("TN");
+        closedState.setName("Closed State");
+        closedState.setActive(false);
+        closedState = stateRepository.save(closedState);
+        Region openRegionInClosedState = new Region();
+        openRegionInClosedState.setStateId(closedState.getId());
+        openRegionInClosedState.setCode("R3");
+        openRegionInClosedState.setName("Open Region");
+        openRegionInClosedState.setActive(true);
+        openRegionInClosedState = regionRepository.save(openRegionInClosedState);
+        Branch hiddenByState = saveBranch("B3", "Beta Business", RoleLoanType.BUSINESS, true);
+        hiddenByState.setRegionId(openRegionInClosedState.getId());
+        hiddenByState = branchRepository.save(hiddenByState);
+
+        Set<Long> assigned = Set.of(live.getId(), hidden.getId(), hiddenByState.getId());
 
         String allToken = fullToken(LoanType.BUSINESS, assigned, Map.of(CorePermissions.USER_VIEW, DataScope.ALL));
         mockMvc.perform(get("/api/me/branches")

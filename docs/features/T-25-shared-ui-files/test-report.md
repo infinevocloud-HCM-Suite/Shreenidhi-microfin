@@ -4,6 +4,17 @@
 **Spec:** `docs/features/T-25-shared-ui-files/spec.md`  
 **Date:** 2026-12-16
 
+## Owner review run (2026-12-16, after `develop` @ `07ea5a4` merged in and the review fixes)
+
+| Suite | Result | Detail |
+|---|---|---|
+| Backend full (`clean` then `verify`, `JDK_JAVA_OPTIONS=-Dspring.test.context.cache.maxSize=2`) | PASS after one test fix | 393 tests: 392 passed, 1 error in `DevSharedKitControllerTest` (expired dev link now signed for the logged-in user; the unit test had no security context). Test fixed; that class plus `MyBranchesIntegrationTest`, `FileViewAndLinksIntegrationTest`, `ArchitectureTest` re-run green |
+| Frontend lint, typecheck, build | PASS | clean |
+| Vitest | PASS | 16 files, 45 tests |
+| Playwright | PASS | full run 113 passed; T-25 file re-run after P3b/P5c tightening: 24 passed |
+| Harness check (`--base origin/develop`) | PASS | 0 findings |
+
+Developer run before the owner review:
 ## Test Results
 
 | Suite | Command | Result | Detail |
@@ -25,11 +36,11 @@
 
 ## Deliberate Differences from Spec
 
-- **Migration number & `sort_order`:** Renumbered to `V16__T-25_account_branches_file_view.sql` (`origin/develop` holds `V1`–`V15`), with `sort_order` `805, 806` (`T-06` took `804`).
-- **`GET /api/me/branches` response & non-branch-scoped permission guard:** Returns `{ scope, branches }` (`MyBranchesResponse`) instead of a bare array so `BranchField` knows `scope`, and restricts non-branch-scoped permissions (`scopeApplies = false`) to `BRANCH` + `currentUser.branchIds()` (owner will update `spec.md` §2 rule 13 / §7 / §8 to match).
+- **Migration number & `sort_order`:** Renumbered to `V17__T-25_account_branches_file_view.sql` (`origin/develop` holds `V1`–`V16`; T-10 took V15, T-36 took V16), with `sort_order` `805, 806` (`T-06` took `804`).
+- **`GET /api/me/branches` response & non-branch-scoped permission guard:** Returns `{ scope, branches }` (`MyBranchesResponse`) instead of a bare array so `BranchField` knows `scope`, and restricts non-branch-scoped permissions (`scopeApplies = false`) to `BRANCH` + `currentUser.branchIds()` (spec §2 rule 13, §7, §8 updated in the owner review, §16).
 - **`DevSharedKitController` (`@Profile("dev")`):** Added `GET /api/dev/links/{id}` and `POST /api/dev/upload` (`home.view`) to back `/app/dev/shared-kit` and manual `M1`/`M2` checks in `dev` profile.
 - **`ImageCompressor.CompressedImage.quality`:** Uses `BigDecimal` (`0.85`, `0.75`, `0.65`, `0.55`) instead of `float` to satisfy `ArchitectureTest.noFloatingPointFields`.
 - **`LocationOptions.BranchOption`:** `MyBranchesService` reuses the existing `LocationOptions.BranchOption(id, code, name, regionId, branchType)` record from `T-23`.
-- **`SecurityConfig` & Tomcat swallow size:** `SecurityConfig` permits `DispatcherType.ASYNC` for `StreamingResponseBody`, and `application.yml` sets `server.tomcat.max-swallow-size: 45MB` alongside `max-request-size: 40MB` so Tomcat returns `413` instead of dropping the connection on 20 MB uploads.
+- **`SecurityConfig` & Tomcat swallow size:** (superseded in the owner review: `AccessTokenFilter` now authenticates the ASYNC dispatch and the `permitAll` is gone, spec §16) and `application.yml` sets `server.tomcat.max-swallow-size: 45MB` alongside `max-request-size: 40MB` so Tomcat returns `413` instead of dropping the connection on 20 MB uploads.
 - **`FilterField` optional `fromLabelKey` / `toLabelKey`:** Added alongside `labelKey` on `DateRangeField` so callers can customize both labels cleanly.
 - **Manual checks (`M1`, `M2`):** Real-device camera orientation upload and Android Chrome PDF `"Open"` tab remain manual verification items on mobile hardware.

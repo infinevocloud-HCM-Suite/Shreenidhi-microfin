@@ -94,6 +94,11 @@ public class AccessTokenFilter extends OncePerRequestFilter {
             SecurityContextHolder.setContext(context);
         } catch (UnauthenticatedException ex) {
             SecurityContextHolder.clearContext();
+            if (isAsyncDispatch(request) && response.isCommitted()) {
+                // The token expired or the session ended while a file was streaming: the bytes are already
+                // sent, so a 401 body cannot be written any more. The request passed authentication when it began.
+                return;
+            }
             authEntryPoint.commence(
                 request,
                 response,

@@ -213,7 +213,9 @@ test.describe('T-25 shared filter bar, preview, notify, confirm, and upload', ()
       });
     });
 
+    const branchesLoaded = page.waitForResponse('**/api/me/branches*');
     await page.goto('/app/dev/shared-kit');
+    await branchesLoaded;
     await expect(page.getByLabel('Search')).toBeVisible();
     await expect(page.getByLabel('Branch')).toHaveCount(0);
   });
@@ -498,6 +500,8 @@ test.describe('T-25 shared filter bar, preview, notify, confirm, and upload', ()
     await page.getByLabel('To').fill('15-04-2026');
 
     await expect(page.getByText('Date range cannot exceed 90 days.')).toBeVisible();
+    // Give any debounced URL write time to happen before checking that none did.
+    await page.waitForTimeout(800);
     await expect(page).toHaveURL(/from=2026-01-01&to=2026-01-31$/);
   });
 
