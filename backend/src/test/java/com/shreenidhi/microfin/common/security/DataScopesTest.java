@@ -50,6 +50,11 @@ class DataScopesTest {
         assertThat(filter.scope()).isEqualTo(DataScope.BRANCH);
         assertThat(filter.userId()).isEqualTo(7L);
         assertThat(filter.branchIds()).containsExactly(3L);
+
+        assertThat(DataScopes.isBranchScoped("loan.view")).isTrue();
+        assertThat(DataScopes.isBranchScoped(CorePermissions.PERMISSION_VIEW)).isFalse();
+        assertThat(DataScopes.isBranchScoped("unknown.permission")).isFalse();
+        assertThat(DataScopes.isBranchScoped(null)).isFalse();
     }
 }
 

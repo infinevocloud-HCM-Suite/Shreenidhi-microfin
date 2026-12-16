@@ -1,43 +1,45 @@
-import { useEffect, useState } from 'react';
-import { apiClient } from '../api/client';
-import type { BranchOption } from './types';
+import { useContext, useEffect, useRef } from 'react';
+import { baseApi } from '../api/baseApi';
+import { NotifyContext } from '../feedback/feedbackContext';
+import type { MyBranchesResponse } from './types';
+
+export const myBranchesApi = baseApi.injectEndpoints({
+  endpoints: (builder) => ({
+    getMyBranches: builder.query<MyBranchesResponse, string | undefined>({
+      query: (permission) => ({
+        url: '/me/branches',
+        params: permission ? { permission } : undefined,
+        suppressForbiddenNotification: true,
+      }),
+      providesTags: (_result, _error, permission) => [
+        { type: 'MyBranches', id: permission ?? '__DEFAULT__' },
+      ],
+    }),
+  }),
+});
+
+export const { useGetMyBranchesQuery } = myBranchesApi;
 
 export function useMyBranches(permission?: string, enabled: boolean = true) {
-  const [branches, setBranches] = useState<BranchOption[]>([]);
-  const [loading, setLoading] = useState(enabled);
+  const notify = useContext(NotifyContext);
+  const { data, isFetching, error } = useGetMyBranchesQuery(permission, { skip: !enabled });
+  const lastShownError = useRef<unknown>(null);
 
   useEffect(() => {
-    if (!enabled) {
-      setBranches([]);
-      setLoading(false);
+    if (!enabled || !error) {
+      lastShownError.current = null;
       return;
     }
-    let active = true;
-    setLoading(true);
-
-    async function fetchBranches() {
-      try {
-        const params = permission ? { permission } : undefined;
-        const response = await apiClient.get<BranchOption[]>('/me/branches', { params });
-        if (active) {
-          setBranches(Array.isArray(response.data) ? response.data : []);
-        }
-      } catch {
-        if (active) {
-          setBranches([]);
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
+    if (lastShownError.current !== error) {
+      lastShownError.current = error;
+      notify?.apiError(error);
     }
+  }, [enabled, error, notify]);
 
-    void fetchBranches();
-    return () => {
-      active = false;
-    };
-  }, [permission, enabled]);
-
-  return { branches, loading };
+  return {
+    branches: enabled && data ? data.branches : [],
+    scope: enabled && data ? data.scope : null,
+    loading: enabled ? isFetching : false,
+    error: enabled ? (error ?? null) : null,
+  };
 }

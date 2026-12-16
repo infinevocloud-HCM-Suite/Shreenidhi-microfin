@@ -1,19 +1,27 @@
 import { FormControl, InputLabel, MenuItem, Select } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import type { BranchOption } from '../types';
+import type { BranchOption, DataScope } from '../types';
+import { shouldHideBranchField } from './branchVisibility';
 
 interface BranchFieldProps {
   labelKey: string;
   branches: BranchOption[];
+  scope?: DataScope | null;
   value: string | null;
   onChange: (next: string | null) => void;
 }
 
-export function BranchField({ labelKey, branches, value, onChange }: BranchFieldProps) {
+export function BranchField({
+  labelKey,
+  branches,
+  scope = null,
+  value,
+  onChange,
+}: BranchFieldProps) {
   const { t } = useTranslation(['shared', 'common']);
   const labelId = `filter-branch-${labelKey}`;
 
-  if (branches.length <= 1) {
+  if (shouldHideBranchField(branches, scope)) {
     return null;
   }
 

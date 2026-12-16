@@ -16,6 +16,8 @@ import com.shreenidhi.microfin.common.security.token.AccessTokenCodec;
 import com.shreenidhi.microfin.common.security.token.ImplicitGrants;
 import com.shreenidhi.microfin.common.security.token.SessionGuard;
 import com.shreenidhi.microfin.common.security.token.TokenStage;
+import com.shreenidhi.microfin.core.auth.AccountPermissions;
+import com.shreenidhi.microfin.core.identity.CorePermissions;
 import com.shreenidhi.microfin.core.identity.domain.User;
 import com.shreenidhi.microfin.core.identity.domain.UserLogin;
 import com.shreenidhi.microfin.core.identity.domain.UserLoginRepository;
@@ -131,13 +133,15 @@ class MyBranchesIntegrationTest {
         saveBranch("B3", "Group Only", RoleLoanType.GROUP, true);
         saveBranch("B4", "Inactive Biz", RoleLoanType.BUSINESS, false);
 
-        String allToken = fullToken(LoanType.BUSINESS, Set.of(b1.getId()), Map.of("t.list", DataScope.ALL));
+        String allToken = fullToken(
+            LoanType.BUSINESS, Set.of(b1.getId()), Map.of(CorePermissions.USER_VIEW, DataScope.ALL));
         mockMvc.perform(get("/api/me/branches")
-                .param("permission", "t.list")
+                .param("permission", CorePermissions.USER_VIEW)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + allToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$[*].id", contains(b2.getId().intValue(), b1.getId().intValue())))
-            .andExpect(jsonPath("$[*].name", contains("Alpha Both", "Zulu Business")));
+            .andExpect(jsonPath("$.scope").value("ALL"))
+            .andExpect(jsonPath("$.branches[*].id", contains(b2.getId().intValue(), b1.getId().intValue())))
+            .andExpect(jsonPath("$.branches[*].name", contains("Alpha Both", "Zulu Business")));
     }
 
     @Test
@@ -145,26 +149,55 @@ class MyBranchesIntegrationTest {
         Branch b1 = saveBranch("B1", "Zulu Business", RoleLoanType.BUSINESS, true);
         saveBranch("B2", "Alpha Both", RoleLoanType.BOTH, true);
 
-        String branchToken = fullToken(LoanType.BUSINESS, Set.of(b1.getId()), Map.of("t.list", DataScope.BRANCH));
+        String branchToken = fullToken(
+            LoanType.BUSINESS, Set.of(b1.getId()), Map.of(CorePermissions.USER_VIEW, DataScope.BRANCH));
         mockMvc.perform(get("/api/me/branches")
-                .param("permission", "t.list")
+                .param("permission", CorePermissions.USER_VIEW)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + branchToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$[*].id", contains(b1.getId().intValue())));
+            .andExpect(jsonPath("$.scope").value("BRANCH"))
+            .andExpect(jsonPath("$.branches[*].id", contains(b1.getId().intValue())));
 
         mockMvc.perform(get("/api/me/branches")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + branchToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$[*].id", contains(b1.getId().intValue())));
+            .andExpect(jsonPath("$.scope").value("BRANCH"))
+            .andExpect(jsonPath("$.branches[*].id", contains(b1.getId().intValue())));
+    }
+
+    @Test
+    void i8bNonBranchScopedPermissionReturnsAssignedBranchesEvenWhenGrantedAll() throws Exception {
+        Branch b1 = saveBranch("B1", "Zulu Business", RoleLoanType.BUSINESS, true);
+        saveBranch("B2", "Alpha Both", RoleLoanType.BOTH, true);
+
+        String token = fullToken(
+            LoanType.BUSINESS,
+            Set.of(b1.getId()),
+            Map.of(CorePermissions.ROLE_VIEW, DataScope.ALL));
+
+        mockMvc.perform(get("/api/me/branches")
+                .param("permission", AccountPermissions.ACCOUNT_VIEW)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.scope").value("BRANCH"))
+            .andExpect(jsonPath("$.branches[*].id", contains(b1.getId().intValue())));
+
+        mockMvc.perform(get("/api/me/branches")
+                .param("permission", CorePermissions.ROLE_VIEW)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.scope").value("BRANCH"))
+            .andExpect(jsonPath("$.branches[*].id", contains(b1.getId().intValue())));
     }
 
     @Test
     void i9MissingRequestedPermissionReturns403Forbidden() throws Exception {
         Branch b1 = saveBranch("B1", "Zulu Business", RoleLoanType.BUSINESS, true);
-        String allToken = fullToken(LoanType.BUSINESS, Set.of(b1.getId()), Map.of("t.list", DataScope.ALL));
+        String allToken = fullToken(
+            LoanType.BUSINESS, Set.of(b1.getId()), Map.of(CorePermissions.USER_VIEW, DataScope.ALL));
 
         mockMvc.perform(get("/api/me/branches")
-                .param("permission", "t.other")
+                .param("permission", CorePermissions.ROLE_VIEW)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + allToken))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("FORBIDDEN"));
@@ -173,7 +206,8 @@ class MyBranchesIntegrationTest {
     @Test
     void i10InvalidPermissionFormatReturns400ValidationFailed() throws Exception {
         Branch b1 = saveBranch("B1", "Zulu Business", RoleLoanType.BUSINESS, true);
-        String allToken = fullToken(LoanType.BUSINESS, Set.of(b1.getId()), Map.of("t.list", DataScope.ALL));
+        String allToken = fullToken(
+            LoanType.BUSINESS, Set.of(b1.getId()), Map.of(CorePermissions.USER_VIEW, DataScope.ALL));
 
         mockMvc.perform(get("/api/me/branches")
                 .param("permission", "Bad Code")

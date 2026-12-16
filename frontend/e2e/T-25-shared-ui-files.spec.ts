@@ -68,11 +68,14 @@ async function mockThreeBranches(page: Page) {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify([
-        { id: 1, code: 'B1', name: 'Bengaluru South', regionId: 1, branchType: 'BUSINESS' },
-        { id: 2, code: 'B2', name: 'Mysuru Main', regionId: 1, branchType: 'BUSINESS' },
-        { id: 3, code: 'B3', name: 'Tumakuru Hub', regionId: 1, branchType: 'BOTH' },
-      ]),
+      body: JSON.stringify({
+        scope: 'ALL',
+        branches: [
+          { id: 1, code: 'B1', name: 'Bengaluru South', regionId: 1, branchType: 'BUSINESS' },
+          { id: 2, code: 'B2', name: 'Mysuru Main', regionId: 1, branchType: 'BUSINESS' },
+          { id: 3, code: 'B3', name: 'Tumakuru Hub', regionId: 1, branchType: 'BOTH' },
+        ],
+      }),
     });
   });
 }
@@ -154,21 +157,88 @@ test.describe('T-25 shared filter bar, preview, notify, confirm, and upload', ()
     await expect(page.getByTestId('filters-badge')).toContainText('1');
   });
 
-  test('P5: single branch response hides the Branch filter field', async ({ page }) => {
+  test('P5: single branch with BRANCH scope hides the Branch filter field', async ({ page }) => {
     await seedAuthenticatedSession(page);
     await page.route('**/api/me/branches*', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify([
-          { id: 1, code: 'B1', name: 'Bengaluru South', regionId: 1, branchType: 'BUSINESS' },
-        ]),
+        body: JSON.stringify({
+          scope: 'BRANCH',
+          branches: [
+            { id: 1, code: 'B1', name: 'Bengaluru South', regionId: 1, branchType: 'BUSINESS' },
+          ],
+        }),
       });
     });
 
     await page.goto('/app/dev/shared-kit');
     await expect(page.getByLabel('Search')).toBeVisible();
     await expect(page.getByLabel('Branch')).toHaveCount(0);
+  });
+
+  test('P5b: single branch with ALL scope keeps the Branch filter field visible', async ({ page }) => {
+    await seedAuthenticatedSession(page);
+    await page.route('**/api/me/branches*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          scope: 'ALL',
+          branches: [
+            { id: 1, code: 'B1', name: 'Bengaluru South', regionId: 1, branchType: 'BUSINESS' },
+          ],
+        }),
+      });
+    });
+
+    await page.goto('/app/dev/shared-kit');
+    const branchSelect = page.getByLabel('Branch');
+    await expect(branchSelect).toBeVisible();
+    await branchSelect.click();
+    await page.getByRole('option', { name: 'Bengaluru South' }).click();
+    await expect(page).toHaveURL(/branchId=1/);
+  });
+
+  test('P5c: empty branch list does not hide the Branch filter field', async ({ page }) => {
+    await seedAuthenticatedSession(page);
+    await page.route('**/api/me/branches*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          scope: 'BRANCH',
+          branches: [],
+        }),
+      });
+    });
+
+    await page.goto('/app/dev/shared-kit');
+    await expect(page.getByLabel('Branch')).toBeVisible();
+  });
+
+  test('P5d: /api/me/branches failure shows error snackbar instead of hiding silently', async ({
+    page,
+  }) => {
+    await seedAuthenticatedSession(page);
+    await page.route('**/api/me/branches*', async (route) => {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          status: 500,
+          code: 'INTERNAL_ERROR',
+          title: 'Internal Server Error',
+          detail: 'Unexpected database error',
+          requestId: 'aaaa1111bbbb2222cdef',
+        }),
+      });
+    });
+
+    await page.goto('/app/dev/shared-kit');
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Something went wrong. Quote the request ID to support.');
+    await expect(alert).toContainText('Ref: 2222cdef');
   });
 
   test('P6: preview shows image zoom and rotate, switches to PDF iframe, and downloads with filename', async ({

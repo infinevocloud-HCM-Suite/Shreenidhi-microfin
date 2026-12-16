@@ -37,7 +37,7 @@ export function SharedKitPage() {
         name: 'branchId',
         type: 'branch',
         labelKey: 'shared:filters.branch',
-        permission: 't.list',
+        permission: 'user.view',
       },
       {
         name: 'status',

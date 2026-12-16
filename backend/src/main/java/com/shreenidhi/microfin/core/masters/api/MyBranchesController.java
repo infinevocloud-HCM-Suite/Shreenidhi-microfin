@@ -2,7 +2,6 @@ package com.shreenidhi.microfin.core.masters.api;
 
 import com.shreenidhi.microfin.core.auth.AccountPermissions;
 import com.shreenidhi.microfin.core.masters.MyBranchesService;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -22,7 +21,7 @@ public class MyBranchesController {
 
     @PreAuthorize("hasAuthority('" + AccountPermissions.ACCOUNT_BRANCHES + "')")
     @GetMapping("/branches")
-    public ResponseEntity<List<LocationOptions.BranchOption>> branches(
+    public ResponseEntity<MyBranchesResponse> branches(
         @RequestParam(name = "permission", required = false) String permission
     ) {
         return ResponseEntity.ok()

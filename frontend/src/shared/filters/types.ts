@@ -7,12 +7,19 @@ export interface FilterOption {
   label?: string;
 }
 
+export type DataScope = 'ALL' | 'BRANCH' | 'OWN';
+
 export interface BranchOption {
   id: number;
   code: string;
   name: string;
   regionId: number;
   branchType: RoleLoanType;
+}
+
+export interface MyBranchesResponse {
+  scope: DataScope;
+  branches: BranchOption[];
 }
 
 export interface CustomFieldRenderProps {

@@ -3,13 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { BranchField } from './fields/BranchField';
 import { DateRangeField } from './fields/DateRangeField';
 import { SelectField } from './fields/SelectField';
-import type { BranchOption, FilterField, FilterValue, FilterValues } from './types';
+import type { BranchOption, DataScope, FilterField, FilterValue, FilterValues } from './types';
 
 interface FilterDrawerProps {
   open: boolean;
   fields: FilterField[];
   draft: FilterValues;
   branchesByField: Record<string, BranchOption[]>;
+  scopeByField: Record<string, DataScope | null>;
   onDraftChange: (patch: Record<string, FilterValue>) => void;
   onClear: () => void;
   onApply: () => void;
@@ -21,6 +22,7 @@ export function FilterDrawer({
   fields,
   draft,
   branchesByField,
+  scopeByField,
   onDraftChange,
   onClear,
   onApply,
@@ -54,6 +56,7 @@ export function FilterDrawer({
                 key={field.name}
                 labelKey={field.labelKey}
                 branches={branchesByField[field.name] ?? []}
+                scope={scopeByField[field.name] ?? null}
                 value={typeof draft[field.name] === 'string' ? (draft[field.name] as string) : null}
                 onChange={(next) => onDraftChange({ [field.name]: next })}
               />

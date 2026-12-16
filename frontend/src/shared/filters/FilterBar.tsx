@@ -7,7 +7,7 @@ import { DateRangeField } from './fields/DateRangeField';
 import { SearchField } from './fields/SearchField';
 import { SelectField } from './fields/SelectField';
 import { FilterDrawer } from './FilterDrawer';
-import type { BranchOption, FilterField, FilterValue, FilterValues } from './types';
+import type { BranchOption, DataScope, FilterField, FilterValue, FilterValues } from './types';
 import { countActiveFilters, useFilterParams } from './useFilterParams';
 import { useMyBranches } from './useMyBranches';
 
@@ -22,12 +22,17 @@ export function FilterBar({ fields }: FilterBarProps) {
   const { values, setPatch, clearAll, activeCount } = useFilterParams(fields);
 
   const branchField = useMemo(() => fields.find((f) => f.type === 'branch'), [fields]);
-  const { branches } = useMyBranches(branchField?.permission, Boolean(branchField));
+  const { branches, scope } = useMyBranches(branchField?.permission, Boolean(branchField));
 
   const branchesByField = useMemo<Record<string, BranchOption[]>>(() => {
     if (!branchField) return {};
     return { [branchField.name]: branches };
   }, [branchField, branches]);
+
+  const scopeByField = useMemo<Record<string, DataScope | null>>(() => {
+    if (!branchField) return {};
+    return { [branchField.name]: scope };
+  }, [branchField, scope]);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [draft, setDraft] = useState<FilterValues>(values);
@@ -73,6 +78,7 @@ export function FilterBar({ fields }: FilterBarProps) {
           key={field.name}
           labelKey={field.labelKey}
           branches={branchesByField[field.name] ?? []}
+          scope={scopeByField[field.name] ?? null}
           value={typeof values[field.name] === 'string' ? (values[field.name] as string) : null}
           onChange={(next) => setPatch({ [field.name]: next })}
         />
@@ -136,6 +142,7 @@ export function FilterBar({ fields }: FilterBarProps) {
           fields={fields}
           draft={draft}
           branchesByField={branchesByField}
+          scopeByField={scopeByField}
           onDraftChange={(patch: Record<string, FilterValue>) =>
             setDraft((prev) => ({ ...prev, ...patch }))
           }
