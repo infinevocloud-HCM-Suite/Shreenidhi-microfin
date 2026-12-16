@@ -118,12 +118,13 @@ public class AgentAssignmentService {
         List<Long> ids;
         if (hasFromAgent) {
             List<AgentLoanAssignment> openRows = scope.isAll()
-                ? assignmentRepository.findOpenByAgent(req.fromAgentUserId())
-                : assignmentRepository.findOpenByAgentInBranches(req.fromAgentUserId(), scope.branchParam());
+                ? assignmentRepository.findOpenByAgentAssignable(req.fromAgentUserId(), ASSIGNABLE_STATUSES)
+                : assignmentRepository.findOpenByAgentInBranchesAssignable(
+                    req.fromAgentUserId(), scope.branchParam(), ASSIGNABLE_STATUSES);
             if (openRows.isEmpty()) {
                 return new BatchResult(0, List.of());
             }
-            ids = openRows.stream().map(AgentLoanAssignment::getLoanId).distinct().toList();
+            ids = validateBatchIds(openRows.stream().map(AgentLoanAssignment::getLoanId).toList());
         } else {
             ids = validateBatchIds(req.loanIds());
         }
@@ -201,6 +202,10 @@ public class AgentAssignmentService {
         BusinessLoanAccount loan = loanRepository.lockById(loanId)
             .orElseThrow(() -> new NotFoundException("Loan not found: " + loanId));
         scope.assertBranch(loan.getBranchId());
+        if (!ASSIGNABLE_STATUSES.contains(loan.getStatus())) {
+            throw new RuleViolationException("LOAN_NOT_ACTIVE",
+                "Loan " + loan.getLoanNumber() + " is " + loan.getStatus() + " and cannot be assigned");
+        }
 
         AgentLoanAssignment current = assignmentRepository.findOpenByLoanId(loanId).orElse(null);
         if (current == null || current.getKind() != AssignmentKind.TEMPORARY) {

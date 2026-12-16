@@ -100,9 +100,10 @@ Dates are business dates in IST (`AppTime.today(clock)`). "Today" below means th
     one current row per loan; a concurrent second write fails with a duplicate key → 409 `CONCURRENT_CHANGE`
     ("assigned by someone else just now; refresh"). CHECKs on `kind`, `end_reason`, the planned end date and the
     end/ended_at pairing (section 5).
-21. **Audit.** Every assign, move, remove and early end writes one `sn_core.audit_log` row per call (action
-    `AGENT_ASSIGNMENT_<ASSIGN|MOVE|REMOVE|END_COVER>`, entity `agent_loan_assignment`, the loan ids and counts; no
-    names). The nightly job writes one row per run with the counts.
+21. **Audit.** Every assign, move, remove and early end writes one `sn_core.audit_log` row per call (`AuditAction.INSERT`
+    for assign; `AuditAction.UPDATE` for move, remove and early end), entity `agent_loan_assignment`, with
+    `operation = AGENT_ASSIGNMENT_<ASSIGN|MOVE|REMOVE|END_COVER>`, the loan ids and counts in `after_json` (no names).
+    The nightly job writes one `AuditAction.UPDATE` row per run (`operation = AGENT_ASSIGNMENT_COVER_END_JOB`) with counts.
 22. **No money.** This ticket never writes money tables. Who collected a receipt stays on `loan_receipt.collected_by`
     (T-08); this table only decides who may collect.
 
@@ -326,8 +327,7 @@ the row.
 `AgentEligibility.isEligible(revertTo, loan.branchId)` → insert `PERMANENT` row from the revert date with
 `reason = 'Cover ended'`; else log `WARN agent-cover-end loan={} revertTo={} sent to pool`.
 
-**CoverEndJob** — `@Scheduled(cron = "0 15 0 * * *", zone = "Asia/Kolkata")`, behind the existing
-`app.jobs.enabled` switch used by other jobs; `jobRunner.runOnce("agent-cover-end", today, body)`. Body:
+**CoverEndJob** — `@Scheduled(cron = "0 15 0 * * *", zone = "Asia/Kolkata")`, `jobRunner.runOnce("agent-cover-end", today, body)`. Body:
 1. `ids = repo.findDueCovers(today)` (open, `TEMPORARY`, `planned_end_date < today`).
 2. For each: `worker.revertOne(id, today)` (`REQUIRES_NEW`; re-reads and re-checks the row; ends with `end_date =
    planned_end_date`, `REVERTED`, by system user; revert step from `planned_end_date + 1`). Catch and log
@@ -428,7 +428,7 @@ existing test helpers.
 | I12 | `GET /loans` | agent with `view` OWN | only loans assigned to them today |
 | I13 | `GET /loans/{id}/history` | manager | rows newest first with names; out-of-branch loan → 403 |
 | I14 | `CoverEndJob` run with fixed clock | — | due covers reverted; closed-loan rows ended LOAN_CLOSED; `job_run_log` SUCCESS; second run same day skipped |
-| I15 | `POST /api/collection/receipts` (T-08) on an assigned loan | agent with `collection.record` OWN | 201 (was 404 before T-36); on a loan of another agent → 404 as T-08 defines |
+| I15 | `POST /api/loans/{id}/receipts` (T-08) on an assigned loan | agent with `collection.record` OWN | 201 (was 404 before T-36); on a loan of another agent → 404 as T-08 defines |
 | I16 | T-24 user update that drops branch 1 / deactivate | admin; user holds loans there | 400 with `AGENT_HOLDS_LOANS`; after move → 200 |
 | I17 | 403 per endpoint | user without `agent_assignment.view` / `.manage` | 403 on each of the 8 endpoints |
 | I18 | concurrent move of one loan (two threads) | two managers | one 200, the other 409 or `SAME_AGENT`; exactly one open row |

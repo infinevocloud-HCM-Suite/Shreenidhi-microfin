@@ -24,6 +24,9 @@ import com.shreenidhi.microfin.common.security.RoleLoanType;
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.core.accounts.ChartOfAccounts;
+import com.shreenidhi.microfin.core.audit.domain.AuditAction;
+import com.shreenidhi.microfin.core.audit.domain.AuditLog;
+import com.shreenidhi.microfin.core.audit.domain.AuditLogRepository;
 import com.shreenidhi.microfin.core.identity.CorePermissions;
 import com.shreenidhi.microfin.core.identity.domain.Permission;
 import com.shreenidhi.microfin.core.identity.domain.PermissionRepository;
@@ -125,6 +128,8 @@ class AgentAssignmentIntegrationTest {
     @Autowired BusinessLoanAccountRepository loanRepository;
     @Autowired BusinessLoanInstallmentRepository installmentRepository;
     @Autowired AgentLoanAssignmentRepository assignmentRepository;
+    @Autowired BusinessLoanOwnership businessLoanOwnership;
+    @Autowired AuditLogRepository auditLogRepository;
     @Autowired CoverEndJob coverEndJob;
     @Autowired LoanProductRepository loanProductRepository;
 
@@ -296,9 +301,23 @@ class AgentAssignmentIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.processed").value(2));
 
-        // I19: created_by came from token user, not payload
+        // I19: created_by came from token user, not payload; I4: start_date, kind, ended_at
         AgentLoanAssignment saved = assignmentRepository.findOpenByLoanId(loan1.getId()).orElseThrow();
         assertThat(saved.getCreatedBy()).isEqualTo(manager.getId());
+        assertThat(saved.getStartDate()).isEqualTo(TODAY);
+        assertThat(saved.getKind()).isEqualTo(AssignmentKind.PERMANENT);
+        assertThat(saved.getEndedAt()).isNull();
+        AgentLoanAssignment saved2 = assignmentRepository.findOpenByLoanId(loan2.getId()).orElseThrow();
+        assertThat(saved2.getStartDate()).isEqualTo(TODAY);
+        assertThat(saved2.getAgentUserId()).isEqualTo(agentA.getId());
+
+        // Rule 21: audit row written
+        List<AuditLog> assignAudits = auditLogRepository.findAll();
+        assertThat(assignAudits).hasSize(1);
+        assertThat(assignAudits.getFirst().getTableName()).isEqualTo("agent_loan_assignment");
+        assertThat(assignAudits.getFirst().getAction()).isEqualTo(AuditAction.INSERT);
+        assertThat(assignAudits.getFirst().getUserId()).isEqualTo(manager.getId());
+        assertThat(assignAudits.getFirst().getAfterJson()).contains("AGENT_ASSIGNMENT_ASSIGN");
 
         // I5: batch containing already assigned + unassigned loan -> 409 and nothing written
         BusinessLoanAccount loan3 = saveLoan("BL-005", branch1.getId(), LoanStatus.ACTIVE);
@@ -312,7 +331,7 @@ class AgentAssignmentIntegrationTest {
             .andExpect(jsonPath("$.code").value("ALREADY_ASSIGNED"));
         assertThat(assignmentRepository.findOpenByLoanId(loan3.getId())).isEmpty();
 
-        // I6: loan in another branch -> 403
+        // I6: loan in another branch -> 403 and nothing written
         mockMvc.perform(post("/api/business/agent-assignments/assign")
                 .with(authentication(mgrAuth))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -320,6 +339,7 @@ class AgentAssignmentIntegrationTest {
                     {"loanIds":[%d],"agentUserId":%d,"kind":"PERMANENT"}
                     """.formatted(loanB2.getId(), agentA.getId())))
             .andExpect(status().isForbidden());
+        assertThat(assignmentRepository.findOpenByLoanId(loanB2.getId())).isEmpty();
 
         // I10: closed loan -> 400 LOAN_NOT_ACTIVE
         mockMvc.perform(post("/api/business/agent-assignments/assign")
@@ -337,7 +357,9 @@ class AgentAssignmentIntegrationTest {
         Authentication allMgr = mgrAuth(manager, DataScope.ALL, Set.of(branch1.getId(), branch2.getId()));
         Authentication b1Mgr = mgrAuth(manager, DataScope.BRANCH, Set.of(branch1.getId()));
 
-        // Assign loan1 (branch1) and loanB2 (branch2) to agentA
+        // Assign loan1 (branch1) and loanB2 (branch2) to agentA, plus an open row on loanClosed
+        saveAssignment(loanClosed.getId(), agentA.getId(), AssignmentKind.PERMANENT, TODAY.minusDays(5), null,
+            null, null, null, null, null);
         mockMvc.perform(post("/api/business/agent-assignments/assign")
                 .with(authentication(allMgr))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -346,7 +368,7 @@ class AgentAssignmentIntegrationTest {
                     """.formatted(loan1.getId(), loanB2.getId(), agentA.getId())))
             .andExpect(status().isOk());
 
-        // I7: manager scoped to branch1 moves all of agentA's loans -> only loan1 moved to agentB (temporarily)
+        // I7: manager scoped to branch1 moves all of agentA's assignable loans -> only loan1 moved (closed loan skipped)
         mockMvc.perform(post("/api/business/agent-assignments/move")
                 .with(authentication(b1Mgr))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -361,7 +383,7 @@ class AgentAssignmentIntegrationTest {
         assertThat(assignmentRepository.findOpenByLoanId(loanB2.getId()).orElseThrow().getAgentUserId())
             .isEqualTo(agentA.getId());
 
-        // I8: end cover early -> reverts to agentA
+        // I8: end cover early -> cover ended COVER_ENDED, reverts to agentA PERMANENT from today
         mockMvc.perform(post("/api/business/agent-assignments/loans/{id}/end-cover", loan1.getId())
                 .with(authentication(b1Mgr))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -372,13 +394,34 @@ class AgentAssignmentIntegrationTest {
             .andExpect(jsonPath("$.agentUserId").value(agentA.getId()))
             .andExpect(jsonPath("$.kind").value("PERMANENT"));
 
-        // I13: history newest first; out-of-branch -> 403
+        AgentLoanAssignment currentOpen = assignmentRepository.findOpenByLoanId(loan1.getId()).orElseThrow();
+        assertThat(currentOpen.getAgentUserId()).isEqualTo(agentA.getId());
+        assertThat(currentOpen.getKind()).isEqualTo(AssignmentKind.PERMANENT);
+        assertThat(currentOpen.getStartDate()).isEqualTo(TODAY);
+        assertThat(currentOpen.getReason()).isEqualTo("Cover ended");
+
+        List<AgentLoanAssignment> historyRows = assignmentRepository.findByLoanIdOrderByStartDateDescIdDesc(loan1.getId());
+        AgentLoanAssignment endedCover = historyRows.get(1);
+        assertThat(endedCover.getEndReason()).isEqualTo(AssignmentEndReason.COVER_ENDED);
+        assertThat(endedCover.getEndDate()).isEqualTo(TODAY.minusDays(1));
+        assertThat(endedCover.getEndedBy()).isEqualTo(manager.getId());
+
+        assertThat(auditLogRepository.findAll())
+            .extracting(AuditLog::getAfterJson)
+            .anyMatch(j -> j != null && j.contains("AGENT_ASSIGNMENT_END_COVER"));
+
+        // I13: history newest first with user display names; out-of-branch -> 403
         mockMvc.perform(get("/api/business/agent-assignments/loans/{id}/history", loan1.getId())
                 .with(authentication(b1Mgr)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(3))
             .andExpect(jsonPath("$[0].agentUserId").value(agentA.getId()))
+            .andExpect(jsonPath("$[0].agentName").value("Agent Alpha"))
+            .andExpect(jsonPath("$[0].assignedByName").value("Manager One"))
             .andExpect(jsonPath("$[1].endReason").value("COVER_ENDED"))
+            .andExpect(jsonPath("$[1].agentName").value("Agent Beta"))
+            .andExpect(jsonPath("$[1].revertToAgentName").value("Agent Alpha"))
+            .andExpect(jsonPath("$[1].endedByName").value("Manager One"))
             .andExpect(jsonPath("$[2].endReason").value("MOVED"));
 
         mockMvc.perform(get("/api/business/agent-assignments/loans/{id}/history", loanB2.getId())
@@ -417,6 +460,12 @@ class AgentAssignmentIntegrationTest {
             .andExpect(jsonPath("$.content[0].loanId").value(loan2.getId()));
 
         // I12: OWN scope agentA sees only loan1 in branch1
+        // I12 + rule 16 DB check: expired cover (job not run) on loan2 does NOT count for agentA
+        saveAssignment(loan2.getId(), agentA.getId(), AssignmentKind.TEMPORARY, TODAY.minusDays(5), null,
+            TODAY.minusDays(1), agentB.getId(), null, null, null);
+        assertThat(businessLoanOwnership.holds(loan1.getId(), agentA.getId(), TODAY)).isTrue();
+        assertThat(businessLoanOwnership.holds(loan2.getId(), agentA.getId(), TODAY)).isFalse();
+
         Authentication agentAuth = AccessAuthentications.from(new AccessClaims(
             agentA.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
             Map.of(AgentAssignmentPermissions.VIEW, DataScope.OWN)
@@ -431,13 +480,14 @@ class AgentAssignmentIntegrationTest {
     @Test // I14
     void coverEndJobRevertsDueCoversClosesClosedLoansAndSkipsSecondRun() {
         // Due cover on loan1 (plannedEndDate = yesterday)
+        LocalDate coverEnd = TODAY.minusDays(1);
         saveAssignment(loan1.getId(), agentA.getId(), AssignmentKind.PERMANENT, TODAY.minusDays(10), TODAY.minusDays(5), null, null,
             AppTime.now(Clock.system(AppTime.IST)), manager.getId(), AssignmentEndReason.MOVED);
-        saveAssignment(loan1.getId(), agentB.getId(), AssignmentKind.TEMPORARY, TODAY.minusDays(4), null, TODAY.minusDays(1), agentA.getId(),
+        saveAssignment(loan1.getId(), agentB.getId(), AssignmentKind.TEMPORARY, TODAY.minusDays(4), null, coverEnd, agentA.getId(),
             null, null, null);
 
-        // Open row on closed loanClosed
-        saveAssignment(loanClosed.getId(), agentA.getId(), AssignmentKind.PERMANENT, TODAY.minusDays(10), null, null, null,
+        // Open row on closed loanClosed (also TEMPORARY cover -> must end LOAN_CLOSED with NO revert row)
+        saveAssignment(loanClosed.getId(), agentB.getId(), AssignmentKind.TEMPORARY, TODAY.minusDays(10), null, coverEnd, agentA.getId(),
             null, null, null);
 
         JobResult first = coverEndJob.run();
@@ -449,7 +499,28 @@ class AgentAssignmentIntegrationTest {
         assertThat(loan1Open.getKind()).isEqualTo(AssignmentKind.PERMANENT);
         assertThat(loan1Open.getStartDate()).isEqualTo(TODAY);
 
+        List<AgentLoanAssignment> loan1Hist = assignmentRepository.findByLoanIdOrderByStartDateDescIdDesc(loan1.getId());
+        AgentLoanAssignment revertedCover = loan1Hist.get(1);
+        assertThat(revertedCover.getEndReason()).isEqualTo(AssignmentEndReason.REVERTED);
+        assertThat(revertedCover.getEndDate()).isEqualTo(coverEnd);
+        assertThat(revertedCover.getEndedBy()).isEqualTo(SystemUser.ID);
+
         assertThat(assignmentRepository.findOpenByLoanId(loanClosed.getId())).isEmpty();
+        List<AgentLoanAssignment> closedHist = assignmentRepository.findByLoanIdOrderByStartDateDescIdDesc(loanClosed.getId());
+        assertThat(closedHist).hasSize(1);
+        assertThat(closedHist.getFirst().getEndReason()).isEqualTo(AssignmentEndReason.LOAN_CLOSED);
+        assertThat(closedHist.getFirst().getEndDate()).isEqualTo(loanClosed.getClosedOn());
+        assertThat(closedHist.getFirst().getEndedBy()).isEqualTo(SystemUser.ID);
+
+        Map<String, Object> jobLogRow = appJdbc.queryForMap(
+            "SELECT status, rows_affected FROM sn_core.job_run_log WHERE job_name = 'agent-cover-end' AND run_date = ?",
+            java.sql.Date.valueOf(TODAY));
+        assertThat(jobLogRow.get("status")).isEqualTo("SUCCESS");
+        assertThat(((Number) jobLogRow.get("rows_affected")).intValue()).isEqualTo(2);
+
+        assertThat(auditLogRepository.findAll())
+            .extracting(AuditLog::getAfterJson)
+            .anyMatch(j -> j != null && j.contains("AGENT_ASSIGNMENT_COVER_END_JOB"));
 
         JobResult second = coverEndJob.run();
         assertThat(second.isSkipped()).isTrue();
@@ -469,6 +540,13 @@ class AgentAssignmentIntegrationTest {
                     {"loanIds":[%d],"agentUserId":%d,"kind":"PERMANENT"}
                     """.formatted(loan1.getId(), agentA.getId())))
             .andExpect(status().isOk());
+        mockMvc.perform(post("/api/business/agent-assignments/assign")
+                .with(authentication(b1Mgr))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"loanIds":[%d],"agentUserId":%d,"kind":"PERMANENT"}
+                    """.formatted(loan2.getId(), agentB.getId())))
+            .andExpect(status().isOk());
 
         Authentication collectorAuth = AccessAuthentications.from(new AccessClaims(
             agentA.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
@@ -484,7 +562,7 @@ class AgentAssignmentIntegrationTest {
                     """.formatted(UUID.randomUUID())))
             .andExpect(status().isCreated());
 
-        // Unassigned loan -> 404 (per T-08 OWN scope)
+        // Loan assigned to another agent (agentB) -> 404 (per T-08 OWN scope)
         mockMvc.perform(post("/api/loans/{id}/receipts", loan2.getId())
                 .with(authentication(collectorAuth))
                 .contentType(MediaType.APPLICATION_JSON)

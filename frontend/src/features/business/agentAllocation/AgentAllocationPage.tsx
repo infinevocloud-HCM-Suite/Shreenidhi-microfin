@@ -32,7 +32,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '../../../app/store';
-import { toApiError } from '../../../shared/api/client';
+import { apiClient, toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
 import { formatDate, formatMoney } from '../../../shared/format';
 import { showNotification } from '../../../shared/notifications/notificationsSlice';
@@ -55,7 +55,9 @@ export function AgentAllocationPage() {
   const userBranchIds = useSelector((s: RootState) => s.auth.user?.branchIds ?? []);
 
   const [branchId, setBranchId] = useState<number | ''>('');
+  const [profileBranches, setProfileBranches] = useState<Array<{ id: number; name: string }>>([]);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selection, setSelection] = useState<SelectionKey>('POOL');
 
   const [agents, setAgents] = useState<AgentSummary[]>([]);
@@ -74,6 +76,7 @@ export function AgentAllocationPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
+  const [confirmEndCoverLoan, setConfirmEndCoverLoan] = useState<AssignmentLoanRow | null>(null);
   const [historyLoan, setHistoryLoan] = useState<AssignmentLoanRow | null>(null);
   const [historyRows, setHistoryRows] = useState<AssignmentHistoryRow[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -91,6 +94,30 @@ export function AgentAllocationPage() {
     [dispatch, t],
   );
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    let active = true;
+    void apiClient
+      .get<{ branches?: Array<{ id: number; name: string }> }>('/api/auth/me')
+      .then((res) => {
+        if (active && Array.isArray(res.data?.branches)) {
+          setProfileBranches(res.data.branches.map((b) => ({ id: b.id, name: b.name })));
+        }
+      })
+      .catch(() => {
+        // Fallback to branch names from loaded loans if /api/auth/me is unavailable
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setErrorBanner(null);
@@ -102,7 +129,7 @@ export function AgentAllocationPage() {
           branchId: effectiveBranchId,
           agentUserId: selection === 'POOL' ? undefined : selection,
           filter: selection === 'POOL' ? 'UNASSIGNED' : 'ALL',
-          q: search,
+          q: debouncedSearch,
           page,
           size: rowsPerPage,
         }),
@@ -118,7 +145,7 @@ export function AgentAllocationPage() {
     } finally {
       setLoading(false);
     }
-  }, [effectiveBranchId, selection, search, page, rowsPerPage, t]);
+  }, [effectiveBranchId, selection, debouncedSearch, page, rowsPerPage, t]);
 
   useEffect(() => {
     void loadData();
@@ -222,18 +249,23 @@ export function AgentAllocationPage() {
     }
   }
 
-  async function handleEndCover(loan: AssignmentLoanRow) {
+  async function handleEndCoverConfirm() {
+    if (!confirmEndCoverLoan) return;
+    setSubmitting(true);
     try {
-      await agentAllocationApi.endCover(loan.loanId);
+      await agentAllocationApi.endCover(confirmEndCoverLoan.loanId);
       dispatch(
         showNotification({
           severity: 'success',
-          message: t('agentAllocation:messages.endedCover', { loanNumber: loan.loanNumber }),
+          message: t('agentAllocation:messages.endedCover', { loanNumber: confirmEndCoverLoan.loanNumber }),
         }),
       );
+      setConfirmEndCoverLoan(null);
       await loadData();
     } catch (err) {
       notifyApiError(err);
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -255,7 +287,8 @@ export function AgentAllocationPage() {
   const selectedAgent = typeof selection === 'number' ? agents.find((a) => a.userId === selection) ?? null : null;
   const branchOptions = Array.from(
     new Map<number, string>([
-      ...userBranchIds.map((id): [number, string] => [id, `Branch ${id}`]),
+      ...userBranchIds.map((id): [number, string] => [id, String(id)]),
+      ...profileBranches.map((b): [number, string] => [b.id, b.name]),
       ...loans.map((l): [number, string] => [l.branchId, l.branchName]),
     ]).entries(),
   ).map(([id, name]) => ({ id, name }));
@@ -492,9 +525,16 @@ export function AgentAllocationPage() {
                               <Chip
                                 size="small"
                                 color="warning"
-                                label={`Temporary until ${formatDate(loan.plannedEndDate)}${
-                                  loan.revertToAgentName ? ` → reverts to ${loan.revertToAgentName}` : ''
-                                }`}
+                                label={
+                                  loan.revertToAgentName
+                                    ? t('agentAllocation:loans.temporaryChipWithRevert', {
+                                        date: formatDate(loan.plannedEndDate),
+                                        agent: loan.revertToAgentName,
+                                      })
+                                    : t('agentAllocation:loans.temporaryChip', {
+                                        date: formatDate(loan.plannedEndDate),
+                                      })
+                                }
                               />
                             ) : loan.kind === 'PERMANENT' ? (
                               <Chip size="small" label={t('agentAllocation:dialog.permanent')} />
@@ -513,7 +553,7 @@ export function AgentAllocationPage() {
                                   <Button
                                     size="small"
                                     color="warning"
-                                    onClick={() => void handleEndCover(loan)}
+                                    onClick={() => setConfirmEndCoverLoan(loan)}
                                   >
                                     {t('agentAllocation:loans.endCover')}
                                   </Button>
@@ -574,6 +614,28 @@ export function AgentAllocationPage() {
             color="error"
             disabled={submitting}
             onClick={() => void handleRemoveConfirm()}
+          >
+            {t('agentAllocation:dialog.confirm')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={confirmEndCoverLoan !== null} onClose={() => setConfirmEndCoverLoan(null)}>
+        <DialogTitle>{t('agentAllocation:dialog.endCoverTitle')}</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">
+            {t('agentAllocation:dialog.endCoverPrompt', { loanNumber: confirmEndCoverLoan?.loanNumber ?? '' })}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmEndCoverLoan(null)} disabled={submitting}>
+            {t('agentAllocation:dialog.cancel')}
+          </Button>
+          <Button
+            variant="contained"
+            color="warning"
+            disabled={submitting}
+            onClick={() => void handleEndCoverConfirm()}
           >
             {t('agentAllocation:dialog.confirm')}
           </Button>

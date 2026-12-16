@@ -31,6 +31,15 @@ public class CoverEndWorker {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean revertOne(Long assignmentId, LocalDate today) {
+        Long loanId = assignmentRepository.findLoanIdById(assignmentId).orElse(null);
+        if (loanId == null) {
+            return false;
+        }
+        BusinessLoanAccount loan = loanRepository.lockById(loanId).orElse(null);
+        if (loan == null) {
+            return false;
+        }
+
         AgentLoanAssignment row = assignmentRepository.findById(assignmentId).orElse(null);
         if (row == null || !row.isOpen()
             || row.getKind() != AssignmentKind.TEMPORARY
@@ -38,12 +47,21 @@ public class CoverEndWorker {
             || !row.getPlannedEndDate().isBefore(today)) {
             return false;
         }
-        BusinessLoanAccount loan = loanRepository.lockById(row.getLoanId()).orElse(null);
-        if (loan == null) {
+
+        LocalDateTime now = AppTime.now(clock);
+        if (!AgentAssignmentService.ASSIGNABLE_STATUSES.contains(loan.getStatus())) {
+            if (loan.getStatus() == LoanStatus.CLOSED || loan.getStatus() == LoanStatus.FORECLOSED) {
+                LocalDate closedOn = loan.getClosedOn() != null
+                    ? loan.getClosedOn()
+                    : loan.getStatusChangedAt().toLocalDate();
+                row.close(closedOn, SystemUser.ID, now, AssignmentEndReason.LOAN_CLOSED);
+                assignmentRepository.save(row);
+                return true;
+            }
             return false;
         }
+
         LocalDate plannedEnd = row.getPlannedEndDate();
-        LocalDateTime now = AppTime.now(clock);
         row.close(plannedEnd, SystemUser.ID, now, AssignmentEndReason.REVERTED);
         assignmentRepository.flush();
 
@@ -64,14 +82,20 @@ public class CoverEndWorker {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean endClosed(Long assignmentId) {
+        Long loanId = assignmentRepository.findLoanIdById(assignmentId).orElse(null);
+        if (loanId == null) {
+            return false;
+        }
+        BusinessLoanAccount loan = loanRepository.lockById(loanId).orElse(null);
+        if (loan == null || (loan.getStatus() != LoanStatus.CLOSED && loan.getStatus() != LoanStatus.FORECLOSED)) {
+            return false;
+        }
+
         AgentLoanAssignment row = assignmentRepository.findById(assignmentId).orElse(null);
         if (row == null || !row.isOpen()) {
             return false;
         }
-        BusinessLoanAccount loan = loanRepository.lockById(row.getLoanId()).orElse(null);
-        if (loan == null || (loan.getStatus() != LoanStatus.CLOSED && loan.getStatus() != LoanStatus.FORECLOSED)) {
-            return false;
-        }
+
         LocalDate closedOn = loan.getClosedOn() != null
             ? loan.getClosedOn()
             : loan.getStatusChangedAt().toLocalDate();

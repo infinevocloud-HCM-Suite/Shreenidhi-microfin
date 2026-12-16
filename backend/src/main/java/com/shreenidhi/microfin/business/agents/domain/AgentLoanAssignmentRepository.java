@@ -1,5 +1,6 @@
 package com.shreenidhi.microfin.business.agents.domain;
 
+import com.shreenidhi.microfin.ledger.domain.LoanStatus;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -88,17 +89,34 @@ public interface AgentLoanAssignmentRepository extends JpaRepository<AgentLoanAs
 
     List<AgentLoanAssignment> findByLoanIdOrderByStartDateDescIdDesc(Long loanId);
 
+    @Query("SELECT a.loanId FROM AgentLoanAssignment a WHERE a.id = :id")
+    Optional<Long> findLoanIdById(@Param("id") Long id);
+
+    @Query("""
+        SELECT a FROM AgentLoanAssignment a
+          JOIN BusinessLoanAccount l ON l.id = a.loanId
+         WHERE a.agentUserId = :agentUserId
+           AND a.endedAt IS NULL
+           AND l.status IN :statuses
+         ORDER BY l.id ASC
+        """)
+    List<AgentLoanAssignment> findOpenByAgentAssignable(
+        @Param("agentUserId") Long agentUserId,
+        @Param("statuses") Collection<LoanStatus> statuses);
+
     @Query("""
         SELECT a FROM AgentLoanAssignment a
           JOIN BusinessLoanAccount l ON l.id = a.loanId
          WHERE a.agentUserId = :agentUserId
            AND l.branchId IN :branchIds
            AND a.endedAt IS NULL
+           AND l.status IN :statuses
          ORDER BY l.id ASC
         """)
-    List<AgentLoanAssignment> findOpenByAgentInBranches(
+    List<AgentLoanAssignment> findOpenByAgentInBranchesAssignable(
         @Param("agentUserId") Long agentUserId,
-        @Param("branchIds") Collection<Long> branchIds);
+        @Param("branchIds") Collection<Long> branchIds,
+        @Param("statuses") Collection<LoanStatus> statuses);
 
     @Query("""
         SELECT a.agentUserId AS agentUserId,

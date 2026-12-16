@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.shreenidhi.microfin.business.agents.api.AssignRequest;
+import com.shreenidhi.microfin.business.agents.api.EndCoverRequest;
 import com.shreenidhi.microfin.business.agents.api.MoveRequest;
 import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignment;
 import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignmentRepository;
@@ -24,9 +25,15 @@ import com.shreenidhi.microfin.common.error.RuleViolationException;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
 import com.shreenidhi.microfin.common.security.DataScope;
+import com.shreenidhi.microfin.common.security.RoleLoanType;
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.core.audit.AuditLogService;
 import com.shreenidhi.microfin.core.identity.StaffReadService;
+import com.shreenidhi.microfin.core.identity.domain.Role;
+import com.shreenidhi.microfin.core.identity.domain.RoleRepository;
+import com.shreenidhi.microfin.core.identity.domain.User;
+import com.shreenidhi.microfin.core.identity.domain.UserBranchRepository;
+import com.shreenidhi.microfin.core.identity.domain.UserRepository;
 import com.shreenidhi.microfin.core.masters.BranchReadService;
 import com.shreenidhi.microfin.ledger.domain.LoanStatus;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccount;
@@ -182,7 +189,7 @@ class AgentAssignmentServiceTest {
     }
 
     @Test // U6
-    void assignIneligibleAgentFails() {
+    void assignIneligibleAgentAndAllFourIneligibilityCases() {
         BusinessLoanAccount loan = loan(10L, 1L, LoanStatus.ACTIVE);
         when(loanRepository.lockAllByIdInOrderByIdAsc(List.of(10L))).thenReturn(List.of(loan));
         when(assignmentRepository.findOpenByLoanIdIn(List.of(10L))).thenReturn(List.of());
@@ -192,6 +199,44 @@ class AgentAssignmentServiceTest {
             new AssignRequest(List.of(10L), 21L, AssignmentKind.PERMANENT, null, null)))
             .isInstanceOf(RuleViolationException.class)
             .hasFieldOrPropertyWithValue("code", "AGENT_NOT_ELIGIBLE");
+
+        // All four cases on real StaffReadService + AgentEligibility
+        UserRepository userRepo = mock(UserRepository.class);
+        UserBranchRepository ubRepo = mock(UserBranchRepository.class);
+        RoleRepository roleRepo = mock(RoleRepository.class);
+        StaffReadService realStaff = new StaffReadService(userRepo, ubRepo, roleRepo);
+        AgentEligibility realEligibility = new AgentEligibility(realStaff);
+
+        // 1. System user
+        assertThat(realEligibility.isEligible(SystemUser.ID, 1L)).isFalse();
+
+        // 2. Inactive user
+        User inactive = new User();
+        inactive.setId(21L);
+        inactive.setActive(false);
+        when(userRepo.findById(21L)).thenReturn(Optional.of(inactive));
+        assertThat(realEligibility.isEligible(21L, 1L)).isFalse();
+
+        // 3. Active user not linked to branch
+        User active = new User();
+        active.setId(22L);
+        active.setActive(true);
+        when(userRepo.findById(22L)).thenReturn(Optional.of(active));
+        when(ubRepo.existsByUserIdAndBranchIdIn(22L, List.of(1L))).thenReturn(false);
+        assertThat(realEligibility.isEligible(22L, 1L)).isFalse();
+
+        // 4. Active user in branch without agent_assignment.hold permission
+        when(ubRepo.existsByUserIdAndBranchIdIn(22L, List.of(1L))).thenReturn(true);
+        when(roleRepo.findActiveByUserIdHoldingPermission(
+            22L, AgentAssignmentPermissions.HOLD, List.of(RoleLoanType.BOTH, RoleLoanType.BUSINESS)))
+            .thenReturn(List.of());
+        assertThat(realEligibility.isEligible(22L, 1L)).isFalse();
+
+        // Positive: active user in branch with hold permission
+        when(roleRepo.findActiveByUserIdHoldingPermission(
+            22L, AgentAssignmentPermissions.HOLD, List.of(RoleLoanType.BOTH, RoleLoanType.BUSINESS)))
+            .thenReturn(List.of(new Role()));
+        assertThat(realEligibility.isEligible(22L, 1L)).isTrue();
     }
 
     @Test // U7
@@ -208,8 +253,9 @@ class AgentAssignmentServiceTest {
         LocalDate plannedEnd = TODAY.minusDays(1);
         AgentLoanAssignment due = openRow(50L, 10L, 22L, AssignmentKind.TEMPORARY, TODAY.minusDays(5), plannedEnd, 21L);
         BusinessLoanAccount loan = loan(10L, 1L, LoanStatus.ACTIVE);
-        when(assignmentRepository.findById(50L)).thenReturn(Optional.of(due));
+        when(assignmentRepository.findLoanIdById(50L)).thenReturn(Optional.of(10L));
         when(loanRepository.lockById(10L)).thenReturn(Optional.of(loan));
+        when(assignmentRepository.findById(50L)).thenReturn(Optional.of(due));
         when(agentEligibility.isEligible(21L, 1L)).thenReturn(true);
 
         boolean changed = worker.revertOne(50L, TODAY);
@@ -232,8 +278,9 @@ class AgentAssignmentServiceTest {
         LocalDate plannedEnd = TODAY.minusDays(1);
         AgentLoanAssignment due = openRow(50L, 10L, 22L, AssignmentKind.TEMPORARY, TODAY.minusDays(5), plannedEnd, 21L);
         BusinessLoanAccount loan = loan(10L, 1L, LoanStatus.ACTIVE);
-        when(assignmentRepository.findById(50L)).thenReturn(Optional.of(due));
+        when(assignmentRepository.findLoanIdById(50L)).thenReturn(Optional.of(10L));
         when(loanRepository.lockById(10L)).thenReturn(Optional.of(loan));
+        when(assignmentRepository.findById(50L)).thenReturn(Optional.of(due));
         when(agentEligibility.isEligible(21L, 1L)).thenReturn(false);
 
         boolean changed = worker.revertOne(50L, TODAY);
@@ -244,15 +291,40 @@ class AgentAssignmentServiceTest {
     }
 
     @Test // U10
-    void workerRevertOneSkipsEndedOrNotDueRows() {
+    void workerRevertOneSkipsEndedOrNotDueRowsAndClosesClosedLoansWithoutRevert() {
+        BusinessLoanAccount activeLoan = loan(10L, 1L, LoanStatus.ACTIVE);
+        when(assignmentRepository.findLoanIdById(51L)).thenReturn(Optional.of(10L));
+        when(loanRepository.lockById(10L)).thenReturn(Optional.of(activeLoan));
         AgentLoanAssignment notDue = openRow(51L, 10L, 22L, AssignmentKind.TEMPORARY, TODAY.minusDays(2), TODAY, 21L);
         when(assignmentRepository.findById(51L)).thenReturn(Optional.of(notDue));
         assertThat(worker.revertOne(51L, TODAY)).isFalse();
 
+        when(assignmentRepository.findLoanIdById(52L)).thenReturn(Optional.of(10L));
         AgentLoanAssignment alreadyEnded = openRow(52L, 10L, 22L, AssignmentKind.TEMPORARY, TODAY.minusDays(5), TODAY.minusDays(1), 21L);
         alreadyEnded.setEndedAt(NOW.atZone(ZoneId.of("Asia/Kolkata")).toLocalDateTime());
         when(assignmentRepository.findById(52L)).thenReturn(Optional.of(alreadyEnded));
         assertThat(worker.revertOne(52L, TODAY)).isFalse();
+
+        // Closed loan with due cover -> ends LOAN_CLOSED, no revert row
+        BusinessLoanAccount closedLoan = loan(11L, 1L, LoanStatus.CLOSED);
+        closedLoan.setClosedOn(TODAY.minusDays(2));
+        AgentLoanAssignment closedCover = openRow(53L, 11L, 22L, AssignmentKind.TEMPORARY, TODAY.minusDays(5), TODAY.minusDays(1), 21L);
+        when(assignmentRepository.findLoanIdById(53L)).thenReturn(Optional.of(11L));
+        when(loanRepository.lockById(11L)).thenReturn(Optional.of(closedLoan));
+        when(assignmentRepository.findById(53L)).thenReturn(Optional.of(closedCover));
+        assertThat(worker.revertOne(53L, TODAY)).isTrue();
+        assertThat(closedCover.getEndReason()).isEqualTo(AssignmentEndReason.LOAN_CLOSED);
+        assertThat(closedCover.getEndDate()).isEqualTo(TODAY.minusDays(2));
+        verify(assignmentRepository).save(closedCover);
+    }
+
+    @Test
+    void endCoverOnClosedLoanThrowsLoanNotActive() {
+        BusinessLoanAccount closed = loan(10L, 1L, LoanStatus.CLOSED);
+        when(loanRepository.lockById(10L)).thenReturn(Optional.of(closed));
+        assertThatThrownBy(() -> service.endCover(10L, new EndCoverRequest("done")))
+            .isInstanceOf(RuleViolationException.class)
+            .hasFieldOrPropertyWithValue("code", "LOAN_NOT_ACTIVE");
     }
 
     @Test // U11

@@ -81,11 +81,11 @@ export function AssignDialog({
   const dateError =
     kind === 'TEMPORARY'
       ? !endDateInput.trim()
-        ? 'End date is required (DD-MM-YYYY)'
+        ? t('agentAllocation:dialog.dateRequired')
         : !parsedEndIso
-          ? 'Use DD-MM-YYYY format'
+          ? t('agentAllocation:dialog.dateFormat')
           : parsedEndIso < todayIso
-            ? 'End date must be today or later'
+            ? t('agentAllocation:dialog.dateFuture')
             : null
       : null;
 
