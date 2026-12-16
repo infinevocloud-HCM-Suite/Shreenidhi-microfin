@@ -31,6 +31,7 @@ row when fixed.
 | 29 | T-36 review (2026-12-16) | `GET /api/business/agent-assignments/loans?q=` filters by `loan_number` only; borrower-name search is deferred until `BorrowerNamePort` has a business customer table (D7) | Wire borrower-name search once T-33 adds the business customer table |
 | 30 | T-36 review (2026-12-16) | Agent list and loan list issue repeated per-branch / per-row queries (`eligibleAgents` per branch, `BorrowerNamePort.nameOf` per loan row) | Batch into single SQL/JPQL queries if branch or page sizes grow |
 | 31 | T-36 review (2026-12-16) | Free-text `reason` on assign/move/remove/end-cover is stored verbatim in `sn_core.audit_log.reason` (unmasked) | Keep operational reasons free of PII, or redact `AuditEvent.reason` if needed |
+| 32 | T-36 review (2026-12-16) | `CoverEndJob` counts a due cover that is ended `LOAN_CLOSED` inside `CoverEndWorker.revertOne` (closed loan) under "reverted" in `job_run_log.rows_affected` / the audit counts, not under "closed"; the total is right | Return an outcome (REVERTED / CLOSED) from `revertOne` if ops wants the split |
 
 ## Resolved
 

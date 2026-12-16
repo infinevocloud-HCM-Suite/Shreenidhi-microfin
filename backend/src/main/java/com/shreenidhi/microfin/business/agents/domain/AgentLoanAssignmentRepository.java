@@ -5,6 +5,8 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -88,6 +90,11 @@ public interface AgentLoanAssignmentRepository extends JpaRepository<AgentLoanAs
     long countHeld(@Param("userId") Long userId, @Param("today") LocalDate today);
 
     List<AgentLoanAssignment> findByLoanIdOrderByStartDateDescIdDesc(Long loanId);
+
+    /** Locking read (latest committed row, not the transaction snapshot): call it only after the loan row is locked. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM AgentLoanAssignment a WHERE a.id = :id")
+    Optional<AgentLoanAssignment> lockById(@Param("id") Long id);
 
     @Query("SELECT a.loanId FROM AgentLoanAssignment a WHERE a.id = :id")
     Optional<Long> findLoanIdById(@Param("id") Long id);

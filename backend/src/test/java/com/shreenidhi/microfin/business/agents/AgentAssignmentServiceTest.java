@@ -255,7 +255,7 @@ class AgentAssignmentServiceTest {
         BusinessLoanAccount loan = loan(10L, 1L, LoanStatus.ACTIVE);
         when(assignmentRepository.findLoanIdById(50L)).thenReturn(Optional.of(10L));
         when(loanRepository.lockById(10L)).thenReturn(Optional.of(loan));
-        when(assignmentRepository.findById(50L)).thenReturn(Optional.of(due));
+        when(assignmentRepository.lockById(50L)).thenReturn(Optional.of(due));
         when(agentEligibility.isEligible(21L, 1L)).thenReturn(true);
 
         boolean changed = worker.revertOne(50L, TODAY);
@@ -280,7 +280,7 @@ class AgentAssignmentServiceTest {
         BusinessLoanAccount loan = loan(10L, 1L, LoanStatus.ACTIVE);
         when(assignmentRepository.findLoanIdById(50L)).thenReturn(Optional.of(10L));
         when(loanRepository.lockById(10L)).thenReturn(Optional.of(loan));
-        when(assignmentRepository.findById(50L)).thenReturn(Optional.of(due));
+        when(assignmentRepository.lockById(50L)).thenReturn(Optional.of(due));
         when(agentEligibility.isEligible(21L, 1L)).thenReturn(false);
 
         boolean changed = worker.revertOne(50L, TODAY);
@@ -296,13 +296,13 @@ class AgentAssignmentServiceTest {
         when(assignmentRepository.findLoanIdById(51L)).thenReturn(Optional.of(10L));
         when(loanRepository.lockById(10L)).thenReturn(Optional.of(activeLoan));
         AgentLoanAssignment notDue = openRow(51L, 10L, 22L, AssignmentKind.TEMPORARY, TODAY.minusDays(2), TODAY, 21L);
-        when(assignmentRepository.findById(51L)).thenReturn(Optional.of(notDue));
+        when(assignmentRepository.lockById(51L)).thenReturn(Optional.of(notDue));
         assertThat(worker.revertOne(51L, TODAY)).isFalse();
 
         when(assignmentRepository.findLoanIdById(52L)).thenReturn(Optional.of(10L));
         AgentLoanAssignment alreadyEnded = openRow(52L, 10L, 22L, AssignmentKind.TEMPORARY, TODAY.minusDays(5), TODAY.minusDays(1), 21L);
         alreadyEnded.setEndedAt(NOW.atZone(ZoneId.of("Asia/Kolkata")).toLocalDateTime());
-        when(assignmentRepository.findById(52L)).thenReturn(Optional.of(alreadyEnded));
+        when(assignmentRepository.lockById(52L)).thenReturn(Optional.of(alreadyEnded));
         assertThat(worker.revertOne(52L, TODAY)).isFalse();
 
         // Closed loan with due cover -> ends LOAN_CLOSED, no revert row
@@ -311,7 +311,7 @@ class AgentAssignmentServiceTest {
         AgentLoanAssignment closedCover = openRow(53L, 11L, 22L, AssignmentKind.TEMPORARY, TODAY.minusDays(5), TODAY.minusDays(1), 21L);
         when(assignmentRepository.findLoanIdById(53L)).thenReturn(Optional.of(11L));
         when(loanRepository.lockById(11L)).thenReturn(Optional.of(closedLoan));
-        when(assignmentRepository.findById(53L)).thenReturn(Optional.of(closedCover));
+        when(assignmentRepository.lockById(53L)).thenReturn(Optional.of(closedCover));
         assertThat(worker.revertOne(53L, TODAY)).isTrue();
         assertThat(closedCover.getEndReason()).isEqualTo(AssignmentEndReason.LOAN_CLOSED);
         assertThat(closedCover.getEndDate()).isEqualTo(TODAY.minusDays(2));

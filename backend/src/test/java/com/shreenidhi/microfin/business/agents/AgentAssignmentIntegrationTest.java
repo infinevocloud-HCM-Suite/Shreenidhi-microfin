@@ -130,6 +130,7 @@ class AgentAssignmentIntegrationTest {
     @Autowired AgentLoanAssignmentRepository assignmentRepository;
     @Autowired BusinessLoanOwnership businessLoanOwnership;
     @Autowired AuditLogRepository auditLogRepository;
+    @Autowired AgentAssignmentService assignmentService;
     @Autowired CoverEndJob coverEndJob;
     @Autowired LoanProductRepository loanProductRepository;
 
@@ -243,7 +244,7 @@ class AgentAssignmentIntegrationTest {
             VALUES (?, ?, 'PERMANENT', ?, ?, ?)
             """,
             loan1.getId(), agentB.getId(), java.sql.Date.valueOf(TODAY), now, manager.getId()))
-            .isInstanceOf(DataAccessException.class);
+            .isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
 
         // I3: PERMANENT with planned_end_date
         assertThatThrownBy(() -> appJdbc.update(
@@ -253,7 +254,7 @@ class AgentAssignmentIntegrationTest {
             VALUES (?, ?, 'PERMANENT', ?, ?, ?, ?)
             """,
             loan2.getId(), agentA.getId(), java.sql.Date.valueOf(TODAY), java.sql.Date.valueOf(TODAY), now, manager.getId()))
-            .isInstanceOf(DataAccessException.class);
+            .hasMessageContaining("ck_agent_loan_assignment_planned");
 
         // I3: TEMPORARY without planned_end_date
         assertThatThrownBy(() -> appJdbc.update(
@@ -263,7 +264,7 @@ class AgentAssignmentIntegrationTest {
             VALUES (?, ?, 'TEMPORARY', ?, ?, ?)
             """,
             loan2.getId(), agentA.getId(), java.sql.Date.valueOf(TODAY), now, manager.getId()))
-            .isInstanceOf(DataAccessException.class);
+            .hasMessageContaining("ck_agent_loan_assignment_planned");
 
         // I3: ended_at without end_reason
         assertThatThrownBy(() -> appJdbc.update(
@@ -273,7 +274,7 @@ class AgentAssignmentIntegrationTest {
             VALUES (?, ?, 'PERMANENT', ?, ?, ?, ?)
             """,
             loan2.getId(), agentA.getId(), java.sql.Date.valueOf(TODAY), now, now, manager.getId()))
-            .isInstanceOf(DataAccessException.class);
+            .hasMessageContaining("ck_agent_loan_assignment_ended");
 
         // I3: end_date < start_date - 1
         assertThatThrownBy(() -> appJdbc.update(
@@ -284,7 +285,7 @@ class AgentAssignmentIntegrationTest {
             """,
             loan2.getId(), agentA.getId(), java.sql.Date.valueOf(TODAY), java.sql.Date.valueOf(TODAY.minusDays(2)),
             now, manager.getId(), now, manager.getId()))
-            .isInstanceOf(DataAccessException.class);
+            .hasMessageContaining("ck_agent_loan_assignment_end_date");
     }
 
     @Test // I4, I5, I6, I10, I19
@@ -382,6 +383,7 @@ class AgentAssignmentIntegrationTest {
             .isEqualTo(agentB.getId());
         assertThat(assignmentRepository.findOpenByLoanId(loanB2.getId()).orElseThrow().getAgentUserId())
             .isEqualTo(agentA.getId());
+        assertOneAudit("AGENT_ASSIGNMENT_MOVE", AuditAction.UPDATE);
 
         // I8: end cover early -> cover ended COVER_ENDED, reverts to agentA PERMANENT from today
         mockMvc.perform(post("/api/business/agent-assignments/loans/{id}/end-cover", loan1.getId())
@@ -406,9 +408,7 @@ class AgentAssignmentIntegrationTest {
         assertThat(endedCover.getEndDate()).isEqualTo(TODAY.minusDays(1));
         assertThat(endedCover.getEndedBy()).isEqualTo(manager.getId());
 
-        assertThat(auditLogRepository.findAll())
-            .extracting(AuditLog::getAfterJson)
-            .anyMatch(j -> j != null && j.contains("AGENT_ASSIGNMENT_END_COVER"));
+        assertOneAudit("AGENT_ASSIGNMENT_END_COVER", AuditAction.UPDATE);
 
         // I13: history newest first with user display names; out-of-branch -> 403
         mockMvc.perform(get("/api/business/agent-assignments/loans/{id}/history", loan1.getId())
@@ -438,6 +438,7 @@ class AgentAssignmentIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.processed").value(1))
             .andExpect(jsonPath("$.notAssignedLoanIds[0]").value(loan2.getId()));
+        assertOneAudit("AGENT_ASSIGNMENT_REMOVE", AuditAction.UPDATE);
     }
 
     @Test // I11, I12
@@ -663,6 +664,66 @@ class AgentAssignmentIntegrationTest {
             .andExpect(status().isForbidden());
     }
 
+    @Test // I17 (view only), U7 over HTTP
+    void viewOnlyAndOwnScopeManageGrantsAreForbiddenOnManageEndpoints() throws Exception {
+        Authentication viewOnly = AccessAuthentications.from(new AccessClaims(
+            viewer.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
+            Map.of(AgentAssignmentPermissions.VIEW, DataScope.BRANCH)
+        ), "viewer", "Plain Viewer");
+        Authentication ownManage = mgrAuth(manager, DataScope.OWN, Set.of(branch1.getId()));
+
+        // view-only: reads work, the five manage endpoints answer 403
+        mockMvc.perform(get("/api/business/agent-assignments/agents").with(authentication(viewOnly)))
+            .andExpect(status().isOk());
+        String assignBody = "{\"loanIds\":[1],\"agentUserId\":1,\"kind\":\"PERMANENT\"}";
+        String moveBody = "{\"loanIds\":[1],\"toAgentUserId\":1,\"kind\":\"PERMANENT\"}";
+        mockMvc.perform(get("/api/business/agent-assignments/eligible-agents")
+                .param("branchId", branch1.getId().toString()).with(authentication(viewOnly)))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/business/agent-assignments/assign").with(authentication(viewOnly))
+                .contentType(MediaType.APPLICATION_JSON).content(assignBody))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/business/agent-assignments/move").with(authentication(viewOnly))
+                .contentType(MediaType.APPLICATION_JSON).content(moveBody))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/business/agent-assignments/remove").with(authentication(viewOnly))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"loanIds\":[1]}"))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/business/agent-assignments/loans/{id}/end-cover", loan1.getId())
+                .with(authentication(viewOnly)))
+            .andExpect(status().isForbidden());
+
+        // manage granted at OWN scope allows nothing: 403 SCOPE_NOT_ALLOWED, nothing written
+        String loanAssign = "{\"loanIds\":[%d],\"agentUserId\":%d,\"kind\":\"PERMANENT\"}"
+            .formatted(loan1.getId(), agentA.getId());
+        mockMvc.perform(post("/api/business/agent-assignments/assign").with(authentication(ownManage))
+                .contentType(MediaType.APPLICATION_JSON).content(loanAssign))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("SCOPE_NOT_ALLOWED"));
+        mockMvc.perform(post("/api/business/agent-assignments/remove").with(authentication(ownManage))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"loanIds\":[%d]}".formatted(loan1.getId())))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("SCOPE_NOT_ALLOWED"));
+        assertThat(assignmentRepository.findOpenByLoanId(loan1.getId())).isEmpty();
+    }
+
+    @Test // U14 against the real query: latest by disbursed_on, not by id
+    void suggestAgentUsesTheBorrowersLatestLoanByDisbursedDate() {
+        // same borrower (100) and branch: loan1 is the newest by date but has the LOWER id
+        loan1.setDisbursedOn(TODAY.minusDays(10));
+        loanRepository.saveAndFlush(loan1);
+        loan2.setDisbursedOn(TODAY.minusDays(60));
+        loanRepository.saveAndFlush(loan2);
+        loanClosed.setDisbursedOn(TODAY.minusDays(90));
+        loanRepository.saveAndFlush(loanClosed);
+        saveAssignment(loan1.getId(), agentA.getId(), AssignmentKind.PERMANENT, TODAY.minusDays(5), null,
+            null, null, null, null, null);
+        saveAssignment(loan2.getId(), agentB.getId(), AssignmentKind.PERMANENT, TODAY.minusDays(5), null,
+            null, null, null, null, null);
+
+        assertThat(assignmentService.suggestAgent(100L, branch1.getId())).contains(agentA.getId());
+    }
+
     @Test // I18
     void concurrentMoveSerializesCleanlyWithOneOpenRow() throws Exception {
         Authentication b1Mgr = mgrAuth(manager, DataScope.BRANCH, Set.of(branch1.getId()));
@@ -845,6 +906,16 @@ class AgentAssignmentIntegrationTest {
         a.setEndedBy(endedBy);
         a.setEndReason(endReason);
         assignmentRepository.saveAndFlush(a);
+    }
+
+    private void assertOneAudit(String operation, AuditAction action) {
+        List<AuditLog> rows = auditLogRepository.findAll().stream()
+            .filter(a -> a.getAfterJson() != null && a.getAfterJson().contains(operation))
+            .toList();
+        assertThat(rows).as("audit rows for %s", operation).hasSize(1);
+        assertThat(rows.getFirst().getTableName()).isEqualTo("agent_loan_assignment");
+        assertThat(rows.getFirst().getAction()).isEqualTo(action);
+        assertThat(rows.getFirst().getUserId()).isEqualTo(manager.getId());
     }
 
     private static Authentication mgrAuth(User mgr, DataScope scope, Set<Long> branches) {

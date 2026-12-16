@@ -1,7 +1,6 @@
 package com.shreenidhi.microfin.business.agents.api;
 
 import com.shreenidhi.microfin.business.agents.domain.AssignmentKind;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.List;
@@ -10,8 +9,8 @@ import java.util.List;
 public record MoveRequest(
     List<Long> loanIds,
     Long fromAgentUserId,
-    @NotNull Long toAgentUserId,
-    @NotNull AssignmentKind kind,
+    Long toAgentUserId,
+    AssignmentKind kind,
     LocalDate plannedEndDate,
     @Size(max = 200) String reason
 ) {

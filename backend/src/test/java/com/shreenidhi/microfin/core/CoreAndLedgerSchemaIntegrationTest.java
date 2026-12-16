@@ -180,9 +180,9 @@ class CoreAndLedgerSchemaIntegrationTest {
             String.class);
         assertThat(installedBy).hasSizeGreaterThanOrEqualTo(2).containsOnly(TestcontainersConfiguration.MIGRATE_USER);
 
-        // 16 T-07 + V1 job_run_log + flyway_schema_history + V4 stage_event + 10 T-32 + 2 T-06 + V12 ledger_account = 32 in sn_core; 9 each in loan schemas.
+        // 16 T-07 + V1 job_run_log + flyway_schema_history + V4 stage_event + 10 T-32 + 2 T-06 + V12 ledger_account = 32 in sn_core; 9 each in loan schemas, plus V16 agent_loan_assignment (T-36) in sn_business only.
         assertThat(tableCount("sn_core")).isEqualTo(32);
-        assertThat(tableCount("sn_business")).isEqualTo(9);
+        assertThat(tableCount("sn_business")).isEqualTo(10);
         assertThat(tableCount("sn_group")).isEqualTo(9);
 
         List<String> bizCols = columnSignatures("sn_business");
@@ -451,7 +451,7 @@ class CoreAndLedgerSchemaIntegrationTest {
             "SELECT CONCAT(table_name, '.', column_name, ':', column_type, ':', is_nullable, ':', "
                 + "COALESCE(column_default, '<null>')) "
                 + "FROM information_schema.columns "
-                + "WHERE table_schema = ? "
+                + "WHERE table_schema = ? AND table_name <> 'agent_loan_assignment' "  // business-only table (T-36)
                 + "ORDER BY table_name, ordinal_position",
             (rs, i) -> rs.getString(1),
             schema);
@@ -461,7 +461,7 @@ class CoreAndLedgerSchemaIntegrationTest {
         return jdbcTemplate.query(
             "SELECT CONCAT(table_name, '.', index_name, ':', non_unique, ':', seq_in_index, ':', column_name) "
                 + "FROM information_schema.statistics "
-                + "WHERE table_schema = ? "
+                + "WHERE table_schema = ? AND table_name <> 'agent_loan_assignment' "  // business-only table (T-36)
                 + "ORDER BY table_name, index_name, seq_in_index",
             (rs, i) -> rs.getString(1),
             schema);

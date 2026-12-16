@@ -40,7 +40,7 @@ public class CoverEndWorker {
             return false;
         }
 
-        AgentLoanAssignment row = assignmentRepository.findById(assignmentId).orElse(null);
+        AgentLoanAssignment row = assignmentRepository.lockById(assignmentId).orElse(null);
         if (row == null || !row.isOpen()
             || row.getKind() != AssignmentKind.TEMPORARY
             || row.getPlannedEndDate() == null
@@ -91,7 +91,7 @@ public class CoverEndWorker {
             return false;
         }
 
-        AgentLoanAssignment row = assignmentRepository.findById(assignmentId).orElse(null);
+        AgentLoanAssignment row = assignmentRepository.lockById(assignmentId).orElse(null);
         if (row == null || !row.isOpen()) {
             return false;
         }

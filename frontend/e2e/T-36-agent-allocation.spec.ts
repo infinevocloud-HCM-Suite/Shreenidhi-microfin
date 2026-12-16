@@ -181,10 +181,15 @@ test('P1 & P2: menu entry, counts, assign 2 pool loans permanently, and list ref
     await route.fulfill({ json: { processed: 2, notAssignedLoanIds: [] } });
   });
 
-  await page.goto('/app/business/agent-allocation');
-  await expect(page.locator('nav').getByText('Agent allocation')).toBeVisible();
+  await page.goto('/app/home');
+  await page.locator('nav').getByText('Agent allocation').click();
+  await expect(page).toHaveURL(/\/app\/business\/agent-allocation/);
   await expect(page.getByText('Unassigned (2)')).toBeVisible();
-  await expect(page.getByText('Agent Alpha')).toBeVisible();
+  const alphaRow = page.getByRole('button', { name: /^Agent Alpha/ });
+  const betaRow = page.getByRole('button', { name: /^Agent Beta/ });
+  await expect(alphaRow.getByText('2', { exact: true })).toBeVisible();
+  await expect(betaRow.getByText('1', { exact: true })).toBeVisible();
+  await expect(betaRow.getByText('1 temp')).toBeVisible();
 
   const checkboxes = page.locator('tbody input[type="checkbox"]');
   await checkboxes.nth(0).check();
@@ -200,6 +205,8 @@ test('P1 & P2: menu entry, counts, assign 2 pool loans permanently, and list ref
 
   await expect(page.getByText('Assigned 2 loan(s).')).toBeVisible();
   await expect(page.getByText('Unassigned (0)')).toBeVisible();
+  await expect(page.getByText('BL-001')).toHaveCount(0);
+  await expect(page.getByText('BL-002')).toHaveCount(0);
   expect(capturedAssign).toEqual({
     loanIds: [101, 102],
     agentUserId: 21,
@@ -213,21 +220,51 @@ test('P3, P4, P5, P6, P7: move temporary validation, end cover confirm, remove t
 }) => {
   await seedSession(page, ['home.view', 'agent_assignment.view', 'agent_assignment.manage']);
 
+  // Server state the mocks answer from, so the screen is checked after each action.
+  const state = { moved: false, ended: false, removed: false };
   let capturedMove: Record<string, unknown> | null = null;
   let capturedEndCover = false;
   let capturedRemove: Record<string, unknown> | null = null;
 
+  const MOVED_103 = {
+    ...AGENT_LOANS[0],
+    agentUserId: 22,
+    agentName: 'Agent Beta',
+    kind: 'TEMPORARY',
+    startDate: '2026-12-16',
+    plannedEndDate: '2026-12-31',
+    revertToAgentUserId: 21,
+    revertToAgentName: 'Agent Alpha',
+  };
+  const PERM_104 = {
+    ...AGENT_LOANS[1],
+    agentUserId: 22,
+    agentName: 'Agent Beta',
+    kind: 'PERMANENT',
+    plannedEndDate: null,
+    revertToAgentUserId: null,
+    revertToAgentName: null,
+  };
+
   await page.route('**/api/business/agent-assignments/agents*', (route) => route.fulfill({ json: AGENTS }));
   await page.route('**/api/business/agent-assignments/loans?*', (route) => {
     const url = new URL(route.request().url());
-    const filter = url.searchParams.get('filter');
-    if (filter === 'UNASSIGNED') {
-      return route.fulfill({
-        json: { content: POOL_LOANS, totalElements: 2, totalPages: 1, number: 0, size: 50 },
-      });
+    const agentId = url.searchParams.get('agentUserId');
+    let content: unknown[] = [];
+    if (url.searchParams.get('filter') === 'UNASSIGNED') {
+      content = POOL_LOANS;
+    } else if (agentId === '21') {
+      content = AGENT_LOANS.filter(
+        (l) => !(state.moved && l.loanId === 103) && !(state.ended && l.loanId === 104),
+      );
+    } else if (agentId === '22') {
+      content = [
+        ...(state.moved ? [MOVED_103] : []),
+        ...(state.ended && !state.removed ? [PERM_104] : []),
+      ];
     }
     return route.fulfill({
-      json: { content: AGENT_LOANS, totalElements: 2, totalPages: 1, number: 0, size: 50 },
+      json: { content, totalElements: content.length, totalPages: 1, number: 0, size: 50 },
     });
   });
   await page.route('**/api/business/agent-assignments/eligible-agents*', (route) =>
@@ -235,34 +272,53 @@ test('P3, P4, P5, P6, P7: move temporary validation, end cover confirm, remove t
   );
   await page.route('**/api/business/agent-assignments/move', async (route) => {
     capturedMove = route.request().postDataJSON() as Record<string, unknown>;
+    state.moved = true;
     await route.fulfill({ json: { processed: 1, notAssignedLoanIds: [] } });
   });
   await page.route('**/api/business/agent-assignments/loans/104/end-cover', async (route) => {
     capturedEndCover = true;
-    await route.fulfill({ json: { ...AGENT_LOANS[1], kind: 'PERMANENT', agentUserId: 22, agentName: 'Agent Beta' } });
+    state.ended = true;
+    await route.fulfill({ json: PERM_104 });
   });
   await page.route('**/api/business/agent-assignments/remove', async (route) => {
     capturedRemove = route.request().postDataJSON() as Record<string, unknown>;
+    state.removed = true;
     await route.fulfill({ json: { processed: 1, notAssignedLoanIds: [] } });
   });
   await page.route('**/api/business/agent-assignments/loans/103/history', (route) =>
     route.fulfill({
       json: [
         {
+          id: 3,
+          agentUserId: 22,
+          agentName: 'Agent Beta',
+          kind: 'TEMPORARY',
+          startDate: '2026-12-16',
+          endDate: null,
+          plannedEndDate: '2026-12-31',
+          revertToAgentName: 'Agent Alpha',
+          reason: 'Newest',
+          assignedByName: 'Manager One',
+          assignedAt: '2026-12-16T10:00:00',
+          endedByName: null,
+          endedAt: null,
+          endReason: null,
+        },
+        {
           id: 2,
           agentUserId: 21,
           agentName: 'Agent Alpha',
           kind: 'PERMANENT',
           startDate: '2026-12-10',
-          endDate: null,
+          endDate: '2026-12-15',
           plannedEndDate: null,
           revertToAgentName: null,
-          reason: 'Latest',
+          reason: 'Middle',
           assignedByName: 'Manager One',
           assignedAt: '2026-12-10T10:00:00',
-          endedByName: null,
-          endedAt: null,
-          endReason: null,
+          endedByName: 'Manager One',
+          endedAt: '2026-12-16T09:59:00',
+          endReason: 'MOVED',
         },
         {
           id: 1,
@@ -273,7 +329,7 @@ test('P3, P4, P5, P6, P7: move temporary validation, end cover confirm, remove t
           endDate: '2026-12-09',
           plannedEndDate: null,
           revertToAgentName: null,
-          reason: 'Initial',
+          reason: 'Oldest',
           assignedByName: 'Manager One',
           assignedAt: '2026-12-01T10:00:00',
           endedByName: 'Manager One',
@@ -285,12 +341,12 @@ test('P3, P4, P5, P6, P7: move temporary validation, end cover confirm, remove t
   );
 
   await page.goto('/app/business/agent-allocation');
-  await page.getByText('Agent Alpha').click();
+  await page.getByRole('button', { name: /^Agent Alpha/ }).click();
   await expect(page.getByText('BL-003')).toBeVisible();
   await expect(page.getByText('Temporary until 25-12-2026 → reverts to Agent Beta')).toBeVisible();
 
-  // P3 & P4: Move temporary validation then valid date
-  await page.locator('tbody input[type="checkbox"]').nth(0).check();
+  // P3 & P4: Temporary needs an end date, then a valid DD-MM-YYYY date moves the loan
+  await page.getByRole('row', { name: /BL-003/ }).getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Move selected' }).click();
   await page.getByRole('combobox', { name: 'Agent' }).click();
   await page.getByRole('option', { name: /Agent Beta/ }).click();
@@ -303,14 +359,20 @@ test('P3, P4, P5, P6, P7: move temporary validation, end cover confirm, remove t
     page.waitForResponse((r) => r.url().includes('/api/business/agent-assignments/move') && r.status() === 200),
     page.getByRole('button', { name: /Confirm/ }).click(),
   ]);
+  await expect(page.getByText('Moved 1 loan(s).')).toBeVisible();
   expect(capturedMove).toEqual({
     loanIds: [103],
     toAgentUserId: 22,
     kind: 'TEMPORARY',
     plannedEndDate: '2026-12-31',
   });
+  // the row left Agent Alpha and shows up under Agent Beta as a temporary cover
+  await expect(page.getByRole('row', { name: /BL-003/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Agent Beta/ }).click();
+  await expect(page.getByText('Temporary until 31-12-2026 → reverts to Agent Alpha')).toBeVisible();
 
-  // P5: End cover with confirm dialog
+  // P5: End cover with confirm dialog; the loan is no longer Agent Alpha's temporary row
+  await page.getByRole('button', { name: /^Agent Alpha/ }).click();
   await page.getByRole('button', { name: 'End cover' }).click();
   await expect(page.getByText('End temporary cover on BL-004 now?')).toBeVisible();
   await Promise.all([
@@ -319,23 +381,28 @@ test('P3, P4, P5, P6, P7: move temporary validation, end cover confirm, remove t
   ]);
   await expect(page.getByText('Ended cover on BL-004.')).toBeVisible();
   expect(capturedEndCover).toBe(true);
+  await expect(page.getByRole('row', { name: /BL-004/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Agent Beta/ }).click();
+  await expect(page.getByRole('row', { name: /BL-004/ })).toContainText('Permanent');
 
-  // P6: Remove to pool
-  await page.locator('tbody input[type="checkbox"]').nth(0).check();
+  // P6: Remove to pool; the row is gone from the agent's list
+  await page.getByRole('row', { name: /BL-004/ }).getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Remove to pool' }).click();
   await Promise.all([
     page.waitForResponse((r) => r.url().includes('/api/business/agent-assignments/remove') && r.status() === 200),
     page.getByRole('button', { name: 'Confirm' }).click(),
   ]);
-  expect(capturedRemove).toEqual({ loanIds: [103] });
+  expect(capturedRemove).toEqual({ loanIds: [104] });
+  await expect(page.getByRole('row', { name: /BL-004/ })).toHaveCount(0);
 
-  // P7: History newest first
-  await page.getByRole('button', { name: 'History' }).first().click();
+  // P7: History newest first (three rows)
+  await page.getByRole('row', { name: /BL-003/ }).getByRole('button', { name: 'History' }).click();
   await expect(page.getByText('Assignment history — BL-003')).toBeVisible();
   const historyRows = page.locator('[role="dialog"] tbody tr');
-  await expect(historyRows).toHaveCount(2);
-  await expect(historyRows.nth(0)).toContainText('Latest');
-  await expect(historyRows.nth(1)).toContainText('Initial');
+  await expect(historyRows).toHaveCount(3);
+  await expect(historyRows.nth(0)).toContainText('Newest');
+  await expect(historyRows.nth(1)).toContainText('Middle');
+  await expect(historyRows.nth(2)).toContainText('Oldest');
 });
 
 test('P8, P9, P10: viewer hides all manage buttons, 409 shows refresh message, unauthorized hides screen', async ({
@@ -377,7 +444,9 @@ test('P8, P9, P10: viewer hides all manage buttons, 409 shows refresh message, u
 
   // P10: user without agent_assignment.view sees unauthorized and no menu entry
   await seedSession(page, ['home.view']);
+  await page.goto('/app/home');
+  await expect(page.locator('nav').getByText('Home')).toBeVisible();
+  await expect(page.locator('nav').getByText('Agent allocation')).toHaveCount(0);
   await page.goto('/app/business/agent-allocation');
   await expect(page).toHaveURL(/\/unauthorized/);
-  await expect(page.locator('nav').getByText('Agent allocation')).toHaveCount(0);
 });

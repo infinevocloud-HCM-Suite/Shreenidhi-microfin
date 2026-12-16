@@ -290,6 +290,8 @@ Base path `/api/business/agent-assignments`. Errors use the T-00 error body.
 | POST | `/remove` | `agent_assignment.manage` | `RemoveRequest` | `BatchResult` (with `notAssignedLoanIds`) | 400 `LOAN_NOT_ACTIVE` / `BATCH_SIZE`, 403, 404 |
 | POST | `/loans/{loanId}/end-cover` | `agent_assignment.manage` | `EndCoverRequest` | `AssignmentLoanRow` after the change | 400 `NOT_A_COVER`, 403, 404, 409 |
 
+Required request fields (`agentUserId`, `toAgentUserId`, `kind`) are checked in the service, not with bean validation, so a caller without the action gets 403 before any 400 (`EndpointSecurityTest`).
+
 Acting user comes from the security context (`CurrentUser`), never from the payload. Scope comes from
 `DataScopes.filter("agent_assignment.view" | "agent_assignment.manage")`; out-of-scope single records → 403
 (T-03 rule 11). The permissions are `BUSINESS`, so a user signed in to the group workspace does not hold them.

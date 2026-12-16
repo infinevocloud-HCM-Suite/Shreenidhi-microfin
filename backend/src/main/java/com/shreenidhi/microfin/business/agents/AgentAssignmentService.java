@@ -72,6 +72,7 @@ public class AgentAssignmentService {
         ScopeFilter scope = requireManageScope();
         LocalDate today = AppTime.today(clock);
         validateKindAndDate(req.kind(), req.plannedEndDate(), today);
+        requireAgent(req.agentUserId());
         List<Long> ids = validateBatchIds(req.loanIds());
 
         List<BusinessLoanAccount> loans = lockAndCheckLoans(ids, scope);
@@ -107,6 +108,7 @@ public class AgentAssignmentService {
         LocalDate today = AppTime.today(clock);
         LocalDateTime now = AppTime.now(clock);
         validateKindAndDate(req.kind(), req.plannedEndDate(), today);
+        requireAgent(req.toAgentUserId());
 
         boolean hasLoanIds = req.loanIds() != null && !req.loanIds().isEmpty();
         boolean hasFromAgent = req.fromAgentUserId() != null;
@@ -285,7 +287,17 @@ public class AgentAssignmentService {
         return scope;
     }
 
+    // Required-field checks live here, not in bean validation: @Valid would answer 400 before @PreAuthorize can answer 403.
+    private static void requireAgent(Long agentUserId) {
+        if (agentUserId == null) {
+            throw new RuleViolationException("AGENT_NOT_ELIGIBLE", "An agent is required");
+        }
+    }
+
     private static void validateKindAndDate(AssignmentKind kind, LocalDate plannedEndDate, LocalDate today) {
+        if (kind == null) {
+            throw new RuleViolationException("KIND_REQUIRED", "Choose Permanent or Temporary");
+        }
         if (kind == AssignmentKind.TEMPORARY) {
             if (plannedEndDate == null || plannedEndDate.isBefore(today)) {
                 throw new RuleViolationException("COVER_END_DATE_INVALID",
