@@ -177,7 +177,7 @@ test('P1 & P2: open Agent allocation, view counts, and assign 2 pool loans perma
   await checkboxes.nth(1).check();
   await page.getByRole('button', { name: 'Assign to agent' }).click();
 
-  await page.getByLabel('Agent').click();
+  await page.getByRole('combobox', { name: 'Agent' }).click();
   await page.getByRole('option', { name: /Agent Alpha/ }).click();
   await page.getByRole('button', { name: /Confirm/ }).click();
 
@@ -255,7 +255,7 @@ test('P3, P4, P5, P6, P7: move temporary validation, end cover, remove to pool, 
   // P3 & P4: Move temporary validation then valid date
   await page.locator('tbody input[type="checkbox"]').nth(0).check();
   await page.getByRole('button', { name: 'Move selected' }).click();
-  await page.getByLabel('Agent').click();
+  await page.getByRole('combobox', { name: 'Agent' }).click();
   await page.getByRole('option', { name: /Agent Beta/ }).click();
   await page.getByLabel('Temporary cover').check();
   await expect(page.getByRole('button', { name: /Confirm/ })).toBeDisabled();
@@ -314,7 +314,7 @@ test('P8, P9, P10: viewer hides manage buttons, 409 shows refresh message, unaut
   await page.goto('/app/business/agent-allocation');
   await page.locator('tbody input[type="checkbox"]').first().check();
   await page.getByRole('button', { name: 'Assign to agent' }).click();
-  await page.getByLabel('Agent').click();
+  await page.getByRole('combobox', { name: 'Agent' }).click();
   await page.getByRole('option', { name: /Agent Alpha/ }).click();
   await page.getByRole('button', { name: /Confirm/ }).click();
   await expect(page.getByText(/Please refresh the list/)).toBeVisible();

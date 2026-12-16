@@ -17,6 +17,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import { useTranslation } from 'react-i18next';
 import { dayjs } from '../../../shared/format';
 import type { AssignmentKind, EligibleAgent } from './agentAllocationApi';
 
@@ -59,6 +60,7 @@ export function AssignDialog({
   onClose,
   onSubmit,
 }: AssignDialogProps) {
+  const { t } = useTranslation(['agentAllocation']);
   const selectable = agents.filter((a) => a.userId !== excludeAgentId);
   const [agentUserId, setAgentUserId] = useState<number | ''>('');
   const [kind, setKind] = useState<AssignmentKind>('PERMANENT');
@@ -90,7 +92,11 @@ export function AssignDialog({
   const canConfirm = agentUserId !== '' && (kind === 'PERMANENT' || dateError === null) && !submitting;
 
   const title =
-    mode === 'assign' ? 'Assign to agent' : mode === 'moveAll' ? 'Move all loans' : 'Move selected loans';
+    mode === 'assign'
+      ? t('agentAllocation:dialog.assignTitle')
+      : mode === 'moveAll'
+        ? t('agentAllocation:dialog.moveAllTitle')
+        : t('agentAllocation:dialog.moveTitle');
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
@@ -102,16 +108,19 @@ export function AssignDialog({
           </Typography>
 
           <FormControl fullWidth size="small">
-            <InputLabel id="assign-agent-label">Agent</InputLabel>
+            <InputLabel id="assign-agent-label">{t('agentAllocation:dialog.agent')}</InputLabel>
             <Select
               labelId="assign-agent-label"
-              label="Agent"
+              label={t('agentAllocation:dialog.agent')}
               value={agentUserId}
-              onChange={(e) => setAgentUserId(e.target.value === '' ? '' : Number(e.target.value))}
+              onChange={(e) => {
+                const val = e.target.value;
+                setAgentUserId(String(val) === '' ? '' : Number(val));
+              }}
             >
               {selectable.map((agent) => (
                 <MenuItem key={agent.userId} value={agent.userId}>
-                  {agent.name} ({agent.heldCount} held)
+                  {t('agentAllocation:dialog.agentOption', { name: agent.name, count: agent.heldCount })}
                 </MenuItem>
               ))}
             </Select>
@@ -123,8 +132,16 @@ export function AssignDialog({
               value={kind}
               onChange={(e) => setKind(e.target.value as AssignmentKind)}
             >
-              <FormControlLabel value="PERMANENT" control={<Radio />} label="Permanent" />
-              <FormControlLabel value="TEMPORARY" control={<Radio />} label="Temporary cover" />
+              <FormControlLabel
+                value="PERMANENT"
+                control={<Radio />}
+                label={t('agentAllocation:dialog.permanent')}
+              />
+              <FormControlLabel
+                value="TEMPORARY"
+                control={<Radio />}
+                label={t('agentAllocation:dialog.temporary')}
+              />
             </RadioGroup>
           </FormControl>
 
@@ -132,7 +149,7 @@ export function AssignDialog({
             <FormControl error={Boolean(dateError)}>
               <TextField
                 size="small"
-                label="Cover end date (DD-MM-YYYY)"
+                label={t('agentAllocation:dialog.endDate')}
                 placeholder="DD-MM-YYYY"
                 value={endDateInput}
                 onChange={(e) => setEndDateInput(e.target.value)}
@@ -144,7 +161,7 @@ export function AssignDialog({
 
           <TextField
             size="small"
-            label="Reason (optional)"
+            label={t('agentAllocation:dialog.reason')}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             inputProps={{ maxLength: 200 }}
@@ -153,7 +170,7 @@ export function AssignDialog({
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={submitting}>
-          Cancel
+          {t('agentAllocation:dialog.cancel')}
         </Button>
         <Button
           variant="contained"
@@ -168,7 +185,7 @@ export function AssignDialog({
             });
           }}
         >
-          Confirm ({countLabel})
+          {t('agentAllocation:dialog.confirmWithCount', { count: countLabel })}
         </Button>
       </DialogActions>
     </Dialog>

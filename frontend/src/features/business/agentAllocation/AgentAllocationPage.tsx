@@ -30,7 +30,8 @@ import {
   Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { useAppDispatch, useAppSelector } from '../../../app/hooks';
+import { useDispatch, useSelector } from 'react-redux';
+import type { AppDispatch, RootState } from '../../../app/store';
 import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
 import { formatDate, formatMoney } from '../../../shared/format';
@@ -49,9 +50,9 @@ import { HistoryDialog } from './HistoryDialog';
 type SelectionKey = 'POOL' | number;
 
 export function AgentAllocationPage() {
-  const { t } = useTranslation(['errors']);
-  const dispatch = useAppDispatch();
-  const branches = useAppSelector((s) => s.auth.session?.user?.branches ?? []);
+  const { t } = useTranslation(['agentAllocation', 'errors']);
+  const dispatch = useDispatch<AppDispatch>();
+  const userBranchIds = useSelector((s: RootState) => s.auth.user?.branchIds ?? []);
 
   const [branchId, setBranchId] = useState<number | ''>('');
   const [search, setSearch] = useState('');
@@ -82,10 +83,9 @@ export function AgentAllocationPage() {
   const notifyApiError = useCallback(
     (err: unknown) => {
       const apiErr = toApiError(err);
+      const base = resolveErrorMessage(apiErr, t);
       const msg =
-        apiErr.status === 409
-          ? `${resolveErrorMessage(apiErr, t)} Please refresh the list.`
-          : resolveErrorMessage(apiErr, t);
+        apiErr.status === 409 ? t('agentAllocation:messages.refreshHint', { message: base }) : base;
       dispatch(showNotification({ severity: 'error', message: msg }));
     },
     [dispatch, t],
@@ -131,11 +131,11 @@ export function AgentAllocationPage() {
         ? { branchId: effectiveBranchId }
         : firstSelectedLoan
           ? { loanId: firstSelectedLoan.loanId }
-          : branches[0]
-            ? { branchId: branches[0].id }
+          : userBranchIds[0]
+            ? { branchId: userBranchIds[0] }
             : null;
     if (!query) {
-      dispatch(showNotification({ severity: 'warning', message: 'Select a branch or loan first.' }));
+      dispatch(showNotification({ severity: 'warning', message: t('agentAllocation:messages.selectFirst') }));
       return;
     }
     try {
@@ -159,7 +159,12 @@ export function AgentAllocationPage() {
           plannedEndDate: payload.plannedEndDate,
           reason: payload.reason || undefined,
         });
-        dispatch(showNotification({ severity: 'success', message: `Assigned ${res.processed} loan(s).` }));
+        dispatch(
+          showNotification({
+            severity: 'success',
+            message: t('agentAllocation:messages.assigned', { count: res.processed }),
+          }),
+        );
       } else if (dialogMode === 'move') {
         const res = await agentAllocationApi.move({
           loanIds: selectedLoanIds,
@@ -168,7 +173,12 @@ export function AgentAllocationPage() {
           plannedEndDate: payload.plannedEndDate,
           reason: payload.reason || undefined,
         });
-        dispatch(showNotification({ severity: 'success', message: `Moved ${res.processed} loan(s).` }));
+        dispatch(
+          showNotification({
+            severity: 'success',
+            message: t('agentAllocation:messages.moved', { count: res.processed }),
+          }),
+        );
       } else if (dialogMode === 'moveAll' && typeof selection === 'number') {
         const res = await agentAllocationApi.move({
           fromAgentUserId: selection,
@@ -177,7 +187,12 @@ export function AgentAllocationPage() {
           plannedEndDate: payload.plannedEndDate,
           reason: payload.reason || undefined,
         });
-        dispatch(showNotification({ severity: 'success', message: `Moved ${res.processed} loan(s).` }));
+        dispatch(
+          showNotification({
+            severity: 'success',
+            message: t('agentAllocation:messages.moved', { count: res.processed }),
+          }),
+        );
       }
       setDialogMode(null);
       await loadData();
@@ -192,7 +207,12 @@ export function AgentAllocationPage() {
     setSubmitting(true);
     try {
       const res = await agentAllocationApi.remove({ loanIds: selectedLoanIds });
-      dispatch(showNotification({ severity: 'success', message: `Removed ${res.processed} loan(s) to pool.` }));
+      dispatch(
+        showNotification({
+          severity: 'success',
+          message: t('agentAllocation:messages.removed', { count: res.processed }),
+        }),
+      );
       setConfirmRemoveOpen(false);
       await loadData();
     } catch (err) {
@@ -205,7 +225,12 @@ export function AgentAllocationPage() {
   async function handleEndCover(loan: AssignmentLoanRow) {
     try {
       await agentAllocationApi.endCover(loan.loanId);
-      dispatch(showNotification({ severity: 'success', message: `Ended cover on ${loan.loanNumber}.` }));
+      dispatch(
+        showNotification({
+          severity: 'success',
+          message: t('agentAllocation:messages.endedCover', { loanNumber: loan.loanNumber }),
+        }),
+      );
       await loadData();
     } catch (err) {
       notifyApiError(err);
@@ -228,15 +253,21 @@ export function AgentAllocationPage() {
 
   const allSelected = loans.length > 0 && loans.every((l) => selectedLoanIds.includes(l.loanId));
   const selectedAgent = typeof selection === 'number' ? agents.find((a) => a.userId === selection) ?? null : null;
+  const branchOptions = Array.from(
+    new Map<number, string>([
+      ...userBranchIds.map((id): [number, string] => [id, `Branch ${id}`]),
+      ...loans.map((l): [number, string] => [l.branchId, l.branchName]),
+    ]).entries(),
+  ).map(([id, name]) => ({ id, name }));
 
   return (
     <Stack spacing={2.5}>
       <Stack>
         <Typography variant="h5" fontWeight={600}>
-          Agent allocation
+          {t('agentAllocation:title')}
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          Assign business loans to field agents, manage temporary leave covers, and inspect assignment history.
+          {t('agentAllocation:subtitle')}
         </Typography>
       </Stack>
 
@@ -244,18 +275,19 @@ export function AgentAllocationPage() {
         <CardContent>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }}>
             <FormControl size="small" sx={{ minWidth: 200 }}>
-              <InputLabel id="branch-filter-label">Branch</InputLabel>
+              <InputLabel id="branch-filter-label">{t('agentAllocation:filters.branch')}</InputLabel>
               <Select
                 labelId="branch-filter-label"
-                label="Branch"
+                label={t('agentAllocation:filters.branch')}
                 value={branchId}
                 onChange={(e) => {
-                  setBranchId(e.target.value === '' ? '' : Number(e.target.value));
+                  const val = e.target.value;
+                  setBranchId(String(val) === '' ? '' : Number(val));
                   setPage(0);
                 }}
               >
-                <MenuItem value="">All branches</MenuItem>
-                {branches.map((b) => (
+                <MenuItem value="">{t('agentAllocation:filters.allBranches')}</MenuItem>
+                {branchOptions.map((b) => (
                   <MenuItem key={b.id} value={b.id}>
                     {b.name}
                   </MenuItem>
@@ -265,7 +297,7 @@ export function AgentAllocationPage() {
 
             <TextField
               size="small"
-              label="Search loan number"
+              label={t('agentAllocation:filters.search')}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -275,7 +307,7 @@ export function AgentAllocationPage() {
             />
 
             <Button variant="outlined" size="small" onClick={() => void loadData()} disabled={loading}>
-              Refresh
+              {t('agentAllocation:filters.refresh')}
             </Button>
           </Stack>
         </CardContent>
@@ -294,7 +326,10 @@ export function AgentAllocationPage() {
                   setPage(0);
                 }}
               >
-                <ListItemText primary={`Unassigned (${poolCount})`} secondary="Pool" />
+                <ListItemText
+                  primary={t('agentAllocation:agents.unassigned', { count: poolCount })}
+                  secondary={t('agentAllocation:agents.pool')}
+                />
               </ListItemButton>
               {agents.map((agent) => (
                 <ListItemButton
@@ -314,7 +349,11 @@ export function AgentAllocationPage() {
                         <Stack direction="row" spacing={0.5}>
                           <Chip size="small" label={agent.heldCount} />
                           {agent.temporaryCount > 0 && (
-                            <Chip size="small" color="warning" label={`${agent.temporaryCount} temp`} />
+                            <Chip
+                              size="small"
+                              color="warning"
+                              label={t('agentAllocation:agents.tempChip', { count: agent.temporaryCount })}
+                            />
                           )}
                         </Stack>
                       </Stack>
@@ -337,7 +376,9 @@ export function AgentAllocationPage() {
               sx={{ mb: 1.5 }}
             >
               <Typography variant="subtitle1" fontWeight={600}>
-                {selection === 'POOL' ? 'Unassigned pool' : selectedAgent?.name ?? 'Agent loans'}
+                {selection === 'POOL'
+                  ? t('agentAllocation:loans.poolTitle')
+                  : selectedAgent?.name ?? t('agentAllocation:loans.agentFallback')}
               </Typography>
 
               <Can action="agent_assignment.manage">
@@ -349,7 +390,7 @@ export function AgentAllocationPage() {
                       disabled={selectedLoanIds.length === 0}
                       onClick={() => void openAssignDialog('assign')}
                     >
-                      Assign to agent
+                      {t('agentAllocation:loans.assign')}
                     </Button>
                   ) : (
                     <>
@@ -359,7 +400,7 @@ export function AgentAllocationPage() {
                         disabled={selectedLoanIds.length === 0}
                         onClick={() => void openAssignDialog('move')}
                       >
-                        Move selected
+                        {t('agentAllocation:loans.moveSelected')}
                       </Button>
                       <Button
                         variant="outlined"
@@ -367,7 +408,7 @@ export function AgentAllocationPage() {
                         disabled={totalLoans === 0}
                         onClick={() => void openAssignDialog('moveAll')}
                       >
-                        Move all
+                        {t('agentAllocation:loans.moveAll')}
                       </Button>
                       <Button
                         variant="outlined"
@@ -376,7 +417,7 @@ export function AgentAllocationPage() {
                         disabled={selectedLoanIds.length === 0}
                         onClick={() => setConfirmRemoveOpen(true)}
                       >
-                        Remove to pool
+                        {t('agentAllocation:loans.removeToPool')}
                       </Button>
                     </>
                   )}
@@ -402,14 +443,14 @@ export function AgentAllocationPage() {
                         }}
                       />
                     </TableCell>
-                    <TableCell>Loan #</TableCell>
-                    <TableCell>Borrower</TableCell>
-                    <TableCell>Branch</TableCell>
-                    <TableCell align="right">Instalment</TableCell>
-                    <TableCell align="right">Outstanding</TableCell>
-                    <TableCell>Assignment</TableCell>
-                    <TableCell>From</TableCell>
-                    <TableCell align="right">Actions</TableCell>
+                    <TableCell>{t('agentAllocation:loans.columns.loanNumber')}</TableCell>
+                    <TableCell>{t('agentAllocation:loans.columns.borrower')}</TableCell>
+                    <TableCell>{t('agentAllocation:loans.columns.branch')}</TableCell>
+                    <TableCell align="right">{t('agentAllocation:loans.columns.instalment')}</TableCell>
+                    <TableCell align="right">{t('agentAllocation:loans.columns.outstanding')}</TableCell>
+                    <TableCell>{t('agentAllocation:loans.columns.assignment')}</TableCell>
+                    <TableCell>{t('agentAllocation:loans.columns.from')}</TableCell>
+                    <TableCell align="right">{t('agentAllocation:loans.columns.actions')}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -417,7 +458,7 @@ export function AgentAllocationPage() {
                     <TableRow>
                       <TableCell colSpan={9}>
                         <Typography variant="body2" color="text.secondary" sx={{ py: 2, textAlign: 'center' }}>
-                          {loading ? 'Loading loans...' : 'No loans found.'}
+                          {loading ? t('agentAllocation:loans.loading') : t('agentAllocation:loans.empty')}
                         </Typography>
                       </TableCell>
                     </TableRow>
@@ -456,16 +497,16 @@ export function AgentAllocationPage() {
                                 }`}
                               />
                             ) : loan.kind === 'PERMANENT' ? (
-                              <Chip size="small" label="Permanent" />
+                              <Chip size="small" label={t('agentAllocation:dialog.permanent')} />
                             ) : (
-                              'Unassigned'
+                              t('agentAllocation:loans.unassigned')
                             )}
                           </TableCell>
                           <TableCell>{loan.startDate ? formatDate(loan.startDate) : '—'}</TableCell>
                           <TableCell align="right">
                             <Box sx={{ display: 'inline-flex', gap: 1 }}>
                               <Button size="small" onClick={() => void openHistory(loan)}>
-                                History
+                                {t('agentAllocation:loans.history')}
                               </Button>
                               {loan.kind === 'TEMPORARY' && (
                                 <Can action="agent_assignment.manage">
@@ -474,7 +515,7 @@ export function AgentAllocationPage() {
                                     color="warning"
                                     onClick={() => void handleEndCover(loan)}
                                   >
-                                    End cover
+                                    {t('agentAllocation:loans.endCover')}
                                   </Button>
                                 </Can>
                               )}
@@ -507,11 +548,9 @@ export function AgentAllocationPage() {
       <AssignDialog
         open={dialogMode !== null}
         mode={dialogMode ?? 'assign'}
-        countLabel={
-          dialogMode === 'moveAll'
-            ? `${totalLoans} loan(s)`
-            : `${selectedLoanIds.length} loan(s)`
-        }
+        countLabel={t('agentAllocation:dialog.countLoans', {
+          count: dialogMode === 'moveAll' ? totalLoans : selectedLoanIds.length,
+        })}
         agents={eligibleAgents}
         excludeAgentId={typeof selection === 'number' ? selection : null}
         submitting={submitting}
@@ -520,15 +559,15 @@ export function AgentAllocationPage() {
       />
 
       <Dialog open={confirmRemoveOpen} onClose={() => setConfirmRemoveOpen(false)}>
-        <DialogTitle>Remove to pool</DialogTitle>
+        <DialogTitle>{t('agentAllocation:dialog.removeTitle')}</DialogTitle>
         <DialogContent>
           <Typography variant="body2">
-            Return {selectedLoanIds.length} selected loan(s) to the unassigned pool?
+            {t('agentAllocation:dialog.removePrompt', { count: selectedLoanIds.length })}
           </Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmRemoveOpen(false)} disabled={submitting}>
-            Cancel
+            {t('agentAllocation:dialog.cancel')}
           </Button>
           <Button
             variant="contained"
@@ -536,7 +575,7 @@ export function AgentAllocationPage() {
             disabled={submitting}
             onClick={() => void handleRemoveConfirm()}
           >
-            Confirm
+            {t('agentAllocation:dialog.confirm')}
           </Button>
         </DialogActions>
       </Dialog>

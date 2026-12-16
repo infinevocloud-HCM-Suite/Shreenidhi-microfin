@@ -1,0 +1,80 @@
+{
+  "title": "Agent allocation",
+  "subtitle": "Assign business loans to field agents, manage temporary leave covers, and inspect assignment history.",
+  "filters": {
+    "branch": "Branch",
+    "allBranches": "All branches",
+    "search": "Search loan number",
+    "refresh": "Refresh"
+  },
+  "agents": {
+    "unassigned": "Unassigned ({{count}})",
+    "pool": "Pool",
+    "tempChip": "{{count}} temp"
+  },
+  "loans": {
+    "poolTitle": "Unassigned pool",
+    "agentFallback": "Agent loans",
+    "assign": "Assign to agent",
+    "moveSelected": "Move selected",
+    "moveAll": "Move all",
+    "removeToPool": "Remove to pool",
+    "loading": "Loading loans...",
+    "empty": "No loans found.",
+    "unassigned": "Unassigned",
+    "history": "History",
+    "endCover": "End cover",
+    "columns": {
+      "loanNumber": "Loan #",
+      "borrower": "Borrower",
+      "branch": "Branch",
+      "instalment": "Instalment",
+      "outstanding": "Outstanding",
+      "assignment": "Assignment",
+      "from": "From",
+      "actions": "Actions"
+    }
+  },
+  "dialog": {
+    "assignTitle": "Assign to agent",
+    "moveTitle": "Move selected loans",
+    "moveAllTitle": "Move all loans",
+    "agent": "Agent",
+    "agentOption": "{{name}} ({{count}} held)",
+    "permanent": "Permanent",
+    "temporary": "Temporary cover",
+    "endDate": "Cover end date (DD-MM-YYYY)",
+    "reason": "Reason (optional)",
+    "cancel": "Cancel",
+    "confirmWithCount": "Confirm ({{count}})",
+    "removeTitle": "Remove to pool",
+    "removePrompt": "Return {{count}} selected loan(s) to the unassigned pool?",
+    "confirm": "Confirm",
+    "countLoans": "{{count}} loan(s)"
+  },
+  "history": {
+    "title": "Assignment history — {{loanNumber}}",
+    "loading": "Loading history...",
+    "empty": "No assignment history for this loan.",
+    "active": "Active",
+    "close": "Close",
+    "columns": {
+      "agent": "Agent",
+      "kind": "Kind",
+      "start": "Start",
+      "end": "End",
+      "assignedBy": "Assigned by",
+      "endedBy": "Ended by",
+      "endReason": "End reason",
+      "notes": "Notes"
+    }
+  },
+  "messages": {
+    "refreshHint": "{{message}} Please refresh the list.",
+    "selectFirst": "Select a branch or loan first.",
+    "assigned": "Assigned {{count}} loan(s).",
+    "moved": "Moved {{count}} loan(s).",
+    "removed": "Removed {{count}} loan(s) to pool.",
+    "endedCover": "Ended cover on {{loanNumber}}."
+  }
+}

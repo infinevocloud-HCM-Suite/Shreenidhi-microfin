@@ -24,7 +24,7 @@ public class BusinessAgentAccessGuard implements UserAccessChangeGuard {
     public List<RuleViolation> beforeBranchRemoved(Long userId, Long branchId) {
         LocalDate today = AppTime.today(clock);
         long count = assignmentRepository.countHeldInBranch(userId, branchId, today);
-        return violationIfPositive(count, "Holds " + count + " loans in this branch; move them first");
+        return violationIfPositive("branchIds", count, "Holds " + count + " loans in this branch; move them first");
     }
 
     @Override
@@ -32,13 +32,13 @@ public class BusinessAgentAccessGuard implements UserAccessChangeGuard {
     public List<RuleViolation> beforeDeactivate(Long userId) {
         LocalDate today = AppTime.today(clock);
         long count = assignmentRepository.countHeld(userId, today);
-        return violationIfPositive(count, "Holds " + count + " loans; move them first");
+        return violationIfPositive("active", count, "Holds " + count + " loans; move them first");
     }
 
-    private static List<RuleViolation> violationIfPositive(long count, String message) {
+    private static List<RuleViolation> violationIfPositive(String field, long count, String message) {
         if (count <= 0) {
             return List.of();
         }
-        return List.of(new RuleViolation("AGENT_HOLDS_LOANS", message));
+        return List.of(new RuleViolation(field, "AGENT_HOLDS_LOANS", message));
     }
 }

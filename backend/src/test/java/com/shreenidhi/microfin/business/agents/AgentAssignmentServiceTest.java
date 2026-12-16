@@ -328,12 +328,10 @@ class AgentAssignmentServiceTest {
 
     private static void authenticate(DataScope scope, Set<Long> branches) {
         SecurityContextHolder.getContext().setAuthentication(
-            AccessAuthentications.fromClaims(new AccessClaims(
-                10L, 10L, LoanType.BUSINESS, branches,
-                Set.of(AgentAssignmentPermissions.VIEW, AgentAssignmentPermissions.MANAGE),
-                Map.of(AgentAssignmentPermissions.VIEW, scope, AgentAssignmentPermissions.MANAGE, scope),
-                "jti-1"
-            ))
+            AccessAuthentications.from(new AccessClaims(
+                10L, LoanType.BUSINESS, branches,
+                Map.of(AgentAssignmentPermissions.VIEW, scope, AgentAssignmentPermissions.MANAGE, scope)
+            ), "mgr", "Manager")
         );
     }
 }

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | B5 (`docs/order-of-work.md`, B. Money) |
 | Loan type | Business (group loans get the same link through the centre's agent in T-42) |
 | Branch | `feature/T-36-agent-loan-assignment` (from `develop`) |

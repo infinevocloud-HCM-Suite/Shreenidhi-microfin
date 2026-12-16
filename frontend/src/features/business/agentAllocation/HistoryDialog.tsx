@@ -13,6 +13,7 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
+import { useTranslation } from 'react-i18next';
 import { formatDate, formatDateTime } from '../../../shared/format';
 import type { AssignmentHistoryRow } from './agentAllocationApi';
 
@@ -25,31 +26,33 @@ interface HistoryDialogProps {
 }
 
 export function HistoryDialog({ open, loanNumber, rows, loading, onClose }: HistoryDialogProps) {
+  const { t } = useTranslation(['agentAllocation']);
+
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
-      <DialogTitle>Assignment history — {loanNumber}</DialogTitle>
+      <DialogTitle>{t('agentAllocation:history.title', { loanNumber })}</DialogTitle>
       <DialogContent>
         {loading ? (
           <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
-            Loading history...
+            {t('agentAllocation:history.loading')}
           </Typography>
         ) : rows.length === 0 ? (
           <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
-            No assignment history for this loan.
+            {t('agentAllocation:history.empty')}
           </Typography>
         ) : (
           <TableContainer>
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>Agent</TableCell>
-                  <TableCell>Kind</TableCell>
-                  <TableCell>Start</TableCell>
-                  <TableCell>End</TableCell>
-                  <TableCell>Assigned by</TableCell>
-                  <TableCell>Ended by</TableCell>
-                  <TableCell>End reason</TableCell>
-                  <TableCell>Notes</TableCell>
+                  <TableCell>{t('agentAllocation:history.columns.agent')}</TableCell>
+                  <TableCell>{t('agentAllocation:history.columns.kind')}</TableCell>
+                  <TableCell>{t('agentAllocation:history.columns.start')}</TableCell>
+                  <TableCell>{t('agentAllocation:history.columns.end')}</TableCell>
+                  <TableCell>{t('agentAllocation:history.columns.assignedBy')}</TableCell>
+                  <TableCell>{t('agentAllocation:history.columns.endedBy')}</TableCell>
+                  <TableCell>{t('agentAllocation:history.columns.endReason')}</TableCell>
+                  <TableCell>{t('agentAllocation:history.columns.notes')}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -59,12 +62,16 @@ export function HistoryDialog({ open, loanNumber, rows, loading, onClose }: Hist
                     <TableCell>
                       <Chip
                         size="small"
-                        label={r.kind === 'TEMPORARY' ? 'Temporary' : 'Permanent'}
+                        label={
+                          r.kind === 'TEMPORARY'
+                            ? t('agentAllocation:dialog.temporary')
+                            : t('agentAllocation:dialog.permanent')
+                        }
                         color={r.kind === 'TEMPORARY' ? 'warning' : 'default'}
                       />
                     </TableCell>
                     <TableCell>{formatDate(r.startDate)}</TableCell>
-                    <TableCell>{r.endDate ? formatDate(r.endDate) : 'Active'}</TableCell>
+                    <TableCell>{r.endDate ? formatDate(r.endDate) : t('agentAllocation:history.active')}</TableCell>
                     <TableCell>
                       {r.assignedByName} ({formatDateTime(r.assignedAt)})
                     </TableCell>
@@ -81,7 +88,7 @@ export function HistoryDialog({ open, loanNumber, rows, loading, onClose }: Hist
         )}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Close</Button>
+        <Button onClick={onClose}>{t('agentAllocation:history.close')}</Button>
       </DialogActions>
     </Dialog>
   );

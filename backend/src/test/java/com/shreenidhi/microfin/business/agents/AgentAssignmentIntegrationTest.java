@@ -45,16 +45,12 @@ import com.shreenidhi.microfin.core.masters.domain.Region;
 import com.shreenidhi.microfin.core.masters.domain.RegionRepository;
 import com.shreenidhi.microfin.core.masters.domain.State;
 import com.shreenidhi.microfin.core.masters.domain.StateRepository;
-import com.shreenidhi.microfin.core.products.ProductService;
-import com.shreenidhi.microfin.core.products.api.InterestMethod;
-import com.shreenidhi.microfin.core.products.api.PenaltyRuleDto;
-import com.shreenidhi.microfin.core.products.api.PenaltyRuleType;
-import com.shreenidhi.microfin.core.products.api.ProductRequest;
-import com.shreenidhi.microfin.core.products.api.RangeDto;
-import com.shreenidhi.microfin.core.products.api.RateBasis;
-import com.shreenidhi.microfin.core.products.api.RepaymentFrequency;
+import com.shreenidhi.microfin.core.products.domain.LoanProductRepository;
 import com.shreenidhi.microfin.ledger.domain.InstallmentStatus;
+import com.shreenidhi.microfin.ledger.domain.InterestMethod;
 import com.shreenidhi.microfin.ledger.domain.LoanStatus;
+import com.shreenidhi.microfin.ledger.domain.RateBasis;
+import com.shreenidhi.microfin.ledger.domain.RepaymentFrequency;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccount;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccountRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanInstallment;
@@ -130,8 +126,7 @@ class AgentAssignmentIntegrationTest {
     @Autowired BusinessLoanInstallmentRepository installmentRepository;
     @Autowired AgentLoanAssignmentRepository assignmentRepository;
     @Autowired CoverEndJob coverEndJob;
-    @Autowired ProductService productService;
-    @Autowired ChartOfAccounts chartOfAccounts;
+    @Autowired LoanProductRepository loanProductRepository;
 
     private Branch branch1;
     private Branch branch2;
@@ -177,16 +172,9 @@ class AgentAssignmentIntegrationTest {
         agentB = createUser("9000000003", "AGT02", "Agent", "Beta", List.of(branch1.getId()), agentRole.getId());
         viewer = createUser("9000000004", "VIW01", "Plain", "Viewer", List.of(branch1.getId()), managerRole.getId());
 
-        chartOfAccounts.ensureAccounts();
-        productId = productService.create(new ProductRequest(
-            "T36-BL", "T36 Business Loan", LoanType.BUSINESS,
-            new BigDecimal("18.00"), RateBasis.PER_ANNUM, InterestMethod.FLAT,
-            RepaymentFrequency.MONTHLY, 12, 12,
-            new BigDecimal("2.00"), BigDecimal.ZERO,
-            List.of(new RangeDto(new BigDecimal("10000"), new BigDecimal("500000"), 6, 24)),
-            List.of(new PenaltyRuleDto(1, PenaltyRuleType.PERCENT_OVERDUE, new BigDecimal("2.00"), null, 0)),
-            List.of()
-        )).id();
+        productId = loanProductRepository.findByLoanTypeAndActiveTrueOrderByNameAsc(LoanType.BUSINESS).stream()
+            .filter(p -> "BL-STD".equals(p.getCode()))
+            .findFirst().orElseThrow().getId();
 
         loan1 = saveLoan("BL-001", branch1.getId(), LoanStatus.ACTIVE);
         loan2 = saveLoan("BL-002", branch1.getId(), LoanStatus.OVERDUE);
@@ -429,12 +417,10 @@ class AgentAssignmentIntegrationTest {
             .andExpect(jsonPath("$.content[0].loanId").value(loan2.getId()));
 
         // I12: OWN scope agentA sees only loan1 in branch1
-        Authentication agentAuth = AccessAuthentications.fromClaims(new AccessClaims(
-            agentA.getId(), agentA.getLoginId(), LoanType.BUSINESS, Set.of(branch1.getId()),
-            Set.of(AgentAssignmentPermissions.VIEW),
-            Map.of(AgentAssignmentPermissions.VIEW, DataScope.OWN),
-            "jti-own"
-        ));
+        Authentication agentAuth = AccessAuthentications.from(new AccessClaims(
+            agentA.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
+            Map.of(AgentAssignmentPermissions.VIEW, DataScope.OWN)
+        ), "agent.a", "Agent Alpha");
         mockMvc.perform(get("/api/business/agent-assignments/loans")
                 .with(authentication(agentAuth)))
             .andExpect(status().isOk())
@@ -455,8 +441,8 @@ class AgentAssignmentIntegrationTest {
             null, null, null);
 
         JobResult first = coverEndJob.run();
-        assertThat(first.status()).isEqualTo(com.shreenidhi.microfin.common.jobs.JobStatus.SUCCESS);
-        assertThat(first.processed()).isEqualTo(2);
+        assertThat(first.isRan()).isTrue();
+        assertThat(first.rowsAffected()).isEqualTo(2);
 
         AgentLoanAssignment loan1Open = assignmentRepository.findOpenByLoanId(loan1.getId()).orElseThrow();
         assertThat(loan1Open.getAgentUserId()).isEqualTo(agentA.getId());
@@ -466,7 +452,7 @@ class AgentAssignmentIntegrationTest {
         assertThat(assignmentRepository.findOpenByLoanId(loanClosed.getId())).isEmpty();
 
         JobResult second = coverEndJob.run();
-        assertThat(second.status()).isEqualTo(com.shreenidhi.microfin.common.jobs.JobStatus.SKIPPED);
+        assertThat(second.isSkipped()).isTrue();
     }
 
     @Test // I15
@@ -484,43 +470,27 @@ class AgentAssignmentIntegrationTest {
                     """.formatted(loan1.getId(), agentA.getId())))
             .andExpect(status().isOk());
 
-        Authentication collectorAuth = AccessAuthentications.fromClaims(new AccessClaims(
-            agentA.getId(), agentA.getLoginId(), LoanType.BUSINESS, Set.of(branch1.getId()),
-            Set.of(CollectionPermissions.COLLECTION_RECORD),
-            Map.of(CollectionPermissions.COLLECTION_RECORD, DataScope.OWN),
-            "jti-col"
-        ));
+        Authentication collectorAuth = AccessAuthentications.from(new AccessClaims(
+            agentA.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
+            Map.of(CollectionPermissions.COLLECTION_RECORD, DataScope.OWN)
+        ), "agent.a", "Agent Alpha");
 
         // Assigned loan -> 201
-        mockMvc.perform(post("/api/collection/receipts")
+        mockMvc.perform(post("/api/loans/{id}/receipts", loan1.getId())
                 .with(authentication(collectorAuth))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {
-                      "loanType":"BUSINESS",
-                      "loanId":%d,
-                      "amount":1000.00,
-                      "modeCode":"CASH",
-                      "requestId":"%s",
-                      "collectedDate":"%s"
-                    }
-                    """.formatted(loan1.getId(), UUID.randomUUID(), TODAY)))
+                    {"requestId":"%s","amount":1000.00,"mode":"CASH"}
+                    """.formatted(UUID.randomUUID())))
             .andExpect(status().isCreated());
 
         // Unassigned loan -> 404 (per T-08 OWN scope)
-        mockMvc.perform(post("/api/collection/receipts")
+        mockMvc.perform(post("/api/loans/{id}/receipts", loan2.getId())
                 .with(authentication(collectorAuth))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {
-                      "loanType":"BUSINESS",
-                      "loanId":%d,
-                      "amount":1000.00,
-                      "modeCode":"CASH",
-                      "requestId":"%s",
-                      "collectedDate":"%s"
-                    }
-                    """.formatted(loan2.getId(), UUID.randomUUID(), TODAY)))
+                    {"requestId":"%s","amount":1000.00,"mode":"CASH"}
+                    """.formatted(UUID.randomUUID())))
             .andExpect(status().isNotFound());
     }
 
@@ -535,13 +505,11 @@ class AgentAssignmentIntegrationTest {
                     """.formatted(loan1.getId(), agentA.getId())))
             .andExpect(status().isOk());
 
-        Authentication adminAuth = AccessAuthentications.fromClaims(new AccessClaims(
-            manager.getId(), manager.getLoginId(), LoanType.BUSINESS, Set.of(branch1.getId(), branch2.getId()),
-            Set.of(CorePermissions.USER_VIEW, CorePermissions.USER_EDIT, CorePermissions.USER_DEACTIVATE),
+        Authentication adminAuth = AccessAuthentications.from(new AccessClaims(
+            manager.getId(), LoanType.BUSINESS, Set.of(branch1.getId(), branch2.getId()),
             Map.of(CorePermissions.USER_VIEW, DataScope.ALL, CorePermissions.USER_EDIT, DataScope.ALL,
-                CorePermissions.USER_DEACTIVATE, DataScope.ALL),
-            "jti-adm"
-        ));
+                CorePermissions.USER_DEACTIVATE, DataScope.ALL)
+        ), "mgr", "Manager One");
 
         // Deactivate fails with AGENT_HOLDS_LOANS
         mockMvc.perform(post("/api/users/{id}/deactivate", agentA.getId())
@@ -582,10 +550,10 @@ class AgentAssignmentIntegrationTest {
 
     @Test // I17
     void forbiddenWithoutRequiredActionOnAllEightEndpoints() throws Exception {
-        Authentication noPerms = AccessAuthentications.fromClaims(new AccessClaims(
-            viewer.getId(), viewer.getLoginId(), LoanType.BUSINESS, Set.of(branch1.getId()),
-            Set.of(), Map.of(), "jti-none"
-        ));
+        Authentication noPerms = AccessAuthentications.from(new AccessClaims(
+            viewer.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
+            Map.of()
+        ), "viewer", "Plain Viewer");
 
         mockMvc.perform(get("/api/business/agent-assignments/agents").with(authentication(noPerms)))
             .andExpect(status().isForbidden());
@@ -662,13 +630,9 @@ class AgentAssignmentIntegrationTest {
         migrateJdbc.update("DELETE FROM sn_business.loan_installment");
         migrateJdbc.update("DELETE FROM sn_business.loan_status_history");
         migrateJdbc.update("DELETE FROM sn_business.loan_account");
-        migrateJdbc.update("DELETE FROM sn_core.product_document");
-        migrateJdbc.update("DELETE FROM sn_core.penalty_slab");
-        migrateJdbc.update("DELETE FROM sn_core.penalty_rule");
-        migrateJdbc.update("DELETE FROM sn_core.loan_product_range");
-        migrateJdbc.update("DELETE FROM sn_core.loan_product");
         migrateJdbc.update("DELETE FROM sn_core.audit_log");
         migrateJdbc.update("DELETE FROM sn_core.job_run_log");
+        migrateJdbc.update("DELETE FROM sn_core.number_sequence");
         migrateJdbc.update("DELETE FROM sn_core.user_branch");
         migrateJdbc.update("DELETE FROM sn_core.user_role");
         migrateJdbc.update("DELETE FROM sn_core.role_permission WHERE role_id IN (SELECT id FROM sn_core.roles WHERE code LIKE 'T36_%')");
@@ -749,7 +713,7 @@ class AgentAssignmentIntegrationTest {
         l.setProductId(productId);
         l.setPrincipal(new BigDecimal("10000.00"));
         l.setInterestRate(new BigDecimal("18.0000"));
-        l.setRateBasis(RateBasis.PER_ANNUM);
+        l.setRateBasis(RateBasis.ANNUAL);
         l.setInterestMethod(InterestMethod.FLAT);
         l.setTenureMonths(12);
         l.setRepaymentFrequency(RepaymentFrequency.MONTHLY);
@@ -769,11 +733,11 @@ class AgentAssignmentIntegrationTest {
     private void seedInstallment(BusinessLoanAccount loan) {
         BusinessLoanInstallment inst = new BusinessLoanInstallment();
         inst.setLoanId(loan.getId());
-        inst.setInstalmentNo(1);
+        inst.setSeqNo(1);
         inst.setDueDate(TODAY.minusDays(1));
         inst.setPrincipalDue(new BigDecimal("850.00"));
         inst.setInterestDue(new BigDecimal("150.00"));
-        inst.setTotalDue(new BigDecimal("1000.00"));
+        inst.setAmountDue(new BigDecimal("1000.00"));
         inst.setStatus(InstallmentStatus.PENDING);
         installmentRepository.saveAndFlush(inst);
     }
@@ -797,11 +761,9 @@ class AgentAssignmentIntegrationTest {
     }
 
     private static Authentication mgrAuth(User mgr, DataScope scope, Set<Long> branches) {
-        return AccessAuthentications.fromClaims(new AccessClaims(
-            mgr.getId(), mgr.getLoginId(), LoanType.BUSINESS, branches,
-            Set.of(AgentAssignmentPermissions.VIEW, AgentAssignmentPermissions.MANAGE),
-            Map.of(AgentAssignmentPermissions.VIEW, scope, AgentAssignmentPermissions.MANAGE, scope),
-            "jti-mgr-" + mgr.getId()
-        ));
+        return AccessAuthentications.from(new AccessClaims(
+            mgr.getId(), LoanType.BUSINESS, branches,
+            Map.of(AgentAssignmentPermissions.VIEW, scope, AgentAssignmentPermissions.MANAGE, scope)
+        ), "mgr", mgr.getFirstName());
     }
 }
