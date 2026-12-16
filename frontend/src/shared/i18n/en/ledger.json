@@ -80,5 +80,51 @@
     "credit": "Credit",
     "balance": "Balance",
     "totals": "Totals"
+  },
+  "penalties": {
+    "title": "Loan Penalties",
+    "subtitle": "View penalty charges by loan and waive open penalties within your role limit.",
+    "loanNumberLabel": "Loan Number",
+    "loanNumberPlaceholder": "e.g. BL-2026-0001",
+    "findLoan": "Find Loan",
+    "searching": "Searching...",
+    "missingLoanId": "Open this page from a loan or search by loan number.",
+    "filters": {
+      "ALL": "All",
+      "UNPAID": "Unpaid",
+      "PARTLY_PAID": "Partly paid",
+      "PAID": "Paid",
+      "WAIVED": "Waived"
+    },
+    "columns": {
+      "dueDate": "Due date",
+      "instalmentOrPeriod": "Instalment / Period",
+      "dpd": "Days late",
+      "chargedOn": "Charged on",
+      "paidOfTotal": "Paid of Total",
+      "balance": "Balance",
+      "status": "Status",
+      "action": "Action"
+    },
+    "instalmentLabel": "Instalment {{seq}}",
+    "nightlyRowsCount": "{{count}} nightly charges",
+    "waiveButton": "Waive",
+    "unpaidTotal": "Unpaid total: {{amount}}",
+    "totalsLine": "Total charged {{charged}} · Paid {{paid}} · Waived {{waived}}",
+    "emptyAll": "No penalties on this loan.",
+    "emptyFiltered": "No penalties in \"{{filter}}\".",
+    "waiverDetails": "Waived {{amount}} on {{date}} by {{by}} — \"{{reason}}\"",
+    "waiveDialog": {
+      "title": "Waive Penalty",
+      "amountLabel": "Open Balance to Waive",
+      "reasonLabel": "Reason",
+      "reasonPlaceholder": "Explain why this penalty is being waived",
+      "reasonMinError": "Reason must be at least 5 characters.",
+      "limitHint": "Your limit: {{limit}}",
+      "noLimitHint": "No limit",
+      "confirm": "Confirm Waive",
+      "submitting": "Waiving...",
+      "success": "Penalty waived."
+    }
   }
 }

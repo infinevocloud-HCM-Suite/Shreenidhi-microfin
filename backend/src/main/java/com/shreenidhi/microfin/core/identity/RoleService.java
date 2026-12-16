@@ -7,6 +7,7 @@ import com.shreenidhi.microfin.common.error.ForbiddenException;
 import com.shreenidhi.microfin.common.error.NotFoundException;
 import com.shreenidhi.microfin.common.error.RuleViolation;
 import com.shreenidhi.microfin.common.error.RuleViolationException;
+import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.common.security.CurrentUsers;
 import com.shreenidhi.microfin.common.security.DataScope;
 import com.shreenidhi.microfin.common.security.RoleLoanType;
@@ -31,6 +32,7 @@ import com.shreenidhi.microfin.core.identity.domain.RolePermissionRepository.Gra
 import com.shreenidhi.microfin.core.identity.domain.RoleRepository;
 import com.shreenidhi.microfin.core.identity.domain.RoleRepository.RoleSummaryRow;
 import com.shreenidhi.microfin.core.identity.domain.UserRoleRepository;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -108,12 +110,15 @@ public class RoleService {
                     "Role name already exists for loan type: " + req.appliesTo());
         }
 
+        BigDecimal waiveLimit = normaliseLimit(req.penaltyWaiveLimit());
+
         Role role = new Role();
         role.setCode(code);
         role.setName(name);
         role.setDescription(description);
         role.setLoanType(req.appliesTo());
         role.setSingleBranch(Boolean.TRUE.equals(req.singleBranch()));
+        role.setPenaltyWaiveLimit(waiveLimit);
         role.setSystemRole(false);
         role.setActive(true);
         Role saved = saveAndFlushRole(role);
@@ -134,6 +139,7 @@ public class RoleService {
         auditAfter.put("name", saved.getName());
         auditAfter.put("appliesTo", saved.getLoanType());
         auditAfter.put("singleBranch", saved.isSingleBranch());
+        auditAfter.put("penaltyWaiveLimit", saved.getPenaltyWaiveLimit());
         auditAfter.put("grants", wantedMap);
         auditLogService
                 .record(new AuditEvent("sn_core", "roles", saved.getId(), AuditAction.INSERT, null, auditAfter, null));
@@ -234,11 +240,17 @@ public class RoleService {
             beforeFields.put("singleBranch", role.isSingleBranch());
             afterFields.put("singleBranch", Boolean.TRUE.equals(req.singleBranch()));
         }
+        BigDecimal waiveLimit = normaliseLimit(req.penaltyWaiveLimit());
+        if (!Objects.equals(role.getPenaltyWaiveLimit(), waiveLimit)) {
+            beforeFields.put("penaltyWaiveLimit", role.getPenaltyWaiveLimit());
+            afterFields.put("penaltyWaiveLimit", waiveLimit);
+        }
 
         role.setName(name);
         role.setDescription(description);
         role.setLoanType(req.appliesTo());
         role.setSingleBranch(Boolean.TRUE.equals(req.singleBranch()));
+        role.setPenaltyWaiveLimit(waiveLimit);
         Role saved = saveAndFlushRole(role);
 
         if (!beforeFields.isEmpty()) {
@@ -385,6 +397,10 @@ public class RoleService {
         return filtered;
     }
 
+    private static BigDecimal normaliseLimit(BigDecimal limit) {
+        return limit == null ? null : Money.scale(limit);
+    }
+
     private static RoleSummary toSummary(RoleSummaryRow row) {
         return new RoleSummary(
                 row.getId(),
@@ -393,6 +409,7 @@ public class RoleService {
                 row.getLoanType(),
                 row.isSystemRole(),
                 row.isSingleBranch(),
+                row.getPenaltyWaiveLimit(),
                 row.isActive(),
                 row.getActiveUserCount(),
                 Math.toIntExact(row.getGrantCount()));
@@ -410,6 +427,7 @@ public class RoleService {
                 role.getLoanType(),
                 role.isSystemRole(),
                 role.isSingleBranch(),
+                role.getPenaltyWaiveLimit(),
                 role.isActive(),
                 grants,
                 toOffset(role.getUpdatedAt()));

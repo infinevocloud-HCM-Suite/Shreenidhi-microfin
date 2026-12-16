@@ -11,6 +11,7 @@
     "collection": "Collection",
     "ledger": "Ledger",
     "record-receipt": "Record receipt",
+    "penalties": "Penalties",
     "trial-balance": "Trial balance",
     "more": "More",
     "loadFailed": "Menu could not be loaded",

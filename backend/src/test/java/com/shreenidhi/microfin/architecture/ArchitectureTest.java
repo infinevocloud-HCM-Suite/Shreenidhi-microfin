@@ -211,6 +211,27 @@ class ArchitectureTest {
         .because("loan_account.cached_outstanding is maintained solely by ledger.posting (T-08 U16)")
         .allowEmptyShould(true);
 
+    @ArchTest // T-10 U15
+    static final ArchRule penaltyDoesNotUseCoreDomainOrLoanTypes = noClasses()
+        .that().resideInAPackage("..microfin.ledger.penalty..")
+        .should().dependOnClassesThat().resideInAnyPackage(
+            "..microfin.business..",
+            "..microfin.group..",
+            "..microfin.core.identity.domain..",
+            "..microfin.core.products.domain..",
+            "..microfin.core.settings.domain..",
+            "..microfin.core.masters.domain..")
+        .because("penalty module accesses products/staff through services only and never touches concrete loan modules (T-10 U15)")
+        .allowEmptyShould(true);
+
+    @ArchTest // T-10 U15
+    static final ArchRule onlyPenaltyOrPostingSetsChargeType = noClasses()
+        .that().resideOutsideOfPackages("..microfin.ledger.penalty..", "..microfin.ledger.posting..")
+        .should().callMethod(com.shreenidhi.microfin.ledger.domain.LoanChargeBase.class, "setChargeType",
+            com.shreenidhi.microfin.ledger.domain.ChargeType.class)
+        .because("only ledger.penalty and ledger.posting may create loan_charge rows (T-10 U15)")
+        .allowEmptyShould(true);
+
     @Test
     void negativeFixturesTriggerArchitectureRules() {
         ClassFileImporter importer = new ClassFileImporter();

@@ -2,6 +2,7 @@ package com.shreenidhi.microfin.core.identity.domain;
 
 import com.shreenidhi.microfin.common.security.RoleLoanType;
 import jakarta.persistence.LockModeType;
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -32,12 +33,29 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
     List<Role> findAllByIdIn(Collection<Long> ids);
 
     @Query("""
+        SELECT r
+          FROM Role r
+          JOIN UserRole ur ON ur.roleId = r.id
+          JOIN RolePermission rp ON rp.roleId = r.id
+          JOIN Permission p ON p.id = rp.permissionId
+         WHERE ur.userId = :userId
+           AND r.active = true
+           AND r.loanType IN :loanTypes
+           AND p.code = :permissionCode
+        """)
+    List<Role> findActiveByUserIdHoldingPermission(
+            @Param("userId") Long userId,
+            @Param("permissionCode") String permissionCode,
+            @Param("loanTypes") Collection<RoleLoanType> loanTypes);
+
+    @Query("""
         SELECT r.id AS id,
                r.code AS code,
                r.name AS name,
                r.loanType AS loanType,
                r.systemRole AS systemRole,
                r.singleBranch AS singleBranch,
+               r.penaltyWaiveLimit AS penaltyWaiveLimit,
                r.active AS active,
                (SELECT COUNT(DISTINCT ur.userId)
                   FROM UserRole ur
@@ -67,6 +85,8 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
         boolean isSystemRole();
 
         boolean isSingleBranch();
+
+        BigDecimal getPenaltyWaiveLimit();
 
         boolean isActive();
 
