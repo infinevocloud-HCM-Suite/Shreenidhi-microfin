@@ -10,6 +10,7 @@ import { RoleFormPage } from '../features/core/roles/RoleFormPage';
 import { RolesPage } from '../features/core/roles/RolesPage';
 import { LoanSettingsPage } from '../features/core/settings/LoanSettingsPage';
 import { EmiCalculatorPage } from '../features/ledger/quote/EmiCalculatorPage';
+import { AgentAllocationPage } from '../features/business/agentAllocation/AgentAllocationPage';
 import { PenaltiesPage } from '../features/ledger/penalties/PenaltiesPage';
 import { TrialBalancePage } from '../features/ledger/journal/TrialBalancePage';
 import { ReceiptPage } from '../features/ledger/receipts/ReceiptPage';
@@ -39,6 +40,7 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/settings/loan': <LoanSettingsPage />,
   '/app/tools/emi-calculator': <EmiCalculatorPage />,
   '/app/collection/receipt': <RecordReceiptPage />,
+  '/app/business/agent-allocation': <AgentAllocationPage />,
   '/app/penalties': <PenaltiesPage />,
   '/app/receipts/:id': <ReceiptPage />,
   '/app/ledger/trial-balance': <TrialBalancePage />,
