@@ -13,19 +13,19 @@ Working days count Monday to Saturday.
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 27 |
+| NOT-STARTED | 26 |
 | APPROVED | 4 |
 | IN-BUILD | 1 |
-| MERGED | 14 |
+| MERGED | 15 |
 | ABANDONED | 7 |
 | **Total** | **53** |
 
-Progress: 106 of 358 estimated days merged (30%).
+Progress: 114 of 358 estimated days merged (32%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
 | A. Foundation | 12 | 11 | 1 | 76 |
-| B. Money | 8 | 3 | 1 | 58 |
+| B. Money | 8 | 4 | 1 | 58 |
 | C. Business loans | 8 | 0 | 0 | 104 |
 | D. Migration and Azure | 7 | 0 | 3 | 58 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
@@ -53,8 +53,8 @@ Progress: 106 of 358 estimated days merged (30%).
 | T-09 | Schedule generator and interest calculator; EMI quote | Both | High | B. Money | L | 8 | T-07, T-32; decision 3 | MERGED | Sayeed | S Banerjee (owner) | 2026-12-11 | 2026-12-11 | #45 | 2026-12-11 | 2026-12-11 | 0 | 1 | spec [T-09](features/T-09-schedule-interest/spec.md) drafted and approved 2026-12-11 against merged T-07/T-32; assigned to Sayeed 2026-12-11; Flyway V11 (renumbered from V13 at review); open questions 1-4 answered by the owner 2026-12-11 (ADMIN-only seed, static menu entry, no holiday shift for non-daily, one window rule); built on a side branch (no developer PR); owner review 2026-12-11: 0 LARGE, 4 SMALL fixed in the session (migration number, exact division, scoped test cleanup, spec alignment); merged 2026-12-11 (PR #45); M1 legacy comparison still pending |
 | T-08 | Posting service: receipt, allocation, early payment, back-dating limit, request id, receipt number and print; double-entry journal and domain events | Both | High | B. Money | XL | 18 | T-09; A1, A2, A4 | MERGED | Sarthak | S Banerjee (owner) | 2026-12-11 | 2026-12-11 | #50 | 2026-12-14 | 2026-12-14 | 1 | 2 | scope grown 2026-12-04: journal (architecture 6a); spec [T-08](features/T-08-posting-service-journal/spec.md) drafted and approved 2026-12-11 against the approved (unmerged) T-09 spec on the owner's word; Flyway V12 (renumbered at build) + V14 (review); drops loan_charge.paid_amount/status (T-07 open question 6); deliver only after T-09 merges; open questions 1-5 answered by the owner 2026-12-11; built by Sarthak (git sarthak-infinevo) and pushed straight to `develop` 2026-12-11 (no PR; reached `main` unreviewed with the T-09 docs-sync, KNOWN_GAPS 22); developer review fixes on `feature/T-08-review-fixes`; owner review 2026-12-14: snapshot columns kept (V14, NOT NULL), 1 LARGE logged (KNOWN_GAPS 26, trial-balance book vs workspaces), SMALL fixed in the session (V13→V14, independent cached_outstanding and journal-line checks, 403/404 tests, split row-sum, mode-list error state, amount as text, spec aligned); merged 2026-12-14 (PR #50) |
 | T-10 | Penalty job from the product rule; waive with limit | Both | High | B. Money | L | 8 | T-08, T-32; decision 1 | MERGED | Sarthak | S Banerjee (owner) | 2026-12-11 | 2026-12-14 | #56 | 2026-12-15 | 2026-12-15 | 1 | 2 | spec [T-10](features/T-10-penalty-job-waive/spec.md) drafted and approved 2026-12-11 against the approved (unmerged) T-08 spec on the owner's word; Flyway V15; adds roles.penalty_waive_limit and penalty.view / penalty.waive; resolves KNOWN_GAPS 6 (idempotent job body); assigned to Sarthak 2026-12-11 (free after T-06; built the T-07 ledger tables); deliver only after T-08 merges; open questions 1-5 answered by the owner 2026-12-11 (penalty-rule grace, panel grouped per instalment, ADMIN-only waive, charged_on = month end, cap base = instalment amount); merged 2026-12-15 via #56: review round 1 sent back (test gaps, 403 vs 400), developer fixed all 18 items; round 2 owner fixed waive lock order (lock before any loan read) and 5 test / UI items |
-| T-11 | Overdue and NPA job; auto-close; write-off admin only; status history | Both | High | B. Money | M | 4 | T-08; decision 6 | NOT-STARTED |  |  |  |  |  |  |  |  |  | grown: write-off |
-| T-36 | Agent-to-loan assignment with temporary cover, history, own-scope join, nightly end job | Business | High | B. Money | L | 8 | T-07, T-03; Q7-Q9 | APPROVED | Biren |  | 2026-12-14 |  |  |  |  |  |  | new; spec before T-20; spec [T-36](features/T-36-agent-loan-assignment/spec.md) drafted and approved 2026-12-14; Flyway V16; open questions 1-4 answered by the owner 2026-12-14 (suggestions taken); assigned to Biren 2026-12-14 (Sayeed on leave) |
+| T-11 | Overdue and NPA job; auto-close; write-off admin only; status history | Both | High | B. Money | M | 4 | T-08; decision 6 | APPROVED |  |  | 2026-12-16 |  |  |  |  |  |  | grown: write-off; spec [T-11](features/T-11-loan-status-write-off/spec.md) drafted and approved 2026-12-16; Flyway V17 (permissions + menu only, no table changes); open questions 1-5 answered by the owner 2026-12-16 (suggestions taken; Q4: T-36 adds WRITTEN_OFF to its closed-loan sweep) |
+| T-36 | Agent-to-loan assignment with temporary cover, history, own-scope join, nightly end job | Business | High | B. Money | L | 8 | T-07, T-03; Q7-Q9 | MERGED | Sarthak | S Banerjee (owner) | 2026-12-14 | 2026-12-16 | #59 | 2026-12-16 | 2026-12-16 | 0 | 2 | new; spec before T-20; spec [T-36](features/T-36-agent-loan-assignment/spec.md) drafted and approved 2026-12-14; Flyway V16; open questions 1-4 answered by the owner 2026-12-14 (suggestions taken); assigned to Biren 2026-12-14 (Sayeed on leave); built by Sarthak (git sarthak-infinevo), not Biren as assigned; review round 1 (owner) sent back 6 LARGE items (cover job on closed loans, stale read in the worker, test gaps); developer fixed them; round 2 owner fixed small items in the session (lock-first re-read, 403 before 400, 4 older tests aligned with the spec, audit / view-only / suggestAgent / Playwright tests, test-context cache cap for CI); merged 2026-12-16 via #59; resolves KNOWN_GAPS 18, 21, 27; adds 29-32 |
 | T-37 | Cash handover: agent daily cash vs receipts, branch confirmation, limit | Both | Medium | B. Money | M | 4 | T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-38 | Receipt reversal with approval and window; cheque bounce | Both | Medium | B. Money | M | 4 | T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-12 | Foreclosure for both loan types: preview, approval, settlement receipt, rebate charge | Both | High | B. Money | M | 4 | T-08; decision 2 | NOT-STARTED |  |  |  |  |  |  |  |  |  | now both loan types |
@@ -114,8 +114,8 @@ are not counted against the developer. Read the figures with the ticket mix in m
 | Developer | In progress | Merged | Est. days delivered | Actual days | On-estimate | Avg fix loops | Avg review rounds | Defects after merge | Blocked days |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Aishwariya | 0 | 3 | 16 | 7 | 229% | 0.3 | 1.3 | 0 | 0 |
-| Biren | 2 | 2 | 12 | 3 | 400% | 0.5 | 1.0 | 0 | 0 |
+| Biren | 1 | 2 | 12 | 3 | 400% | 0.5 | 1.0 | 0 | 0 |
 | Mohit | 1 | 0 | 0 | - | - | - | - | 0 | 0 |
-| Sarthak | 0 | 5 | 46 | 9 | 511% | 0.6 | 1.4 | 0 | 0 |
+| Sarthak | 0 | 6 | 54 | 10 | 540% | 0.5 | 1.5 | 0 | 0 |
 | Sayeed | 0 | 4 | 32 | 4 | 800% | 0.0 | 1.0 | 0 | 0 |
 <!-- perf:end -->

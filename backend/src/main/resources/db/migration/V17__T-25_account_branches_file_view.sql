@@ -1,4 +1,4 @@
--- backend/src/main/resources/db/migration/V15__T-25_account_branches_file_view.sql
+-- backend/src/main/resources/db/migration/V17__T-25_account_branches_file_view.sql
 -- T-25: two implicit account codes (my branches, open a signed file link), granted to ADMIN as T-03 requires.
 -- created_by = 1 (system user, T-07). sort_order 805/806 follows T-06's account.menu.view (804).
 

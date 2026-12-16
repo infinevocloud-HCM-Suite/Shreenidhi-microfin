@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | B5 (`docs/order-of-work.md`, B. Money) |
 | Loan type | Business (group loans get the same link through the centre's agent in T-42) |
 | Branch | `feature/T-36-agent-loan-assignment` (from `develop`) |
-| PR | #… |
+| PR | #59 (merged 2026-12-16) |
 | Depends on | T-07 (MERGED), T-03 (MERGED); decisions Q7, Q8a, Q9a, D-09 (DECIDED). Uses T-24's `UserAccessChangeGuard` and T-08's `LoanOwnership` port, both already on `develop` |
 | Approved by / date | Owner, 2026-12-14 |
 
@@ -100,9 +100,10 @@ Dates are business dates in IST (`AppTime.today(clock)`). "Today" below means th
     one current row per loan; a concurrent second write fails with a duplicate key → 409 `CONCURRENT_CHANGE`
     ("assigned by someone else just now; refresh"). CHECKs on `kind`, `end_reason`, the planned end date and the
     end/ended_at pairing (section 5).
-21. **Audit.** Every assign, move, remove and early end writes one `sn_core.audit_log` row per call (action
-    `AGENT_ASSIGNMENT_<ASSIGN|MOVE|REMOVE|END_COVER>`, entity `agent_loan_assignment`, the loan ids and counts; no
-    names). The nightly job writes one row per run with the counts.
+21. **Audit.** Every assign, move, remove and early end writes one `sn_core.audit_log` row per call (`AuditAction.INSERT`
+    for assign; `AuditAction.UPDATE` for move, remove and early end), entity `agent_loan_assignment`, with
+    `operation = AGENT_ASSIGNMENT_<ASSIGN|MOVE|REMOVE|END_COVER>`, the loan ids and counts in `after_json` (no names).
+    The nightly job writes one `AuditAction.UPDATE` row per run (`operation = AGENT_ASSIGNMENT_COVER_END_JOB`) with counts.
 22. **No money.** This ticket never writes money tables. Who collected a receipt stays on `loan_receipt.collected_by`
     (T-08); this table only decides who may collect.
 
@@ -289,6 +290,8 @@ Base path `/api/business/agent-assignments`. Errors use the T-00 error body.
 | POST | `/remove` | `agent_assignment.manage` | `RemoveRequest` | `BatchResult` (with `notAssignedLoanIds`) | 400 `LOAN_NOT_ACTIVE` / `BATCH_SIZE`, 403, 404 |
 | POST | `/loans/{loanId}/end-cover` | `agent_assignment.manage` | `EndCoverRequest` | `AssignmentLoanRow` after the change | 400 `NOT_A_COVER`, 403, 404, 409 |
 
+Required request fields (`agentUserId`, `toAgentUserId`, `kind`) are checked in the service, not with bean validation, so a caller without the action gets 403 before any 400 (`EndpointSecurityTest`).
+
 Acting user comes from the security context (`CurrentUser`), never from the payload. Scope comes from
 `DataScopes.filter("agent_assignment.view" | "agent_assignment.manage")`; out-of-scope single records → 403
 (T-03 rule 11). The permissions are `BUSINESS`, so a user signed in to the group workspace does not hold them.
@@ -326,8 +329,7 @@ the row.
 `AgentEligibility.isEligible(revertTo, loan.branchId)` → insert `PERMANENT` row from the revert date with
 `reason = 'Cover ended'`; else log `WARN agent-cover-end loan={} revertTo={} sent to pool`.
 
-**CoverEndJob** — `@Scheduled(cron = "0 15 0 * * *", zone = "Asia/Kolkata")`, behind the existing
-`app.jobs.enabled` switch used by other jobs; `jobRunner.runOnce("agent-cover-end", today, body)`. Body:
+**CoverEndJob** — `@Scheduled(cron = "0 15 0 * * *", zone = "Asia/Kolkata")`, `jobRunner.runOnce("agent-cover-end", today, body)`. Body:
 1. `ids = repo.findDueCovers(today)` (open, `TEMPORARY`, `planned_end_date < today`).
 2. For each: `worker.revertOne(id, today)` (`REQUIRES_NEW`; re-reads and re-checks the row; ends with `end_date =
    planned_end_date`, `REVERTED`, by system user; revert step from `planned_end_date + 1`). Catch and log
@@ -428,7 +430,7 @@ existing test helpers.
 | I12 | `GET /loans` | agent with `view` OWN | only loans assigned to them today |
 | I13 | `GET /loans/{id}/history` | manager | rows newest first with names; out-of-branch loan → 403 |
 | I14 | `CoverEndJob` run with fixed clock | — | due covers reverted; closed-loan rows ended LOAN_CLOSED; `job_run_log` SUCCESS; second run same day skipped |
-| I15 | `POST /api/collection/receipts` (T-08) on an assigned loan | agent with `collection.record` OWN | 201 (was 404 before T-36); on a loan of another agent → 404 as T-08 defines |
+| I15 | `POST /api/loans/{id}/receipts` (T-08) on an assigned loan | agent with `collection.record` OWN | 201 (was 404 before T-36); on a loan of another agent → 404 as T-08 defines |
 | I16 | T-24 user update that drops branch 1 / deactivate | admin; user holds loans there | 400 with `AGENT_HOLDS_LOANS`; after move → 200 |
 | I17 | 403 per endpoint | user without `agent_assignment.view` / `.manage` | 403 on each of the 8 endpoints |
 | I18 | concurrent move of one loan (two threads) | two managers | one 200, the other 409 or `SAME_AGENT`; exactly one open row |
@@ -473,12 +475,12 @@ DELETE FROM sn_core.flyway_schema_history WHERE version = '16';
 Data impact: assignment history is lost; OWN-scoped agents can no longer post receipts.
 
 ## 13. Docs to update (docs-sync)
-- [ ] `docs/base/database.md` (`agent_loan_assignment` columns; grants line adds the table)
-- [ ] `docs/base/api.md` (8 endpoints)  - [ ] `docs/base/screens.md` (Agent allocation)
-- [ ] `docs/architecture.md` (8a: design no longer pending, Q7–Q9 answers, `LoanTypeOwnership` / `BusinessOwnLoans`;
+- [x] `docs/base/database.md` (`agent_loan_assignment` columns; grants line adds the table)
+- [x] `docs/base/api.md` (8 endpoints)  - [x] `docs/base/screens.md` (Agent allocation)
+- [x] `docs/architecture.md` (8a: design no longer pending, Q7–Q9 answers, `LoanTypeOwnership` / `BusinessOwnLoans`;
   job list: `agent-cover-end` 00:15 IST)
-- [ ] `docs/KNOWN_GAPS.md` (close 18 and 21; add D7 phone/Aadhaar search → T-33)
-- [ ] `docs/base/features.md` (I1, I2, K3 built)
+- [x] `docs/KNOWN_GAPS.md` (close 18 and 21; add D7 phone/Aadhaar search → T-33)
+- [x] `docs/base/features.md` (I1, I2, K3 built)
 
 ## 14. Assumptions
 
