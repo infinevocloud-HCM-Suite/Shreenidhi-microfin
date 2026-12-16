@@ -511,9 +511,15 @@ class AgentAssignmentIntegrationTest {
                 CorePermissions.USER_DEACTIVATE, DataScope.ALL)
         ), "mgr", "Manager One");
 
+        // Seed an active ADMIN user so AdminGuard (LAST_ADMIN) is satisfied
+        Role adminRole = roleRepository.findByCode("ADMIN").orElseThrow();
+        createUser("9000000099", "ADM01", "Sys", "Admin", List.of(branch1.getId()), adminRole.getId());
+
         // Deactivate fails with AGENT_HOLDS_LOANS
         mockMvc.perform(post("/api/users/{id}/deactivate", agentA.getId())
-                .with(authentication(adminAuth)))
+                .with(authentication(adminAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Left\"}"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("AGENT_HOLDS_LOANS"));
 
@@ -532,7 +538,7 @@ class AgentAssignmentIntegrationTest {
                     }
                     """.formatted(agentRole.getId(), branch2.getId(), branch2.getId())))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.code").value("AGENT_HOLDS_LOANS"));
+            .andExpect(jsonPath("$.errors[0].code").value("AGENT_HOLDS_LOANS"));
 
         // Move loan1 to agentB, then deactivate succeeds
         mockMvc.perform(post("/api/business/agent-assignments/move")
@@ -544,7 +550,9 @@ class AgentAssignmentIntegrationTest {
             .andExpect(status().isOk());
 
         mockMvc.perform(post("/api/users/{id}/deactivate", agentA.getId())
-                .with(authentication(adminAuth)))
+                .with(authentication(adminAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Left\"}"))
             .andExpect(status().isOk());
     }
 
@@ -675,6 +683,7 @@ class AgentAssignmentIntegrationTest {
 
     private User createUser(String phone, String empCode, String first, String last, List<Long> branchIds, Long roleId) {
         UserLogin login = new UserLogin();
+        login.setUsername(empCode.toLowerCase(java.util.Locale.ROOT));
         login.setPhone(phone);
         login.setPasswordHash("hash");
         login.setActive(true);
