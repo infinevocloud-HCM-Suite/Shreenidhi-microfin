@@ -29,6 +29,7 @@ row when fixed.
 | 30 | T-36 review (2026-12-16) | Agent list and loan list issue repeated per-branch / per-row queries (`eligibleAgents` per branch, `BorrowerNamePort.nameOf` per loan row) | Batch into single SQL/JPQL queries if branch or page sizes grow |
 | 31 | T-36 review (2026-12-16) | Free-text `reason` on assign/move/remove/end-cover is stored verbatim in `sn_core.audit_log.reason` (unmasked) | Keep operational reasons free of PII, or redact `AuditEvent.reason` if needed |
 | 32 | T-36 review (2026-12-16) | `CoverEndJob` counts a due cover that is ended `LOAN_CLOSED` inside `CoverEndWorker.revertOne` (closed loan) under "reverted" in `job_run_log.rows_affected` / the audit counts, not under "closed"; the total is right | Return an outcome (REVERTED / CLOSED) from `revertOne` if ops wants the split |
+| 33 | T-25 review (2026-12-16) | `.env.example` does not list the T-25 settings (`FILE_VIEW_TTL`, `FILE_MAX_IMAGE_INPUT_BYTES`, `FILE_MAX_CONCURRENT_IMAGE_COMPRESSIONS`, …); defaults apply and `docs/developer-setup.md` documents them. Also no test measures the memory saved by subsampled image reads (only the semaphore and output size are tested) | Owner adds the lines to `.env.example`; add a heap-bounded compression test if memory issues show up |
 
 ## Resolved
 
