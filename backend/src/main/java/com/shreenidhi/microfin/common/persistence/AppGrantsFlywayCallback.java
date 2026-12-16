@@ -35,7 +35,8 @@ public class AppGrantsFlywayCallback implements Callback {
             "loan_product", "loan_product_range", "penalty_rule", "penalty_slab", "product_document",
             "app_setting", "holiday", "financial_year", "lookup_type", "lookup_value",
             "menu_item", "role_phone_bar"),
-        "sn_business", Set.of("loan_account", "loan_installment", "cash_handover", "loan_status_history"),
+        "sn_business", Set.of("loan_account", "loan_installment", "cash_handover", "loan_status_history",
+            "agent_loan_assignment"),
         "sn_group", Set.of("loan_account", "loan_installment", "cash_handover", "loan_status_history"));
 
     private static final Map<String, Set<String>> IMMUTABLE_TABLES = Map.of(

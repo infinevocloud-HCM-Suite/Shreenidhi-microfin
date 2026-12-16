@@ -35,6 +35,9 @@ import org.springframework.test.context.ActiveProfiles;
 @ActiveProfiles("test")
 class PermissionCatalogueConsistencyTest {
 
+    /** Capability codes ADMIN deliberately does not hold (an admin is not a field agent): T-36 spec section 5. */
+    private static final java.util.Set<String> ADMIN_EXCLUDED = java.util.Set.of("agent_assignment.hold");
+
     @Autowired
     PermissionRepository permissionRepository;
 
@@ -65,6 +68,11 @@ class PermissionCatalogueConsistencyTest {
         Map<Long, RolePermission> adminGrants = rolePermissionRepository.findByRoleId(admin.getId()).stream()
             .collect(Collectors.toMap(RolePermission::getPermissionId, Function.identity()));
         for (Permission permission : allPermissions) {
+            if (ADMIN_EXCLUDED.contains(permission.getCode())) {
+                assertThat(adminGrants).as("ADMIN must not hold %s", permission.getCode())
+                    .doesNotContainKey(permission.getId());
+                continue;
+            }
             RolePermission grant = adminGrants.get(permission.getId());
             assertThat(grant)
                 .as("ADMIN must hold permission %s", permission.getCode())
