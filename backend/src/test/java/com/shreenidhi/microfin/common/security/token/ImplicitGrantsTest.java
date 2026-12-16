@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shreenidhi.microfin.common.security.DataScope;
 import org.junit.jupiter.api.Test;
 
-/** Unit tests for {@link ImplicitGrants} (T-01 U4). */
+/** Unit tests for {@link ImplicitGrants} (T-01 U4, T-25 U8). */
 class ImplicitGrantsTest {
 
     @Test
@@ -24,7 +24,9 @@ class ImplicitGrantsTest {
                 "account.password.change",
                 "account.workspace.pick",
                 "account.logout",
-                "account.menu.view"
+                "account.menu.view",
+                "account.branches",
+                "account.file.view"
             )
             .values().containsOnly(DataScope.ALL);
     }

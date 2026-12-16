@@ -65,7 +65,7 @@ flowchart LR
 | Backend | Spring Boot 4.2, Java 21, JPA, Flyway, Maven wrapper | One deployable app ("modular monolith"), split into modules by package |
 | Frontend | React 19, Vite, MUI, Redux Toolkit, React Router, axios | One app for both loan types; not built yet |
 | Database | MySQL 8.4, one server, three schemas | Same server allows joins between `sn_core` and a loan schema |
-| Files | Private file storage behind one `FileStore` interface (**Proposed**) | Local folder in development; Azure Blob in production |
+| Files | Private file storage behind one `FileStore` interface, with `FileUploadService` (magic-byte sniffing, 50 MP/size checks, EXIF upright + GPS strip + JPEG ≤ 1 MB compression) and `FileLinks` / `FileViewController` signed 5-min links _(T-25)_ | Local folder (`LocalFileStore`) in development; Azure Blob in production (T-29) |
 | Email | One `Mailer` interface (**Proposed**); legacy uses Brevo | Development logs the mail instead of sending it |
 | Scheduled jobs | Inside the backend, with a lock and a run log | Safe when two copies of the app run during a release |
 

@@ -1,0 +1,69 @@
+{
+  "filters": {
+    "search": "Search",
+    "branch": "Branch",
+    "allBranches": "All branches",
+    "allOptions": "All",
+    "from": "From",
+    "to": "To",
+    "clear": "Clear",
+    "apply": "Apply",
+    "filtersButton": "Filters",
+    "dateRangeOrder": "From date must be on or before To date.",
+    "dateRangeSpan": "Date range cannot exceed {{days}} days."
+  },
+  "preview": {
+    "countOf": "{{current}} / {{total}}",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "rotateLeft": "Rotate left",
+    "rotateRight": "Rotate right",
+    "download": "Download",
+    "close": "Close",
+    "previous": "Previous",
+    "next": "Next",
+    "openPdf": "Open",
+    "pdfMobileHint": "PDF preview opens in your device viewer.",
+    "tryAgain": "Try again",
+    "loadError": "Could not load document."
+  },
+  "upload": {
+    "upload": "Upload",
+    "camera": "Camera",
+    "files": "Files",
+    "chooseSource": "Choose upload source",
+    "preparing": "Preparing…",
+    "remove": "Remove",
+    "errorType": "Only JPEG, PNG, and PDF files are allowed.",
+    "errorTooLargeImage": "Image must be 15 MB or smaller.",
+    "errorTooLargePdf": "PDF must be 10 MB or smaller.",
+    "selectedSize": "{{size}} KB"
+  },
+  "confirm": {
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "reasonLabel": "Reason",
+    "reasonRequired": "Enter a reason to continue."
+  },
+  "notify": {
+    "ref": "Ref: {{id}}"
+  },
+  "devKit": {
+    "title": "Shared UI Kit",
+    "status": "Status",
+    "active": "Active",
+    "closed": "Closed",
+    "previewBtn": "Open preview",
+    "previewBrokenBtn": "Open broken preview",
+    "notifySuccessBtn": "Notify success",
+    "notifyApiErrorBtn": "Notify API error",
+    "notifySuccessMsg": "Saved cleanly",
+    "confirmBtn": "Confirm action",
+    "confirmTitle": "Reject item",
+    "confirmMsg": "Provide a reason for rejecting this item.",
+    "confirmReasonLabel": "Reason",
+    "uploadLabel": "Supporting document",
+    "uploadSubmitBtn": "Send upload",
+    "uploadInfo": "{{name}} ({{type}}, {{size}} B)"
+  }
+}

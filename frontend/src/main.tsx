@@ -14,9 +14,11 @@ import { store } from './app/store';
 import { appTheme } from './app/theme';
 import { attachSessionStorageListener } from './features/core/auth/authSlice';
 import { setApiClientHooks } from './shared/api/client';
+import { ConfirmProvider } from './shared/feedback/ConfirmProvider';
+import { NotifyProvider } from './shared/feedback/NotifyProvider';
+import { PreviewProvider } from './shared/files/PreviewProvider';
 import { PICKER_DATE_FORMATS } from './shared/format/date';
 import { initI18n } from './shared/i18n';
-import { NotificationSnackbar } from './shared/notifications/NotificationSnackbar';
 
 async function bootstrap() {
   await initI18n();
@@ -41,8 +43,13 @@ async function bootstrap() {
         <ThemeProvider theme={appTheme}>
           <CssBaseline />
           <LocalizationProvider dateAdapter={AdapterDayjs} dateFormats={PICKER_DATE_FORMATS}>
-            <NotificationSnackbar />
-            <RouterProvider router={router} />
+            <NotifyProvider>
+              <ConfirmProvider>
+                <PreviewProvider>
+                  <RouterProvider router={router} />
+                </PreviewProvider>
+              </ConfirmProvider>
+            </NotifyProvider>
           </LocalizationProvider>
         </ThemeProvider>
       </Provider>

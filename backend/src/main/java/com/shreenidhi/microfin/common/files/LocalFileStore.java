@@ -14,7 +14,6 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
@@ -22,16 +21,13 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Component;
 
 /** Local filesystem {@link FileStore} implementation for development and tests. */
@@ -39,36 +35,22 @@ import org.springframework.stereotype.Component;
 @EnableConfigurationProperties(FileStoreProperties.class)
 public class LocalFileStore implements FileStore {
 
-    private static final Logger log = LoggerFactory.getLogger(LocalFileStore.class);
-    private static final String DEV_FALLBACK_KEY = "dev-only-file-signing-key-min-32-bytes";
-    private static final int MIN_SIGNING_KEY_CHARS = 32;
-    private static final Pattern VALID_KEY = Pattern.compile(
-        "^[a-z_]+/\\d{4}/\\d{2}/[0-9a-f-]{36}(\\.[a-z0-9]{1,8})?$");
     private static final Pattern EXTENSION = Pattern.compile(".*\\.([A-Za-z0-9]{1,8})$");
     private static final HexFormat HEX = HexFormat.of();
 
     private final Path baseDir;
-    private final byte[] signingKeyBytes;
+    private final LinkSignature linkSignature;
     private final Clock clock;
 
-    public LocalFileStore(FileStoreProperties properties, Environment environment, Clock clock) {
+    @Autowired
+    public LocalFileStore(FileStoreProperties properties, Clock clock, LinkSignature linkSignature) {
         this.baseDir = properties.getDir().toAbsolutePath().normalize();
         this.clock = clock;
-        this.signingKeyBytes = resolveSigningKey(properties.getSigningKey(), environment)
-            .getBytes(StandardCharsets.UTF_8);
+        this.linkSignature = linkSignature;
     }
 
-    private static String resolveSigningKey(String configured, Environment environment) {
-        if (configured != null && configured.length() >= MIN_SIGNING_KEY_CHARS) {
-            return configured;
-        }
-        if (environment.acceptsProfiles(Profiles.of("dev", "test"))) {
-            log.warn("FILE_STORE_SIGNING_KEY is missing or shorter than {} chars; using dev/test fallback key",
-                MIN_SIGNING_KEY_CHARS);
-            return DEV_FALLBACK_KEY;
-        }
-        throw new IllegalStateException(
-            "FILE_STORE_SIGNING_KEY must be set and at least 32 characters outside dev/test profiles");
+    public LocalFileStore(FileStoreProperties properties, Environment environment, Clock clock) {
+        this(properties, clock, LinkSignature.fromProperties(properties, environment));
     }
 
     @Override
@@ -119,6 +101,19 @@ public class LocalFileStore implements FileStore {
     }
 
     @Override
+    public Optional<Long> size(String key) {
+        Path path = resolvePath(key);
+        if (!Files.isRegularFile(path)) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(Files.size(path));
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Failed to read file size", ex);
+        }
+    }
+
+    @Override
     public boolean exists(String key) {
         return Files.isRegularFile(resolvePath(key));
     }
@@ -134,37 +129,17 @@ public class LocalFileStore implements FileStore {
     }
 
     @Override
-    public URI viewLink(String key, Duration ttl) {
+    public URI viewLink(String key, Duration ttl, long userId) {
         validateKey(key);
         long exp = clock.instant().plus(ttl).getEpochSecond();
-        String sig = sign(key, exp);
+        String sig = linkSignature.sign(key, exp, userId);
         String encodedKey = URLEncoder.encode(key, StandardCharsets.UTF_8);
         return URI.create("/api/files/view?key=" + encodedKey + "&exp=" + exp + "&sig=" + sig);
     }
 
-    /** Verifies an HMAC signature produced by {@link #viewLink(String, Duration)}. */
-    public boolean verifySignature(String key, long exp, String sig) {
-        if (key == null || sig == null || !VALID_KEY.matcher(key).matches()) {
-            return false;
-        }
-        if (clock.instant().getEpochSecond() > exp) {
-            return false;
-        }
-        String expected = sign(key, exp);
-        return MessageDigest.isEqual(
-            expected.getBytes(StandardCharsets.UTF_8),
-            sig.getBytes(StandardCharsets.UTF_8));
-    }
-
-    private String sign(String key, long exp) {
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(signingKeyBytes, "HmacSHA256"));
-            byte[] raw = mac.doFinal((key + ":" + exp).getBytes(StandardCharsets.UTF_8));
-            return HEX.formatHex(raw);
-        } catch (GeneralSecurityException ex) {
-            throw new IllegalStateException("Failed to sign file link", ex);
-        }
+    /** Verifies an HMAC signature and expiry produced by {@link #viewLink(String, Duration, long)}. */
+    public boolean verifySignature(String key, long exp, long userId, String sig) {
+        return linkSignature.verify(key, exp, userId, sig) && clock.instant().getEpochSecond() <= exp;
     }
 
     private static String buildKey(FileCategory category, String originalName, LocalDate today) {
@@ -200,9 +175,8 @@ public class LocalFileStore implements FileStore {
     }
 
     private static void validateKey(String key) {
-        if (key == null || !VALID_KEY.matcher(key).matches()) {
+        if (key == null || !LinkSignature.VALID_KEY.matcher(key).matches()) {
             throw new IllegalArgumentException("Invalid file key format");
         }
     }
 }
-

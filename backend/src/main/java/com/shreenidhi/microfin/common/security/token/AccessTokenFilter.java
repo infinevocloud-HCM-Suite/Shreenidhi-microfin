@@ -48,6 +48,15 @@ public class AccessTokenFilter extends OncePerRequestFilter {
         this.sessionGuard = sessionGuard;
     }
 
+    /**
+     * Also authenticate the ASYNC dispatch that writes a {@code StreamingResponseBody} (T-25 file view),
+     * so authorization holds on that dispatch without a {@code permitAll} (T-25 spec assumption 5).
+     */
+    @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
+    }
+
     @Override
     protected void doFilterInternal(
         HttpServletRequest request,
@@ -85,6 +94,11 @@ public class AccessTokenFilter extends OncePerRequestFilter {
             SecurityContextHolder.setContext(context);
         } catch (UnauthenticatedException ex) {
             SecurityContextHolder.clearContext();
+            if (isAsyncDispatch(request) && response.isCommitted()) {
+                // The token expired or the session ended while a file was streaming: the bytes are already
+                // sent, so a 401 body cannot be written any more. The request passed authentication when it began.
+                return;
+            }
             authEntryPoint.commence(
                 request,
                 response,

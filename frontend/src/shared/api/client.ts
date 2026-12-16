@@ -1,9 +1,15 @@
 import axios, { AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
+
+declare module 'axios' {
+  export interface AxiosRequestConfig {
+    suppressForbiddenNotification?: boolean;
+  }
+}
 import i18n from '../i18n';
 import { store, type AppStore } from '../../app/store';
 import { loggedOut } from '../../features/core/auth/authSlice';
 import { showNotification } from '../notifications/notificationsSlice';
-import { resolveErrorMessage } from './errorMessage';
+import { formatApiErrorNotification } from '../feedback/feedbackContext';
 import { runSingleFlightRefresh, type RefreshFn } from './refresh';
 import type { ApiError, ApiFieldError, Session } from './types';
 
@@ -57,21 +63,11 @@ export function isApiError(value: unknown): value is ApiError {
   );
 }
 
-export function toApiError(error: unknown): ApiError {
-  if (isApiError(error)) return error;
-
-  const axiosError = error as AxiosError<Record<string, unknown>>;
-  if (!axiosError?.response) {
-    return {
-      status: 0,
-      code: 'NETWORK',
-      title: 'Network error',
-      detail: 'Unable to reach the server.',
-    };
-  }
-
-  const { status, data } = axiosError.response;
-  const body = data && typeof data === 'object' ? data : null;
+function toApiErrorFromBody(
+  status: number,
+  body: Record<string, unknown> | null,
+  fallbackMessage: string,
+): ApiError {
   const code =
     body && typeof body.code === 'string' && body.code.trim()
       ? body.code.trim()
@@ -79,7 +75,7 @@ export function toApiError(error: unknown): ApiError {
   const title =
     body && typeof body.title === 'string' && body.title.trim()
       ? body.title
-      : axiosError.message || 'Request failed';
+      : fallbackMessage || 'Request failed';
   const detail =
     body && typeof body.detail === 'string' && body.detail.trim()
       ? body.detail
@@ -99,6 +95,48 @@ export function toApiError(error: unknown): ApiError {
   }
 
   return { status, code, title, detail, errors, requestId };
+}
+
+export function toApiError(error: unknown): ApiError {
+  if (isApiError(error)) return error;
+
+  const axiosError = error as AxiosError<Record<string, unknown>>;
+  if (!axiosError?.response) {
+    return {
+      status: 0,
+      code: 'NETWORK',
+      title: 'Network error',
+      detail: 'Unable to reach the server.',
+    };
+  }
+
+  const { status, data } = axiosError.response;
+  const body = data && typeof data === 'object' ? data : null;
+  return toApiErrorFromBody(status, body, axiosError.message);
+}
+
+export async function toApiErrorAsync(error: unknown): Promise<ApiError> {
+  if (isApiError(error)) return error;
+
+  const axiosError = error as AxiosError<unknown>;
+  if (!axiosError?.response) {
+    return toApiError(error);
+  }
+
+  const { status, data } = axiosError.response;
+  if (data && typeof (data as Blob).text === 'function') {
+    try {
+      const text = await (data as Blob).text();
+      const parsed: unknown = text.trim() ? JSON.parse(text) : null;
+      const body =
+        parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+      return toApiErrorFromBody(status, body, axiosError.message);
+    } catch {
+      return toApiErrorFromBody(status, null, axiosError.message);
+    }
+  }
+
+  return toApiError(error);
 }
 
 export type LogoutReason = 'idle' | 'expired' | 'revoked';
@@ -183,7 +221,7 @@ export function attachApiInterceptors(
   instance.interceptors.response.use(
     (response) => response,
     async (rawError) => {
-      const apiError = toApiError(rawError);
+      const apiError = await toApiErrorAsync(rawError);
       const hooks = hooksResolver();
       const axiosError = rawError as AxiosError | undefined;
       const originalConfig = axiosError?.config as
@@ -237,11 +275,15 @@ export function attachApiInterceptors(
             hooks.onUnauthorized(currentPath);
           }
         }
-      } else if (apiError.status === 403 && !isAuthEndpoint(requestUrl)) {
+      } else if (
+        apiError.status === 403 &&
+        !isAuthEndpoint(requestUrl) &&
+        !originalConfig?.suppressForbiddenNotification
+      ) {
         hooks.getStore().dispatch(
           showNotification({
             severity: 'error',
-            message: resolveErrorMessage(apiError, i18n.t.bind(i18n)),
+            message: formatApiErrorNotification(apiError, i18n.t.bind(i18n)),
           }),
         );
       }

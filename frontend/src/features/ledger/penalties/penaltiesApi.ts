@@ -79,6 +79,7 @@ export const penaltiesApi = {
     const response = await apiClient.post<WaiverResponse>(
       `/loans/${loanId}/penalties/${chargeId}/waive`,
       { reason },
+      { suppressForbiddenNotification: true },
     );
     return response.data;
   },
