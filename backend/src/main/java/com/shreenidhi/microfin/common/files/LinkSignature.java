@@ -59,27 +59,33 @@ public class LinkSignature {
             "FILE_STORE_SIGNING_KEY must be set and at least 32 characters outside dev/test profiles");
     }
 
-    /** Computes the hex HMAC-SHA256 signature for {@code key + ":" + exp}. */
-    public String sign(String key, long exp) {
+    /**
+     * Computes the hex HMAC-SHA256 signature for {@code key + ":" + exp + ":" + userId}. The user id binds the
+     * link to the user it was issued for, so a copied URL does not open for anyone else (owner review 2026-12-16).
+     */
+    public String sign(String key, long exp, long userId) {
         if (key == null || !VALID_KEY.matcher(key).matches()) {
             throw new IllegalArgumentException("Invalid file key format");
         }
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(signingKeyBytes, "HmacSHA256"));
-            byte[] raw = mac.doFinal((key + ":" + exp).getBytes(StandardCharsets.UTF_8));
+            byte[] raw = mac.doFinal((key + ":" + exp + ":" + userId).getBytes(StandardCharsets.UTF_8));
             return HEX.formatHex(raw);
         } catch (GeneralSecurityException ex) {
             throw new IllegalStateException("Failed to sign file link", ex);
         }
     }
 
-    /** Constant-time signature verification without checking expiry (caller checks expiry afterwards). */
-    public boolean verify(String key, long exp, String sig) {
+    /**
+     * Constant-time signature verification for the opening user, without checking expiry (caller checks
+     * expiry afterwards).
+     */
+    public boolean verify(String key, long exp, long userId, String sig) {
         if (key == null || sig == null || !VALID_KEY.matcher(key).matches()) {
             return false;
         }
-        String expected = sign(key, exp);
+        String expected = sign(key, exp, userId);
         return MessageDigest.isEqual(
             expected.getBytes(StandardCharsets.UTF_8),
             sig.getBytes(StandardCharsets.UTF_8));

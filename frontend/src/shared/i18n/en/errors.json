@@ -113,6 +113,7 @@
   "FILE_TOO_LARGE": "File exceeds the maximum allowed size.",
   "IMAGE_TOO_LARGE_DIMENSIONS": "Image dimensions exceed the maximum allowed pixel limit.",
   "IMAGE_NOT_COMPRESSIBLE": "Image could not be compressed small enough; please retake the photo.",
+  "UPLOAD_BUSY": "Too many uploads are being processed. Please try again in a moment.",
   "FILE_LINK_INVALID": "Document link is invalid.",
   "FILE_LINK_EXPIRED": "Document link has expired.",
   "INTERNAL_ERROR": "Something went wrong. Quote the request ID to support.",

@@ -49,13 +49,14 @@ class LocalFileStoreTest {
             assertThat(in.readAllBytes()).isEqualTo(payload);
         }
 
-        URI link = store.viewLink(stored.key(), Duration.ofMinutes(15));
+        URI link = store.viewLink(stored.key(), Duration.ofMinutes(15), 7L);
         assertThat(link.toString()).startsWith("/api/files/view?").contains("exp=").contains("sig=");
 
         Map<String, String> params = parseQuery(link.getRawQuery());
         long exp = Long.parseLong(params.get("exp"));
-        assertThat(store.verifySignature(stored.key(), exp, params.get("sig"))).isTrue();
-        assertThat(store.verifySignature(stored.key(), exp + 1, params.get("sig"))).isFalse();
+        assertThat(store.verifySignature(stored.key(), exp, 7L, params.get("sig"))).isTrue();
+        assertThat(store.verifySignature(stored.key(), exp + 1, 7L, params.get("sig"))).isFalse();
+        assertThat(store.verifySignature(stored.key(), exp, 8L, params.get("sig"))).isFalse();
 
         store.delete(stored.key());
         assertThat(store.exists(stored.key())).isFalse();

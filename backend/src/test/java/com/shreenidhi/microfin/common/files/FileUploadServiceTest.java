@@ -109,6 +109,36 @@ class FileUploadServiceTest {
     }
 
     @Test
+    void imageOverMaxInputBytesIsRejected413ByTheServiceItself() throws Exception {
+        LocalFileStore store = createStore();
+        FileUploadProperties props = new FileUploadProperties();
+        props.setMaxImageInputBytes(64 * 1024);
+        FileUploadService service = new FileUploadService(props, new ImageCompressor(props), store);
+
+        // Rule 2: the service's own image-input limit, independent of Spring's multipart limit.
+        byte[] jpeg = paddedNoisyJpeg(200, 150, 100 * 1024);
+        assertRejected(
+            () -> service.store(FileCategory.CUSTOMER_DOCUMENT,
+                new MockMultipartFile("file", "big.jpg", "image/jpeg", jpeg)),
+            "FILE_TOO_LARGE", HttpStatus.valueOf(413));
+    }
+
+    @Test
+    void truncatedJpegIsRejectedAsFileTypeNotAllowed() throws Exception {
+        LocalFileStore store = createStore();
+        FileUploadProperties props = new FileUploadProperties();
+        FileUploadService service = new FileUploadService(props, new ImageCompressor(props), store);
+
+        // Edge case: JPEG magic bytes pass the sniffer, but the file stops before the frame header.
+        byte[] whole = paddedNoisyJpeg(120, 90, 0);
+        byte[] truncated = java.util.Arrays.copyOf(whole, 20);
+        assertRejected(
+            () -> service.store(FileCategory.CUSTOMER_DOCUMENT,
+                new MockMultipartFile("file", "cut.jpg", "image/jpeg", truncated)),
+            "FILE_TYPE_NOT_ALLOWED", HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     void deletesStoredFileOnTransactionRollbackAndKeepsOnCommit() {
         LocalFileStore store = createStore();
         FileUploadProperties props = new FileUploadProperties();

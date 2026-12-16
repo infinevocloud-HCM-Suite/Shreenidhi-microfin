@@ -7,6 +7,7 @@ import com.shreenidhi.microfin.common.files.FileUploadService;
 import com.shreenidhi.microfin.common.files.LinkSignature;
 import com.shreenidhi.microfin.common.files.StoredFile;
 import com.shreenidhi.microfin.common.files.UploadedFile;
+import com.shreenidhi.microfin.common.security.CurrentUsers;
 import com.shreenidhi.microfin.core.files.FileLinks;
 import com.shreenidhi.microfin.core.files.FileRef;
 import com.shreenidhi.microfin.core.files.FileViewLink;
@@ -83,7 +84,7 @@ public class DevSharedKitController {
         if (EXPIRED_SAMPLE_ID.equals(id)) {
             SampleEntry entry = ensureSample(SAMPLE_IMAGE_ID);
             long expiredAtEpoch = clock.instant().minusSeconds(60).getEpochSecond();
-            String sig = linkSignature.sign(entry.key(), expiredAtEpoch);
+            String sig = linkSignature.sign(entry.key(), expiredAtEpoch, CurrentUsers.require().userId());
             String encodedKey = URLEncoder.encode(entry.key(), StandardCharsets.UTF_8);
             String url = "/api/files/view?key=" + encodedKey + "&exp=" + expiredAtEpoch + "&sig=" + sig;
             OffsetDateTime expiresAt = OffsetDateTime.now(clock).minusSeconds(60);

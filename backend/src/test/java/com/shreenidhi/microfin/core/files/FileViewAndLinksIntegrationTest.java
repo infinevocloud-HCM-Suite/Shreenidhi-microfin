@@ -78,6 +78,7 @@ class FileViewAndLinksIntegrationTest {
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired AccessTokenCodec accessTokenCodec;
     @Autowired SessionGuard sessionGuard;
+    @Autowired org.springframework.context.ApplicationContext applicationContext;
 
     private final List<String> createdKeys = new ArrayList<>();
     private final List<Long> createdUserIds = new ArrayList<>();
@@ -178,7 +179,7 @@ class FileViewAndLinksIntegrationTest {
         String fullToken = fullTokenFor(staff);
 
         long expiredExp = clock.instant().minus(Duration.ofMinutes(6)).getEpochSecond();
-        String sig = linkSignature.sign(stored.key(), expiredExp);
+        String sig = linkSignature.sign(stored.key(), expiredExp, staff.getId());
         URI expiredUri = UriComponentsBuilder.fromPath("/api/files/view")
             .queryParam("key", stored.key())
             .queryParam("exp", expiredExp)
@@ -191,6 +192,55 @@ class FileViewAndLinksIntegrationTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + fullToken))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("FILE_LINK_EXPIRED"));
+    }
+
+    @Test
+    void i3bIssuedLinkLivesFiveMinutesAndExpiresAtMatchesTheSignedExp() {
+        User staff = createStaff("files.i3b");
+        StoredFile stored = storeSamplePdf();
+
+        long before = clock.instant().getEpochSecond();
+        FileViewLink link = issueLinkAs(staff, stored.key());
+        long after = clock.instant().getEpochSecond();
+
+        long exp = Long.parseLong(UriComponentsBuilder.fromUriString(link.url()).build()
+            .getQueryParams().getFirst("exp"));
+        // Rule 9: links live 5 minutes (app.files.view-ttl default PT5M).
+        assertThat(exp).isBetween(before + 300, after + 300);
+        assertThat(link.expiresAt().toEpochSecond()).isBetween(exp - 1, exp + 1);
+    }
+
+    @Test
+    void i3cLinkIssuedToOneUserIsRejectedForAnotherUser() throws Exception {
+        User owner = createStaff("files.i3c.a");
+        User other = createStaff("files.i3c.b");
+        StoredFile stored = storeSamplePdf();
+        FileViewLink link = issueLinkAs(owner, stored.key());
+
+        mockMvc.perform(get(URI.create(link.url()))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + fullTokenFor(other)))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("FILE_LINK_INVALID"));
+    }
+
+    @Test
+    void i4bValidlySignedKeyWithDisallowedExtensionReturns404() throws Exception {
+        User staff = createStaff("files.i4b");
+        String fullToken = fullTokenFor(staff);
+        String key = "customer_document/2026/12/123e4567-e89b-12d3-a456-426614174000.txt";
+        long exp = clock.instant().plus(Duration.ofMinutes(5)).getEpochSecond();
+        URI uri = UriComponentsBuilder.fromPath("/api/files/view")
+            .queryParam("key", key)
+            .queryParam("exp", exp)
+            .queryParam("sig", linkSignature.sign(key, exp, staff.getId()))
+            .build()
+            .encode()
+            .toUri();
+
+        // Rule 10: only .jpg/.png/.pdf are served, even with a valid signature.
+        mockMvc.perform(get(uri).header(HttpHeaders.AUTHORIZATION, "Bearer " + fullToken))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }
 
     @Test
@@ -231,6 +281,17 @@ class FileViewAndLinksIntegrationTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + wsToken))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void devSharedKitControllerIsNotLoadedOutsideTheDevProfile() throws Exception {
+        assertThat(applicationContext.getBeansOfType(
+            com.shreenidhi.microfin.core.files.api.DevSharedKitController.class)).isEmpty();
+
+        User staff = createStaff("files.dev");
+        mockMvc.perform(get("/api/dev/links/1")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + fullTokenFor(staff)))
+            .andExpect(status().isNotFound());
     }
 
     private StoredFile storeSamplePdf() {
@@ -276,7 +337,7 @@ class FileViewAndLinksIntegrationTest {
         UserLogin ul = new UserLogin();
         ul.setUsername(username);
         ul.setEmail(username + "@shreenidhi.local");
-        ul.setPhone("9876543210");
+        ul.setPhone("98765" + String.format("%05d", Math.floorMod(username.hashCode(), 100_000)));
         ul.setPasswordHash(passwordEncoder.encode("Tulip2026river"));
         ul.setMustResetPassword(false);
         ul.setActive(true);

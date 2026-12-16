@@ -3,7 +3,6 @@ package com.shreenidhi.microfin.common.security;
 import com.shreenidhi.microfin.common.security.token.AccessTokenCodec;
 import com.shreenidhi.microfin.common.security.token.AccessTokenFilter;
 import com.shreenidhi.microfin.common.security.token.SessionGuard;
-import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -49,7 +48,6 @@ public class SecurityConfig {
                 .authenticationEntryPoint(authEntryPoint)
                 .accessDeniedHandler(accessDeniedHandler))
             .authorizeHttpRequests(auth -> auth
-                .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                 .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                 .requestMatchers(HttpMethod.POST, PublicEndpoints.PATHS.toArray(String[]::new)).permitAll()
                 .requestMatchers("/api/**").authenticated()

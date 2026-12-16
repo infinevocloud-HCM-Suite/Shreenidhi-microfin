@@ -25,11 +25,16 @@ public interface BranchRepository extends JpaRepository<Branch, Long>, JpaSpecif
 
     List<Branch> findAllByIdIn(Collection<Long> ids);
 
+    /** Same "active" meaning as {@link #findActiveForWorkspace}: branch, region and state all active. */
     @Query("""
         SELECT b
         FROM Branch b
+        JOIN FETCH b.region r
+        JOIN FETCH r.state s
         WHERE b.id IN :ids
           AND b.active = true
+          AND r.active = true
+          AND s.active = true
         ORDER BY b.name ASC, b.code ASC
         """)
     List<Branch> findActiveByIdIn(@Param("ids") Collection<Long> ids);

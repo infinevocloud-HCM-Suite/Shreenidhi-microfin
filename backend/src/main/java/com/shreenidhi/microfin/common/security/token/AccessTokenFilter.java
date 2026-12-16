@@ -48,6 +48,15 @@ public class AccessTokenFilter extends OncePerRequestFilter {
         this.sessionGuard = sessionGuard;
     }
 
+    /**
+     * Also authenticate the ASYNC dispatch that writes a {@code StreamingResponseBody} (T-25 file view),
+     * so authorization holds on that dispatch without a {@code permitAll} (T-25 spec assumption 5).
+     */
+    @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
+    }
+
     @Override
     protected void doFilterInternal(
         HttpServletRequest request,

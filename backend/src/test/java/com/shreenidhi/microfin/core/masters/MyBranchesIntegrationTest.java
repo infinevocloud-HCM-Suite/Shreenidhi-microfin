@@ -191,6 +191,49 @@ class MyBranchesIntegrationTest {
     }
 
     @Test
+    void i8cOwnScopeWithNoAssignedBranchesReturnsEmptyList() throws Exception {
+        saveBranch("B1", "Zulu Business", RoleLoanType.BUSINESS, true);
+        String ownToken = fullToken(
+            LoanType.BUSINESS, Set.of(), Map.of(CorePermissions.USER_VIEW, DataScope.OWN));
+
+        mockMvc.perform(get("/api/me/branches")
+                .param("permission", CorePermissions.USER_VIEW)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.branches").isEmpty());
+    }
+
+    @Test
+    void i8dBranchUnderInactiveRegionIsLeftOutOnBothAllAndBranchPaths() throws Exception {
+        Branch live = saveBranch("B1", "Zulu Business", RoleLoanType.BUSINESS, true);
+        Region closed = new Region();
+        closed.setStateId(region.getStateId());
+        closed.setCode("R2");
+        closed.setName("Closed");
+        closed.setActive(false);
+        closed = regionRepository.save(closed);
+        Branch hidden = saveBranch("B2", "Alpha Business", RoleLoanType.BUSINESS, true);
+        hidden.setRegionId(closed.getId());
+        hidden = branchRepository.save(hidden);
+        Set<Long> assigned = Set.of(live.getId(), hidden.getId());
+
+        String allToken = fullToken(LoanType.BUSINESS, assigned, Map.of(CorePermissions.USER_VIEW, DataScope.ALL));
+        mockMvc.perform(get("/api/me/branches")
+                .param("permission", CorePermissions.USER_VIEW)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + allToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.branches[*].id", contains(live.getId().intValue())));
+
+        String branchToken = fullToken(
+            LoanType.BUSINESS, assigned, Map.of(CorePermissions.USER_VIEW, DataScope.BRANCH));
+        mockMvc.perform(get("/api/me/branches")
+                .param("permission", CorePermissions.USER_VIEW)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + branchToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.branches[*].id", contains(live.getId().intValue())));
+    }
+
+    @Test
     void i9MissingRequestedPermissionReturns403Forbidden() throws Exception {
         Branch b1 = saveBranch("B1", "Zulu Business", RoleLoanType.BUSINESS, true);
         String allToken = fullToken(

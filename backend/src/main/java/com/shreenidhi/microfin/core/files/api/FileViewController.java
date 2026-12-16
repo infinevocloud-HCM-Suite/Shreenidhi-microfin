@@ -4,6 +4,7 @@ import com.shreenidhi.microfin.common.error.NotFoundException;
 import com.shreenidhi.microfin.common.files.FileRejectedException;
 import com.shreenidhi.microfin.common.files.FileStore;
 import com.shreenidhi.microfin.common.files.LinkSignature;
+import com.shreenidhi.microfin.common.security.CurrentUsers;
 import com.shreenidhi.microfin.core.auth.AccountPermissions;
 import java.io.InputStream;
 import java.time.Clock;
@@ -41,7 +42,9 @@ public class FileViewController {
         @RequestParam(required = false) String sig
     ) {
         Long expSeconds = parseEpochSecond(exp);
-        if (key == null || expSeconds == null || sig == null || !linkSignature.verify(key, expSeconds, sig)) {
+        long openerId = CurrentUsers.require().userId();
+        if (key == null || expSeconds == null || sig == null
+            || !linkSignature.verify(key, expSeconds, openerId, sig)) {
             throw new FileRejectedException("FILE_LINK_INVALID", HttpStatus.FORBIDDEN,
                 "File link signature is invalid");
         }

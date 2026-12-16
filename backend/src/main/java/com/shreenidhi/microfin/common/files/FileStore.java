@@ -20,6 +20,7 @@ public interface FileStore {
 
     void delete(String key);
 
-    URI viewLink(String key, Duration ttl);
+    /** A short-lived link that opens {@code key} only for the user {@code userId} it was issued to. */
+    URI viewLink(String key, Duration ttl, long userId);
 }
 

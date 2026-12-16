@@ -15,14 +15,28 @@ class LinkSignatureTest {
         String key = "customer_document/2026/12/123e4567-e89b-12d3-a456-426614174000.pdf";
         long exp = 1_800_000_000L;
 
-        String sig = signer.sign(key, exp);
-        assertThat(signer.verify(key, exp, sig)).isTrue();
+        long userId = 7L;
+
+        String sig = signer.sign(key, exp, userId);
+        assertThat(signer.verify(key, exp, userId, sig)).isTrue();
 
         assertThat(signer.verify(
-            "customer_document/2026/12/123e4567-e89b-12d3-a456-426614174001.pdf", exp, sig)).isFalse();
-        assertThat(signer.verify(key, exp + 1, sig)).isFalse();
-        assertThat(signer.verify(key, exp, "0".repeat(sig.length()))).isFalse();
-        assertThat(signer.verify(null, exp, sig)).isFalse();
-        assertThat(signer.verify(key, exp, null)).isFalse();
+            "customer_document/2026/12/123e4567-e89b-12d3-a456-426614174001.pdf", exp, userId, sig)).isFalse();
+        assertThat(signer.verify(key, exp + 1, userId, sig)).isFalse();
+        assertThat(signer.verify(key, exp, userId, "0".repeat(sig.length()))).isFalse();
+        assertThat(signer.verify(null, exp, userId, sig)).isFalse();
+        assertThat(signer.verify(key, exp, userId, null)).isFalse();
+    }
+
+    @Test
+    void linkSignedForOneUserDoesNotVerifyForAnother() {
+        LinkSignature signer = new LinkSignature(
+            "unit-test-signing-key-at-least-32-bytes".getBytes(StandardCharsets.UTF_8));
+        String key = "customer_document/2026/12/123e4567-e89b-12d3-a456-426614174000.jpg";
+        long exp = 1_800_000_000L;
+
+        String sig = signer.sign(key, exp, 7L);
+        assertThat(signer.verify(key, exp, 7L, sig)).isTrue();
+        assertThat(signer.verify(key, exp, 8L, sig)).isFalse();
     }
 }

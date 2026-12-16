@@ -2,6 +2,7 @@ package com.shreenidhi.microfin.core.files;
 
 import com.shreenidhi.microfin.common.files.FileStore;
 import com.shreenidhi.microfin.common.files.FileStoreProperties;
+import com.shreenidhi.microfin.common.security.CurrentUsers;
 import com.shreenidhi.microfin.core.audit.AuditEvent;
 import com.shreenidhi.microfin.core.audit.AuditLogService;
 import com.shreenidhi.microfin.core.audit.domain.AuditAction;
@@ -43,7 +44,7 @@ public class FileLinks {
             null
         ));
         Duration ttl = fileStoreProperties.getViewTtl();
-        URI url = fileStore.viewLink(ref.storageKey(), ttl);
+        URI url = fileStore.viewLink(ref.storageKey(), ttl, CurrentUsers.require().userId());
         OffsetDateTime expiresAt = OffsetDateTime.now(clock).plus(ttl);
         return new FileViewLink(url.toString(), ref.fileName(), ref.contentType(), expiresAt);
     }

@@ -10,10 +10,14 @@ import java.io.InputStream;
 import java.math.BigDecimal;
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
 import net.coobird.thumbnailator.Thumbnails;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -41,17 +45,41 @@ public class ImageCompressor {
     );
 
     private final FileUploadProperties properties;
+    private final Semaphore slots;
 
     public ImageCompressor(FileUploadProperties properties) {
         this.properties = properties;
+        this.slots = new Semaphore(Math.max(1, properties.getMaxConcurrentImageCompressions()), true);
     }
 
     /** Normalized JPEG payload with output pixel dimensions and winning quality factor. */
     public record CompressedImage(byte[] jpeg, int width, int height, BigDecimal quality) {
     }
 
-    /** Decodes, orients, flattens transparency, downscales if oversized, and compresses to JPEG. */
+    /**
+     * Decodes, orients, flattens transparency, downscales if oversized, and compresses to JPEG. At most
+     * {@code maxConcurrentImageCompressions} run at once, so parallel uploads cannot exhaust the heap.
+     */
     public CompressedImage compress(InputStream in, long size) {
+        boolean acquired;
+        try {
+            acquired = slots.tryAcquire(properties.getCompressionWaitSeconds(), TimeUnit.SECONDS);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            acquired = false;
+        }
+        if (!acquired) {
+            throw new FileRejectedException("UPLOAD_BUSY", HttpStatus.SERVICE_UNAVAILABLE,
+                "Too many images are being processed; try again shortly");
+        }
+        try {
+            return compressHoldingSlot(in);
+        } finally {
+            slots.release();
+        }
+    }
+
+    private CompressedImage compressHoldingSlot(InputStream in) {
         byte[] rawBytes;
         try {
             rawBytes = in.readAllBytes();
@@ -62,10 +90,14 @@ public class ImageCompressor {
 
         BufferedImage oriented;
         try {
-            oriented = Thumbnails.of(new ByteArrayInputStream(rawBytes))
-                .scale(1.0)
-                .useExifOrientation(true)
-                .asBufferedImage();
+            int maxSide = properties.getMaxImageSidePx();
+            var builder = Thumbnails.of(new ByteArrayInputStream(rawBytes));
+            // A big photo is decoded straight to the target size: Thumbnailator then reads it subsampled
+            // instead of holding every source pixel (a 50 MP image would otherwise need about 200 MB).
+            builder = longestSide(rawBytes) > maxSide
+                ? builder.size(maxSide, maxSide).keepAspectRatio(true)
+                : builder.scale(1.0);
+            oriented = builder.useExifOrientation(true).asBufferedImage();
         } catch (Exception ex) {
             throw new FileRejectedException("FILE_TYPE_NOT_ALLOWED", HttpStatus.BAD_REQUEST,
                 "Uploaded image could not be decoded");
@@ -92,6 +124,28 @@ public class ImageCompressor {
             HttpStatus.valueOf(422),
             "Image remains too large after compression; please retake the photo"
         );
+    }
+
+    /** Longest side from the image header, without decoding pixels; 0 when the header cannot be read. */
+    private static int longestSide(byte[] raw) {
+        try (ImageInputStream iis = ImageIO.createImageInputStream(new ByteArrayInputStream(raw))) {
+            if (iis == null) {
+                return 0;
+            }
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(iis);
+            if (!readers.hasNext()) {
+                return 0;
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(iis, true, true);
+                return Math.max(reader.getWidth(0), reader.getHeight(0));
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException | RuntimeException ex) {
+            return 0;
+        }
     }
 
     private CompressedImage tryLadder(BufferedImage image, List<BigDecimal> qualities) {

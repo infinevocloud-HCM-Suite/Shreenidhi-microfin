@@ -129,17 +129,17 @@ public class LocalFileStore implements FileStore {
     }
 
     @Override
-    public URI viewLink(String key, Duration ttl) {
+    public URI viewLink(String key, Duration ttl, long userId) {
         validateKey(key);
         long exp = clock.instant().plus(ttl).getEpochSecond();
-        String sig = linkSignature.sign(key, exp);
+        String sig = linkSignature.sign(key, exp, userId);
         String encodedKey = URLEncoder.encode(key, StandardCharsets.UTF_8);
         return URI.create("/api/files/view?key=" + encodedKey + "&exp=" + exp + "&sig=" + sig);
     }
 
-    /** Verifies an HMAC signature and expiry produced by {@link #viewLink(String, Duration)}. */
-    public boolean verifySignature(String key, long exp, String sig) {
-        return linkSignature.verify(key, exp, sig) && clock.instant().getEpochSecond() <= exp;
+    /** Verifies an HMAC signature and expiry produced by {@link #viewLink(String, Duration, long)}. */
+    public boolean verifySignature(String key, long exp, long userId, String sig) {
+        return linkSignature.verify(key, exp, userId, sig) && clock.instant().getEpochSecond() <= exp;
     }
 
     private static String buildKey(FileCategory category, String originalName, LocalDate today) {

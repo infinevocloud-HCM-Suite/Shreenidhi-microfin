@@ -65,6 +65,73 @@ class ImageCompressorTest {
     }
 
     @Test
+    void largeRotatedPhotoIsDecodedToTargetSizeAndStillUpright() throws Exception {
+        ImageCompressor compressor = new ImageCompressor(new FileUploadProperties());
+
+        // 3000x1000 landscape with EXIF orientation 6 -> upright portrait, longest side exactly 2000.
+        byte[] raw = withExifOrientation6(encodeJpeg(solidImage(3000, 1000, BufferedImage.TYPE_INT_RGB)));
+        CompressedImage out = compressor.compress(new ByteArrayInputStream(raw), raw.length);
+
+        assertThat(out.height()).isEqualTo(2000);
+        assertThat(out.width()).isBetween(665, 668);
+        assertThat(containsApp1Marker(out.jpeg())).isFalse();
+    }
+
+    @Test
+    void rejectsWithUploadBusyWhenAllCompressionSlotsAreTaken() throws Exception {
+        FileUploadProperties props = new FileUploadProperties();
+        props.setMaxConcurrentImageCompressions(1);
+        props.setCompressionWaitSeconds(0);
+        ImageCompressor compressor = new ImageCompressor(props);
+        byte[] small = encodeJpeg(solidImage(40, 30, BufferedImage.TYPE_INT_RGB));
+
+        java.util.concurrent.CountDownLatch holding = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.io.InputStream blocking = new java.io.InputStream() {
+            private final ByteArrayInputStream delegate = new ByteArrayInputStream(small);
+
+            @Override
+            public int read() {
+                return delegate.read();
+            }
+
+            @Override
+            public byte[] readAllBytes() {
+                holding.countDown();
+                try {
+                    release.await();
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                }
+                return delegate.readAllBytes();
+            }
+        };
+
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            java.util.concurrent.Future<CompressedImage> first =
+                pool.submit(() -> compressor.compress(blocking, small.length));
+            assertThat(holding.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+
+            assertThatThrownBy(() -> compressor.compress(new ByteArrayInputStream(small), small.length))
+                .isInstanceOf(FileRejectedException.class)
+                .satisfies(ex -> {
+                    FileRejectedException fre = (FileRejectedException) ex;
+                    assertThat(fre.getCode()).isEqualTo("UPLOAD_BUSY");
+                    assertThat(fre.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+                });
+
+            release.countDown();
+            assertThat(first.get(10, java.util.concurrent.TimeUnit.SECONDS).width()).isEqualTo(40);
+            // The slot is free again once the first upload finishes.
+            assertThat(compressor.compress(new ByteArrayInputStream(small), small.length).width()).isEqualTo(40);
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void throwsImageNotCompressibleWhenEvenFallbackExceedsMaxStoredBytes() throws Exception {
         FileUploadProperties tightProps = new FileUploadProperties();
         tightProps.setMaxImageStoredBytes(20L * 1024L);
