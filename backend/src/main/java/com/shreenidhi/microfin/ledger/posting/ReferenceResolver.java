@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.ledger.posting;
 
 import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.error.ConflictException;
 import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.ledger.LedgerRepositorySet;
 import com.shreenidhi.microfin.ledger.domain.LoanReceiptBase;
@@ -40,7 +41,7 @@ public class ReferenceResolver {
 
         for (LoanReceiptBase holder : candidates) {
             if (!reversedIds.contains(holder.getId())) {
-                throw new PostingException(
+                throw new ConflictException(
                     "REFERENCE_ALREADY_USED",
                     "Payment reference has already been used for this mode");
             }

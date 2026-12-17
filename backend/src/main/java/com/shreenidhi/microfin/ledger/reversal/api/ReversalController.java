@@ -8,10 +8,13 @@ import com.shreenidhi.microfin.ledger.domain.ReversalStatus;
 import com.shreenidhi.microfin.ledger.reversal.ReversalPermissions;
 import com.shreenidhi.microfin.ledger.reversal.ReversalQueryService;
 import com.shreenidhi.microfin.ledger.reversal.ReversalService;
-import jakarta.validation.Valid;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validator;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -33,13 +36,15 @@ public class ReversalController {
 
     private final ReversalService reversalService;
     private final ReversalQueryService reversalQueryService;
+    private final Validator validator;
 
     @PostMapping("/receipts/{receiptId}/reversal-requests")
     @PreAuthorize("hasAuthority('" + ReversalPermissions.COLLECTION_REVERSAL_REQUEST + "')")
     public ResponseEntity<ReversalRow> createRequest(
         @PathVariable Long receiptId,
-        @Valid @RequestBody ReversalRequestDto body
+        @RequestBody ReversalRequestDto body
     ) {
+        validate(body);
         CurrentUser user = CurrentUsers.require();
         ReversalRow row = reversalService.request(receiptId, body, user);
         return ResponseEntity.created(URI.create("/api/receipt-reversals/" + row.id())).body(row);
@@ -85,8 +90,11 @@ public class ReversalController {
     @PreAuthorize("hasAuthority('" + ReversalPermissions.COLLECTION_REVERSAL_APPROVE + "')")
     public ReversalRow approve(
         @PathVariable Long id,
-        @Valid @RequestBody(required = false) DecisionDto body
+        @RequestBody(required = false) DecisionDto body
     ) {
+        if (body != null) {
+            validate(body);
+        }
         CurrentUser user = CurrentUsers.require();
         return reversalService.approve(id, body != null ? body.note() : null, user);
     }
@@ -95,8 +103,11 @@ public class ReversalController {
     @PreAuthorize("hasAuthority('" + ReversalPermissions.COLLECTION_REVERSAL_APPROVE + "')")
     public ReversalRow reject(
         @PathVariable Long id,
-        @Valid @RequestBody(required = false) DecisionDto body
+        @RequestBody(required = false) DecisionDto body
     ) {
+        if (body != null) {
+            validate(body);
+        }
         CurrentUser user = CurrentUsers.require();
         return reversalService.reject(id, body != null ? body.note() : null, user);
     }
@@ -106,5 +117,12 @@ public class ReversalController {
     public ReversalRow cancel(@PathVariable Long id) {
         CurrentUser user = CurrentUsers.require();
         return reversalService.cancel(id, user);
+    }
+
+    private <T> void validate(T body) {
+        Set<ConstraintViolation<T>> violations = validator.validate(body);
+        if (!violations.isEmpty()) {
+            throw new ConstraintViolationException(violations);
+        }
     }
 }

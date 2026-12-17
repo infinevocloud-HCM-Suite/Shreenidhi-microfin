@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.shreenidhi.microfin.common.error.ConflictException;
 import com.shreenidhi.microfin.ledger.LedgerRepositorySet;
 import com.shreenidhi.microfin.ledger.domain.LoanReceiptRepository;
 import com.shreenidhi.microfin.ledger.domain.PaymentMode;
@@ -46,8 +47,8 @@ class ReferenceResolverTest {
 
         when(receiptRepo.findReversedReceiptIds(List.of(1L, 2L))).thenReturn(List.of(1L));
         assertThatThrownBy(() -> resolver.resolve(repos, PaymentMode.CHEQUE, "123456"))
-            .isInstanceOf(PostingException.class)
-            .extracting(e -> ((PostingException) e).getCode())
+            .isInstanceOf(ConflictException.class)
+            .extracting(e -> ((ConflictException) e).getCode())
             .isEqualTo("REFERENCE_ALREADY_USED");
 
         String longRef = "R".repeat(49);
