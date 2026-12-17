@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | PR-OPEN |
 | Phase | C1 (`docs/order-of-work.md`, group C. Business loans) |
 | Loan type | Business |
 | Branch | `feature/T-33-business-customer-master` (from `develop`) |
-| PR | #… |
+| PR | #68 |
 | Depends on | T-07, T-25, T-32 (all MERGED) · decision D-08 (DECIDED: no person shared across loan types) · questions D1, D2 (answered), D4 (i18n base, T-00) |
 | Approved by / date | Owner, 2026-12-17 |
 
