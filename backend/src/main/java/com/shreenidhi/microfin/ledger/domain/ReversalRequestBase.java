@@ -66,4 +66,23 @@ public abstract class ReversalRequestBase extends AuditedEntity {
     @Version
     @Column(name = "version", nullable = false)
     private long version;
+
+    /** Initializes a pre-approved request row for legacy migration replay (T-38 §5). */
+    public void initApprovedForReplay(
+        Long loanId,
+        Long receiptId,
+        String reason,
+        Long systemUserId,
+        LocalDateTime now
+    ) {
+        this.loanId = loanId;
+        this.receiptId = receiptId;
+        this.kind = ReversalKind.CORRECTION;
+        this.status = ReversalStatus.APPROVED;
+        this.reason = reason;
+        this.requestedBy = systemUserId;
+        this.requestedAt = now;
+        this.decidedBy = systemUserId;
+        this.decidedAt = now;
+    }
 }

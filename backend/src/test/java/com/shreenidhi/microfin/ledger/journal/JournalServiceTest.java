@@ -68,7 +68,8 @@ class JournalServiceTest {
             mock(BusinessCashHandoverRepository.class),
             mock(BusinessLoanStatusHistoryRepository.class),
             entryRepo,
-            lineRepo
+            lineRepo,
+            null
         );
         LedgerRepositories ledgerRepositories = mock(LedgerRepositories.class);
         lenient().when(ledgerRepositories.forType(LoanType.BUSINESS)).thenReturn(businessSet);

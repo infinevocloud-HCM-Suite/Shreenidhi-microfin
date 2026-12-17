@@ -5,7 +5,7 @@ import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.core.numbers.NumberGenerator;
-import com.shreenidhi.microfin.core.numbers.NumberKind;
+import com.shreenidhi.microfin.core.numbers.domain.NumberKind;
 import com.shreenidhi.microfin.core.settings.AppSettings;
 import com.shreenidhi.microfin.ledger.LedgerRepositories;
 import com.shreenidhi.microfin.ledger.LedgerRepositorySet;
@@ -108,15 +108,13 @@ public class ReversalPostingService {
 
         LocalDateTime now = AppTime.now(clock);
         ReversalRequestBase request = newReversalRequest(loanType);
-        request.setLoanId(lockedLoan.getId());
-        request.setReceiptId(original.getId());
-        request.setKind(ReversalKind.CORRECTION);
-        request.setStatus(ReversalStatus.APPROVED);
-        request.setReason(truncate(reason, MAX_REASON_LENGTH));
-        request.setRequestedBy(SystemUser.ID);
-        request.setRequestedAt(now);
-        request.setDecidedBy(SystemUser.ID);
-        request.setDecidedAt(now);
+        request.initApprovedForReplay(
+            lockedLoan.getId(),
+            original.getId(),
+            truncate(reason, MAX_REASON_LENGTH),
+            SystemUser.ID,
+            now
+        );
         ReversalRequestBase savedRequest = saveReversalRequest(repos, request);
 
         String requestId = "MIG-REV-" + migratedFrom;
