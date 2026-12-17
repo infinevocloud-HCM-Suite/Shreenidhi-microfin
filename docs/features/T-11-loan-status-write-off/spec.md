@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | B. Money (B4) |
 | Loan type | Both (code in `ledger.status`; one job over `sn_business` and `sn_group`) |
 | Branch | `feature/T-11-loan-status-write-off` (from `develop`) |
