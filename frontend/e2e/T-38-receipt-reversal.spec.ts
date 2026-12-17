@@ -146,7 +146,7 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
     await seedSession(page, ['home.view', 'collection.view', 'collection.reversal.request']);
     let requested = false;
     let postCount = 0;
-    let capturedBody: Record<string, unknown> | null = null;
+    const capturedBodies: Array<Record<string, unknown>> = [];
 
     await page.route('**/api/receipts/7', async (route) => {
       if (requested) {
@@ -168,7 +168,7 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
 
     await page.route('**/api/receipts/7/reversal-requests', async (route) => {
       postCount++;
-      capturedBody = route.request().postDataJSON() as Record<string, unknown>;
+      capturedBodies.push(route.request().postDataJSON() as Record<string, unknown>);
       requested = true;
       await route.fulfill({ status: 201, json: makeReversalRow() });
     });
@@ -187,7 +187,7 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
     await page.getByRole('button', { name: 'Submit request' }).click();
     await expect(page.getByText('Reversal pending approval')).toBeVisible();
     expect(postCount).toBe(1);
-    expect(capturedBody?.kind).toBe('CORRECTION');
+    expect(capturedBodies[0]?.kind).toBe('CORRECTION');
     expect(consoleErrors).toEqual([]);
   });
 
