@@ -29,6 +29,14 @@ public class BranchReadService {
     }
 
     @Transactional(readOnly = true)
+    public Optional<String> codeOf(Long branchId) {
+        if (branchId == null) {
+            return Optional.empty();
+        }
+        return branchRepository.findById(branchId).map(Branch::getCode);
+    }
+
+    @Transactional(readOnly = true)
     public Map<Long, String> namesOf(Collection<Long> branchIds) {
         if (branchIds == null || branchIds.isEmpty()) {
             return Collections.emptyMap();

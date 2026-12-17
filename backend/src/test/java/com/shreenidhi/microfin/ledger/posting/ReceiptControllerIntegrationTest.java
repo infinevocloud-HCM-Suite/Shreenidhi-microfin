@@ -637,8 +637,8 @@ class ReceiptControllerIntegrationTest {
 
     @Test // I17
     void v12SeedsLedgerAccountsPermissionsAdminGrantsAndMenuItems() {
-        assertThat(chartOfAccounts.all()).hasSize(11);
-        assertThat(appJdbc.queryForObject("SELECT COUNT(*) FROM sn_core.ledger_account", Integer.class)).isEqualTo(11);
+        assertThat(chartOfAccounts.all()).hasSize(12);
+        assertThat(appJdbc.queryForObject("SELECT COUNT(*) FROM sn_core.ledger_account", Integer.class)).isEqualTo(12);
 
         Permission view = permissionRepository.findByCode(CollectionPermissions.COLLECTION_VIEW).orElseThrow();
         Permission record = permissionRepository.findByCode(CollectionPermissions.COLLECTION_RECORD).orElseThrow();

@@ -48,6 +48,7 @@ import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanInstallmentRep
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceipt;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceiptRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanStatusHistoryRepository;
+import com.shreenidhi.microfin.ledger.handover.CashLimitGuard;
 import com.shreenidhi.microfin.ledger.journal.JournalService;
 import com.shreenidhi.microfin.ledger.posting.api.ReceiptResponse;
 import java.math.BigDecimal;
@@ -83,6 +84,7 @@ class PostingServiceTest {
     private ProductCatalog productCatalog;
     private StaffReadService staffReadService;
     private BranchReadService branchReadService;
+    private CashLimitGuard cashLimitGuard;
     private ApplicationEventPublisher eventPublisher;
     private PostingService postingService;
 
@@ -115,6 +117,7 @@ class PostingServiceTest {
         productCatalog = mock(ProductCatalog.class);
         staffReadService = mock(StaffReadService.class);
         branchReadService = mock(BranchReadService.class);
+        cashLimitGuard = mock(CashLimitGuard.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
 
         lenient().when(lookupService.exists("PAYMENT_MODE", "CASH")).thenReturn(true);
@@ -137,6 +140,7 @@ class PostingServiceTest {
             branchReadService,
             new NoBorrowerNamePort(),
             new CompositeLoanOwnership(java.util.List.of()),
+            cashLimitGuard,
             eventPublisher,
             FIXED_CLOCK
         );

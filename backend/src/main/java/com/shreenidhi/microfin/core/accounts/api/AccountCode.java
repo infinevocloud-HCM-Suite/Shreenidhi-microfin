@@ -14,7 +14,8 @@ public enum AccountCode {
     INTEREST_INCOME("4010"),
     PENALTY_INCOME("4020"),
     FEE_INCOME("4030"),
-    WRITE_OFF_EXPENSE("5010");
+    WRITE_OFF_EXPENSE("5010"),
+    CASH_AT_BRANCH("1030");
 
     private final String code;
 

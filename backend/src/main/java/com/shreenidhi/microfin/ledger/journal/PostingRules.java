@@ -85,4 +85,17 @@ public final class PostingRules {
         }
         return List.copyOf(lines);
     }
+
+    public static List<JournalLineRequest> handoverLines(BigDecimal amount, Long agentUserId) {
+        java.util.Objects.requireNonNull(amount, "amount must not be null");
+        java.util.Objects.requireNonNull(agentUserId, "agentUserId must not be null");
+        BigDecimal scaled = Money.scale(amount);
+        if (scaled.compareTo(BigDecimal.ZERO) <= 0) {
+            return List.of();
+        }
+        return List.of(
+            new JournalLineRequest(AccountCode.CASH_AT_BRANCH, Direction.DEBIT, scaled, null, "Cash handover"),
+            new JournalLineRequest(AccountCode.CASH_IN_HAND, Direction.CREDIT, scaled, agentUserId, "Cash handover")
+        );
+    }
 }

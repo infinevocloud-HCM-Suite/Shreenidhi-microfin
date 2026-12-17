@@ -117,6 +117,15 @@
   "FILE_LINK_INVALID": "Document link is invalid.",
   "FILE_LINK_EXPIRED": "Document link has expired.",
   "INTERNAL_ERROR": "Something went wrong. Quote the request ID to support.",
+  "BRANCH_INVALID": "Selected branch is not active or not assigned to you.",
+  "AGENT_INVALID": "Selected agent is not active in this branch.",
+  "SHORTFALL_REMARKS_REQUIRED": "Remarks of 5 to 500 characters are required when cash handed is less than expected.",
+  "HANDOVER_ALREADY_CONFIRMED": "Today's cash handover has already been confirmed.",
+  "NOTHING_TO_HAND_OVER": "Agent has no positive cash in hand to hand over.",
+  "HANDOVER_EXPECTED_CHANGED": "Expected cash changed while confirming. Please review the updated figure.",
+  "HANDOVER_EXCEEDS_EXPECTED": "Cash handed exceeds expected cash in hand. Record missing receipts first.",
+  "CASH_LIMIT_EXCEEDED": "Cash limit reached. Hand over cash at the branch, or take this payment by UPI / bank transfer.",
+  "HANDOVER_SELF_CONFIRM": "You cannot confirm your own cash handover.",
   "NETWORK": "Unable to reach the server. Check your connection and try again.",
   "UNKNOWN": "Request failed. Please try again."
 }

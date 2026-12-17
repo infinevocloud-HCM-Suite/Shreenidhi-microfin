@@ -32,6 +32,7 @@ import com.shreenidhi.microfin.ledger.domain.LoanReceiptRepository;
 import com.shreenidhi.microfin.ledger.domain.LoanStatus;
 import com.shreenidhi.microfin.ledger.domain.PaymentMode;
 import com.shreenidhi.microfin.ledger.domain.ReceiptStatus;
+import com.shreenidhi.microfin.ledger.handover.CashLimitGuard;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAllocation;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceipt;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAllocation;
@@ -81,6 +82,7 @@ public class PostingService {
     private final BranchReadService branchReadService;
     private final BorrowerNamePort borrowerNamePort;
     private final LoanOwnership loanOwnership;
+    private final CashLimitGuard cashLimitGuard;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
@@ -161,6 +163,8 @@ public class PostingService {
         if (cmd.emiOnly() && !user.hasAction(CollectionPermissions.COLLECTION_EMI_ONLY)) {
             throw new ForbiddenException("Missing permission: " + CollectionPermissions.COLLECTION_EMI_ONLY);
         }
+
+        cashLimitGuard.check(collectedBy, mode, scaledAmount);
 
         return executePost(
             loanType,

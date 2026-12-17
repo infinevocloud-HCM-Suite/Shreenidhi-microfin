@@ -32,4 +32,13 @@ public interface LoanReceiptRepository<T extends LoanReceiptBase> extends JpaRep
 
     @Query("select max(r.receiptDate) from #{#entityName} r where r.loanId = :loanId and r.status = com.shreenidhi.microfin.ledger.domain.ReceiptStatus.POSTED")
     Optional<LocalDate> findLatestPostedReceiptDate(@Param("loanId") Long loanId);
+
+    List<T> findByCollectedByAndReceiptDateAndModeOrderByRecordedAtAscIdAsc(
+        Long collectedBy,
+        LocalDate receiptDate,
+        PaymentMode mode);
+
+    Optional<T> findTopByCollectedByAndReceiptDateLessThanEqualOrderByReceiptDateDescIdDesc(
+        Long collectedBy,
+        LocalDate asOf);
 }

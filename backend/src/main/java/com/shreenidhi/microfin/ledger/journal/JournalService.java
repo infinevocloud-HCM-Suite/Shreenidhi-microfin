@@ -8,6 +8,7 @@ import com.shreenidhi.microfin.core.accounts.api.AccountType;
 import com.shreenidhi.microfin.core.accounts.api.AccountView;
 import com.shreenidhi.microfin.ledger.LedgerRepositories;
 import com.shreenidhi.microfin.ledger.LedgerRepositorySet;
+import com.shreenidhi.microfin.ledger.domain.CashHandoverBase;
 import com.shreenidhi.microfin.ledger.domain.Direction;
 import com.shreenidhi.microfin.ledger.domain.JournalEntryBase;
 import com.shreenidhi.microfin.ledger.domain.JournalEntryRepository;
@@ -53,6 +54,9 @@ public class JournalService {
     public JournalEntryBase post(LoanType loanType, JournalEntryRequest request) {
         Objects.requireNonNull(loanType, "loanType must not be null");
         Objects.requireNonNull(request, "request must not be null");
+        if (request.loanId() == null && request.entryType() != JournalEntryType.HANDOVER) {
+            throw new IllegalStateException("loanId is required for journal entry type " + request.entryType());
+        }
 
         List<JournalLineRequest> nonZeroLines = new ArrayList<>();
         BigDecimal debitTotal = BigDecimal.ZERO;
@@ -159,6 +163,27 @@ public class JournalService {
             requestId,
             null,
             PostingRules.disbursementLines(principal, totalInterest, mode)
+        ));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public JournalEntryBase postHandover(
+        LoanType loanType,
+        CashHandoverBase handover,
+        String description
+    ) {
+        Objects.requireNonNull(handover, "handover must not be null");
+        String safeDesc = description == null ? null : (description.length() > 200 ? description.substring(0, 200) : description);
+        return post(loanType, new JournalEntryRequest(
+            JournalEntryType.HANDOVER,
+            handover.getHandoverDate(),
+            null,
+            "cash_handover",
+            handover.getId(),
+            safeDesc,
+            null,
+            null,
+            PostingRules.handoverLines(handover.getCashHanded(), handover.getAgentUserId())
         ));
     }
 

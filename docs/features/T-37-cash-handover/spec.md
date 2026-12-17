@@ -2,12 +2,12 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | B. Money (B6) |
 | Loan type | Both (code in `ledger`; one handover path for `sn_business` and `sn_group`) |
 | Branch | `feature/T-37-cash-handover` (from `develop`) |
 | PR | — |
-| Depends on | T-08 (MERGED #50, 2026-12-14); T-32 (MERGED #29: `cash.limit_per_agent` setting); T-11 (MERGED #66: V18); decisions D-11, A1, A2, A4 (DECIDED). **Flyway V20**: V19 is reserved by T-38 (APPROVED, not built). Flyway refuses a lower version after a higher one (`outOfOrder` is off), so whichever of T-37 / T-38 merges first takes V19 and the other renumbers at build (as T-23 / T-25 did) |
+| Depends on | T-08 (MERGED #50, 2026-12-14); T-32 (MERGED #29: `cash.limit_per_agent` setting); T-11 (MERGED #66: V18); decisions D-11, A1, A2, A4 (DECIDED). **Flyway V19** (renumbered from V20 at build since T-37 builds before T-38; T-38 will take V20) |
 | Approved by / date | Owner, 2026-12-17 (open questions 1-5 answered the same day, suggestions taken) |
 
 ## 1. Requirement
@@ -153,7 +153,7 @@ reconciliation record, the journal is the book of record (A1).
 | `sn_*.loan_receipt.handover_id` | unchanged | stays NULL (section 4 row 4; owner 2026-12-17: keep) |
 
 ```sql
--- backend/src/main/resources/db/migration/V20__T-37_cash_handover.sql
+-- backend/src/main/resources/db/migration/V19__T-37_cash_handover.sql
 -- T-37: cash handover (D-11). Handover snapshot columns, HANDOVER journal entries without a loan,
 -- Cash at branch account, permissions and menu. created_by = 1 (system user).
 
@@ -412,7 +412,7 @@ Synthetic data only (fixture branch `B901`, agents `agent.alpha` / `agent.beta`,
 **Backend integration (Testcontainers)** — including a 403 per endpoint for a user without the action
 | ID | Call | User/action | Expected |
 |---|---|---|---|
-| I1 | V20 applied | — | new columns and checks on both `cash_handover`; `journal_entry.loan_id` nullable, FK `fk_journal_entry_loan` still present; type check accepts HANDOVER; account 1030; 3 permissions (kind, parent, scope_applies), ADMIN holds all three at ALL; menu item; `sn_app` still cannot UPDATE `loan_receipt` / `journal_entry` |
+| I1 | V19 applied | — | new columns and checks on both `cash_handover`; `journal_entry.loan_id` nullable, FK `fk_journal_entry_loan` still present; type check accepts HANDOVER; account 1030; 3 permissions (kind, parent, scope_applies), ADMIN holds all three at ALL; menu item; `sn_app` still cannot UPDATE `loan_receipt` / `journal_entry` |
 | I2 | `POST /api/receipts` CASH 1 000 + 2 500, UPI 1 200 (business), then `GET /me` as agent | `collection.record`, `cash.handover.view` | `cashInHand 3 500.00`, `cashCollected 3 500.00`, 2 receipts listed |
 | I3 | `PUT /me/declaration` 3 500.00 | `cash.handover.submit` | 200 OPEN, `declaredAmount 3 500.00`; again with 3 400.00 → overwritten; audit UPDATE row |
 | I4 | `POST /confirm` expected 3 500.00, handed 3 000.00, remarks | cashier with `cash.handover.confirm` BRANCH B901 | 200 SHORT, shortfall 500.00, `opening_balance 0.00`, `cash_collected 3 500.00`; HANDOVER entry `loan_id` NULL with Dr 1030 / Cr 1010(agent) 3 000.00; agent cash in hand 500.00; trial balance balanced, 1030 = 3 000.00; audit POST row |
@@ -475,7 +475,7 @@ ALTER TABLE sn_business.cash_handover DROP CHECK ck_cash_handover_status, DROP C
   DROP COLUMN opening_balance, DROP COLUMN declared_amount, DROP COLUMN declared_at;
 ALTER TABLE sn_group.cash_handover DROP CHECK ck_cash_handover_status, DROP CHECK ck_cash_handover_amounts,
   DROP COLUMN opening_balance, DROP COLUMN declared_amount, DROP COLUMN declared_at;
-DELETE FROM flyway_schema_history WHERE version = '20';
+DELETE FROM flyway_schema_history WHERE version = '19';
 ```
 
 Data impact: handover rows lose their snapshot columns; if HANDOVER entries exist they cannot be deleted by
