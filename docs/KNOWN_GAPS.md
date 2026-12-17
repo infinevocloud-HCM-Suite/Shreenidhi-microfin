@@ -30,6 +30,8 @@ row when fixed.
 | 31 | T-36 review (2026-12-16) | Free-text `reason` on assign/move/remove/end-cover is stored verbatim in `sn_core.audit_log.reason` (unmasked) | Keep operational reasons free of PII, or redact `AuditEvent.reason` if needed |
 | 32 | T-36 review (2026-12-16) | `CoverEndJob` counts a due cover that is ended `LOAN_CLOSED` inside `CoverEndWorker.revertOne` (closed loan) under "reverted" in `job_run_log.rows_affected` / the audit counts, not under "closed"; the total is right | Return an outcome (REVERTED / CLOSED) from `revertOne` if ops wants the split |
 | 33 | T-25 review (2026-12-16) | `.env.example` does not list the T-25 settings (`FILE_VIEW_TTL`, `FILE_MAX_IMAGE_INPUT_BYTES`, `FILE_MAX_CONCURRENT_IMAGE_COMPRESSIONS`, …); defaults apply and `docs/developer-setup.md` documents them. Also no test measures the memory saved by subsampled image reads (only the semaphore and output size are tested) | Owner adds the lines to `.env.example`; add a heap-bounded compression test if memory issues show up |
+| 34 | T-33 spec (2026-12-17) | A business customer cannot move to another branch: T-33 sets the home branch at creation and never changes it (question B2: who approves, history, which branch reports use) | Decide B2, then a small ticket: transfer with permission, `customer_branch_history`, reports by branch as of date |
+| 35 | T-33 spec (2026-12-17) | `BorrowerNamePort` has one implementation for business (T-33) that returns empty for group; group names need a second source | T-41: turn the port into one source per loan type (map of `LoanType` → source) instead of a single bean |
 
 ## Resolved
 
