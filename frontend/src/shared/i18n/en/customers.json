@@ -1,0 +1,151 @@
+{
+  "title": "Customers",
+  "subtitle": "Business loan customer master and KYC profiles",
+  "actions": {
+    "add": "Add customer",
+    "edit": "Edit details",
+    "changeIdentity": "Change identity details",
+    "changeStatus": "Change status",
+    "backToList": "Back to customers",
+    "save": "Save",
+    "cancel": "Cancel",
+    "upload": "Upload file",
+    "remove": "Remove",
+    "preview": "View",
+    "viewReceipts": "Receipts"
+  },
+  "filters": {
+    "search": "Search by name, number, phone, or Aadhaar",
+    "branch": "Branch",
+    "status": "Status",
+    "needsReview": "Needs review only"
+  },
+  "columns": {
+    "customerNumber": "Customer #",
+    "name": "Name",
+    "phone": "Phone",
+    "aadhaar": "Aadhaar",
+    "branch": "Branch",
+    "status": "Status",
+    "activeLoans": "Active loans"
+  },
+  "status": {
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive",
+    "BLACKLISTED": "Blacklisted"
+  },
+  "gender": {
+    "MALE": "Male",
+    "FEMALE": "Female",
+    "OTHER": "Other"
+  },
+  "maritalStatus": {
+    "SINGLE": "Single",
+    "MARRIED": "Married",
+    "DIVORCED": "Divorced",
+    "WIDOWED": "Widowed"
+  },
+  "fileTypes": {
+    "PHOTO": "Borrower photo",
+    "AADHAAR": "Aadhaar card",
+    "PAN": "PAN card",
+    "ADDRESS_PROOF": "Address proof",
+    "SIGNATURE": "Signature",
+    "BANK_STATEMENT": "Bank statement",
+    "CHEQUE": "Signed cheque",
+    "OTHER": "Other KYC"
+  },
+  "badges": {
+    "needsReview": "Needs review",
+    "removed": "Removed"
+  },
+  "empty": "No customers found",
+  "dialogs": {
+    "createTitle": "Add customer",
+    "editTitle": "Edit customer",
+    "identityTitle": "Change identity details",
+    "statusTitle": "Change customer status",
+    "removeFileTitle": "Remove KYC file"
+  },
+  "sections": {
+    "personal": "Personal details",
+    "contact": "Address and contact",
+    "business": "Business details"
+  },
+  "fields": {
+    "branch": "Home branch",
+    "name": "Full name",
+    "gender": "Gender",
+    "maritalStatus": "Marital status",
+    "dateOfBirth": "Date of birth",
+    "aadhaar": "Aadhaar number",
+    "pan": "PAN number",
+    "phone": "Mobile number",
+    "email": "Email (optional)",
+    "address": "Address",
+    "district": "District",
+    "state": "State",
+    "pincode": "Pincode",
+    "businessName": "Business name",
+    "businessType": "Business type",
+    "status": "New status",
+    "reason": "Reason (5–200 characters)",
+    "fileType": "Document type"
+  },
+  "lookup": {
+    "alreadyCustomer": "Already a customer: {{customerNumber}} ({{branchName}})",
+    "viewProfile": "Open profile",
+    "blacklistedWarning": "Warning: This customer is BLACKLISTED and cannot apply for a loan or act as a guarantor."
+  },
+  "profile": {
+    "tabs": {
+      "details": "Details",
+      "documents": "Documents",
+      "loans": "Loans"
+    },
+    "showRemoved": "Show removed files",
+    "noFiles": "No KYC documents uploaded yet",
+    "noLoans": "No business loans yet",
+    "loanColumns": {
+      "loanNumber": "Loan #",
+      "branch": "Branch",
+      "status": "Status",
+      "principal": "Principal",
+      "disbursedOn": "Disbursed",
+      "endDate": "End date",
+      "agent": "Agent",
+      "totalDue": "Total due",
+      "instalmentOutstanding": "Instalment due"
+    },
+    "receiptColumns": {
+      "receiptNumber": "Receipt #",
+      "date": "Date",
+      "amount": "Amount",
+      "mode": "Mode",
+      "status": "Status"
+    },
+    "noReceipts": "No receipts recorded"
+  },
+  "messages": {
+    "created": "Customer created",
+    "updated": "Customer details updated",
+    "identityUpdated": "Identity details updated",
+    "statusUpdated": "Customer status updated",
+    "fileUploaded": "Document uploaded",
+    "fileRemoved": "Document removed"
+  },
+  "validation": {
+    "required": "Required",
+    "INVALID_AADHAAR": "Check the Aadhaar number; it is not valid",
+    "INVALID_PHONE": "Enter a valid 10-digit mobile number starting with 6–9",
+    "INVALID_PAN": "PAN must be 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F)",
+    "INVALID_PINCODE": "Enter a valid 6-digit pincode",
+    "INVALID_EMAIL": "Enter a valid email address",
+    "UNDER_AGE": "Customer must be at least 18 years old",
+    "REASON_LENGTH": "Reason must be between 5 and 200 characters",
+    "NOTHING_TO_CHANGE": "Change at least one identity field",
+    "AADHAAR_EXISTS": "Aadhaar already registered",
+    "PHONE_IN_USE": "Mobile number already in use by another customer",
+    "PAN_EXISTS": "PAN already registered"
+  }
+}
