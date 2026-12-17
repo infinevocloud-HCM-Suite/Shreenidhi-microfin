@@ -1,5 +1,6 @@
 package com.shreenidhi.microfin.ledger.domain;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -28,4 +29,7 @@ public interface LoanReceiptRepository<T extends LoanReceiptBase> extends JpaRep
 
     @Query("select r.reversesReceiptId from #{#entityName} r where r.reversesReceiptId in :receiptIds")
     List<Long> findReversedReceiptIds(@Param("receiptIds") Collection<Long> receiptIds);
+
+    @Query("select max(r.receiptDate) from #{#entityName} r where r.loanId = :loanId and r.status = com.shreenidhi.microfin.ledger.domain.ReceiptStatus.POSTED")
+    Optional<LocalDate> findLatestPostedReceiptDate(@Param("loanId") Long loanId);
 }
