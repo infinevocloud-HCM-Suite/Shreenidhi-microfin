@@ -44,6 +44,7 @@ import com.shreenidhi.microfin.core.products.domain.LoanProduct;
 import com.shreenidhi.microfin.core.products.domain.LoanProductRepository;
 import com.shreenidhi.microfin.ledger.domain.ChargeType;
 import com.shreenidhi.microfin.ledger.domain.Direction;
+import com.shreenidhi.microfin.ledger.domain.InstallmentStatus;
 import com.shreenidhi.microfin.ledger.domain.InterestMethod;
 import com.shreenidhi.microfin.ledger.domain.JournalEntryType;
 import com.shreenidhi.microfin.ledger.domain.LoanStatus;
@@ -57,6 +58,8 @@ import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccount;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccountRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanCharge;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanChargeRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanInstallment;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanInstallmentRepository;
 import com.shreenidhi.microfin.ledger.posting.CollectionPermissions;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -108,6 +111,7 @@ class PenaltyControllerIntegrationTest {
     @Autowired BranchRepository branchRepository;
     @Autowired LoanProductRepository loanProductRepository;
     @Autowired BusinessLoanAccountRepository businessAccounts;
+    @Autowired BusinessLoanInstallmentRepository businessInstallments;
     @Autowired BusinessLoanChargeRepository businessCharges;
     @Autowired BusinessJournalEntryRepository businessJournalEntries;
     @Autowired BusinessJournalLineRepository businessJournalLines;
@@ -163,6 +167,17 @@ class PenaltyControllerIntegrationTest {
         loan.setStatus(LoanStatus.ACTIVE);
         loan.setStatusChangedAt(LocalDateTime.of(2026, 1, 15, 10, 0));
         loan = businessAccounts.saveAndFlush(loan);
+
+            BusinessLoanInstallment inst = new BusinessLoanInstallment();
+            inst.setLoanId(loan.getId());
+            inst.setSeqNo(1);
+            inst.setDueDate(LocalDate.of(2026, 3, 1));
+            inst.setPrincipalDue(new BigDecimal("1000.00"));
+            inst.setInterestDue(BigDecimal.ZERO);
+            inst.setAmountDue(new BigDecimal("1000.00"));
+            inst.setPaidAmount(BigDecimal.ZERO);
+            inst.setStatus(InstallmentStatus.PENDING);
+            businessInstallments.saveAndFlush(inst);
 
             BusinessLoanCharge c1 = new BusinessLoanCharge();
             c1.setLoanId(loan.getId());
