@@ -57,7 +57,7 @@ Progress: 118 of 358 estimated days merged (33%).
 | T-37 | Cash handover: agent daily cash vs receipts, branch confirmation, limit | Both | Medium | B. Money | M | 4 | T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-38 | Receipt reversal with approval and window; cheque bounce | Both | Medium | B. Money | M | 4 | T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-12 | Foreclosure for both loan types: preview, approval, settlement receipt, rebate charge | Both | High | B. Money | M | 4 | T-08; decision 2 | NOT-STARTED |  |  |  |  |  |  |  |  |  | now both loan types |
-| T-33 | Business customer master and profile; files; Customers screen | Business | High | C. Business loans | L | 8 | T-07, T-25, T-32 | APPROVED |  |  | 2026-12-17 |  |  |  |  |  |  | new; spec [T-33](features/T-33-business-customer-master/spec.md) drafted and approved 2026-12-17 (owner answers: email optional, PAN unique, full ID view ADMIN only, blacklisted cannot guarantee); Flyway V19 (V18 is T-11); adds FK `loan_account.borrower_id` → customer, so 11 ledger/agent integration tests gain a customer row |
+| T-33 | Business customer master and profile; files; Customers screen | Business | High | C. Business loans | L | 8 | T-07, T-25, T-32 | APPROVED | Sarthak |  | 2026-12-17 |  |  |  |  |  |  | new; spec [T-33](features/T-33-business-customer-master/spec.md) drafted and approved 2026-12-17 (owner answers: email optional, PAN unique, full ID view ADMIN only, blacklisted cannot guarantee); assigned to Sarthak 2026-12-17; Flyway V19 (V18 is T-11); adds FK `loan_account.borrower_id` → customer, so 11 ledger/agent integration tests gain a customer row |
 | T-34 | Business application, guarantors, documents, tele-verification: rules and stage forms | Business | High | C. Business loans | XL | 18 | T-33, T-47 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-35 | Business fee, shop verification, disbursement creating the loan account | Business | High | C. Business loans | L | 8 | T-34, T-09, T-08, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-19 | Loan Pipeline screen with a tab per stage | Both | Medium | C. Business loans | XL | 18 | T-47, T-34, T-35, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
@@ -115,6 +115,6 @@ are not counted against the developer. Read the figures with the ticket mix in m
 | Aishwariya | 0 | 3 | 16 | 7 | 229% | 0.3 | 1.3 | 0 | 0 |
 | Biren | 0 | 3 | 16 | 6 | 267% | 0.3 | 1.3 | 0 | 0 |
 | Mohit | 1 | 0 | 0 | - | - | - | - | 0 | 0 |
-| Sarthak | 0 | 6 | 54 | 10 | 540% | 0.5 | 1.5 | 0 | 0 |
+| Sarthak | 1 | 6 | 54 | 10 | 540% | 0.5 | 1.5 | 0 | 0 |
 | Sayeed | 0 | 4 | 32 | 4 | 800% | 0.0 | 1.0 | 0 | 0 |
 <!-- perf:end -->
