@@ -4,7 +4,6 @@ import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.core.audit.AuditEvent;
 import com.shreenidhi.microfin.core.audit.AuditLogService;
 import com.shreenidhi.microfin.core.audit.domain.AuditAction;
-import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -68,11 +67,5 @@ public class CashHandoverAuditListener {
 
     private static String schemaOf(LoanType loanType) {
         return loanType == LoanType.BUSINESS ? "sn_business" : "sn_group";
-    }
-
-    // Keep unused import warning clean if needed; BigDecimal is referenced via event accessors.
-    @SuppressWarnings("unused")
-    private static BigDecimal keep(BigDecimal v) {
-        return v;
     }
 }

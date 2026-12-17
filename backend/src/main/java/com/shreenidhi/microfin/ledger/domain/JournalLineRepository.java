@@ -27,6 +27,10 @@ public interface JournalLineRepository<T extends JournalLineBase> extends JpaRep
         @Param("accountId") Long accountId,
         @Param("asOf") LocalDate asOf);
 
+    List<AgentBalance> cashOnDateByAgent(
+        @Param("accountId") Long accountId,
+        @Param("date") LocalDate date);
+
     /** Aggregated non-zero cash-in-hand balance for one agent as of a date. */
     interface AgentBalance {
 

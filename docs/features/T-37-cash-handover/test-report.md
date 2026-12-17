@@ -20,3 +20,24 @@
 ### Reviewer follow-ups / notes (non-blocking)
 1. `CashHandoverAuditListener.java:73-77` has an unused `@SuppressWarnings("unused")` `keep(BigDecimal)` helper + `BigDecimal` import.
 2. `CashHandoverQueryService.today` issues per-agent `CashInHand` queries in a loop (4 queries per agent, same pattern noted in `KNOWN_GAPS` #30).
+
+## 2026-12-17 — Review fixes (`feature/T-37-cash-handover`, all 9 review items fixed locally)
+
+Fixed in this pass (committed locally under `BirenGit`, not pushed):
+1. `CashHandoverRowEnsure.insertOpenRow` + `CashHandoverService`: replaced `INSERT IGNORE` with JPA `saveAndFlush` in `REQUIRES_NEW` and narrow duplicate-key catch (`SQLException` `1062` / `23000` `uk_cash_handover_agent_date`); documented in `spec.md` §8 Locking.
+2. `HandoverHistoryTable.tsx`: added `agentUserId` (`Agent`) select filter in `FilterBar` + auto page reset to `0` on filter changes.
+3. `CashHandoverIntegrationTest.java`: added `GET /api/cash-handovers/{id}` `200`, filtered `GET /api/cash-handovers` + `400` bad-range check, `closeMigratedCash` negative-balance skip + 2 `HANDOVER` entries check, and direct DB/`audit_log`/`loan_receipt` count assertions for `I3`, `I4`, `I12`, `I16`.
+4. `CashInHand` + `CashHandoverQueryService` (`today`, `shortfalls`): batched `byAgentMap` / `onDateByAgentMap` / `totalByAgentMap` queries to eliminate N+1 loops.
+5. `CashHandoverAuditListener.java`: removed unused `BigDecimal` import and `keep()` helper.
+6. `ConfirmHandoverDialog.tsx` & `MyCashCard.tsx`: enforce `/^\d+(\.\d{1,2})?$/` decimal precision check before submission.
+7. `T-37-cash-handover.spec.ts`: added desktop sidebar navigation check in `P1`, branch switch in `P3`, and History `Agent` filter check (`agentUserId=10`) in `P5`.
+8. `spec.md` & `docs/tracker.md`: fixed `POST /api/loans/{loanId}/receipts` and `V19` references.
+
+| Suite | Result | Detail | Time |
+|---|---|---|---|
+| Harness check (`node .claude/scripts/check-harness.js`) | PASS | 0 findings | <1s |
+| T-37 Backend suite (`CashHandoverIntegrationTest`, `CashLimitGuardTest`, `HandoverFiguresTest`, `JournalServiceTest`, `PostingServiceTest`, `ArchitectureTest`) | PASS | 43 tests, 0 failures, 0 errors, 0 skipped | 119s |
+| Frontend lint (`npm run lint`) | PASS | 0 errors | <5s |
+| Frontend unit (`npm run test`) | PASS | 45 tests passed, 0 failed | 4.54s |
+| Frontend build (`VITE_API_BASE_URL=/api npm run build`) | PASS | `tsc -b && vite build` | 14.65s |
+| T-37 Playwright E2E (`npx playwright test e2e/T-37-cash-handover.spec.ts`) | PASS | 5 tests passed, 0 failed (`P1–P8`) | 21.5s |

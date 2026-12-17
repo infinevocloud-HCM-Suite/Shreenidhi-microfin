@@ -326,7 +326,7 @@ Every endpoint has `@PreAuthorize("hasAuthority('<code>')")`; the service resolv
 7. `cashHanded > 0` → `journalService.postHandover(type, row, description)` (rule 12).
 8. Publish `CashHandoverConfirmed` (with the entry id); return `HandoverRow`.
 
-Locking: today's `cash_handover` row is the lock for that agent's handover. A receipt posted concurrently is not
+Locking: today's `cash_handover` row is the lock for that agent's handover. When today's row is absent, `CashHandoverRowEnsure.insertOpenRow` inserts the initial `OPEN` row in `Propagation.REQUIRES_NEW` (via `saveAndFlush`) and the caller ignores only MySQL duplicate-key `1062` (`uk_cash_handover_agent_date`) before acquiring `lockByAgentUserIdAndHandoverDate`—avoiding InnoDB gap-lock deadlocks and outer Hibernate session poisoning (`confirm` pre-validates figures before calling `insertOpenRow` so validation errors leave no `OPEN` row). A receipt posted concurrently is not
 blocked; if it commits after step 3 it simply carries into tomorrow's expected (no money is lost). The limit check
 (rule 4) is not serialised per agent: two CASH receipts by the same agent at the same instant on two loans can both
 pass (accepted; one phone, one receipt at a time; section 10).

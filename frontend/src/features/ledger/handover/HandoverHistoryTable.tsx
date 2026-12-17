@@ -17,14 +17,16 @@ import { useTranslation } from 'react-i18next';
 import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
 import { FilterBar } from '../../../shared/filters/FilterBar';
-import type { FilterField } from '../../../shared/filters/types';
+import type { FilterField, FilterOption } from '../../../shared/filters/types';
 import { useFilterParams } from '../../../shared/filters/useFilterParams';
+import { useMyBranches } from '../../../shared/filters/useMyBranches';
 import { formatDate, formatMoney } from '../../../shared/format';
 import { HandoverDetailDrawer } from './HandoverDetailDrawer';
 import {
   type HandoverStatus,
   type HistoryQuery,
   useGetHandoverHistoryQuery,
+  useGetTodayAgentsQuery,
 } from './handoverApi';
 
 interface HandoverHistoryTableProps {
@@ -33,11 +35,11 @@ interface HandoverHistoryTableProps {
 
 export function HandoverHistoryTable({ ownOnly }: HandoverHistoryTableProps) {
   const { t } = useTranslation(['handover', 'errors']);
-  const [page, setPage] = useState(0);
   const [size, setSize] = useState(20);
   const [detailId, setDetailId] = useState<number | null>(null);
+  const { branches } = useMyBranches('cash.handover.view', !ownOnly);
 
-  const fields = useMemo<FilterField[]>(() => {
+  const baseFields = useMemo<FilterField[]>(() => {
     const list: FilterField[] = [
       {
         name: 'dateRange',
@@ -61,17 +63,49 @@ export function HandoverHistoryTable({ ownOnly }: HandoverHistoryTableProps) {
       },
     ];
     if (!ownOnly) {
-      list.push({
-        name: 'branchId',
-        type: 'branch',
-        labelKey: 'handover:history.branch',
-        permission: 'cash.handover.view',
-      });
+      list.push(
+        {
+          name: 'branchId',
+          type: 'branch',
+          labelKey: 'handover:history.branch',
+          permission: 'cash.handover.view',
+        },
+        {
+          name: 'agentUserId',
+          type: 'select',
+          labelKey: 'handover:history.agent',
+          options: [],
+        },
+      );
     }
     return list;
   }, [ownOnly]);
 
-  const { values } = useFilterParams(fields);
+  const { values } = useFilterParams(baseFields);
+  const selectedBranchId =
+    !ownOnly && typeof values.branchId === 'string' && values.branchId
+      ? Number(values.branchId)
+      : null;
+  const agentLookupBranchId =
+    selectedBranchId !== null && Number.isFinite(selectedBranchId)
+      ? selectedBranchId
+      : (branches[0]?.id ?? null);
+
+  const { data: todayAgents = [] } = useGetTodayAgentsQuery(agentLookupBranchId ?? 0, {
+    skip: ownOnly || agentLookupBranchId === null,
+  });
+
+  const filterKey = JSON.stringify([
+    values.from ?? '',
+    values.to ?? '',
+    values.status ?? '',
+    values.branchId ?? '',
+    values.agentUserId ?? '',
+    ownOnly,
+  ]);
+  const [pageState, setPageState] = useState({ filterKey, page: 0 });
+  const page = pageState.filterKey === filterKey ? pageState.page : 0;
+  const setPage = (nextPage: number) => setPageState({ filterKey, page: nextPage });
 
   const query = useMemo<HistoryQuery>(() => {
     const q: HistoryQuery = { page, size };
@@ -84,11 +118,33 @@ export function HandoverHistoryTable({ ownOnly }: HandoverHistoryTableProps) {
       const parsed = Number(values.branchId);
       if (Number.isFinite(parsed)) q.branchId = parsed;
     }
+    if (!ownOnly && typeof values.agentUserId === 'string' && values.agentUserId) {
+      const parsed = Number(values.agentUserId);
+      if (Number.isFinite(parsed)) q.agentUserId = parsed;
+    }
     return q;
   }, [values, page, size, ownOnly]);
 
   const { data, isFetching, error } = useGetHandoverHistoryQuery(query);
-  const rows = data?.content ?? [];
+  const rows = useMemo(() => data?.content ?? [], [data]);
+
+  const fields = useMemo<FilterField[]>(() => {
+    if (ownOnly) return baseFields;
+    const byId = new Map<string, string>();
+    for (const a of todayAgents) {
+      byId.set(String(a.agentUserId), a.agentName || `Agent ${a.agentUserId}`);
+    }
+    for (const row of rows) {
+      const key = String(row.agentUserId);
+      if (!byId.has(key)) {
+        byId.set(key, row.agentName || `Agent ${row.agentUserId}`);
+      }
+    }
+    const agentOptions: FilterOption[] = Array.from(byId.entries())
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => (a.label ?? '').localeCompare(b.label ?? ''));
+    return baseFields.map((f) => (f.name === 'agentUserId' ? { ...f, options: agentOptions } : f));
+  }, [ownOnly, baseFields, todayAgents, rows]);
 
   return (
     <Stack spacing={2}>

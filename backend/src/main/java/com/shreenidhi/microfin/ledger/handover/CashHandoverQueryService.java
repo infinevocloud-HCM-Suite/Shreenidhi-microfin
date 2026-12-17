@@ -168,12 +168,17 @@ public class CashHandoverQueryService {
             .map(s -> s == DataScope.ALL || user.branchIds().contains(branchId))
             .orElse(false);
 
+        BigDecimal zero = Money.scale(BigDecimal.ZERO);
+        Map<Long, BigDecimal> openingByAgent = cashInHand.byAgentMap(loanType, today.minusDays(1));
+        Map<Long, BigDecimal> collectedByAgent = cashInHand.onDateByAgentMap(loanType, today);
+        Map<Long, BigDecimal> totalByAgent = cashInHand.totalByAgentMap(today);
+
         List<AgentTodayRow> result = new ArrayList<>(agentIds.size());
         for (Long agentId : agentIds) {
-            BigDecimal opening = cashInHand.inSchema(loanType, agentId, today.minusDays(1));
-            BigDecimal collected = cashInHand.onDate(loanType, agentId, today);
+            BigDecimal opening = openingByAgent.getOrDefault(agentId, zero);
+            BigDecimal collected = collectedByAgent.getOrDefault(agentId, zero);
             BigDecimal expected = Money.scale(opening.add(collected));
-            BigDecimal totalCash = cashInHand.total(agentId, today);
+            BigDecimal totalCash = totalByAgent.getOrDefault(agentId, zero);
             boolean overLimit = limit.compareTo(BigDecimal.ZERO) > 0 && totalCash.compareTo(limit) > 0;
 
             CashHandoverBase existing = rowByAgent.get(agentId);
@@ -224,6 +229,8 @@ public class CashHandoverQueryService {
         }
 
         List<? extends CashHandoverBase> latest = repos.handovers().latestPerAgent(branchFilter);
+        Map<Long, BigDecimal> cashTodayByAllAgents = cashInHand.byAgentMap(loanType, today);
+        BigDecimal zero = Money.scale(BigDecimal.ZERO);
         List<CashHandoverBase> candidates = new ArrayList<>();
         Map<Long, BigDecimal> cashTodayByAgent = new HashMap<>();
 
@@ -234,7 +241,7 @@ public class CashHandoverQueryService {
             if (scope.isOwn() && !row.getAgentUserId().equals(user.userId())) {
                 continue;
             }
-            BigDecimal cashToday = cashInHand.inSchema(loanType, row.getAgentUserId(), today);
+            BigDecimal cashToday = cashTodayByAllAgents.getOrDefault(row.getAgentUserId(), zero);
             if (cashToday.compareTo(BigDecimal.ZERO) > 0) {
                 candidates.add(row);
                 cashTodayByAgent.put(row.getAgentUserId(), cashToday);

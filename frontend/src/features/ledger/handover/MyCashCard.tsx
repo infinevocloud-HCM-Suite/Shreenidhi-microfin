@@ -84,7 +84,7 @@ export function MyCashCard() {
     }
     const trimmed = amountInput.trim();
     const num = Number(trimmed);
-    if (!trimmed || !Number.isFinite(num) || num < 0) {
+    if (!/^\d+(\.\d{1,2})?$/.test(trimmed) || !Number.isFinite(num) || num < 0) {
       setFormError(t('errors:VALIDATION_FAILED'));
       return;
     }

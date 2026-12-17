@@ -8,7 +8,9 @@ import com.shreenidhi.microfin.ledger.LedgerRepositories;
 import com.shreenidhi.microfin.ledger.domain.JournalLineRepository.AgentBalance;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -57,6 +59,40 @@ public class CashInHand {
         Objects.requireNonNull(asOf, "asOf must not be null");
         return ledgerRepositories.forType(loanType).journalLines()
             .cashInHandByAgent(cashInHandAccountId(), asOf);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, BigDecimal> byAgentMap(LoanType loanType, LocalDate asOf) {
+        return toBalanceMap(byAgent(loanType, asOf));
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, BigDecimal> onDateByAgentMap(LoanType loanType, LocalDate date) {
+        Objects.requireNonNull(loanType, "loanType must not be null");
+        Objects.requireNonNull(date, "date must not be null");
+        return toBalanceMap(ledgerRepositories.forType(loanType).journalLines()
+            .cashOnDateByAgent(cashInHandAccountId(), date));
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, BigDecimal> totalByAgentMap(LocalDate asOf) {
+        Objects.requireNonNull(asOf, "asOf must not be null");
+        Map<Long, BigDecimal> totals = new HashMap<>(byAgentMap(LoanType.BUSINESS, asOf));
+        for (Map.Entry<Long, BigDecimal> e : byAgentMap(LoanType.GROUP, asOf).entrySet()) {
+            totals.merge(e.getKey(), e.getValue(), (a, b) -> Money.scale(a.add(b)));
+        }
+        return totals;
+    }
+
+    private static Map<Long, BigDecimal> toBalanceMap(List<AgentBalance> rows) {
+        Map<Long, BigDecimal> map = new HashMap<>();
+        for (AgentBalance row : rows) {
+            if (row.getAgentUserId() != null) {
+                BigDecimal val = row.getBalance() == null ? Money.scale(BigDecimal.ZERO) : Money.scale(row.getBalance());
+                map.put(row.getAgentUserId(), val);
+            }
+        }
+        return map;
     }
 
     private Long cashInHandAccountId() {

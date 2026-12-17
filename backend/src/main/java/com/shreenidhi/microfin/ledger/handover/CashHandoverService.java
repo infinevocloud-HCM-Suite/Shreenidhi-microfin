@@ -28,10 +28,12 @@ import com.shreenidhi.microfin.ledger.handover.api.DeclareRequest;
 import com.shreenidhi.microfin.ledger.handover.api.HandoverRow;
 import com.shreenidhi.microfin.ledger.journal.JournalService;
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -39,6 +41,7 @@ import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -74,11 +77,7 @@ public class CashHandoverService {
 
         LocalDate today = AppTime.today(clock);
         LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
-        if (repos.handovers().findByAgentUserIdAndHandoverDate(agentId, today).isEmpty()) {
-            rowEnsure.ensureOpenRow(loanType, agentId, request.branchId(), today);
-        }
-        CashHandoverBase row = repos.handovers().lockByAgentUserIdAndHandoverDate(agentId, today)
-            .orElseThrow();
+        CashHandoverBase row = lockOrCreateOpenRow(repos, loanType, agentId, request.branchId(), today);
         if (row.getStatus() != HandoverStatus.OPEN) {
             throw CashHandoverException.alreadyConfirmed();
         }
@@ -146,7 +145,7 @@ public class CashHandoverService {
                 request.cashHanded(),
                 request.remarks()
             );
-            rowEnsure.ensureOpenRow(loanType, request.agentUserId(), request.branchId(), today);
+            ensureOpenRowIgnoringDuplicate(loanType, request.agentUserId(), request.branchId(), today);
         }
         CashHandoverBase row = repos.handovers()
             .lockByAgentUserIdAndHandoverDate(request.agentUserId(), today)
@@ -292,6 +291,50 @@ public class CashHandoverService {
         return repos.accounts().findById(loanId)
             .map(LoanAccountBase::getBranchId)
             .orElseThrow(() -> new IllegalStateException("Loan not found for receipt loanId " + loanId));
+    }
+
+    private CashHandoverBase lockOrCreateOpenRow(
+        LedgerRepositorySet repos,
+        LoanType loanType,
+        Long agentUserId,
+        Long branchId,
+        LocalDate handoverDate
+    ) {
+        if (repos.handovers().findByAgentUserIdAndHandoverDate(agentUserId, handoverDate).isEmpty()) {
+            ensureOpenRowIgnoringDuplicate(loanType, agentUserId, branchId, handoverDate);
+        }
+        return repos.handovers().lockByAgentUserIdAndHandoverDate(agentUserId, handoverDate).orElseThrow();
+    }
+
+    private void ensureOpenRowIgnoringDuplicate(
+        LoanType loanType,
+        Long agentUserId,
+        Long branchId,
+        LocalDate handoverDate
+    ) {
+        try {
+            rowEnsure.insertOpenRow(loanType, agentUserId, branchId, handoverDate);
+        } catch (DataIntegrityViolationException ex) {
+            if (!isDuplicateHandoverKey(ex)) {
+                throw ex;
+            }
+        }
+    }
+
+    private static boolean isDuplicateHandoverKey(Throwable ex) {
+        Throwable cursor = ex;
+        while (cursor != null) {
+            if (cursor instanceof SQLException sqlEx) {
+                if (sqlEx.getErrorCode() == 1062 && "23000".equals(sqlEx.getSQLState())) {
+                    String msg = sqlEx.getMessage() == null ? "" : sqlEx.getMessage().toLowerCase(Locale.ROOT);
+                    if (msg.contains("uk_cash_handover_agent_date") || msg.contains("duplicate entry")) {
+                        return true;
+                    }
+                }
+            }
+            cursor = cursor.getCause();
+        }
+        return false;
     }
 
     private static CashHandoverBase newHandover(LoanType loanType) {

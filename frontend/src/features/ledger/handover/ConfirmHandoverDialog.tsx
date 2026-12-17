@@ -73,7 +73,8 @@ export function ConfirmHandoverDialog({
 
   async function handleConfirm() {
     setError(null);
-    if (parsedHanded === null || parsedHanded < 0) {
+    const trimmedHanded = cashHandedInput.trim();
+    if (!/^\d+(\.\d{1,2})?$/.test(trimmedHanded) || parsedHanded === null || parsedHanded < 0) {
       setError(t('errors:VALIDATION_FAILED'));
       return;
     }

@@ -400,6 +400,14 @@ class CashHandoverIntegrationTest {
         assertThat(declareAudits).hasSize(2);
         assertThat(declareAudits.get(1).getBeforeJson()).contains("3500");
         assertThat(declareAudits.get(1).getAfterJson()).contains("3400");
+        BusinessCashHandover declaredDb = businessHandovers
+            .findByAgentUserIdAndHandoverDate(agentAlpha.getId(), DAY1)
+            .orElseThrow();
+        assertThat(declaredDb.getStatus()).isEqualTo(HandoverStatus.OPEN);
+        assertThat(declaredDb.getBranchId()).isEqualTo(branch1.getId());
+        assertThat(declaredDb.getDeclaredAmount()).isEqualByComparingTo("3400.00");
+        assertThat(declaredDb.getDeclaredAt()).isNotNull();
+        assertThat(declaredDb.getRemarks()).isEqualTo("Updated count");
 
         // I4: confirm 3000.00 against expected 3500.00 -> SHORT 500.00
         MvcResult confirmRes = mockMvc.perform(post("/api/cash-handovers/confirm")
@@ -445,9 +453,50 @@ class CashHandoverIntegrationTest {
         assertThat(tb.totalDebit()).isEqualByComparingTo(tb.totalCredit());
         assertThat(balanceOf(tb, AccountCode.CASH_AT_BRANCH)).isEqualByComparingTo("3000.00");
 
-        assertThat(auditLogRepository.findAll().stream()
+        List<AuditLog> postAudits = auditLogRepository.findAll().stream()
             .filter(a -> "cash_handover".equals(a.getTableName()) && a.getAction() == AuditAction.POST)
-            .toList()).hasSize(1);
+            .toList();
+        assertThat(postAudits).hasSize(1);
+        assertThat(postAudits.get(0).getReason()).isEqualTo("Left 500 at home");
+        assertThat(postAudits.get(0).getAfterJson())
+            .contains("SHORT")
+            .contains("3000")
+            .contains("500")
+            .contains(String.valueOf(handoverEntry.getId()));
+
+        BusinessCashHandover confirmedDb = businessHandovers.findById(handoverIdDay1).orElseThrow();
+        assertThat(confirmedDb.getOpeningBalance()).isEqualByComparingTo("0.00");
+        assertThat(confirmedDb.getCashCollected()).isEqualByComparingTo("3500.00");
+        assertThat(confirmedDb.getCashHanded()).isEqualByComparingTo("3000.00");
+        assertThat(confirmedDb.getShortfall()).isEqualByComparingTo("500.00");
+        assertThat(confirmedDb.getStatus()).isEqualTo(HandoverStatus.SHORT);
+        assertThat(confirmedDb.getReceivedBy()).isEqualTo(cashierOne.getId());
+        assertThat(confirmedDb.getReceivedAt()).isNotNull();
+
+        // History detail GET /{id} and filtered GET /api/cash-handovers + 400 range guard
+        mockMvc.perform(get("/api/cash-handovers/{id}", handoverIdDay1).with(authentication(cashierAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.handover.id").value(handoverIdDay1))
+            .andExpect(jsonPath("$.handover.status").value("SHORT"))
+            .andExpect(jsonPath("$.receipts.length()").value(2))
+            .andExpect(jsonPath("$.journalEntryId").value(handoverEntry.getId()));
+
+        mockMvc.perform(get("/api/cash-handovers")
+                .param("from", DAY1.toString())
+                .param("to", DAY1.toString())
+                .param("status", "SHORT")
+                .param("branchId", String.valueOf(branch1.getId()))
+                .param("agentUserId", String.valueOf(agentAlpha.getId()))
+                .with(authentication(cashierAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.content[0].id").value(handoverIdDay1));
+
+        mockMvc.perform(get("/api/cash-handovers")
+                .param("from", DAY2.toString())
+                .param("to", DAY1.toString())
+                .with(authentication(cashierAuth)))
+            .andExpect(status().isBadRequest());
 
         // I5: repeat confirm and re-declare both return 409 HANDOVER_ALREADY_CONFIRMED
         mockMvc.perform(post("/api/cash-handovers/confirm")
@@ -609,6 +658,8 @@ class CashHandoverIntegrationTest {
 
         // I12: hold 4500, CASH 800 -> 409 CASH_LIMIT_EXCEEDED; UPI 800 -> 201; after handover CASH 800 -> 201
         postReceipt(alphaBizAuth, bizLoanB1.getId(), "4500.00", "CASH", null);
+        Integer receiptsBeforeRefused = appJdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_business.loan_receipt", Integer.class);
 
         mockMvc.perform(post("/api/loans/{id}/receipts", bizLoanB1.getId())
                 .with(authentication(alphaBizAuth))
@@ -621,6 +672,9 @@ class CashHandoverIntegrationTest {
             .andExpect(jsonPath("$.held").value(4500.00))
             .andExpect(jsonPath("$.limit").value(5000.00))
             .andExpect(jsonPath("$.amount").value(800.00));
+
+        assertThat(appJdbc.queryForObject("SELECT COUNT(*) FROM sn_business.loan_receipt", Integer.class))
+            .isEqualTo(receiptsBeforeRefused);
 
         // I14: record_for_other checks agentAlpha's cash, not cashierOne's
         mockMvc.perform(post("/api/loans/{id}/receipts", bizLoanB1.getId())
@@ -689,10 +743,38 @@ class CashHandoverIntegrationTest {
             bizLoanB2.getId(), "mig-t37-b1", new BigDecimal("2200.00"), "CASH", null, false,
             cutover, agentBeta.getId(), null, null, "leg-3"));
 
+        // Seed a negative CASH_IN_HAND balance for cashierOne on cutover -> skippedNegative == 1
+        BusinessJournalEntry negEntry = new BusinessJournalEntry();
+        negEntry.setEntryDate(cutover);
+        negEntry.setEntryType(JournalEntryType.CHARGE);
+        negEntry.setLoanId(bizLoanB1.getId());
+        negEntry.setSourceTable("loan_receipt");
+        negEntry.setSourceId(9999L);
+        negEntry.setDescription("Synthetic negative balance for cutover skip test");
+        negEntry.setPostedAt(AppTime.now(mutableClock));
+        negEntry = businessJournalEntries.saveAndFlush(negEntry);
+
+        BusinessJournalLine drBranch = new BusinessJournalLine();
+        drBranch.setEntryId(negEntry.getId());
+        drBranch.setLineNo(1);
+        drBranch.setAccountId(chartOfAccounts.idOf(AccountCode.CASH_AT_BRANCH));
+        drBranch.setDirection(Direction.DEBIT);
+        drBranch.setAmount(new BigDecimal("200.00"));
+        businessJournalLines.saveAndFlush(drBranch);
+
+        BusinessJournalLine crAgent = new BusinessJournalLine();
+        crAgent.setEntryId(negEntry.getId());
+        crAgent.setLineNo(2);
+        crAgent.setAccountId(chartOfAccounts.idOf(AccountCode.CASH_IN_HAND));
+        crAgent.setDirection(Direction.CREDIT);
+        crAgent.setAmount(new BigDecimal("200.00"));
+        crAgent.setAgentUserId(cashierOne.getId());
+        businessJournalLines.saveAndFlush(crAgent);
+
         CutoverResult first = cashHandoverService.closeMigratedCash(LoanType.BUSINESS, cutover);
         assertThat(first.agents()).isEqualTo(2);
         assertThat(first.total()).isEqualByComparingTo("3700.00");
-        assertThat(first.skippedNegative()).isZero();
+        assertThat(first.skippedNegative()).isEqualTo(1);
 
         List<BusinessCashHandover> rows = businessHandovers.findAll();
         assertThat(rows).hasSize(2);
@@ -701,8 +783,12 @@ class CashHandoverIntegrationTest {
             assertThat(r.getRemarks()).isEqualTo("Migration cut-over");
             assertThat(r.getReceivedBy()).isEqualTo(SystemUser.ID);
         });
+        assertThat(businessJournalEntries.findAll().stream()
+            .filter(e -> e.getEntryType() == JournalEntryType.HANDOVER)
+            .toList()).hasSize(2);
         assertThat(cashInHand.inSchema(LoanType.BUSINESS, agentAlpha.getId(), cutover)).isEqualByComparingTo("0.00");
         assertThat(cashInHand.inSchema(LoanType.BUSINESS, agentBeta.getId(), cutover)).isEqualByComparingTo("0.00");
+        assertThat(cashInHand.inSchema(LoanType.BUSINESS, cashierOne.getId(), cutover)).isEqualByComparingTo("-200.00");
 
         CutoverResult second = cashHandoverService.closeMigratedCash(LoanType.BUSINESS, cutover);
         assertThat(second.agents()).isZero();

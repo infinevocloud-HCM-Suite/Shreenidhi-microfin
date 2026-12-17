@@ -1,53 +1,51 @@
 package com.shreenidhi.microfin.ledger.handover;
 
 import com.shreenidhi.microfin.common.LoanType;
-import com.shreenidhi.microfin.common.security.CurrentUser;
-import com.shreenidhi.microfin.common.security.CurrentUsers;
-import com.shreenidhi.microfin.common.security.JobActor;
-import com.shreenidhi.microfin.common.security.SystemUser;
-import com.shreenidhi.microfin.common.time.AppTime;
-import jakarta.persistence.EntityManager;
-import java.time.Clock;
+import com.shreenidhi.microfin.common.money.Money;
+import com.shreenidhi.microfin.ledger.LedgerRepositories;
+import com.shreenidhi.microfin.ledger.LedgerRepositorySet;
+import com.shreenidhi.microfin.ledger.domain.CashHandoverBase;
+import com.shreenidhi.microfin.ledger.domain.CashHandoverRepository;
+import com.shreenidhi.microfin.ledger.domain.HandoverStatus;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessCashHandover;
+import com.shreenidhi.microfin.ledger.domain.group.GroupCashHandover;
+import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Ensures an {@code OPEN} {@code cash_handover} row exists in an isolated {@code REQUIRES_NEW}
- * transaction using {@code INSERT IGNORE} so concurrent callers acquire an InnoDB record lock
- * without gap-lock deadlocks or rollback-only transaction poisoning.
+ * Inserts an {@code OPEN} {@code cash_handover} row in an isolated {@code REQUIRES_NEW} transaction
+ * so concurrent callers can catch duplicate-key {@code 1062} outside the proxy boundary without
+ * poisoning the outer Hibernate session or incurring InnoDB gap-lock deadlocks on missing rows.
  */
 @Component
 @RequiredArgsConstructor
 class CashHandoverRowEnsure {
 
-    private final EntityManager entityManager;
-    private final Clock clock;
+    private final LedgerRepositories ledgerRepositories;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void ensureOpenRow(LoanType loanType, Long agentUserId, Long branchId, LocalDate handoverDate) {
-        String table = switch (loanType) {
-            case BUSINESS -> "sn_business.cash_handover";
-            case GROUP -> "sn_group.cash_handover";
-        };
-        Long actorId = CurrentUsers.find().map(CurrentUser::userId)
-            .or(JobActor::get)
-            .orElse(SystemUser.ID);
-        LocalDateTime now = AppTime.now(clock);
+    @SuppressWarnings("unchecked")
+    public void insertOpenRow(LoanType loanType, Long agentUserId, Long branchId, LocalDate handoverDate) {
+        LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
+        CashHandoverRepository<CashHandoverBase> repo =
+            (CashHandoverRepository<CashHandoverBase>) repos.handovers();
 
-        entityManager.createNativeQuery(
-            "INSERT IGNORE INTO " + table
-                + " (agent_user_id, branch_id, handover_date, opening_balance, cash_collected,"
-                + " cash_handed, shortfall, status, created_at, created_by)"
-                + " VALUES (:agentUserId, :branchId, :handoverDate, 0.00, 0.00, 0.00, 0.00, 'OPEN', :now, :actorId)")
-            .setParameter("agentUserId", agentUserId)
-            .setParameter("branchId", branchId)
-            .setParameter("handoverDate", handoverDate)
-            .setParameter("now", now)
-            .setParameter("actorId", actorId)
-            .executeUpdate();
+        CashHandoverBase row = switch (loanType) {
+            case BUSINESS -> new BusinessCashHandover();
+            case GROUP -> new GroupCashHandover();
+        };
+        row.setAgentUserId(agentUserId);
+        row.setBranchId(branchId);
+        row.setHandoverDate(handoverDate);
+        row.setOpeningBalance(Money.scale(BigDecimal.ZERO));
+        row.setCashCollected(Money.scale(BigDecimal.ZERO));
+        row.setCashHanded(Money.scale(BigDecimal.ZERO));
+        row.setShortfall(Money.scale(BigDecimal.ZERO));
+        row.setStatus(HandoverStatus.OPEN);
+        repo.saveAndFlush(row);
     }
 }

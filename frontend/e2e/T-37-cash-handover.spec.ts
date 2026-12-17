@@ -166,10 +166,16 @@ test.describe('T-37 Cash handover', () => {
       });
     });
 
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/app/collection/cash-handover');
+    // P1: desktop sidebar menu entry visible, then phone viewport -> phone bar + My cash
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/app/home');
+    const navDrawer = page.getByTestId('desktop-drawer');
+    await navDrawer.getByRole('button', { name: 'Collection' }).click();
+    await expect(navDrawer.getByRole('button', { name: 'Cash handover' })).toBeVisible();
+    await navDrawer.getByRole('button', { name: 'Cash handover' }).click();
+    await expect(page).toHaveURL(/\/app\/collection\/cash-handover$/);
 
-    // P1: My cash total + both receipts; no Today / Shortfalls tabs; phone bar entry visible
+    await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByTestId('my-cash-in-hand')).toContainText('3,500.00');
     await expect(page.getByTestId('my-cash-receipts-table')).toContainText('B901/25-26/00001');
     await expect(page.getByTestId('my-cash-receipts-table')).toContainText('B901/25-26/00002');
@@ -205,6 +211,7 @@ test.describe('T-37 Cash handover', () => {
 
     let confirmedShort = false;
     let capturedConfirmBody: Record<string, unknown> | null = null;
+    const historyUrls: string[] = [];
 
     await page.route('**/api/cash-handovers/today*', async (route) => {
       await route.fulfill({
@@ -300,6 +307,7 @@ test.describe('T-37 Cash handover', () => {
     });
 
     await page.route('**/api/cash-handovers?*', async (route) => {
+      historyUrls.push(route.request().url());
       await route.fulfill({
         json: {
           content: [
@@ -322,6 +330,11 @@ test.describe('T-37 Cash handover', () => {
     });
 
     await page.goto('/app/collection/cash-handover');
+    // P3: branch selector works -> switch to B902 then back to B901
+    await page.getByTestId('today-branch-field').getByRole('combobox').click();
+    await page.getByRole('option', { name: /Branch Nine Zero Two/ }).click();
+    await page.getByTestId('today-branch-field').getByRole('combobox').click();
+    await page.getByRole('option', { name: /Branch Nine Zero One/ }).click();
     await expect(page.getByTestId('today-agent-row-10')).toContainText('Agent Alpha');
 
     // P3: enter smaller amount without remarks -> remarks error first; then with remarks -> SHORT
@@ -348,8 +361,12 @@ test.describe('T-37 Cash handover', () => {
     await expect(page.getByTestId('shortfall-row-10')).toContainText('500.00');
     await expect(page.getByTestId('shortfall-row-10')).toContainText('2');
 
-    // P5: History tab + detail drawer
+    // P5: History tab + agent filter + detail drawer
     await page.getByTestId('tab-history').click();
+    await page.getByLabel('Agent').click();
+    await page.getByRole('option', { name: 'Agent Alpha' }).click();
+    await expect.poll(() => historyUrls.some((u) => u.includes('agentUserId=10'))).toBeTruthy();
+
     await page.getByTestId('history-row-101').click();
     const drawer = page.getByTestId('handover-detail-drawer');
     await expect(drawer).toBeVisible();

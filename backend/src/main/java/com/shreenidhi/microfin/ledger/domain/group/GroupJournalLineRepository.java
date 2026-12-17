@@ -61,4 +61,24 @@ public interface GroupJournalLineRepository extends JournalLineRepository<GroupJ
     List<AgentBalance> cashInHandByAgent(
         @Param("accountId") Long accountId,
         @Param("asOf") LocalDate asOf);
+
+    @Override
+    @Query("""
+        SELECT l.agentUserId AS agentUserId,
+               SUM(CASE
+                   WHEN l.direction = com.shreenidhi.microfin.ledger.domain.Direction.DEBIT THEN l.amount
+                   ELSE -l.amount END) AS balance
+        FROM GroupJournalLine l
+        JOIN GroupJournalEntry e ON e.id = l.entryId
+        WHERE l.accountId = :accountId
+          AND l.agentUserId IS NOT NULL
+          AND e.entryDate = :date
+        GROUP BY l.agentUserId
+        HAVING SUM(CASE
+            WHEN l.direction = com.shreenidhi.microfin.ledger.domain.Direction.DEBIT THEN l.amount
+            ELSE -l.amount END) <> 0
+        """)
+    List<AgentBalance> cashOnDateByAgent(
+        @Param("accountId") Long accountId,
+        @Param("date") LocalDate date);
 }
