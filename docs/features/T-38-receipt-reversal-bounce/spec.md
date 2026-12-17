@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | B. Money (B7) |
 | Loan type | Both (code in `ledger`; one reversal path for `sn_business` and `sn_group`) |
 | Branch | `feature/T-38-receipt-reversal-bounce` (from `develop`) |
