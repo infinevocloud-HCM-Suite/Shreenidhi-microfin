@@ -91,7 +91,8 @@ export function CustomerDialog({
 
   const [aadhaarHit, setAadhaarHit] = useState<CustomerLookupResponse | null>(null);
   const [phoneHit, setPhoneHit] = useState<CustomerLookupResponse | null>(null);
-  const [blurBlockError, setBlurBlockError] = useState(false);
+  const [aadhaarBlurError, setAadhaarBlurError] = useState(false);
+  const [phoneBlurError, setPhoneBlurError] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -105,11 +106,14 @@ export function CustomerDialog({
         setStates(st);
         setBusinessTypes(bt);
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (!active) return;
+        setServerError(resolveErrorMessage(toApiError(err), t));
+      });
     return () => {
       active = false;
     };
-  }, [open]);
+  }, [open, t]);
 
   useEffect(() => {
     if (!open) return;
@@ -117,7 +121,8 @@ export function CustomerDialog({
     setServerError(null);
     setAadhaarHit(null);
     setPhoneHit(null);
-    setBlurBlockError(false);
+    setAadhaarBlurError(false);
+    setPhoneBlurError(false);
     if (mode === 'edit' && customer) {
       setBranchId(customer.branchId);
       setName(customer.name);
@@ -158,15 +163,16 @@ export function CustomerDialog({
     const norm = normalizeAadhaar(aadhaarNumber);
     if (!norm) {
       setAadhaarHit(null);
+      setAadhaarBlurError(false);
       return;
     }
     if (!isValidAadhaar(norm)) {
       setFieldErrors((prev) => ({ ...prev, aadhaarNumber: t('customers:validation.INVALID_AADHAAR') }));
       setAadhaarHit(null);
-      setBlurBlockError(true);
+      setAadhaarBlurError(true);
       return;
     }
-    setBlurBlockError(false);
+    setAadhaarBlurError(false);
     setFieldErrors((prev) => {
       const next = { ...prev };
       delete next.aadhaarNumber;
@@ -175,8 +181,9 @@ export function CustomerDialog({
     try {
       const res = await customersApi.lookup({ aadhaar: norm });
       setAadhaarHit(res.found ? res : null);
-    } catch {
+    } catch (err) {
       setAadhaarHit(null);
+      setServerError(resolveErrorMessage(toApiError(err), t));
     }
   }
 
@@ -185,15 +192,16 @@ export function CustomerDialog({
     const norm = normalizePhone(phone);
     if (!norm) {
       setPhoneHit(null);
+      setPhoneBlurError(false);
       return;
     }
     if (!isValidPhone(norm)) {
       setFieldErrors((prev) => ({ ...prev, phone: t('customers:validation.INVALID_PHONE') }));
       setPhoneHit(null);
-      setBlurBlockError(true);
+      setPhoneBlurError(true);
       return;
     }
-    setBlurBlockError(false);
+    setPhoneBlurError(false);
     setFieldErrors((prev) => {
       const next = { ...prev };
       delete next.phone;
@@ -202,8 +210,9 @@ export function CustomerDialog({
     try {
       const res = await customersApi.lookup({ phone: norm });
       setPhoneHit(res.found ? res : null);
-    } catch {
+    } catch (err) {
       setPhoneHit(null);
+      setServerError(resolveErrorMessage(toApiError(err), t));
     }
   }
 
@@ -308,7 +317,7 @@ export function CustomerDialog({
   }
 
   const lookupHit = aadhaarHit ?? phoneHit;
-  const saveDisabled = saving || (mode === 'create' && (Boolean(lookupHit) || blurBlockError));
+  const saveDisabled = saving || (mode === 'create' && (Boolean(lookupHit) || aadhaarBlurError || phoneBlurError));
 
   function renderLookupBanner(hit: CustomerLookupResponse) {
     const number = hit.customer?.customerNumber ?? hit.customerNumber ?? '';

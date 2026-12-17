@@ -154,32 +154,84 @@ test.describe('T-33 Business Customers', () => {
       });
     });
 
+    await page.route('**/api/business/customers/101/profile', (route) =>
+      route.fulfill({
+        json: {
+          customer: SAMPLE_CUSTOMER,
+          files: [
+            {
+              id: 55,
+              fileType: 'PHOTO',
+              fileTypeLabel: 'Borrower photo',
+              fileName: 'photo.png',
+              contentType: 'image/png',
+              sizeBytes: 1200,
+              uploadedAt: '2026-12-17T06:10:00Z',
+              uploadedByName: 'Staff One',
+              active: true,
+              removedAt: null,
+              removeReason: null,
+            },
+          ],
+          loans: [],
+        },
+      }),
+    );
+
     await page.goto('/app/home');
     await page.getByText('Customers', { exact: true }).first().click();
     await expect(page).toHaveURL(/\/app\/business\/customers/);
     await expect(page.getByText('B01/26-27/00001')).toBeVisible();
     await expect(page.getByText('•••• •••• 0124')).toBeVisible();
+    // P1: status chip and paging
+    await expect(page.getByRole('cell', { name: 'Active' })).toBeVisible();
+    await expect(page.getByText('1–1 of 1')).toBeVisible();
 
-    // P7: no Add button for view-only
+    // P7: no Add button for view-only on list
     await expect(page.getByRole('button', { name: 'Add customer' })).toHaveCount(0);
 
     // P2: search + branch + status filters update URL and query
     await page.getByLabel('Search by name, number, phone, or Aadhaar').fill('Ramesh');
+    await page.getByLabel('Branch').click();
+    await page.getByRole('option', { name: 'Branch Two' }).click();
     await page.getByLabel('Status').click();
     await page.getByRole('option', { name: 'Blacklisted' }).click();
 
     await expect(page).toHaveURL(/q=Ramesh/);
+    await expect(page).toHaveURL(/branchId=2/);
     await expect(page).toHaveURL(/status=BLACKLISTED/);
     await expect.poll(() =>
-      listQueries.some((q) => q.includes('q=Ramesh') && q.includes('status=BLACKLISTED')),
+      listQueries.some(
+        (q) => q.includes('q=Ramesh') && q.includes('branchId=2') && q.includes('status=BLACKLISTED'),
+      ),
     ).toBe(true);
+
+    // P7: open profile with customer.view only -> no write buttons
+    await page.goto('/app/business/customers/101');
+    await expect(page.getByRole('heading', { name: 'Ramesh Kumar' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Edit details' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Change identity details' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Change status' })).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Documents' }).click();
+    await expect(page.getByText('photo.png')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Upload file' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Remove' })).toHaveCount(0);
   });
 
   test('P3, P4, P5, P6: create customer validation, lookup warning, and 409 phone error', async ({ page }) => {
     await seedSession(page, ['home.view', 'customer.view', 'customer.create']);
 
+    let listRows: Array<Record<string, unknown>> = [];
     await page.route('**/api/business/customers?*', (route) =>
-      route.fulfill({ json: { content: [], totalElements: 0, totalPages: 0, number: 0, size: 20 } }),
+      route.fulfill({
+        json: {
+          content: listRows,
+          totalElements: listRows.length,
+          totalPages: listRows.length > 0 ? 1 : 0,
+          number: 0,
+          size: 20,
+        },
+      }),
     );
 
     let lookupMode: 'none' | 'active' | 'blacklisted' = 'none';
@@ -222,6 +274,19 @@ test.describe('T-33 Business Customers', () => {
           json: { code: 'PHONE_IN_USE', detail: 'Phone already in use' },
         });
       }
+      listRows = [
+        {
+          id: SAMPLE_CUSTOMER.id,
+          customerNumber: SAMPLE_CUSTOMER.customerNumber,
+          name: SAMPLE_CUSTOMER.name,
+          phone: SAMPLE_CUSTOMER.phone,
+          aadhaarNumber: SAMPLE_CUSTOMER.aadhaarNumber,
+          branchName: SAMPLE_CUSTOMER.branchName,
+          status: SAMPLE_CUSTOMER.status,
+          needsReview: false,
+          activeLoans: 0,
+        },
+      ];
       return route.fulfill({ status: 201, json: SAMPLE_CUSTOMER });
     });
 
@@ -276,9 +341,10 @@ test.describe('T-33 Business Customers', () => {
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog.getByText('Mobile number already in use by another customer')).toBeVisible();
 
-    // Second save -> 201
+    // Second save -> 201 and new row appears in list
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Customer created')).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Ramesh Kumar' })).toBeVisible();
     const lastPostBody = postBodies[postBodies.length - 1];
     expect(lastPostBody?.aadhaarNumber).toBe('234567890124');
     expect(lastPostBody?.phone).toBe('9876543210');
@@ -359,16 +425,22 @@ test.describe('T-33 Business Customers', () => {
       });
     });
 
+    const statusBodies: Array<Record<string, unknown>> = [];
     await page.route('**/api/business/customers/101/status', async (route) => {
+      statusBodies.push(route.request().postDataJSON() as Record<string, unknown>);
       await route.fulfill({
         json: { ...fullCustomer, phone: '9876500001', status: 'BLACKLISTED', version: 2 },
       });
     });
 
+    const uploadPayloads: string[] = [];
+    let linkCalled = false;
     await page.route('**/api/business/customers/101/files**', async (route) => {
       const req = route.request();
       const url = new URL(req.url());
       if (req.method() === 'POST' && url.pathname.endsWith('/files')) {
+        const buf = req.postDataBuffer();
+        uploadPayloads.push(buf ? buf.toString('utf8') : '');
         filesState = [fileRow];
         return route.fulfill({ status: 201, json: fileRow });
       }
@@ -377,6 +449,7 @@ test.describe('T-33 Business Customers', () => {
         return route.fulfill({ json: inc ? filesState : filesState.filter((f) => f.active) });
       }
       if (req.method() === 'GET' && url.pathname.endsWith('/link')) {
+        linkCalled = true;
         return route.fulfill({
           json: {
             url: '/api/files/view?k=test',
@@ -425,14 +498,17 @@ test.describe('T-33 Business Customers', () => {
     await expect(page.getByText(/9876500001/)).toBeVisible();
     expect(identityBodies[0]?.reason).toBe('Changed mobile SIM');
 
-    // P9: status change blocked without reason, then succeeds
+    // P9: status change blocked without reason, then select BLACKLISTED and save
     await page.getByRole('button', { name: 'Change status' }).click();
     const statusDialog = page.getByRole('dialog');
     await statusDialog.getByRole('button', { name: 'Save' }).click();
     await expect(statusDialog.getByText(/5 and 200/)).toBeVisible();
+    await statusDialog.getByLabel('New status').click();
+    await page.getByRole('option', { name: 'Blacklisted' }).click();
     await statusDialog.getByLabel('Reason (5–200 characters)').fill('Confirmed fraud case');
     await statusDialog.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Blacklisted')).toBeVisible();
+    await expect(page.locator('#root').getByText('Blacklisted')).toBeVisible();
+    expect(statusBodies[0]).toMatchObject({ status: 'BLACKLISTED', reason: 'Confirmed fraud case' });
 
     // P10: Documents tab upload, preview, remove, show removed
     await page.getByRole('tab', { name: 'Documents' }).click();
@@ -444,9 +520,12 @@ test.describe('T-33 Business Customers', () => {
     });
     await page.getByRole('button', { name: 'Upload file' }).click();
     await expect(page.getByText('photo.png')).toBeVisible();
+    expect(uploadPayloads[0]).toContain('name="fileType"');
+    expect(uploadPayloads[0]).toContain('PHOTO');
 
     await page.getByRole('button', { name: 'View' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
+    expect(linkCalled).toBe(true);
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Remove' }).click();
@@ -458,9 +537,11 @@ test.describe('T-33 Business Customers', () => {
     await page.getByLabel('Show removed files').click();
     await expect(page.getByText('photo.png')).toBeVisible();
 
-    // P11: Loans tab & expand receipts
+    // P11: Loans tab & expand receipts + money values as served
     await page.getByRole('tab', { name: 'Loans' }).click();
     await expect(page.getByRole('cell', { name: 'B01/26-27/00001' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: /50,000/ })).toBeVisible();
+    await expect(page.getByRole('cell', { name: /12,500\.50/ })).toBeVisible();
     await page.getByRole('button', { name: 'Receipts' }).click();
     await expect(page.getByText('R-001')).toBeVisible();
   });

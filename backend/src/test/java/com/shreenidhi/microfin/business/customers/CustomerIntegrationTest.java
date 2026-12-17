@@ -162,11 +162,33 @@ class CustomerIntegrationTest {
     }
 
     @Test // I1, I2
-    void migrationV18AppliesGrantsAndEnforcesIdentityCheck() {
+    void migrationV19AppliesGrantsAndEnforcesIdentityCheck() {
         Integer v19Count = appJdbc.queryForObject(
             "SELECT COUNT(*) FROM sn_core.flyway_schema_history WHERE version = '19' AND success = 1",
             Integer.class);
         assertThat(v19Count).isEqualTo(1);
+
+        List<String> tables = appJdbc.queryForList(
+            "SELECT table_name FROM information_schema.tables WHERE table_schema = 'sn_business' "
+                + "AND table_name IN ('customer', 'customer_file')",
+            String.class);
+        assertThat(tables).containsExactlyInAnyOrder("customer", "customer_file");
+
+        List<String> uniqueKeys = appJdbc.queryForList(
+            "SELECT constraint_name FROM information_schema.table_constraints "
+                + "WHERE table_schema = 'sn_business' AND table_name IN ('customer', 'customer_file') "
+                + "AND constraint_type = 'UNIQUE'",
+            String.class);
+        assertThat(uniqueKeys).contains(
+            "uk_customer_number", "uk_customer_aadhaar", "uk_customer_phone_key",
+            "uk_customer_pan", "uk_customer_file_storage_key");
+
+        List<String> checks = appJdbc.queryForList(
+            "SELECT constraint_name FROM information_schema.table_constraints "
+                + "WHERE table_schema = 'sn_business' AND table_name IN ('customer', 'customer_file') "
+                + "AND constraint_type = 'CHECK'",
+            String.class);
+        assertThat(checks).contains("ck_customer_status", "ck_customer_identity", "ck_customer_file_removed");
 
         Integer fkCount = appJdbc.queryForObject(
             "SELECT COUNT(*) FROM information_schema.table_constraints "
@@ -174,6 +196,20 @@ class CustomerIntegrationTest {
                 + "AND constraint_name = 'fk_loan_account_borrower' AND constraint_type = 'FOREIGN KEY'",
             Integer.class);
         assertThat(fkCount).isEqualTo(1);
+
+        // sn_app has SELECT/INSERT/UPDATE/DELETE on customer and customer_file
+        long custId = TestCustomers.insert(appJdbc, branch1.getId());
+        assertThat(appJdbc.queryForObject("SELECT COUNT(*) FROM sn_business.customer WHERE id = ?", Integer.class, custId))
+            .isEqualTo(1);
+        appJdbc.update("UPDATE sn_business.customer SET district = 'Mysuru' WHERE id = ?", custId);
+        appJdbc.update(
+            "INSERT INTO sn_business.customer_file (customer_id, file_type, storage_key, file_name, content_type, "
+                + "size_bytes, original_size_bytes, sha256, uploaded_at, active, created_at, created_by) "
+                + "VALUES (?, 'PHOTO', 'test/i1-key.jpg', 'i1.jpg', 'image/jpeg', 100, 100, REPEAT('a', 64), NOW(3), 1, NOW(3), 1)",
+            custId);
+        appJdbc.update("UPDATE sn_business.customer_file SET file_name = 'i1-upd.jpg' WHERE customer_id = ?", custId);
+        appJdbc.update("DELETE FROM sn_business.customer_file WHERE customer_id = ?", custId);
+        appJdbc.update("DELETE FROM sn_business.customer WHERE id = ?", custId);
 
         JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         assertThatThrownBy(() -> migrateJdbc.update(
@@ -268,7 +304,7 @@ class CustomerIntegrationTest {
         CountDownLatch go = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
-            Callable<Integer> task1 = () -> {
+            Callable<MvcResult> task1 = () -> {
                 ready.countDown();
                 go.await();
                 return mockMvc.perform(post("/api/business/customers")
@@ -276,9 +312,9 @@ class CustomerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createPayload(branch1.getId(), "Race One", "234567890124",
                             "9876543221", "ABCDE2234F", null)))
-                    .andReturn().getResponse().getStatus();
+                    .andReturn();
             };
-            Callable<Integer> task2 = () -> {
+            Callable<MvcResult> task2 = () -> {
                 ready.countDown();
                 go.await();
                 return mockMvc.perform(post("/api/business/customers")
@@ -286,15 +322,26 @@ class CustomerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createPayload(branch1.getId(), "Race Two", "234567890124",
                             "9876543222", "ABCDE2235F", null)))
-                    .andReturn().getResponse().getStatus();
+                    .andReturn();
             };
 
-            Future<Integer> f1 = pool.submit(task1);
-            Future<Integer> f2 = pool.submit(task2);
+            Future<MvcResult> f1 = pool.submit(task1);
+            Future<MvcResult> f2 = pool.submit(task2);
             ready.await();
             go.countDown();
 
-            assertThat(List.of(f1.get(), f2.get())).containsExactlyInAnyOrder(201, 409);
+            List<MvcResult> results = List.of(f1.get(), f2.get());
+            assertThat(results).extracting(r -> r.getResponse().getStatus())
+                .containsExactlyInAnyOrder(201, 409);
+
+            MvcResult winner = results.stream().filter(r -> r.getResponse().getStatus() == 201).findFirst().orElseThrow();
+            MvcResult loser = results.stream().filter(r -> r.getResponse().getStatus() == 409).findFirst().orElseThrow();
+            String winnerNumber = objectMapper.readTree(winner.getResponse().getContentAsString())
+                .get("customerNumber").asString();
+            JsonNode loserBody = objectMapper.readTree(loser.getResponse().getContentAsString());
+            assertThat(loserBody.get("code").asString()).isEqualTo("AADHAAR_EXISTS");
+            assertThat(loserBody.get("customerNumber").asString()).isEqualTo(winnerNumber);
+            assertThat(loserBody.get("branchName").asString()).isEqualTo("Branch One");
         } finally {
             pool.shutdownNow();
         }
@@ -397,6 +444,15 @@ class CustomerIntegrationTest {
 
         assertThat(customerReadService.canApply(id)).isFalse();
         assertThat(customerReadService.isBlacklistedAadhaar("234567890124")).isTrue();
+
+        List<AuditLog> statusAudits = auditLogRepository.findAll().stream()
+            .filter(a -> "customer".equals(a.getTableName())
+                && a.getRowId().equals(id)
+                && a.getAction() == AuditAction.STATUS)
+            .toList();
+        assertThat(statusAudits).hasSize(1);
+        assertThat(statusAudits.getFirst().getReason()).isEqualTo("Fraudulent documents detected");
+        assertThat(statusAudits.getFirst().getAfterJson()).contains("BLACKLISTED");
     }
 
     @Test // I11, I12, I13, I14, I19
@@ -407,6 +463,8 @@ class CustomerIntegrationTest {
             "234567890130", "9876543211", "ABCDE1235F", agent1.getId());
         Customer c3 = insertCustomer(branch2.getId(), "B02/26-27/00001", "Gamma Trader",
             "234567890148", "9876543212", "ABCDE1236F", staff1.getId());
+        Customer c4SameBranchOtherCreator = insertCustomer(branch1.getId(), "B01/26-27/00003", "Delta Trader",
+            "234567890153", "9876543213", "ABCDE1237F", staff1.getId());
 
         BusinessLoanAccount loan1 = saveLoan(c1.getId(), branch1.getId(), "B01/26-27/00001",
             LocalDate.of(2026, 1, 15));
@@ -428,7 +486,7 @@ class CustomerIntegrationTest {
         ));
         mockMvc.perform(get("/api/business/customers").with(authentication(branchViewer)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.totalElements").value(2));
+            .andExpect(jsonPath("$.totalElements").value(3));
 
         for (String query : List.of("Alpha", "9876543210", "234567890124", "B01/26-27/00001")) {
             mockMvc.perform(get("/api/business/customers").param("q", query).with(authentication(branchViewer)))
@@ -448,14 +506,22 @@ class CustomerIntegrationTest {
             .andExpect(jsonPath("$.branchName").value("Branch Two"))
             .andExpect(jsonPath("$.customer").isEmpty());
 
-        // I12: OWN scope for agent1 -> sees c1 (assigned loan) and c2 (createdBy), not c3
+        // I12: OWN scope for agent1 -> sees c1 (assigned loan) and c2 (createdBy), not c3 (other branch) or c4 (same branch, no loan, other creator)
         Authentication agentAuth = auth(agent1.getId(), List.of(branch1.getId()), Map.of(
             CustomerPermissions.VIEW, DataScope.OWN
         ));
-        mockMvc.perform(get("/api/business/customers").with(authentication(agentAuth)))
+        MvcResult ownListRes = mockMvc.perform(get("/api/business/customers").with(authentication(agentAuth)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.totalElements").value(2));
+            .andExpect(jsonPath("$.totalElements").value(2))
+            .andReturn();
+        List<Long> ownIds = new java.util.ArrayList<>();
+        for (JsonNode item : objectMapper.readTree(ownListRes.getResponse().getContentAsString()).get("content")) {
+            ownIds.add(item.get("id").asLong());
+        }
+        assertThat(ownIds).containsExactlyInAnyOrder(c1.getId(), c2.getId());
         mockMvc.perform(get("/api/business/customers/" + c3.getId()).with(authentication(agentAuth)))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/business/customers/" + c4SameBranchOtherCreator.getId()).with(authentication(agentAuth)))
             .andExpect(status().isNotFound());
 
         // I14: profile of c1 -> 2 loans newest first (loan2 then loan1)
@@ -519,6 +585,11 @@ class CustomerIntegrationTest {
         mockMvc.perform(get("/api/business/customers/1/profile").with(authentication(noPerms)))
             .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/business/customers/1/files").with(authentication(noPerms)))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/business/customers/1/files")
+                .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[] {1}))
+                .param("fileType", "PHOTO")
+                .with(authentication(noPerms)))
             .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/business/customers/1/files/1/link").with(authentication(noPerms)))
             .andExpect(status().isForbidden());

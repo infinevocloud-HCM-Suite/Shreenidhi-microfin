@@ -1,5 +1,5 @@
 -- T-33: business customer master, customer files, borrower FK, permissions, menu.
--- V17 is T-25 (account branches & file view); V18 is T-33 (renumbered from spec draft V19 because T-11 is not merged yet).
+-- V18 is T-11 (loan status write-off). V19 is T-33.
 SET @now = CURRENT_TIMESTAMP(3);
 
 -- ===================================================================== customer

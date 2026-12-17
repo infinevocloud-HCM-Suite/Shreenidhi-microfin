@@ -230,7 +230,7 @@ public class CustomerQueryService {
         }
         if (q.contains("/")) {
             String prefix = escapeLike(q.toUpperCase(Locale.ROOT)) + "%";
-            return (root, query, cb) -> cb.like(cb.upper(root.get("customerNumber")), prefix, '\\');
+            return (root, query, cb) -> cb.like(root.get("customerNumber"), prefix, '\\');
         }
         String contains = "%" + escapeLike(q.toLowerCase(Locale.ROOT)) + "%";
         return (root, query, cb) -> cb.like(cb.lower(root.get("name")), contains, '\\');

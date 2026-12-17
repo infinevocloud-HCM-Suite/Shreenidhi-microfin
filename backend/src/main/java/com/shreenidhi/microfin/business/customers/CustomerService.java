@@ -42,7 +42,10 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Single write service for {@code sn_business.customer}. */
 @Service
@@ -62,6 +65,7 @@ public class CustomerService {
     private final CustomerMapper mapper;
     private final Clock clock;
     private final EntityManager entityManager;
+    private final PlatformTransactionManager transactionManager;
 
     @Transactional
     public CustomerResponse create(CustomerCreateRequest req) {
@@ -272,8 +276,10 @@ public class CustomerService {
             customer.getAadhaarNumber(),
             customer.getPhone(),
             customer.getPanNumber());
-        auditLogService.record(new AuditEvent(
-            "sn_business", "customer", saved.getId(), AuditAction.UPDATE, before, after, reason));
+        if (!after.isEmpty()) {
+            auditLogService.record(new AuditEvent(
+                "sn_business", "customer", saved.getId(), AuditAction.UPDATE, before, after, reason));
+        }
         return mapper.toResponse(saved);
     }
 
@@ -370,26 +376,36 @@ public class CustomerService {
         } catch (DataIntegrityViolationException ex) {
             entityManager.clear();
             String message = ex.getMostSpecificCause() != null ? ex.getMostSpecificCause().getMessage() : "";
-            if (message.contains("uk_customer_aadhaar") && aadhaar != null) {
-                Optional<Customer> existing = customerRepository.findByAadhaarNumber(aadhaar);
-                if (existing.isPresent()) {
-                    throw duplicateConflict("AADHAAR_EXISTS", "Aadhaar already registered", existing.get());
-                }
+            if (message.contains("uk_customer_aadhaar")) {
+                Optional<Customer> existing = aadhaar == null ? Optional.empty() : readInNewTx(
+                    () -> customerRepository.findByAadhaarNumber(aadhaar));
+                throw existing
+                    .map(c -> duplicateConflict("AADHAAR_EXISTS", "Aadhaar already registered", c))
+                    .orElseGet(() -> new ConflictException("AADHAAR_EXISTS", "Aadhaar already registered"));
             }
-            if (message.contains("uk_customer_phone_key") && phone != null) {
-                Optional<Customer> existing = customerRepository.findByPhoneKey(phone);
-                if (existing.isPresent()) {
-                    throw duplicateConflict("PHONE_IN_USE", "Phone already in use", existing.get());
-                }
+            if (message.contains("uk_customer_phone_key")) {
+                Optional<Customer> existing = phone == null ? Optional.empty() : readInNewTx(
+                    () -> customerRepository.findByPhoneKey(phone));
+                throw existing
+                    .map(c -> duplicateConflict("PHONE_IN_USE", "Phone already in use", c))
+                    .orElseGet(() -> new ConflictException("PHONE_IN_USE", "Phone already in use"));
             }
-            if (message.contains("uk_customer_pan") && pan != null) {
-                Optional<Customer> existing = customerRepository.findByPanNumber(pan);
-                if (existing.isPresent()) {
-                    throw duplicateConflict("PAN_EXISTS", "PAN already registered", existing.get());
-                }
+            if (message.contains("uk_customer_pan")) {
+                Optional<Customer> existing = pan == null ? Optional.empty() : readInNewTx(
+                    () -> customerRepository.findByPanNumber(pan));
+                throw existing
+                    .map(c -> duplicateConflict("PAN_EXISTS", "PAN already registered", c))
+                    .orElseGet(() -> new ConflictException("PAN_EXISTS", "PAN already registered"));
             }
             throw ex;
         }
+    }
+
+    private <T> T readInNewTx(java.util.function.Supplier<T> reader) {
+        TransactionTemplate tt = new TransactionTemplate(transactionManager);
+        tt.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        tt.setReadOnly(true);
+        return tt.execute(status -> reader.get());
     }
 
     private ConflictException duplicateConflict(String code, String detail, Customer existing) {

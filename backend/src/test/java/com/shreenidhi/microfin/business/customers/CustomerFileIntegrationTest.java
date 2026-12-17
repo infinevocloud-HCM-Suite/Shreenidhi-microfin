@@ -10,8 +10,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
 import com.shreenidhi.microfin.business.customers.domain.Customer;
+import com.shreenidhi.microfin.business.customers.domain.CustomerFileRepository;
 import com.shreenidhi.microfin.business.customers.domain.CustomerRepository;
 import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.files.FileStoreProperties;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
 import com.shreenidhi.microfin.common.security.DataScope;
@@ -65,6 +67,8 @@ class CustomerFileIntegrationTest {
     @Autowired RegionRepository regionRepository;
     @Autowired BranchRepository branchRepository;
     @Autowired CustomerRepository customerRepository;
+    @Autowired CustomerFileRepository customerFileRepository;
+    @Autowired FileStoreProperties fileStoreProperties;
     @Autowired AuditLogRepository auditLogRepository;
 
     private Customer customer;
@@ -157,6 +161,13 @@ class CustomerFileIntegrationTest {
             .toList();
         assertThat(fileViewAudits).hasSize(1);
 
+        List<AuditLog> insertAudits = auditLogRepository.findAll().stream()
+            .filter(a -> "customer_file".equals(a.getTableName())
+                && a.getRowId().equals(fileId)
+                && a.getAction() == AuditAction.INSERT)
+            .toList();
+        assertThat(insertAudits).hasSize(1);
+
         // Soft remove
         mockMvc.perform(post("/api/business/customers/" + customer.getId() + "/files/" + fileId + "/remove")
                 .with(authentication(editorAuth))
@@ -164,6 +175,14 @@ class CustomerFileIntegrationTest {
                 .content("{\"reason\":\"Blurry image replaced\"}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.active").value(false));
+
+        List<AuditLog> removeAudits = auditLogRepository.findAll().stream()
+            .filter(a -> "customer_file".equals(a.getTableName())
+                && a.getRowId().equals(fileId)
+                && a.getAction() == AuditAction.UPDATE)
+            .toList();
+        assertThat(removeAudits).hasSize(1);
+        assertThat(removeAudits.getFirst().getReason()).isEqualTo("Blurry image replaced");
 
         // Default list excludes removed
         mockMvc.perform(get("/api/business/customers/" + customer.getId() + "/files")
@@ -191,12 +210,24 @@ class CustomerFileIntegrationTest {
         MockMultipartFile file = new MockMultipartFile(
             "file", "large.pdf", "application/pdf", oversizedPdf);
 
+        java.nio.file.Path customerDocDir = fileStoreProperties.getDir()
+            .resolve("customer_document");
+        long filesBefore = java.nio.file.Files.exists(customerDocDir)
+            ? java.nio.file.Files.walk(customerDocDir).filter(java.nio.file.Files::isRegularFile).count()
+            : 0L;
+
         mockMvc.perform(multipart("/api/business/customers/" + customer.getId() + "/files")
                 .file(file)
                 .param("fileType", "BANK_STATEMENT")
                 .with(authentication(editorAuth)))
             .andExpect(status().isPayloadTooLarge())
             .andExpect(jsonPath("$.code").value("FILE_TOO_LARGE"));
+
+        assertThat(customerFileRepository.count()).isZero();
+        long filesAfter = java.nio.file.Files.exists(customerDocDir)
+            ? java.nio.file.Files.walk(customerDocDir).filter(java.nio.file.Files::isRegularFile).count()
+            : 0L;
+        assertThat(filesAfter).isEqualTo(filesBefore);
     }
 
     private static byte[] createTinyJpeg() throws Exception {

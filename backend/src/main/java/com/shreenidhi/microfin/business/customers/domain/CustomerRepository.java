@@ -15,8 +15,6 @@ public interface CustomerRepository extends JpaRepository<Customer, Long>, JpaSp
 
     Optional<Customer> findByPanNumber(String panNumber);
 
-    Optional<Customer> findByPhone(String phone);
-
     List<Customer> findByPhoneOrderByNeedsReviewAscIdDesc(String phone);
 
     List<Customer> findAllByIdIn(Collection<Long> ids);

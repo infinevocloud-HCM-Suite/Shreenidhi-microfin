@@ -18,8 +18,10 @@ import com.shreenidhi.microfin.core.files.FileLinks;
 import com.shreenidhi.microfin.core.files.FileRef;
 import com.shreenidhi.microfin.core.files.FileViewLink;
 import com.shreenidhi.microfin.core.identity.StaffReadService;
+import com.shreenidhi.microfin.core.settings.LookupService;
 import java.time.Clock;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -43,6 +45,7 @@ public class CustomerFileService {
     private final FileUploadService fileUploadService;
     private final FileLinks fileLinks;
     private final StaffReadService staffReadService;
+    private final LookupService lookupService;
     private final AuditLogService auditLogService;
     private final CustomerMapper mapper;
     private final Clock clock;
@@ -52,8 +55,9 @@ public class CustomerFileService {
         Customer customer = customerService.loadInViewScope(customerId);
         customerService.assertActionScope(CustomerPermissions.EDIT, customer);
 
-        String normalizedType = fileType == null ? "" : fileType.trim().toUpperCase();
-        if (!ALLOWED_FILE_TYPES.contains(normalizedType)) {
+        String normalizedType = fileType == null ? "" : fileType.trim().toUpperCase(Locale.ROOT);
+        if (!ALLOWED_FILE_TYPES.contains(normalizedType)
+                || !lookupService.exists("FILE_TYPE", normalizedType)) {
             throw new RuleViolationException("FILE_TYPE_NOT_ALLOWED_HERE",
                 "File type is not allowed for customer KYC");
         }

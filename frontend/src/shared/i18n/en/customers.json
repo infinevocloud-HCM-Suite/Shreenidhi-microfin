@@ -146,6 +146,14 @@
     "NOTHING_TO_CHANGE": "Change at least one identity field",
     "AADHAAR_EXISTS": "Aadhaar already registered",
     "PHONE_IN_USE": "Mobile number already in use by another customer",
-    "PAN_EXISTS": "PAN already registered"
+    "PAN_EXISTS": "PAN already registered",
+    "STATUS_UNCHANGED": "Customer already has that status",
+    "REASON_REQUIRED": "Reason must be between 5 and 200 characters",
+    "CUSTOMER_FILE_LIMIT": "Customer already has the maximum of 30 active files",
+    "FILE_TYPE_NOT_ALLOWED_HERE": "This document type is not allowed for customer KYC",
+    "FILE_ALREADY_REMOVED": "This document has already been removed",
+    "UNKNOWN_STATE": "Selected state is missing or inactive",
+    "UNKNOWN_BUSINESS_TYPE": "Selected business type is not active",
+    "INACTIVE_BRANCH": "Selected branch is inactive or does not support business loans"
   }
 }

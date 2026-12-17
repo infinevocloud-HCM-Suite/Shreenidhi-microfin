@@ -16,6 +16,7 @@ import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.core.audit.AuditLogService;
 import com.shreenidhi.microfin.core.files.FileLinks;
 import com.shreenidhi.microfin.core.identity.StaffReadService;
+import com.shreenidhi.microfin.core.settings.LookupService;
 import java.time.Clock;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +29,7 @@ class CustomerFileServiceTest {
     private CustomerFileRepository fileRepository;
     private CustomerService customerService;
     private FileUploadService fileUploadService;
+    private LookupService lookupService;
     private CustomerFileService service;
 
     @BeforeEach
@@ -35,12 +37,15 @@ class CustomerFileServiceTest {
         fileRepository = mock(CustomerFileRepository.class);
         customerService = mock(CustomerService.class);
         fileUploadService = mock(FileUploadService.class);
+        lookupService = mock(LookupService.class);
+        when(lookupService.exists("FILE_TYPE", "PHOTO")).thenReturn(true);
         service = new CustomerFileService(
             fileRepository,
             customerService,
             fileUploadService,
             mock(FileLinks.class),
             mock(StaffReadService.class),
+            lookupService,
             mock(AuditLogService.class),
             mock(CustomerMapper.class),
             Clock.fixed(Instant.parse("2026-12-17T06:00:00Z"), AppTime.IST)

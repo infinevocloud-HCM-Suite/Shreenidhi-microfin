@@ -114,12 +114,8 @@ class CustomerMapper {
     }
 
     Map<String, String> lookupLabels(String typeCode) {
-        try {
-            return lookupService.values(typeCode, true).stream()
-                .collect(Collectors.toMap(LookupValueDto::code, LookupValueDto::label, (a, b) -> a));
-        } catch (RuntimeException ex) {
-            return Collections.emptyMap();
-        }
+        return lookupService.values(typeCode, true).stream()
+            .collect(Collectors.toMap(LookupValueDto::code, LookupValueDto::label, (a, b) -> a));
     }
 
     private String resolveBusinessTypeLabel(String code) {

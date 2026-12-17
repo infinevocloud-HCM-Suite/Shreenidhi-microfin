@@ -113,6 +113,12 @@ export function CustomerIdentityDialog({ open, customer, onClose, onSaved }: Pro
           next[fe.field] = t(`customers:validation.${fe.code}`, { defaultValue: fe.message });
         }
         setFieldErrors(next);
+      } else if (apiErr.code === 'AADHAAR_EXISTS') {
+        setFieldErrors({ aadhaarNumber: t('customers:validation.AADHAAR_EXISTS') });
+      } else if (apiErr.code === 'PHONE_IN_USE') {
+        setFieldErrors({ phone: t('customers:validation.PHONE_IN_USE') });
+      } else if (apiErr.code === 'PAN_EXISTS') {
+        setFieldErrors({ panNumber: t('customers:validation.PAN_EXISTS') });
       } else {
         setServerError(resolveErrorMessage(apiErr, t));
       }

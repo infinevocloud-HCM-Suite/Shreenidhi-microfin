@@ -71,7 +71,8 @@ class CustomerServiceTest {
         service = new CustomerService(
             customerRepository, branchReadService, stateRepository,
             lookupService, numberGenerator, auditLogService, mapper, clock,
-            mock(jakarta.persistence.EntityManager.class));
+            mock(jakarta.persistence.EntityManager.class),
+            mock(org.springframework.transaction.PlatformTransactionManager.class));
 
         CurrentUser user = new CurrentUser(
             10L, "staff", "Staff", LoanType.BUSINESS, Set.of(1L),

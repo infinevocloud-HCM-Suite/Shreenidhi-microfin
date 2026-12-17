@@ -70,6 +70,7 @@ class ScheduleServiceWriteIntegrationTest {
         JdbcTemplate jdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         jdbc.update("DELETE i FROM sn_business.loan_installment i JOIN sn_business.loan_account a ON a.id = i.loan_id WHERE a.loan_number = ?", BUSINESS_LOAN);
         jdbc.update("DELETE FROM sn_business.loan_account WHERE loan_number = ?", BUSINESS_LOAN);
+        jdbc.update("DELETE FROM sn_business.customer_file");
         jdbc.update("DELETE FROM sn_business.customer");
         jdbc.update("DELETE i FROM sn_group.loan_installment i JOIN sn_group.loan_account a ON a.id = i.loan_id WHERE a.loan_number = ?", GROUP_LOAN);
         jdbc.update("DELETE FROM sn_group.loan_account WHERE loan_number = ?", GROUP_LOAN);
