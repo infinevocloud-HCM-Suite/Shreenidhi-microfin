@@ -87,6 +87,20 @@ export interface ReceiptResponse {
   chargesDueAfter: number;
   journalEntryId: number | null;
   replayed: boolean;
+  reversesReceiptId?: number | null;
+  reversesReceiptNumber?: string | null;
+  reversalReason?: string | null;
+  reversedByReceiptId?: number | null;
+  reversedByReceiptNumber?: string | null;
+  reversal?: ReversalOptions | null;
+}
+
+export interface ReversalOptions {
+  canRequest: boolean;
+  canReportBounce: boolean;
+  pendingRequestId: number | null;
+  blockedReason: string | null;
+  windowEndsOn: string | null;
 }
 
 export interface PostReceiptRequest {
@@ -145,6 +159,13 @@ export const receiptsApi = {
 
   async getReceipt(id: number): Promise<ReceiptResponse> {
     const response = await apiClient.get<ReceiptResponse>(`/receipts/${id}`);
+    return response.data;
+  },
+
+  async getReceiptByNumber(receiptNumber: string): Promise<ReceiptResponse> {
+    const response = await apiClient.get<ReceiptResponse>('/receipts/by-number', {
+      params: { receiptNumber },
+    });
     return response.data;
   },
 

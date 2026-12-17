@@ -15,8 +15,13 @@ export function ReceiptCard({ receipt }: ReceiptCardProps) {
       variant="outlined"
       data-testid="receipt-card"
       className="receipt-print-sheet"
-      sx={{ maxWidth: 640, mx: 'auto' }}
+      sx={{ maxWidth: 640, mx: 'auto', position: 'relative' }}
     >
+      {receipt.status === 'REVERSED' ? (
+        <Box className="receipt-cancelled-stamp" data-testid="receipt-cancelled-stamp">
+          CANCELLED
+        </Box>
+      ) : null}
       <CardContent>
         <Stack spacing={2}>
           <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2}>
@@ -42,6 +47,22 @@ export function ReceiptCard({ receipt }: ReceiptCardProps) {
           </Stack>
 
           <Divider />
+
+          {receipt.status === 'REVERSED' && receipt.reversedByReceiptNumber ? (
+            <Typography variant="body2" color="error" fontWeight={600} data-testid="reversed-by-line">
+              {t('reversal.reversedByLine', {
+                number: receipt.reversedByReceiptNumber,
+              })}
+            </Typography>
+          ) : null}
+          {receipt.reversesReceiptId && receipt.reversesReceiptNumber ? (
+            <Typography variant="body2" color="text.secondary" fontWeight={600} data-testid="reversal-of-line">
+              {t('reversal.reversalOfLine', {
+                number: receipt.reversesReceiptNumber,
+                reason: receipt.reversalReason ?? '',
+              })}
+            </Typography>
+          ) : null}
 
           <Grid container spacing={1.5}>
             <Grid size={{ xs: 6 }}>
@@ -160,6 +181,22 @@ export function ReceiptCard({ receipt }: ReceiptCardProps) {
           </Box>
 
           <Divider />
+
+          {receipt.status === 'REVERSED' && receipt.reversedByReceiptNumber ? (
+            <Typography variant="body2" color="error" fontWeight={600} data-testid="reversed-by-line">
+              {t('reversal.reversedByLine', {
+                number: receipt.reversedByReceiptNumber,
+              })}
+            </Typography>
+          ) : null}
+          {receipt.reversesReceiptId && receipt.reversesReceiptNumber ? (
+            <Typography variant="body2" color="text.secondary" fontWeight={600} data-testid="reversal-of-line">
+              {t('reversal.reversalOfLine', {
+                number: receipt.reversesReceiptNumber,
+                reason: receipt.reversalReason ?? '',
+              })}
+            </Typography>
+          ) : null}
 
           <Grid container spacing={1.5}>
             <Grid size={{ xs: 12, sm: 4 }}>
