@@ -231,7 +231,7 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
 
     await page.goto('/app/receipts/8');
     await expect(page.getByRole('button', { name: 'Request reversal' })).toBeHidden();
-    await expect(page.getByTestId('reversal-blocked-hint')).toContainText('27 Feb 2026');
+    await expect(page.getByTestId('reversal-blocked-hint')).toContainText('27-02-2026');
   });
 
   test('P5, P6, P7 & P10: ReversalsPage approve, reject, own-request rules, and receipt search', async ({ page }) => {
@@ -337,8 +337,8 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
     });
 
     await page.goto('/app/receipts/7');
-    await expect(page.getByText('REVERSED')).toBeVisible();
-    await expect(page.getByTestId('reversed-by-line')).toContainText('B001/25-26/00002');
+    await expect(page.getByText('REVERSED', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('reversed-by-line').first()).toContainText('B001/25-26/00002');
     await page.emulateMedia({ media: 'print' });
     await expect(page.getByTestId('receipt-cancelled-stamp')).toBeVisible();
   });
@@ -421,10 +421,9 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
     await page.getByLabel(/loan number/i).fill('BL-2026-0042');
     await page.getByRole('button', { name: /find|search/i }).click();
     await page.getByLabel(/amount/i).fill('500');
-    await page.getByLabel(/mode/i).click();
-    await page.getByRole('option', { name: 'Cheque' }).click();
-    await page.getByLabel(/reference/i).fill('123456');
-    await page.getByRole('button', { name: /record|submit/i }).click();
+    await page.getByTestId('mode-CHEQUE').click();
+    await page.getByTestId('receipt-reference-input').fill('123456');
+    await page.getByTestId('submit-receipt-btn').click();
 
     await expect(page).toHaveURL(/\/app\/receipts\/55$/);
     await expect(page.getByText('123456/2')).toBeVisible();
