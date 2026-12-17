@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.jobs.JobRunLog;
 import com.shreenidhi.microfin.common.jobs.JobRunLogRepository;
@@ -520,6 +521,8 @@ class LoanStatusJobIntegrationTest {
             rootJdbc.update("DELETE FROM " + schema + ".loan_status_history");
             rootJdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        rootJdbc.update("DELETE FROM sn_business.customer_file");
+        rootJdbc.update("DELETE FROM sn_business.customer");
         rootJdbc.update("DELETE FROM sn_core.job_run_log WHERE job_name = 'loan-status'");
         rootJdbc.update("DELETE FROM sn_core.audit_log WHERE table_name IN ('loan_account', 'loan_charge')");
     }
@@ -559,7 +562,8 @@ class LoanStatusJobIntegrationTest {
         BusinessLoanAccount a = new BusinessLoanAccount();
         a.setApplicationId(Math.abs(UUID.randomUUID().getMostSignificantBits()));
         a.setLoanNumber(number);
-        a.setBorrowerId(1L);
+        a.setBorrowerId(TestCustomers.insert(
+            TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer), branch.getId()));
         a.setBranchId(branch.getId());
         a.setProductId(productId);
         a.setPrincipal(new BigDecimal("100.00"));

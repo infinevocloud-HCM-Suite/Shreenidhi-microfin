@@ -163,10 +163,10 @@ class CustomerIntegrationTest {
 
     @Test // I1, I2
     void migrationV18AppliesGrantsAndEnforcesIdentityCheck() {
-        Integer v18Count = appJdbc.queryForObject(
-            "SELECT COUNT(*) FROM sn_core.flyway_schema_history WHERE version = '18' AND success = 1",
+        Integer v19Count = appJdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.flyway_schema_history WHERE version = '19' AND success = 1",
             Integer.class);
-        assertThat(v18Count).isEqualTo(1);
+        assertThat(v19Count).isEqualTo(1);
 
         Integer fkCount = appJdbc.queryForObject(
             "SELECT COUNT(*) FROM information_schema.table_constraints "
