@@ -38,7 +38,13 @@ public record ReceiptResponse(
     BigDecimal instalmentDueAfter,
     BigDecimal chargesDueAfter,
     Long journalEntryId,
-    boolean replayed
+    boolean replayed,
+    Long reversesReceiptId,
+    String reversesReceiptNumber,
+    String reversalReason,
+    Long reversedByReceiptId,
+    String reversedByReceiptNumber,
+    ReversalOptions reversal
 ) {
 
     /** Single allocation line on a posted receipt. */
@@ -48,6 +54,16 @@ public record ReceiptResponse(
         LocalDate dueDate,
         ChargeType chargeType,
         BigDecimal amount
+    ) {
+    }
+
+    /** Reversal action availability and blocking reason for the current user (T-38 §6). */
+    public record ReversalOptions(
+        boolean canRequest,
+        boolean canReportBounce,
+        Long pendingRequestId,
+        String blockedReason,
+        LocalDate windowEndsOn
     ) {
     }
 }

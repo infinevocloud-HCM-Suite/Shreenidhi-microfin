@@ -15,6 +15,7 @@ import com.shreenidhi.microfin.ledger.domain.JournalEntryRepository.AccountDirec
 import com.shreenidhi.microfin.ledger.domain.JournalEntryType;
 import com.shreenidhi.microfin.ledger.domain.JournalLineBase;
 import com.shreenidhi.microfin.ledger.domain.JournalLineRepository;
+import com.shreenidhi.microfin.ledger.domain.LoanChargeBase;
 import com.shreenidhi.microfin.ledger.domain.LoanReceiptBase;
 import com.shreenidhi.microfin.ledger.domain.PaymentMode;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalEntry;
@@ -159,6 +160,48 @@ public class JournalService {
             requestId,
             null,
             PostingRules.disbursementLines(principal, totalInterest, mode)
+        ));
+    }
+
+    /** Posts a {@code REVERSAL} entry mirroring the original receipt's entry (T-38 rule 16). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public JournalEntryBase postReversal(
+        LoanType loanType,
+        Long originalEntryId,
+        LoanReceiptBase reversalReceipt
+    ) {
+        LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
+        List<? extends JournalLineBase> originalLines =
+            repos.journalLines().findByEntryIdOrderByLineNoAsc(originalEntryId);
+        if (originalLines.isEmpty()) {
+            throw new IllegalStateException("Original journal entry has no lines: " + originalEntryId);
+        }
+        return post(loanType, new JournalEntryRequest(
+            JournalEntryType.REVERSAL,
+            reversalReceipt.getReceiptDate(),
+            reversalReceipt.getLoanId(),
+            "loan_receipt",
+            reversalReceipt.getId(),
+            "Reversal of receipt " + reversalReceipt.getReceiptNumber(),
+            reversalReceipt.getRequestId(),
+            originalEntryId,
+            PostingRules.reversalLines(originalLines, chartOfAccounts::codeOf)
+        ));
+    }
+
+    /** Posts a {@code CHARGE} entry for a cheque bounce penalty (T-38 rule 18). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public JournalEntryBase postBounceCharge(LoanType loanType, LoanChargeBase bounceCharge) {
+        return post(loanType, new JournalEntryRequest(
+            JournalEntryType.CHARGE,
+            bounceCharge.getChargedOn(),
+            bounceCharge.getLoanId(),
+            "loan_charge",
+            bounceCharge.getId(),
+            "Bounce charge " + bounceCharge.getPeriodKey(),
+            "CHG-" + bounceCharge.getId(),
+            null,
+            PostingRules.bounceChargeLines(bounceCharge.getAmount())
         ));
     }
 

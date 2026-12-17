@@ -26,6 +26,7 @@ import com.shreenidhi.microfin.ledger.domain.PaymentMode;
 import com.shreenidhi.microfin.ledger.domain.ReceiptStatus;
 import com.shreenidhi.microfin.ledger.posting.api.ReceiptResponse;
 import com.shreenidhi.microfin.ledger.posting.api.ReceiptResponse.AllocationItem;
+import com.shreenidhi.microfin.ledger.posting.api.ReceiptResponse.ReversalOptions;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -43,13 +44,13 @@ public final class PostingSupport {
     private PostingSupport() {
     }
 
-    static ScopeFilter resolveScope(CurrentUser user, String permissionCode) {
+    public static ScopeFilter resolveScope(CurrentUser user, String permissionCode) {
         DataScope scope = user.scopeOf(permissionCode)
             .orElseThrow(() -> new ForbiddenException("Missing permission: " + permissionCode));
         return new ScopeFilter(permissionCode, scope, user.userId(), user.branchIds());
     }
 
-    static void assertLoanInScope(
+    public static void assertLoanInScope(
         ScopeFilter scope,
         LoanType loanType,
         LoanAccountBase loan,
@@ -59,7 +60,7 @@ public final class PostingSupport {
         assertLoanInScope(scope, loanType, loan, on, loanOwnership, "Loan", loan.getId());
     }
 
-    static void assertLoanInScope(
+    public static void assertLoanInScope(
         ScopeFilter scope,
         LoanType loanType,
         LoanAccountBase loan,
@@ -82,7 +83,7 @@ public final class PostingSupport {
         }
     }
 
-    static List<ChargeBalance> loadOpenCharges(LedgerRepositorySet repos, Long loanId) {
+    public static List<ChargeBalance> loadOpenCharges(LedgerRepositorySet repos, Long loanId) {
         List<? extends LoanChargeBase> positiveCharges = repos.charges()
             .findByLoanIdAndAmountGreaterThanOrderByChargedOnAscIdAsc(loanId, BigDecimal.ZERO);
         if (positiveCharges.isEmpty()) {
@@ -153,6 +154,7 @@ public final class PostingSupport {
         List<? extends LoanAllocationBase> allocations,
         Long journalEntryId,
         boolean replayed,
+        ReversalOptions reversalOptions,
         StaffReadService staffReadService,
         BranchReadService branchReadService,
         BorrowerNamePort borrowerNamePort,
@@ -222,9 +224,13 @@ public final class PostingSupport {
                 .orElse(null);
         }
 
-        ReceiptStatus effectiveStatus = repos.receipts().existsByReversesReceiptId(receipt.getId())
-            ? ReceiptStatus.REVERSED
-            : receipt.getStatus();
+        LoanReceiptBase reversedByReceipt = repos.receipts().findByReversesReceiptId(receipt.getId()).orElse(null);
+        ReceiptStatus effectiveStatus = reversedByReceipt != null ? ReceiptStatus.REVERSED : receipt.getStatus();
+        String reversesReceiptNumber = receipt.getReversesReceiptId() == null
+            ? null
+            : repos.receipts().findById(receipt.getReversesReceiptId())
+                .map(LoanReceiptBase::getReceiptNumber)
+                .orElse(null);
 
         Set<Long> staffIds = new HashSet<>();
         staffIds.add(receipt.getCollectedBy());
@@ -266,7 +272,13 @@ public final class PostingSupport {
             instalmentDueAfter,
             chargesDueAfter,
             resolvedJournalId,
-            replayed
+            replayed,
+            receipt.getReversesReceiptId(),
+            reversesReceiptNumber,
+            receipt.getReversalReason(),
+            reversedByReceipt != null ? reversedByReceipt.getId() : null,
+            reversedByReceipt != null ? reversedByReceipt.getReceiptNumber() : null,
+            reversalOptions
         );
     }
 

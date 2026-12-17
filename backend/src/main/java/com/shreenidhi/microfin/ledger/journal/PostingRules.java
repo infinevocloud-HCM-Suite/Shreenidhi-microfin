@@ -3,11 +3,13 @@ package com.shreenidhi.microfin.ledger.journal;
 import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.core.accounts.api.AccountCode;
 import com.shreenidhi.microfin.ledger.domain.Direction;
+import com.shreenidhi.microfin.ledger.domain.JournalLineBase;
 import com.shreenidhi.microfin.ledger.domain.PaymentMode;
 import com.shreenidhi.microfin.ledger.posting.AllocationPlan;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * Pure double-entry posting rules mapping business money events to balanced debit/credit lines
@@ -84,5 +86,42 @@ public final class PostingRules {
                 AccountCode.UNEARNED_INTEREST, Direction.CREDIT, interest, null, "Unearned interest"));
         }
         return List.copyOf(lines);
+    }
+
+    /** Mirrors every line of an existing journal entry with its direction swapped (T-38 rule 16). */
+    public static List<JournalLineRequest> reversalLines(
+        List<? extends JournalLineBase> original,
+        Function<Long, AccountCode> accountLookup
+    ) {
+        List<JournalLineRequest> lines = new ArrayList<>(original.size());
+        for (JournalLineBase line : original) {
+            Direction swapped = line.getDirection() == Direction.DEBIT ? Direction.CREDIT : Direction.DEBIT;
+            String origMemo = line.getMemo();
+            String memo = (origMemo == null || origMemo.isBlank()) ? "Reversal" : "Reversal: " + origMemo;
+            if (memo.length() > 255) {
+                memo = memo.substring(0, 255);
+            }
+            lines.add(new JournalLineRequest(
+                accountLookup.apply(line.getAccountId()),
+                swapped,
+                Money.scale(line.getAmount()),
+                line.getAgentUserId(),
+                memo));
+        }
+        return List.copyOf(lines);
+    }
+
+    /** Posts a cheque bounce charge against penalty receivable and penalty income (T-38 rule 18). */
+    public static List<JournalLineRequest> bounceChargeLines(BigDecimal amount) {
+        BigDecimal scaled = Money.scale(amount);
+        if (scaled.compareTo(BigDecimal.ZERO) <= 0) {
+            return List.of();
+        }
+        return List.of(
+            new JournalLineRequest(
+                AccountCode.PENALTY_RECEIVABLE, Direction.DEBIT, scaled, null, "Cheque bounce charge"),
+            new JournalLineRequest(
+                AccountCode.PENALTY_INCOME, Direction.CREDIT, scaled, null, "Cheque bounce charge")
+        );
     }
 }
