@@ -338,7 +338,7 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
 
     await page.goto('/app/receipts/7');
     await expect(page.getByText('REVERSED', { exact: true })).toBeVisible();
-    await expect(page.getByTestId('reversed-by-line').first()).toContainText('B001/25-26/00002');
+    await expect(page.getByTestId('reversed-by-line')).toContainText('B001/25-26/00002');
     await page.emulateMedia({ media: 'print' });
     await expect(page.getByTestId('receipt-cancelled-stamp')).toBeVisible();
   });

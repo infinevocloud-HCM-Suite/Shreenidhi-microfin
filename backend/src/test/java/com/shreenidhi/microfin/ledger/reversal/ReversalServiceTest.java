@@ -51,6 +51,8 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class ReversalServiceTest {
 
@@ -82,6 +84,13 @@ class ReversalServiceTest {
         BranchReadService branchRead = mock(BranchReadService.class);
         when(branchRead.nameOf(anyLong())).thenReturn(Optional.of("Main"));
 
+        TransactionTemplate txTemplate = mock(TransactionTemplate.class);
+        when(txTemplate.execute(any())).thenAnswer(inv -> {
+            @SuppressWarnings("unchecked")
+            TransactionCallback<Object> cb = inv.getArgument(0);
+            return cb.doInTransaction(null);
+        });
+
         Clock clock = Clock.fixed(Instant.parse("2026-02-22T05:00:00Z"), ZoneId.of("Asia/Kolkata"));
         service = new ReversalService(
             repos,
@@ -91,6 +100,7 @@ class ReversalServiceTest {
             auditLogService,
             staffRead,
             branchRead,
+            txTemplate,
             clock
         );
     }
@@ -121,7 +131,7 @@ class ReversalServiceTest {
         req.setRequestedBy(11L);
         req.setRequestedAt(LocalDateTime.of(2026, 2, 21, 10, 0));
 
-        when(requestRepo.findById(5L)).thenReturn(Optional.of(req));
+        when(requestRepo.findLoanIdById(5L)).thenReturn(Optional.of(1L));
         when(requestRepo.lockById(5L)).thenReturn(Optional.of(req));
         when(accountRepo.lockById(1L)).thenReturn(Optional.of(loan));
         when(receiptRepo.findById(10L)).thenReturn(Optional.of(rcpt));

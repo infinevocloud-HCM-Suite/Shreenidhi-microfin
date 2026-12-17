@@ -40,6 +40,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Maker-checker workflow for receipt reversal and cheque bounce requests (T-38 rules 1–12, 21). */
 @Service
@@ -57,6 +58,7 @@ public class ReversalService {
     private final AuditLogService auditLogService;
     private final StaffReadService staffReadService;
     private final BranchReadService branchReadService;
+    private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
     /** Creates a {@code PENDING} reversal or cheque-bounce request (rules 1–8). */
@@ -115,153 +117,157 @@ public class ReversalService {
     }
 
     /** Approves a {@code PENDING} reversal request and posts the reversing receipt (rules 9, 11, 21). */
-    @Transactional
     public ReversalRow approve(Long requestId, String note, CurrentUser user) {
         Objects.requireNonNull(user, "user must not be null");
         LoanType loanType = requireWorkspace(user);
         LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
-
-        ReversalRequestBase initial = repos.reversalRequests().findById(requestId)
-            .orElseThrow(() -> new NotFoundException("ReversalRequest", requestId));
-        LoanAccountBase loan = repos.accounts().lockById(initial.getLoanId())
-            .orElseThrow(() -> new NotFoundException("ReversalRequest", requestId));
-        ReversalRequestBase req = repos.reversalRequests().lockById(requestId)
+        Long loanId = repos.reversalRequests().findLoanIdById(requestId)
             .orElseThrow(() -> new NotFoundException("ReversalRequest", requestId));
 
-        ScopeFilter scope = PostingSupport.resolveScope(user, ReversalPermissions.COLLECTION_REVERSAL_APPROVE);
-        PostingSupport.assertLoanInScope(
-            scope, loanType, loan, AppTime.today(clock), loanOwnership, "ReversalRequest", requestId);
+        return transactionTemplate.execute(status -> {
+            LoanAccountBase loan = repos.accounts().lockById(loanId)
+                .orElseThrow(() -> new NotFoundException("ReversalRequest", requestId));
+            ReversalRequestBase req = repos.reversalRequests().lockById(requestId)
+                .orElseThrow(() -> new NotFoundException("ReversalRequest", requestId));
 
-        if (req.getStatus() != ReversalStatus.PENDING) {
-            throw new ConflictException(
-                "REVERSAL_NOT_PENDING",
-                "Reversal request is already " + req.getStatus());
-        }
+            ScopeFilter scope = PostingSupport.resolveScope(user, ReversalPermissions.COLLECTION_REVERSAL_APPROVE);
+            PostingSupport.assertLoanInScope(
+                scope, loanType, loan, AppTime.today(clock), loanOwnership, "ReversalRequest", requestId);
 
-        boolean isSelf = checkSelfApproval(req, user);
-        String formattedNote = formatApproveNote(note, isSelf);
+            if (req.getStatus() != ReversalStatus.PENDING) {
+                throw new ConflictException(
+                    "REVERSAL_NOT_PENDING",
+                    "Reversal request is already " + req.getStatus());
+            }
 
-        LoanReceiptBase original = repos.receipts().findById(req.getReceiptId())
-            .orElseThrow(() -> new NotFoundException("Receipt", req.getReceiptId()));
-        ReversalGuards.checkForApproval(original, loan, repos);
+            boolean isSelf = checkSelfApproval(req, user);
+            String formattedNote = formatApproveNote(note, isSelf);
 
-        RequestSnapshot before = snapshot(req);
-        ReversalResult result = reversalPostingService.post(loanType, loan, original, req, user.userId());
+            LoanReceiptBase original = repos.receipts().findById(req.getReceiptId())
+                .orElseThrow(() -> new NotFoundException("Receipt", req.getReceiptId()));
+            ReversalGuards.checkForApproval(original, loan, repos);
 
-        LocalDateTime now = AppTime.now(clock);
-        req.setStatus(ReversalStatus.APPROVED);
-        req.setDecidedBy(user.userId());
-        req.setDecidedAt(now);
-        req.setDecisionNote(formattedNote);
-        req.setReversalReceiptId(result.reversalReceiptId());
-        req.setBounceChargeId(result.bounceChargeId());
-        ReversalRequestBase saved = saveAndFlush(repos, req);
+            RequestSnapshot before = snapshot(req);
+            ReversalResult result = reversalPostingService.post(loanType, loan, original, req, user.userId());
 
-        auditLogService.record(new AuditEvent(
-            schemaOf(loanType),
-            "receipt_reversal_request",
-            saved.getId(),
-            AuditAction.UPDATE,
-            before,
-            snapshot(saved),
-            formattedNote
-        ));
+            LocalDateTime now = AppTime.now(clock);
+            req.setStatus(ReversalStatus.APPROVED);
+            req.setDecidedBy(user.userId());
+            req.setDecidedAt(now);
+            req.setDecisionNote(formattedNote);
+            req.setReversalReceiptId(result.reversalReceiptId());
+            req.setBounceChargeId(result.bounceChargeId());
+            ReversalRequestBase saved = saveAndFlush(repos, req);
 
-        LoanReceiptBase revReceipt = repos.receipts().findById(result.reversalReceiptId()).orElse(null);
-        LoanChargeBase bounceCharge = result.bounceChargeId() != null
-            ? repos.charges().findById(result.bounceChargeId()).orElse(null) : null;
-        return buildRow(repos, loan, original, saved, revReceipt, bounceCharge, user);
+            auditLogService.record(new AuditEvent(
+                schemaOf(loanType),
+                "receipt_reversal_request",
+                saved.getId(),
+                AuditAction.UPDATE,
+                before,
+                snapshot(saved),
+                formattedNote
+            ));
+
+            LoanReceiptBase revReceipt = repos.receipts().findById(result.reversalReceiptId()).orElse(null);
+            LoanChargeBase bounceCharge = result.bounceChargeId() != null
+                ? repos.charges().findById(result.bounceChargeId()).orElse(null) : null;
+            return buildRow(repos, loan, original, saved, revReceipt, bounceCharge, user);
+        });
     }
 
     /** Rejects a {@code PENDING} reversal request with a mandatory note (rules 9, 10). */
-    @Transactional
     public ReversalRow reject(Long requestId, String note, CurrentUser user) {
         Objects.requireNonNull(user, "user must not be null");
         LoanType loanType = requireWorkspace(user);
         LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
-
-        ReversalRequestBase initial = repos.reversalRequests().findById(requestId)
-            .orElseThrow(() -> new NotFoundException("ReversalRequest", requestId));
-        LoanAccountBase loan = repos.accounts().lockById(initial.getLoanId())
-            .orElseThrow(() -> new NotFoundException("ReversalRequest", requestId));
-        ReversalRequestBase req = repos.reversalRequests().lockById(requestId)
+        Long loanId = repos.reversalRequests().findLoanIdById(requestId)
             .orElseThrow(() -> new NotFoundException("ReversalRequest", requestId));
 
-        ScopeFilter scope = PostingSupport.resolveScope(user, ReversalPermissions.COLLECTION_REVERSAL_APPROVE);
-        PostingSupport.assertLoanInScope(
-            scope, loanType, loan, AppTime.today(clock), loanOwnership, "ReversalRequest", requestId);
+        return transactionTemplate.execute(status -> {
+            LoanAccountBase loan = repos.accounts().lockById(loanId)
+                .orElseThrow(() -> new NotFoundException("ReversalRequest", requestId));
+            ReversalRequestBase req = repos.reversalRequests().lockById(requestId)
+                .orElseThrow(() -> new NotFoundException("ReversalRequest", requestId));
 
-        if (req.getStatus() != ReversalStatus.PENDING) {
-            throw new ConflictException(
-                "REVERSAL_NOT_PENDING",
-                "Reversal request is already " + req.getStatus());
-        }
+            ScopeFilter scope = PostingSupport.resolveScope(user, ReversalPermissions.COLLECTION_REVERSAL_APPROVE);
+            PostingSupport.assertLoanInScope(
+                scope, loanType, loan, AppTime.today(clock), loanOwnership, "ReversalRequest", requestId);
 
-        boolean isSelf = checkSelfApproval(req, user);
-        String trimmedNote = validateDecisionNote(note);
-        String storedNote = isSelf ? truncate(SELF_APPROVED_PREFIX + trimmedNote, MAX_TEXT_LENGTH) : trimmedNote;
+            if (req.getStatus() != ReversalStatus.PENDING) {
+                throw new ConflictException(
+                    "REVERSAL_NOT_PENDING",
+                    "Reversal request is already " + req.getStatus());
+            }
 
-        RequestSnapshot before = snapshot(req);
-        req.setStatus(ReversalStatus.REJECTED);
-        req.setDecidedBy(user.userId());
-        req.setDecidedAt(AppTime.now(clock));
-        req.setDecisionNote(storedNote);
-        ReversalRequestBase saved = saveAndFlush(repos, req);
+            boolean isSelf = checkSelfApproval(req, user);
+            String trimmedNote = validateDecisionNote(note);
+            String storedNote = isSelf ? truncate(SELF_APPROVED_PREFIX + trimmedNote, MAX_TEXT_LENGTH) : trimmedNote;
 
-        auditLogService.record(new AuditEvent(
-            schemaOf(loanType),
-            "receipt_reversal_request",
-            saved.getId(),
-            AuditAction.UPDATE,
-            before,
-            snapshot(saved),
-            storedNote
-        ));
+            RequestSnapshot before = snapshot(req);
+            req.setStatus(ReversalStatus.REJECTED);
+            req.setDecidedBy(user.userId());
+            req.setDecidedAt(AppTime.now(clock));
+            req.setDecisionNote(storedNote);
+            ReversalRequestBase saved = saveAndFlush(repos, req);
 
-        LoanReceiptBase original = repos.receipts().findById(req.getReceiptId()).orElse(null);
-        return buildRow(repos, loan, original, saved, null, null, user);
+            auditLogService.record(new AuditEvent(
+                schemaOf(loanType),
+                "receipt_reversal_request",
+                saved.getId(),
+                AuditAction.UPDATE,
+                before,
+                snapshot(saved),
+                storedNote
+            ));
+
+            LoanReceiptBase original = repos.receipts().findById(req.getReceiptId()).orElse(null);
+            return buildRow(repos, loan, original, saved, null, null, user);
+        });
     }
 
     /** Cancels a {@code PENDING} request by its maker (rule 12). */
-    @Transactional
     public ReversalRow cancel(Long requestId, CurrentUser user) {
         Objects.requireNonNull(user, "user must not be null");
         LoanType loanType = requireWorkspace(user);
         LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
 
         PostingSupport.resolveScope(user, ReversalPermissions.COLLECTION_REVERSAL_REQUEST);
-        ReversalRequestBase initial = repos.reversalRequests().findById(requestId)
-            .orElseThrow(() -> new NotFoundException("ReversalRequest", requestId));
-        LoanAccountBase loan = repos.accounts().lockById(initial.getLoanId())
-            .orElseThrow(() -> new NotFoundException("ReversalRequest", requestId));
-        ReversalRequestBase req = repos.reversalRequests().lockById(requestId)
+        Long loanId = repos.reversalRequests().findLoanIdById(requestId)
             .orElseThrow(() -> new NotFoundException("ReversalRequest", requestId));
 
-        if (!Objects.equals(req.getRequestedBy(), user.userId())) {
-            throw new ForbiddenException("Only the maker can cancel this reversal request");
-        }
-        if (req.getStatus() != ReversalStatus.PENDING) {
-            throw new ConflictException(
-                "REVERSAL_NOT_PENDING",
-                "Reversal request is already " + req.getStatus());
-        }
+        return transactionTemplate.execute(status -> {
+            LoanAccountBase loan = repos.accounts().lockById(loanId)
+                .orElseThrow(() -> new NotFoundException("ReversalRequest", requestId));
+            ReversalRequestBase req = repos.reversalRequests().lockById(requestId)
+                .orElseThrow(() -> new NotFoundException("ReversalRequest", requestId));
 
-        RequestSnapshot before = snapshot(req);
-        req.setStatus(ReversalStatus.CANCELLED);
-        ReversalRequestBase saved = saveAndFlush(repos, req);
+            if (!Objects.equals(req.getRequestedBy(), user.userId())) {
+                throw new ForbiddenException("Only the maker can cancel this reversal request");
+            }
+            if (req.getStatus() != ReversalStatus.PENDING) {
+                throw new ConflictException(
+                    "REVERSAL_NOT_PENDING",
+                    "Reversal request is already " + req.getStatus());
+            }
 
-        auditLogService.record(new AuditEvent(
-            schemaOf(loanType),
-            "receipt_reversal_request",
-            saved.getId(),
-            AuditAction.UPDATE,
-            before,
-            snapshot(saved),
-            "Cancelled by maker"
-        ));
+            RequestSnapshot before = snapshot(req);
+            req.setStatus(ReversalStatus.CANCELLED);
+            ReversalRequestBase saved = saveAndFlush(repos, req);
 
-        LoanReceiptBase original = repos.receipts().findById(req.getReceiptId()).orElse(null);
-        return buildRow(repos, loan, original, saved, null, null, user);
+            auditLogService.record(new AuditEvent(
+                schemaOf(loanType),
+                "receipt_reversal_request",
+                saved.getId(),
+                AuditAction.UPDATE,
+                before,
+                snapshot(saved),
+                "Cancelled by maker"
+            ));
+
+            LoanReceiptBase original = repos.receipts().findById(req.getReceiptId()).orElse(null);
+            return buildRow(repos, loan, original, saved, null, null, user);
+        });
     }
 
     private static boolean checkSelfApproval(ReversalRequestBase req, CurrentUser user) {

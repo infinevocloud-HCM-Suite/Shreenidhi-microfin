@@ -130,7 +130,7 @@ export function ReceiptPage() {
               </Button>
             ) : null}
           </Stack>
-          {reversal && !reversal.canRequest && !reversal.pendingRequestId && reversal.blockedReason ? (
+          {reversal && !reversal.canRequest && !reversal.canReportBounce && !reversal.pendingRequestId && reversal.blockedReason ? (
             <Typography
               variant="body2"
               color="text.secondary"

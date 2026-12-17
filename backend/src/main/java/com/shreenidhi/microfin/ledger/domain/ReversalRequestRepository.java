@@ -15,6 +15,9 @@ import org.springframework.data.repository.query.Param;
 @NoRepositoryBean
 public interface ReversalRequestRepository<T extends ReversalRequestBase> extends JpaRepository<T, Long> {
 
+    @Query("select r.loanId from #{#entityName} r where r.id = :id")
+    Optional<Long> findLoanIdById(@Param("id") Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from #{#entityName} r where r.id = :id")
     Optional<T> lockById(@Param("id") Long id);

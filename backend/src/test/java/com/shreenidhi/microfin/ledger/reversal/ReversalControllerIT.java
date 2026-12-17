@@ -102,6 +102,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.mysql.MySQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -166,6 +167,7 @@ class ReversalControllerIT {
     @Autowired JournalService journalService;
     @Autowired AppSettings appSettings;
     @Autowired AuditLogRepository auditLogRepository;
+    @Autowired TransactionTemplate transactionTemplate;
 
     @Autowired BusinessLoanAccountRepository bizAccountRepo;
     @Autowired BusinessLoanInstallmentRepository bizInstRepo;
@@ -183,6 +185,7 @@ class ReversalControllerIT {
     private Long makerId;
     private Long checkerId;
     private Long agentId;
+    private Long otherAgentId;
     private Long businessLoanId;
     private Long otherBranchLoanId;
     private Long groupLoanId;
@@ -197,10 +200,13 @@ class ReversalControllerIT {
         for (String schema : List.of("sn_business", "sn_group")) {
             migrateJdbc.update("DELETE FROM " + schema + ".receipt_reversal_request");
             migrateJdbc.update("DELETE FROM " + schema + ".journal_line");
+            migrateJdbc.update("DELETE FROM " + schema + ".journal_entry WHERE reversal_of_entry_id IS NOT NULL");
             migrateJdbc.update("DELETE FROM " + schema + ".journal_entry");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_allocation");
+            migrateJdbc.update("DELETE FROM " + schema + ".loan_receipt WHERE reverses_receipt_id IS NOT NULL");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_receipt");
             migrateJdbc.update("DELETE FROM " + schema + ".cash_handover");
+            migrateJdbc.update("DELETE FROM " + schema + ".loan_charge WHERE reverses_charge_id IS NOT NULL");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_charge");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_installment");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_status_history");
@@ -251,6 +257,7 @@ class ReversalControllerIT {
         makerId = createUser("Maker", "User", "maker@example.test", branchId);
         checkerId = createUser("Checker", "User", "checker@example.test", branchId);
         agentId = createUser("Agent", "User", "agent@example.test", branchId);
+        otherAgentId = createUser("OtherAgent", "User", "otheragent@example.test", otherBranchId);
 
         blStdId = loanProductRepository.findByLoanTypeAndActiveTrueOrderByNameAsc(LoanType.BUSINESS).stream()
             .filter(p -> "BL-STD".equals(p.getCode()))
@@ -370,6 +377,14 @@ class ReversalControllerIT {
         }
 
         assertThat(bizReceiptRepo.findLatestPostedReceiptDate(businessLoanId)).isEmpty();
+
+        BusinessLoanAccount restoredLoan = bizAccountRepo.findById(businessLoanId).orElseThrow();
+        assertThat(restoredLoan.getCachedOutstanding()).isEqualByComparingTo("11850.00");
+        List<BusinessLoanInstallment> instsAfter = bizInstRepo.findByLoanIdOrderBySeqNo(businessLoanId);
+        assertThat(instsAfter).allSatisfy(inst -> {
+            assertThat(inst.getPaidAmount()).isEqualByComparingTo("0.00");
+            assertThat(inst.getPaidOn()).isNull();
+        });
     }
 
     @Test // I4, I5, I6, I7, I8, I12, I14
@@ -389,7 +404,7 @@ class ReversalControllerIT {
                     CollectionPermissions.COLLECTION_VIEW, DataScope.ALL)))))
             .andExpect(status().isForbidden());
 
-        ReceiptResponse otherRcpt = postReceipt(otherBranchLoanId, "200.00", "CASH", null, agentId);
+        ReceiptResponse otherRcpt = postReceipt(otherBranchLoanId, "200.00", "CASH", null, otherAgentId);
         mockMvc.perform(post("/api/receipts/" + otherRcpt.id() + "/reversal-requests")
                 .with(authentication(auth(makerId, LoanType.BUSINESS, Set.of(branchId), Map.of(
                     ReversalPermissions.COLLECTION_REVERSAL_REQUEST, DataScope.BRANCH))))
@@ -415,13 +430,44 @@ class ReversalControllerIT {
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("REVERSAL_ALREADY_PENDING"));
 
+        // I14: OWN & BRANCH scope filtering
+        MvcResult otherReqRes = mockMvc.perform(post("/api/receipts/" + otherRcpt.id() + "/reversal-requests")
+                .with(authentication(auth(checkerId, LoanType.BUSINESS, Set.of(otherBranchId), Map.of(
+                    ReversalPermissions.COLLECTION_REVERSAL_REQUEST, DataScope.BRANCH))))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"kind\":\"CORRECTION\",\"reason\":\"Other branch pending request\"}"))
+            .andExpect(status().isCreated())
+            .andReturn();
+        Long otherReqId = objectMapper.readTree(otherReqRes.getResponse().getContentAsString()).get("id").asLong();
+
         mockMvc.perform(get("/api/receipt-reversals?status=PENDING")
                 .with(authentication(auth(makerId, LoanType.BUSINESS, Set.of(branchId), Map.of(
                     ReversalPermissions.COLLECTION_REVERSAL_VIEW, DataScope.OWN,
                     ReversalPermissions.COLLECTION_REVERSAL_APPROVE, DataScope.BRANCH)))))
             .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1))
             .andExpect(jsonPath("$.content[0].id").value(req1Id))
             .andExpect(jsonPath("$.content[0].canDecide").value(false));
+
+        mockMvc.perform(get("/api/receipt-reversals?status=PENDING")
+                .with(authentication(auth(checkerId, LoanType.BUSINESS, Set.of(branchId), Map.of(
+                    ReversalPermissions.COLLECTION_REVERSAL_VIEW, DataScope.BRANCH)))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.content[0].id").value(req1Id));
+        assertThat(otherReqId).isNotEqualTo(req1Id);
+
+        // I5: missing approve permission -> 403 on approve and reject
+        mockMvc.perform(post("/api/receipt-reversals/" + req1Id + "/approve")
+                .with(authentication(auth(checkerId, LoanType.BUSINESS, Set.of(branchId), Map.of(
+                    ReversalPermissions.COLLECTION_REVERSAL_VIEW, DataScope.ALL)))))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/receipt-reversals/" + req1Id + "/reject")
+                .with(authentication(auth(checkerId, LoanType.BUSINESS, Set.of(branchId), Map.of(
+                    ReversalPermissions.COLLECTION_REVERSAL_VIEW, DataScope.ALL))))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"note\":\"No approve permission\"}"))
+            .andExpect(status().isForbidden());
 
         mockMvc.perform(post("/api/receipt-reversals/" + req1Id + "/approve")
                 .with(authentication(auth(makerId, LoanType.BUSINESS, Set.of(branchId), Map.of(
@@ -439,6 +485,12 @@ class ReversalControllerIT {
                 .content("{\"note\":\"Customer confirmed payment\"}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("REJECTED"));
+        assertThat(bizReceiptRepo.findByLoanIdOrderByReceiptDateAscIdAsc(businessLoanId)).hasSize(1);
+        assertThat(auditLogRepository.findAll().stream()
+            .filter(a -> "receipt_reversal_request".equals(a.getTableName())
+                && a.getAction() == AuditAction.UPDATE
+                && req1Id.equals(a.getRowId())))
+            .hasSize(1);
 
         updateSetting(ReversalSettings.REVERSAL_WINDOW_DAYS, "7");
         clock.setDate(LocalDate.of(2026, 2, 20).plusDays(8));
@@ -587,7 +639,7 @@ class ReversalControllerIT {
         assertThat(bizHistoryRepo.findByLoanIdOrderByChangedAtDescIdDesc(businessLoanId))
             .anyMatch(h -> h.getReason() != null && h.getReason().startsWith("Reopened:"));
 
-        ReceiptResponse r2 = postReceipt(otherBranchLoanId, "100.00", "CASH", null, agentId);
+        ReceiptResponse r2 = postReceipt(otherBranchLoanId, "100.00", "CASH", null, otherAgentId);
         MvcResult req2Res = mockMvc.perform(post("/api/receipts/" + r2.id() + "/reversal-requests")
                 .with(authentication(auth(makerId, LoanType.BUSINESS, Set.of(otherBranchId), Map.of(
                     ReversalPermissions.COLLECTION_REVERSAL_REQUEST, DataScope.ALL))))
@@ -597,18 +649,19 @@ class ReversalControllerIT {
             .andReturn();
         Long req2Id = objectMapper.readTree(req2Res.getResponse().getContentAsString()).get("id").asLong();
 
-        MvcResult duesRes = mockMvc.perform(get("/api/loans/" + otherBranchLoanId + "/dues")
-                .with(authentication(auth(makerId, LoanType.BUSINESS, Set.of(otherBranchId), Map.of(
-                    CollectionPermissions.COLLECTION_RECORD, DataScope.ALL)))))
+        MvcResult previewRes = mockMvc.perform(get("/api/loans/" + otherBranchLoanId + "/write-off/preview")
+                .with(authentication(auth(checkerId, LoanType.BUSINESS, Set.of(otherBranchId), Map.of(
+                    LoanStatusPermissions.LOAN_WRITE_OFF, DataScope.ALL)))))
+            .andExpect(status().isOk())
             .andReturn();
-        BigDecimal maxCol = objectMapper.readTree(duesRes.getResponse().getContentAsString()).get("maxCollectible").decimalValue();
+        BigDecimal maxCol = objectMapper.readTree(previewRes.getResponse().getContentAsString()).get("total").decimalValue();
 
         mockMvc.perform(post("/api/loans/" + otherBranchLoanId + "/write-off")
                 .with(authentication(auth(checkerId, LoanType.BUSINESS, Set.of(otherBranchId), Map.of(
                     LoanStatusPermissions.LOAN_WRITE_OFF, DataScope.ALL))))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"expectedTotal\":" + maxCol + ",\"reason\":\"Defaulted borrower\"}"))
-            .andExpect(status().isOk());
+                .content("{\"expectedTotal\":" + maxCol + ",\"comment\":\"Defaulted borrower\"}"))
+            .andExpect(status().isCreated());
 
         mockMvc.perform(post("/api/receipt-reversals/" + req2Id + "/approve")
                 .with(authentication(auth(checkerId, LoanType.BUSINESS, Set.of(otherBranchId), Map.of(
@@ -682,7 +735,9 @@ class ReversalControllerIT {
     private ReceiptResponse postReceipt(Long loanId, String amt, String mode, String ref, Long collectedBy) {
         CurrentUser user = new CurrentUser(
             makerId, "maker", "Maker", LoanType.BUSINESS, Set.of(branchId),
-            Map.of(CollectionPermissions.COLLECTION_RECORD, DataScope.ALL));
+            Map.of(
+                CollectionPermissions.COLLECTION_RECORD, DataScope.ALL,
+                CollectionPermissions.COLLECTION_RECORD_FOR_OTHER, DataScope.ALL));
         return postingService.postReceipt(
             new ReceiptCommand(
                 loanId, UUID.randomUUID().toString(), new BigDecimal(amt), mode, ref, false,
@@ -693,7 +748,9 @@ class ReversalControllerIT {
     private ReceiptResponse postGroupReceipt(Long loanId, String amt, String mode, String ref, Long collectedBy) {
         CurrentUser user = new CurrentUser(
             makerId, "maker", "Maker", LoanType.GROUP, Set.of(branchId),
-            Map.of(CollectionPermissions.COLLECTION_RECORD, DataScope.ALL));
+            Map.of(
+                CollectionPermissions.COLLECTION_RECORD, DataScope.ALL,
+                CollectionPermissions.COLLECTION_RECORD_FOR_OTHER, DataScope.ALL));
         return postingService.postReceipt(
             new ReceiptCommand(
                 loanId, UUID.randomUUID().toString(), new BigDecimal(amt), mode, ref, false,
@@ -761,10 +818,12 @@ class ReversalControllerIT {
         loan = bizAccountRepo.saveAndFlush(loan);
 
         scheduleService.write(LoanType.BUSINESS, loan.getId(), req);
-        journalService.postDisbursement(
-            LoanType.BUSINESS, loan.getId(), new BigDecimal("10000.00"),
-            new BigDecimal("1800.00"), PaymentMode.CASH, DISBURSED_ON, "DISB-" + loanNumber);
-        return loan.getId();
+        Long bizLoanId = loan.getId();
+        transactionTemplate.executeWithoutResult(status ->
+            journalService.postDisbursement(
+                LoanType.BUSINESS, bizLoanId, new BigDecimal("10000.00"),
+                new BigDecimal("1800.00"), PaymentMode.BANK_TRANSFER, DISBURSED_ON, "DISB-" + loanNumber));
+        return bizLoanId;
     }
 
     private Long createDisbursedGroupLoan(Long appId, String loanNumber, Long bId) {
@@ -797,10 +856,12 @@ class ReversalControllerIT {
         loan = grpAccountRepo.saveAndFlush(loan);
 
         scheduleService.write(LoanType.GROUP, loan.getId(), req);
-        journalService.postDisbursement(
-            LoanType.GROUP, loan.getId(), new BigDecimal("25000.00"),
-            new BigDecimal("4500.00"), PaymentMode.CASH, DISBURSED_ON, "DISB-" + loanNumber);
-        return loan.getId();
+        Long grpLoanId = loan.getId();
+        transactionTemplate.executeWithoutResult(status ->
+            journalService.postDisbursement(
+                LoanType.GROUP, grpLoanId, new BigDecimal("25000.00"),
+                new BigDecimal("4500.00"), PaymentMode.BANK_TRANSFER, DISBURSED_ON, "DISB-" + loanNumber));
+        return grpLoanId;
     }
 
     private static Authentication auth(

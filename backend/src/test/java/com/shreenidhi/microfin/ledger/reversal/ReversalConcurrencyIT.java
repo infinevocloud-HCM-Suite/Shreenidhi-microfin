@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shreenidhi.microfin.TestcontainersConfiguration;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.error.ConflictException;
+import com.shreenidhi.microfin.common.security.AccessAuthentications;
+import com.shreenidhi.microfin.common.security.AccessClaims;
 import com.shreenidhi.microfin.common.security.CurrentUser;
 import com.shreenidhi.microfin.common.security.DataScope;
 import com.shreenidhi.microfin.common.security.JobActor;
@@ -24,6 +26,7 @@ import com.shreenidhi.microfin.core.masters.domain.RegionRepository;
 import com.shreenidhi.microfin.core.masters.domain.State;
 import com.shreenidhi.microfin.core.masters.domain.StateRepository;
 import com.shreenidhi.microfin.core.products.domain.LoanProductRepository;
+import com.shreenidhi.microfin.ledger.LedgerRepositories;
 import com.shreenidhi.microfin.ledger.domain.InterestMethod;
 import com.shreenidhi.microfin.ledger.domain.LoanStatus;
 import com.shreenidhi.microfin.ledger.domain.PaymentMode;
@@ -32,9 +35,11 @@ import com.shreenidhi.microfin.ledger.domain.RepaymentFrequency;
 import com.shreenidhi.microfin.ledger.domain.ReversalKind;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccount;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccountRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceiptRepository;
 import com.shreenidhi.microfin.ledger.journal.JournalService;
 import com.shreenidhi.microfin.ledger.posting.CollectionPermissions;
 import com.shreenidhi.microfin.ledger.posting.PostingService;
+import com.shreenidhi.microfin.ledger.posting.PostingSupport;
 import com.shreenidhi.microfin.ledger.posting.ReceiptCommand;
 import com.shreenidhi.microfin.ledger.posting.api.ReceiptResponse;
 import com.shreenidhi.microfin.ledger.reversal.api.ReversalRequestDto;
@@ -66,7 +71,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.mysql.MySQLContainer;
 
 /** Concurrency integration test I13 for {@link ReversalService#approve}. */
@@ -99,6 +106,9 @@ class ReversalConcurrencyIT {
     @Autowired UserRepository userRepository;
     @Autowired UserBranchRepository userBranchRepository;
     @Autowired BusinessLoanAccountRepository bizAccountRepo;
+    @Autowired BusinessLoanReceiptRepository bizReceiptRepo;
+    @Autowired LedgerRepositories ledgerRepositories;
+    @Autowired TransactionTemplate transactionTemplate;
 
     private Long branchId;
     private Long makerId;
@@ -113,10 +123,13 @@ class ReversalConcurrencyIT {
         for (String schema : List.of("sn_business", "sn_group")) {
             migrateJdbc.update("DELETE FROM " + schema + ".receipt_reversal_request");
             migrateJdbc.update("DELETE FROM " + schema + ".journal_line");
+            migrateJdbc.update("DELETE FROM " + schema + ".journal_entry WHERE reversal_of_entry_id IS NOT NULL");
             migrateJdbc.update("DELETE FROM " + schema + ".journal_entry");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_allocation");
+            migrateJdbc.update("DELETE FROM " + schema + ".loan_receipt WHERE reverses_receipt_id IS NOT NULL");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_receipt");
             migrateJdbc.update("DELETE FROM " + schema + ".cash_handover");
+            migrateJdbc.update("DELETE FROM " + schema + ".loan_charge WHERE reverses_charge_id IS NOT NULL");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_charge");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_installment");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_status_history");
@@ -190,9 +203,10 @@ class ReversalConcurrencyIT {
         loanId = loan.getId();
 
         scheduleService.write(LoanType.BUSINESS, loanId, req);
-        journalService.postDisbursement(
-            LoanType.BUSINESS, loanId, new BigDecimal("10000.00"),
-            new BigDecimal("1800.00"), PaymentMode.CASH, DISBURSED_ON, "DISB-CONC");
+        transactionTemplate.executeWithoutResult(status ->
+            journalService.postDisbursement(
+                LoanType.BUSINESS, loanId, new BigDecimal("10000.00"),
+                new BigDecimal("1800.00"), PaymentMode.CASH, DISBURSED_ON, "DISB-CONC"));
     }
 
     @AfterEach
@@ -223,18 +237,24 @@ class ReversalConcurrencyIT {
             CountDownLatch gate = new CountDownLatch(1);
             Callable<Object> task1 = () -> {
                 gate.await();
+                setAuth(c1);
                 try {
                     return reversalService.approve(req1.id(), "c1", c1);
                 } catch (ConflictException ex) {
                     return ex.getCode();
+                } finally {
+                    SecurityContextHolder.clearContext();
                 }
             };
             Callable<Object> task2 = () -> {
                 gate.await();
+                setAuth(c2);
                 try {
                     return reversalService.approve(req1.id(), "c2", c2);
                 } catch (ConflictException ex) {
                     return ex.getCode();
+                } finally {
+                    SecurityContextHolder.clearContext();
                 }
             };
             Future<Object> f1 = pool.submit(task1);
@@ -256,20 +276,46 @@ class ReversalConcurrencyIT {
             CountDownLatch gate2 = new CountDownLatch(1);
             Future<ReceiptResponse> postF = pool.submit(() -> {
                 gate2.await();
-                return postingService.postReceipt(new ReceiptCommand(
-                    loanId, UUID.randomUUID().toString(), new BigDecimal("200.00"), "CASH", null,
-                    false, null, null, makerId, null, null), maker);
+                setAuth(maker);
+                try {
+                    return postingService.postReceipt(new ReceiptCommand(
+                        loanId, UUID.randomUUID().toString(), new BigDecimal("200.00"), "CASH", null,
+                        false, null, null, makerId, null, null), maker);
+                } finally {
+                    SecurityContextHolder.clearContext();
+                }
             });
             Future<ReversalRow> revF = pool.submit(() -> {
                 gate2.await();
-                return reversalService.approve(req2.id(), "ok", c1);
+                setAuth(c1);
+                try {
+                    return reversalService.approve(req2.id(), "ok", c1);
+                } finally {
+                    SecurityContextHolder.clearContext();
+                }
             });
             gate2.countDown();
             assertThat(postF.get().amount()).isEqualByComparingTo("200.00");
             assertThat(revF.get().status().name()).isEqualTo("APPROVED");
+
+            var receipts = bizReceiptRepo.findByLoanIdOrderByReceiptDateAscIdAsc(loanId);
+            assertThat(receipts.stream().filter(r -> r1.id().equals(r.getReversesReceiptId()))).hasSize(1);
+            assertThat(receipts.stream().filter(r -> r2.id().equals(r.getReversesReceiptId()))).hasSize(1);
+            BusinessLoanAccount finalLoan = bizAccountRepo.findById(loanId).orElseThrow();
+            BigDecimal computedOutstanding = PostingSupport.computeCurrentDues(
+                ledgerRepositories.forType(LoanType.BUSINESS), loanId, LocalDate.of(2026, 2, 20)).maxCollectible();
+            assertThat(finalLoan.getCachedOutstanding()).isEqualByComparingTo(computedOutstanding);
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    private static void setAuth(CurrentUser user) {
+        SecurityContextHolder.getContext().setAuthentication(
+            AccessAuthentications.from(
+                new AccessClaims(user.userId(), user.loanType(), user.branchIds(), user.grants()),
+                user.username(),
+                user.displayName()));
     }
 
     private Long createUser(String name, String email) {
