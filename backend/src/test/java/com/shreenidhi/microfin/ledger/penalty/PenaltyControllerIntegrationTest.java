@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
@@ -144,7 +145,7 @@ class PenaltyControllerIntegrationTest {
         loan = new BusinessLoanAccount();
         loan.setApplicationId(3001L);
         loan.setLoanNumber("BL-CTRL-" + UUID.randomUUID().toString().substring(0, 6));
-        loan.setBorrowerId(10L);
+        loan.setBorrowerId(TestCustomers.insert(jdbc, branch.getId()));
         loan.setBranchId(branch.getId());
         loan.setProductId(productId);
         loan.setPrincipal(new BigDecimal("100000.00"));
@@ -217,6 +218,8 @@ class PenaltyControllerIntegrationTest {
         rootJdbc.update("DELETE FROM sn_business.loan_installment");
         rootJdbc.update("DELETE FROM sn_business.loan_status_history");
         rootJdbc.update("DELETE FROM sn_business.loan_account");
+        rootJdbc.update("DELETE FROM sn_business.customer_file");
+        rootJdbc.update("DELETE FROM sn_business.customer");
         rootJdbc.update("DELETE FROM sn_core.audit_log WHERE table_name IN ('loan_charge', 'roles')");
         rootJdbc.update("DELETE FROM sn_core.user_role WHERE user_id <> 1");
         rootJdbc.update("DELETE FROM sn_core.role_permission WHERE role_id IN (SELECT id FROM sn_core.roles WHERE code LIKE 'T10_%')");

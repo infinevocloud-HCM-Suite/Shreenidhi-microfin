@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
@@ -219,6 +220,8 @@ class ReceiptControllerIntegrationTest {
             jdbc.update("DELETE FROM " + schema + ".loan_status_history");
             jdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        jdbc.update("DELETE FROM sn_business.customer_file");
+        jdbc.update("DELETE FROM sn_business.customer");
         jdbc.update("DELETE FROM sn_core.audit_log");
         jdbc.update("DELETE FROM sn_core.number_sequence");
         jdbc.update("DELETE ps FROM sn_core.penalty_slab ps JOIN sn_core.penalty_rule pr ON ps.penalty_rule_id = pr.id JOIN sn_core.loan_product p ON pr.product_id = p.id WHERE p.code LIKE 'T08-%'");
@@ -765,7 +768,8 @@ class ReceiptControllerIntegrationTest {
         BusinessLoanAccount account = new BusinessLoanAccount();
         account.setApplicationId(appId);
         account.setLoanNumber(loanNumber);
-        account.setBorrowerId(501L);
+        account.setBorrowerId(TestCustomers.insert(
+            TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer), branchId));
         account.setBranchId(branchId);
         account.setProductId(productId);
         account.setPrincipal(new BigDecimal("100000.00"));
@@ -829,7 +833,8 @@ class ReceiptControllerIntegrationTest {
         BusinessLoanAccount account = new BusinessLoanAccount();
         account.setApplicationId(appId);
         account.setLoanNumber(loanNumber);
-        account.setBorrowerId(502L);
+        account.setBorrowerId(TestCustomers.insert(
+            TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer), branchId));
         account.setBranchId(branchId);
         account.setProductId(productId);
         account.setPrincipal(new BigDecimal("10000.00"));
