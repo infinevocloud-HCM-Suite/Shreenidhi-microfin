@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.common.error;
 
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 
 /** Base runtime exception mapped to RFC 9457 Problem Details with a stable error code. */
@@ -31,6 +32,11 @@ public abstract class ApiException extends RuntimeException {
 
     public List<FieldValidationError> getErrors() {
         return errors;
+    }
+
+    /** Extra Problem Details members for this error (for example a recomputed amount); none by default. */
+    public Map<String, Object> getProperties() {
+        return Map.of();
     }
 }
 

@@ -204,11 +204,11 @@ class ArchitectureTest {
         .because("instalment paid_amount cache is maintained solely by ledger.posting (T-08 U16)")
         .allowEmptyShould(true);
 
-    @ArchTest // T-08 U16
+    @ArchTest // T-08 U16, T-11 rule 16
     static final ArchRule cachedOutstandingOnlyWrittenByPosting = noClasses()
-        .that().resideOutsideOfPackage("..microfin.ledger.posting..")
+        .that().resideOutsideOfPackages("..microfin.ledger.posting..", "..microfin.ledger.status..")
         .should().callMethod(LoanAccountBase.class, "setCachedOutstanding", BigDecimal.class)
-        .because("loan_account.cached_outstanding is maintained solely by ledger.posting (T-08 U16)")
+        .because("loan_account.cached_outstanding is maintained solely by ledger.posting and ledger.status write-off (T-08 U16, T-11)")
         .allowEmptyShould(true);
 
     @ArchTest // T-10 U15
@@ -224,12 +224,12 @@ class ArchitectureTest {
         .because("penalty module accesses products/staff through services only and never touches concrete loan modules (T-10 U15)")
         .allowEmptyShould(true);
 
-    @ArchTest // T-10 U15
+    @ArchTest // T-10 U15, T-11 rule 16
     static final ArchRule onlyPenaltyOrPostingSetsChargeType = noClasses()
-        .that().resideOutsideOfPackages("..microfin.ledger.penalty..", "..microfin.ledger.posting..")
+        .that().resideOutsideOfPackages("..microfin.ledger.penalty..", "..microfin.ledger.posting..", "..microfin.ledger.status..")
         .should().callMethod(com.shreenidhi.microfin.ledger.domain.LoanChargeBase.class, "setChargeType",
             com.shreenidhi.microfin.ledger.domain.ChargeType.class)
-        .because("only ledger.penalty and ledger.posting may create loan_charge rows (T-10 U15)")
+        .because("only ledger.penalty, ledger.posting, and ledger.status may create loan_charge rows (T-10 U15, T-11)")
         .allowEmptyShould(true);
 
     @Test

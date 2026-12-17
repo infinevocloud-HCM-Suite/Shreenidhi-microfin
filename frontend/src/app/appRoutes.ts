@@ -23,6 +23,7 @@ export const APP_ROUTES: readonly AppRouteEntry[] = [
   { path: '/app/collection/receipt', requiredAction: 'collection.record', fallbackLanding: true },
   { path: '/app/business/agent-allocation', requiredAction: 'agent_assignment.view', fallbackLanding: true },
   { path: '/app/penalties', requiredAction: 'penalty.view', fallbackLanding: true },
+  { path: '/app/loans/status', requiredAction: 'loan.status.view', fallbackLanding: true },
   { path: '/app/receipts/:id', requiredAction: 'collection.view' },
   { path: '/app/ledger/trial-balance', requiredAction: 'ledger.trial_balance.view', fallbackLanding: true },
   { path: '/app/account', requiredAction: 'account.view' },

@@ -37,8 +37,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Shared package-private helpers for dues computation, scope checks, and receipt response assembly. */
-final class PostingSupport {
+/** Shared helpers for dues computation, scope checks, and receipt response assembly. */
+public final class PostingSupport {
 
     private PostingSupport() {
     }
@@ -125,7 +125,7 @@ final class PostingSupport {
         return List.copyOf(result);
     }
 
-    static Dues computeCurrentDues(LedgerRepositorySet repos, Long loanId, LocalDate asOf) {
+    public static Dues computeCurrentDues(LedgerRepositorySet repos, Long loanId, LocalDate asOf) {
         List<? extends LoanInstallmentBase> openInstallments = repos.installments()
             .findByLoanIdAndStatusNotOrderBySeqNo(loanId, InstallmentStatus.PAID);
         List<ChargeBalance> openCharges = loadOpenCharges(repos, loanId);

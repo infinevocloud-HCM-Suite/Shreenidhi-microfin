@@ -13,6 +13,7 @@ import { LoanSettingsPage } from '../features/core/settings/LoanSettingsPage';
 import { EmiCalculatorPage } from '../features/ledger/quote/EmiCalculatorPage';
 import { AgentAllocationPage } from '../features/business/agentAllocation/AgentAllocationPage';
 import { PenaltiesPage } from '../features/ledger/penalties/PenaltiesPage';
+import { LoanStatusPage } from '../features/ledger/status/LoanStatusPage';
 import { TrialBalancePage } from '../features/ledger/journal/TrialBalancePage';
 import { ReceiptPage } from '../features/ledger/receipts/ReceiptPage';
 import { RecordReceiptPage } from '../features/ledger/receipts/RecordReceiptPage';
@@ -43,6 +44,7 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/collection/receipt': <RecordReceiptPage />,
   '/app/business/agent-allocation': <AgentAllocationPage />,
   '/app/penalties': <PenaltiesPage />,
+  '/app/loans/status': <LoanStatusPage />,
   '/app/receipts/:id': <ReceiptPage />,
   '/app/ledger/trial-balance': <TrialBalancePage />,
   ...(import.meta.env.DEV || import.meta.env.VITE_E2E === '1'

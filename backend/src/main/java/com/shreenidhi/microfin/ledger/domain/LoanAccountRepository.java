@@ -2,6 +2,7 @@ package com.shreenidhi.microfin.ledger.domain;
 
 import jakarta.persistence.LockModeType;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,4 +27,10 @@ public interface LoanAccountRepository<T extends LoanAccountBase> extends JpaRep
     @Query("select a.id from #{#entityName} a where a.status in :statuses order by a.id asc")
     Page<Long> findIdsByStatusInOrderByIdAsc(
         @Param("statuses") Collection<LoanStatus> statuses, Pageable pageable);
+
+    @Query("select a.id from #{#entityName} a where a.status in :statuses and a.id > :afterId order by a.id asc")
+    List<Long> findIdsByStatusInAndIdGreaterThanOrderById(
+        @Param("statuses") Collection<LoanStatus> statuses,
+        @Param("afterId") Long afterId,
+        Pageable pageable);
 }
