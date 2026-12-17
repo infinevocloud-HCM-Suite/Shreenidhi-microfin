@@ -33,7 +33,6 @@ Maven is not needed: the backend uses the wrapper (`./mvnw`). On Windows, use Gi
 git clone https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin.git D:/shreenidhi-microfin
 cd D:/shreenidhi-microfin
 git switch develop
-git config core.hooksPath .githooks
 cp .env.example .env            # then set your own local passwords in .env
 ```
 
@@ -133,7 +132,6 @@ honour `settings.json` deny rules, or have the `/design` … `/ship` skills. So 
 
 - Make sure it reads [AGENTS.md](../AGENTS.md) (many tools do automatically; otherwise point its rules file at
   it). AGENTS.md sends it to [CLAUDE.md](../CLAUDE.md) and lists what the hooks would have enforced.
-- Enable the repo git hooks once per clone (`git config core.hooksPath .githooks`) so `.githooks/pre-push` blocks accidental pushes to `main`/`develop`.
 - You are the guard the hooks would have been: no edits to legacy folders, `.env` or merged migrations; no push
   to `main`/`develop`; no merging.
 - Follow the same ticket flow by hand: approved spec first, tests in the repo, PR to `develop` using the PR
