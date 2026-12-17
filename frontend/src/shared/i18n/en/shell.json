@@ -14,6 +14,7 @@
     "agent-allocation": "Agent allocation",
     "customers": "Customers",
     "penalties": "Penalties",
+    "loan-status": "Loan status",
     "trial-balance": "Trial balance",
     "more": "More",
     "loadFailed": "Menu could not be loaded",

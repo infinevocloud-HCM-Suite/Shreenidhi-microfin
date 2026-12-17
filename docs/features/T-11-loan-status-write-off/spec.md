@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | B. Money (B4) |
 | Loan type | Both (code in `ledger.status`; one job over `sn_business` and `sn_group`) |
 | Branch | `feature/T-11-loan-status-write-off` (from `develop`) |
@@ -207,7 +207,7 @@ WRITTEN_OFF`), `closed_on`, `status_changed_at`, `loan_status_history` (on the `
 | `sn_core.job_run_log` | Inserted | job `loan-status` |
 
 ```sql
--- backend/src/main/resources/db/migration/V17__T-11_loan_status_write_off_permissions.sql
+-- backend/src/main/resources/db/migration/V18__T-11_loan_status_write_off_permissions.sql
 -- T-11: loan status and write-off permissions, ADMIN grants, menu item. No table changes.
 -- created_by = 1 (system user).
 
@@ -266,7 +266,7 @@ noted here so they do not invent another state).
 | `api.StatusPanelResponse` | `ledger.status.api` | New | `loanId, loanNumber, borrowerName, branchName, productName, status, statusSince, dpd, overdueAfterDays, npaAfterDays, outstanding, closedOn, canWriteOff, history[]` |
 | `api.StatusHistoryRow` | `ledger.status.api` | New | `fromStatus, toStatus, changedAt, changedByName, reason` |
 | `api.WriteOffPreview` | `ledger.status.api` | New | `loanId, loanNumber, status, dpd, principal, interest, penalty, fee, total, asOf` |
-| `api.WriteOffRequest` | `ledger.status.api` | New | `comment` (`@NotBlank @Size(min=10,max=500)` after trim), `expectedTotal` (`@NotNull`, scale 2) |
+| `api.WriteOffRequest` | `ledger.status.api` | New | `comment` (trimmed and checked 10–500 by the service → 400 `WRITE_OFF_COMMENT_REQUIRED`, rule 13), `expectedTotal` (required, scale 2; checked in the service after the action check → 400 `VALIDATION_FAILED`) |
 | `api.WriteOffResponse` | `ledger.status.api` | New | `loanId, status, closedOn, chargeId, journalEntryId, principal, interest, penalty, fee, total, writtenOffByName` |
 
 No `ledger` class imports `business` or `group`. T-36 (business) may listen to `LoanStatusChanged` to end the agent
@@ -318,7 +318,7 @@ Controller: `ledger.status.api.LoanStatusController`. Errors use the T-00 proble
 1. Resolve scope; **`lockById` first** (T-10 lock order), then scope check → 404.
 2. Open check → 409 `LOAN_NOT_OPEN`. Comment trim + length → 400.
 3. `dues`, `split`; `total = 0` → 409 `NOTHING_OWED`; `total ≠ expectedTotal` → 409 `WRITE_OFF_AMOUNT_CHANGED`
-   (body carries the new total).
+   (body carries the new total as `currentTotal`).
 4. Insert the `WRITE_OFF` charge (rule 16), `saveAndFlush`.
 5. `journalService.post(loanType, JournalEntryRequest(WRITE_OFF, today, loanId, "loan_charge", chargeId, comment, …, lines))`.
 6. `loan.cachedOutstanding = 0`; `changeStatus(loan, WRITTEN_OFF, today, user.userId(), comment, dpd)`.
@@ -333,7 +333,7 @@ Controller: `ledger.status.api.LoanStatusController`. Errors use the T-00 proble
 |---|---|
 | Screen | `frontend/src/features/ledger/status/LoanStatusPage.tsx`, `LoanStatusPanel.tsx` (exported for T-20), `WriteOffDialog.tsx`, `LoanStatusChip.tsx` (shared chip: ACTIVE green, OVERDUE amber, NPA red, CLOSED grey, FORECLOSED grey, WRITTEN_OFF dark red), `useLoanStatus.ts`, `loanStatusApi.ts`; i18n keys in namespace `ledger` (`status.*`, `writeOff.*`) for every language folder |
 | Route + required action | `/app/loans/status` (`?loanId=` when the caller lacks `collection.view`), `loan.status.view`; `app/appRoutes.ts` |
-| Menu entry | `menu_item` `loan-status` (V17), group Collection, desktop and phone (not on the phone bar) |
+| Menu entry | `menu_item` `loan-status` (V18), group Collection, desktop and phone (not on the phone bar) |
 | Layout | Loan-number search (as Penalties page) → header: number, borrower, branch, product, `LoanStatusChip`, "since <date>", DPD with the product thresholds ("DPD 34 · overdue after 1 · NPA after 90"), outstanding, closed on → history table (When, From → To chips, By, Reason; newest first; reason wraps) → **Write off** button (only when `canWriteOff`) |
 | Write-off dialog | Loads the preview: principal, interest, penalty, fee, **total** (read-only, money as text from the server); warning "This closes the loan as WRITTEN_OFF. It cannot be undone here."; comment (10–500, counter); checkbox "I have checked the amount"; Confirm disabled until both; sends `expectedTotal`; `WRITE_OFF_AMOUNT_CHANGED` → reloads the preview and shows "The amount changed; check it again"; other server errors stay in the dialog; success closes it and reloads the panel |
 | Phone | Header stacks; history collapses to When / To / Reason; dialog full-screen |
@@ -401,7 +401,7 @@ Controller: `ledger.status.api.LoanStatusController`. Errors use the T-00 proble
 | I20 | After write-off: receipt, penalty job, waive | various | `LOAN_NOT_OPEN` / not charged / `LOAN_NOT_OPEN` |
 | I21 | Concurrent write-off and receipt on one loan (two threads) | ADMIN + `collection.record` | exactly one succeeds as specified in section 10; journal balanced |
 | I22 | 403 per endpoint: `GET /status` without `loan.status.view`; preview and POST without `loan.write_off` | user lacking the action | 403 |
-| I23 | V17 | migrate | permissions, ADMIN grants and menu item present once; re-run safe (`NOT EXISTS`) |
+| I23 | V18 | migrate | permissions, ADMIN grants and menu item present once; re-run safe (`NOT EXISTS`) |
 | I24 | `PenaltyQueryService` after `LoanScopeGuard` extraction | T-10 integration tests | unchanged results (run T-10's suite) |
 
 **Playwright (`frontend/e2e/T-11-loan-status.spec.ts`)**
@@ -429,14 +429,14 @@ DELETE rp FROM sn_core.role_permission rp JOIN sn_core.permission p ON p.id = rp
  WHERE p.code IN ('loan.write_off', 'loan.status.view');
 DELETE FROM sn_core.permission WHERE code = 'loan.write_off';
 DELETE FROM sn_core.permission WHERE code = 'loan.status.view';
-DELETE FROM sn_core.flyway_schema_history WHERE version = '17';
+DELETE FROM sn_core.flyway_schema_history WHERE version = '18';
 ```
 Data impact: status values, history rows, `WRITE_OFF` charges and journal entries written while the code ran stay
 (immutable money rows, A2). Loans the job moved to OVERDUE / NPA can be set back to `ACTIVE` by a one-off script
 approved by the owner; written-off loans stay written off (a reversal needs T-38-style reversing entries).
 
 ## 13. Docs to update (docs-sync)
-- [ ] `docs/base/database.md` (V17 rows; who writes `loan_status_history`, `closed_on`)  - [ ] `docs/base/api.md` (3 endpoints)
+- [ ] `docs/base/database.md` (V18 rows; who writes `loan_status_history`, `closed_on`)  - [ ] `docs/base/api.md` (3 endpoints)
 - [ ] `docs/base/screens.md` (Loan status)  - [ ] `docs/architecture.md` (`ledger.status`; status job and write-off rows marked _(T-11)_)
 - [ ] `docs/KNOWN_GAPS.md` (recovery after write-off and undo of a write-off)
 

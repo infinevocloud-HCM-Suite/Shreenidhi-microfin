@@ -1,11 +1,9 @@
 package com.shreenidhi.microfin.ledger.penalty;
 
 import com.shreenidhi.microfin.common.LoanType;
-import com.shreenidhi.microfin.common.error.ForbiddenException;
 import com.shreenidhi.microfin.common.error.NotFoundException;
 import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.common.security.CurrentUser;
-import com.shreenidhi.microfin.common.security.DataScope;
 import com.shreenidhi.microfin.common.security.ScopeFilter;
 import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.core.identity.StaffReadService;
@@ -13,6 +11,7 @@ import com.shreenidhi.microfin.core.products.ProductCatalog;
 import com.shreenidhi.microfin.core.products.ProductCatalog.PenaltyRuleView;
 import com.shreenidhi.microfin.core.products.ProductCatalog.ProductTerms;
 import com.shreenidhi.microfin.ledger.LedgerRepositorySet;
+import com.shreenidhi.microfin.ledger.LoanScopeGuard;
 import com.shreenidhi.microfin.ledger.domain.ChargeType;
 import com.shreenidhi.microfin.ledger.domain.LoanAccountBase;
 import com.shreenidhi.microfin.ledger.domain.LoanChargeBase;
@@ -22,7 +21,6 @@ import com.shreenidhi.microfin.ledger.penalty.api.PenaltyListResponse;
 import com.shreenidhi.microfin.ledger.penalty.api.PenaltyRow;
 import com.shreenidhi.microfin.ledger.penalty.api.PenaltyRow.WaiverInfo;
 import com.shreenidhi.microfin.ledger.posting.BorrowerNamePort;
-import com.shreenidhi.microfin.ledger.posting.LoanOwnership;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -48,7 +46,7 @@ public class PenaltyQueryService {
     private final ProductCatalog productCatalog;
     private final StaffReadService staffReadService;
     private final BorrowerNamePort borrowerNamePort;
-    private final LoanOwnership loanOwnership;
+    private final LoanScopeGuard loanScopeGuard;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -228,25 +226,15 @@ public class PenaltyQueryService {
     }
 
     ScopeFilter resolveScope(CurrentUser user, String permissionCode) {
-        DataScope scope = user.scopeOf(permissionCode)
-            .orElseThrow(() -> new ForbiddenException("Missing permission: " + permissionCode));
-        return new ScopeFilter(permissionCode, scope, user.userId(), user.branchIds());
+        return loanScopeGuard.resolveScope(user, permissionCode);
     }
 
     void assertLoanInScope(ScopeFilter scope, LoanType loanType, LoanAccountBase loan, LocalDate on) {
-        if (!isLoanInScope(scope, loanType, loan, on)) {
-            throw new NotFoundException("Loan", loan.getId());
-        }
+        loanScopeGuard.assertLoanInScope(scope, loanType, loan, on);
     }
 
     boolean isLoanInScope(ScopeFilter scope, LoanType loanType, LoanAccountBase loan, LocalDate on) {
-        if (scope.isAll()) {
-            return true;
-        }
-        if (scope.isBranch()) {
-            return scope.allowsBranch(loan.getBranchId());
-        }
-        return loanOwnership.holds(loanType, loan.getId(), scope.userId(), on);
+        return loanScopeGuard.isLoanInScope(scope, loanType, loan, on);
     }
 
     private static PenaltyFilter deriveStatus(BigDecimal waived, BigDecimal paid, BigDecimal balance) {

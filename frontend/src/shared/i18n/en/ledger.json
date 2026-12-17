@@ -126,5 +126,53 @@
       "submitting": "Waiving...",
       "success": "Penalty waived."
     }
+  },
+  "status": {
+    "title": "Loan Status",
+    "subtitle": "View loan classification, days past due, status history, and admin write-off.",
+    "loanNumberLabel": "Loan Number",
+    "loanNumberPlaceholder": "e.g. BL-2026-0001",
+    "findLoan": "Find Loan",
+    "searching": "Searching...",
+    "missingLoanId": "Open this page from a loan or search by loan number.",
+    "since": "since {{date}}",
+    "dpdLabel": "Days Past Due",
+    "dpdLine": "DPD {{dpd}} · overdue after {{overdue}} · NPA after {{npa}}",
+    "outstandingLabel": "Outstanding",
+    "closedOnLabel": "Closed On",
+    "historyTitle": "Status History",
+    "emptyHistory": "No status changes recorded yet.",
+    "chip": {
+      "ACTIVE": "Active",
+      "OVERDUE": "Overdue",
+      "NPA": "NPA",
+      "CLOSED": "Closed",
+      "FORECLOSED": "Foreclosed",
+      "WRITTEN_OFF": "Written off"
+    },
+    "columns": {
+      "when": "When",
+      "from": "From",
+      "to": "To",
+      "by": "By",
+      "reason": "Reason"
+    }
+  },
+  "writeOff": {
+    "button": "Write off",
+    "dialogTitle": "Write Off Loan",
+    "warning": "This closes the loan as WRITTEN_OFF. It cannot be undone here.",
+    "principal": "Principal",
+    "interest": "Interest",
+    "penalty": "Penalty",
+    "fee": "Fee",
+    "total": "Total Write-off",
+    "commentLabel": "Comment",
+    "commentPlaceholder": "Explain why this loan is being written off (10–500 characters)",
+    "confirmCheck": "I have checked the amount",
+    "cancel": "Cancel",
+    "confirm": "Confirm Write Off",
+    "submitting": "Writing off...",
+    "amountChanged": "The amount changed; check it again"
   }
 }

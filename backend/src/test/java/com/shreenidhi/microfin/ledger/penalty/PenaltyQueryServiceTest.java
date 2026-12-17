@@ -15,6 +15,7 @@ import com.shreenidhi.microfin.core.products.api.InterestMethod;
 import com.shreenidhi.microfin.core.products.api.PenaltyRuleType;
 import com.shreenidhi.microfin.core.products.api.RateBasis;
 import com.shreenidhi.microfin.ledger.LedgerRepositorySet;
+import com.shreenidhi.microfin.ledger.LoanScopeGuard;
 import com.shreenidhi.microfin.ledger.domain.ChargeType;
 import com.shreenidhi.microfin.ledger.domain.LoanStatus;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccount;
@@ -70,7 +71,7 @@ class PenaltyQueryServiceTest {
             productCatalog,
             staffReadService,
             mock(BorrowerNamePort.class),
-            mock(LoanOwnership.class),
+            new LoanScopeGuard(mock(LoanOwnership.class)),
             clock
         );
         user = new CurrentUser(
