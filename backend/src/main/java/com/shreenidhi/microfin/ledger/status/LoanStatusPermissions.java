@@ -4,7 +4,7 @@ import com.shreenidhi.microfin.common.security.PermissionDef;
 import com.shreenidhi.microfin.common.security.PermissionKind;
 import com.shreenidhi.microfin.common.security.RoleLoanType;
 
-/** Permission action codes for loan status and write-off (T-11, seeded in V17). */
+/** Permission action codes for loan status and write-off (T-11, seeded in V18). */
 public final class LoanStatusPermissions {
 
     @PermissionDef(

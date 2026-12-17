@@ -174,7 +174,7 @@ test.describe('T-11 Loan status and write-off', () => {
 
     const panel = page.getByTestId('loan-status-panel');
     await expect(panel).toBeVisible();
-    await expect(panel.getByText('OVERDUE', { exact: true }).first()).toBeVisible();
+    await expect(panel.getByText('Overdue', { exact: true }).first()).toBeVisible();
     await expect(panel.getByText('DPD 5 · overdue after 1 · NPA after 90')).toBeVisible();
     await expect(panel.getByText('DPD 1 (overdue after 1, NPA after 90)')).toBeVisible();
 
@@ -198,12 +198,12 @@ test.describe('T-11 Loan status and write-off', () => {
     await confirmBtn.click();
 
     await expect(dialog).toBeHidden();
-    await expect(panel.getByText('WRITTEN_OFF', { exact: true }).first()).toBeVisible();
+    await expect(panel.getByText('Written off', { exact: true }).first()).toBeVisible();
     await expect(panel.getByText('Borrower absconded after field visit')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Write off' })).toHaveCount(0);
     expect(capturedPayload).toEqual({
       comment: 'Borrower absconded after field visit',
-      expectedTotal: 1065,
+      expectedTotal: '1065.00',
     });
     expect(consoleErrors).toEqual([]);
   });

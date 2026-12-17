@@ -66,7 +66,9 @@ public class LoanStatusJob {
                 try {
                     changes += loanStatusService.evaluateLoan(loanType, loanId, runDate);
                 } catch (Exception ex) {
-                    log.warn("Loan status evaluation skipped for {} loanId={}", loanType, loanId, ex);
+                    // Rule 22: loan id and exception class only; messages from other modules may carry PII
+                    log.warn("Loan status evaluation skipped for {} loanId={} error={}",
+                        loanType, loanId, ex.getClass().getSimpleName());
                 }
             }
             afterId = ids.get(ids.size() - 1);

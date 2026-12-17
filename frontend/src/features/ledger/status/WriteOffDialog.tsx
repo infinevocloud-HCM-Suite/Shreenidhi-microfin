@@ -80,7 +80,7 @@ export function WriteOffDialog({ open, loanId, onClose, onSuccess }: WriteOffDia
     setSubmitting(true);
     setError(null);
     try {
-      await loanStatusApi.writeOff(loanId, comment.trim(), preview.total);
+      await loanStatusApi.writeOff(loanId, comment.trim(), preview.total.toFixed(2));
       onSuccess();
     } catch (err) {
       const apiErr = toApiError(err);

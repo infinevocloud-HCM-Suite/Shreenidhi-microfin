@@ -77,7 +77,8 @@ export const loanStatusApi = {
     return response.data;
   },
 
-  async writeOff(loanId: number, comment: string, expectedTotal: number): Promise<WriteOffResponse> {
+  /** `expectedTotal` is sent as a 2-decimal string so no float rounding reaches the server's BigDecimal. */
+  async writeOff(loanId: number, comment: string, expectedTotal: string): Promise<WriteOffResponse> {
     const response = await apiClient.post<WriteOffResponse>(`/loans/${loanId}/write-off`, {
       comment,
       expectedTotal,

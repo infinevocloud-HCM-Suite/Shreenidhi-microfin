@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.common.error.ApiException;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
@@ -189,10 +190,13 @@ class LoanStatusControllerIntegrationTest {
             Set.of(branch.getId()));
 
         // I13: panel returned, history newest first, canWriteOff false without loan.write_off
+        LoanProduct product = loanProductRepository.findById(businessProductId).orElseThrow();
         mockMvc.perform(get("/api/loans/{id}/status", loan.getId()).with(authentication(viewAll)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.loanNumber").value("BL-I13-01"))
             .andExpect(jsonPath("$.dpd").value(5))
+            .andExpect(jsonPath("$.overdueAfterDays").value(product.getOverdueAfterDays()))
+            .andExpect(jsonPath("$.npaAfterDays").value(product.getNpaAfterDays()))
             .andExpect(jsonPath("$.outstanding").value(500.00))
             .andExpect(jsonPath("$.canWriteOff").value(false))
             .andExpect(jsonPath("$.history[0].reason").value("Newest"))
@@ -235,6 +239,15 @@ class LoanStatusControllerIntegrationTest {
                 journalService.postDisbursement(
                     LoanType.BUSINESS, loan.getId(), new BigDecimal("800.00"), new BigDecimal("200.00"),
                     PaymentMode.BANK_TRANSFER, today.minusDays(100), "disb-" + loan.getId());
+                // The 40.00 already paid on instalment 1 (all interest), so the loan receivable nets to 0
+                journalService.post(LoanType.BUSINESS, new JournalEntryRequest(
+                    JournalEntryType.RECEIPT, today.minusDays(90), loan.getId(), "loan_receipt", loan.getId(),
+                    "Receipt", null, null, List.of(
+                        new JournalLineRequest(AccountCode.BANK, Direction.DEBIT, new BigDecimal("40.00"), null, "Receipt"),
+                        new JournalLineRequest(AccountCode.LOAN_RECEIVABLE, Direction.CREDIT, new BigDecimal("40.00"), null, "Receipt"),
+                        new JournalLineRequest(AccountCode.UNEARNED_INTEREST, Direction.DEBIT, new BigDecimal("40.00"), null, "Interest earned"),
+                        new JournalLineRequest(AccountCode.INTEREST_INCOME, Direction.CREDIT, new BigDecimal("40.00"), null, "Interest earned")
+                    )));
                 journalService.post(LoanType.BUSINESS, new JournalEntryRequest(
                     JournalEntryType.CHARGE, today.minusDays(10), loan.getId(), "loan_charge", penalty.getId(),
                     "Penalty", null, null, List.of(
@@ -273,15 +286,25 @@ class LoanStatusControllerIntegrationTest {
             .andExpect(jsonPath("$.penalty").value(75.00))
             .andExpect(jsonPath("$.fee").value(30.00))
             .andExpect(jsonPath("$.total").value(1065.00));
-        assertThat(businessAccounts.findById(loan.getId()).orElseThrow().getStatus()).isEqualTo(LoanStatus.NPA);
+        assertNothingWritten(loan.getId());
 
         // I18: comment 9 chars / blank -> 400 WRITE_OFF_COMMENT_REQUIRED
+        for (String comment : List.of("Too short", "   ", "  Too short  ")) {
+            mockMvc.perform(post("/api/loans/{id}/write-off", loan.getId())
+                    .with(authentication(adminAuth))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"comment\":\"" + comment + "\",\"expectedTotal\":1065.00}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("WRITE_OFF_COMMENT_REQUIRED"));
+        }
+        // missing expectedTotal -> standard validation 400
         mockMvc.perform(post("/api/loans/{id}/write-off", loan.getId())
                 .with(authentication(adminAuth))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"comment\":\"Too short\",\"expectedTotal\":1065.00}"))
+                .content("{\"comment\":\"Borrower absconded\"}"))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.code").value("WRITE_OFF_COMMENT_REQUIRED"));
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        assertNothingWritten(loan.getId());
 
         // I17: stale expectedTotal -> 409 WRITE_OFF_AMOUNT_CHANGED
         mockMvc.perform(post("/api/loans/{id}/write-off", loan.getId())
@@ -289,7 +312,9 @@ class LoanStatusControllerIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"comment\":\"Borrower absconded\",\"expectedTotal\":999.00}"))
             .andExpect(status().isConflict())
-            .andExpect(jsonPath("$.code").value("WRITE_OFF_AMOUNT_CHANGED"));
+            .andExpect(jsonPath("$.code").value("WRITE_OFF_AMOUNT_CHANGED"))
+            .andExpect(jsonPath("$.currentTotal").value(1065.00));
+        assertNothingWritten(loan.getId());
 
         // I16: valid write-off -> 201
         mockMvc.perform(post("/api/loans/{id}/write-off", loan.getId())
@@ -314,28 +339,57 @@ class LoanStatusControllerIntegrationTest {
         List<BusinessLoanStatusHistory> hist = businessHistory.findByLoanIdOrderByChangedAtDescIdDesc(loan.getId());
         assertThat(hist.get(0).getReason()).isEqualTo("Borrower absconded after field visit");
 
-        List<AuditLog> audits = auditLogRepository.findAll();
-        assertThat(audits.stream().anyMatch(a -> "loan_account".equals(a.getTableName())
-            && a.getAction() == AuditAction.STATUS)).isTrue();
-        assertThat(audits.stream().anyMatch(a -> "loan_charge".equals(a.getTableName())
-            && a.getAction() == AuditAction.POST)).isTrue();
+        Long woChargeId = woCharges.get(0).getId();
+        assertThat(woCharges.get(0).getReason()).isEqualTo("Borrower absconded after field visit");
+        assertThat(woCharges.get(0).getApprovedBy()).isEqualTo(1L);
+        assertThat(woCharges.get(0).getInstallmentId()).isNull();
+        assertThat(woCharges.get(0).getPeriodKey()).isNull();
+        assertThat(woCharges.get(0).getReversesChargeId()).isNull();
 
+        List<AuditLog> audits = auditLogRepository.findAll();
+        assertThat(audits.stream().filter(a -> "loan_account".equals(a.getTableName())
+            && loan.getId().equals(a.getRowId()) && a.getAction() == AuditAction.STATUS)).hasSize(1);
+        assertThat(audits.stream().filter(a -> "loan_charge".equals(a.getTableName())
+            && woChargeId.equals(a.getRowId()) && a.getAction() == AuditAction.POST)).hasSize(1);
+
+        // Rule 16: one WRITE_OFF entry, sourced from the charge, lines exactly as T-08's posting table
+        List<Map<String, Object>> entries = jdbc.queryForList(
+            "SELECT id, entry_date, source_table, source_id FROM sn_business.journal_entry"
+                + " WHERE loan_id = ? AND entry_type = 'WRITE_OFF'", loan.getId());
+        assertThat(entries).hasSize(1);
+        assertThat(entries.get(0).get("source_table")).isEqualTo("loan_charge");
+        assertThat(((Number) entries.get(0).get("source_id")).longValue()).isEqualTo(woChargeId);
+        assertThat(entries.get(0).get("entry_date").toString()).isEqualTo(today.toString());
+        List<String> lines = jdbc.queryForList(
+            "SELECT CONCAT(a.code, ' ', l.direction, ' ', l.amount) FROM sn_business.journal_line l"
+                + " JOIN sn_core.ledger_account a ON a.id = l.account_id WHERE l.entry_id = ?",
+            String.class, ((Number) entries.get(0).get("id")).longValue());
+        assertThat(lines).containsExactlyInAnyOrder(
+            AccountCode.WRITE_OFF_EXPENSE.code() + " DEBIT 800.00",
+            AccountCode.UNEARNED_INTEREST.code() + " DEBIT 160.00",
+            AccountCode.PENALTY_INCOME.code() + " DEBIT 75.00",
+            AccountCode.FEE_INCOME.code() + " DEBIT 30.00",
+            AccountCode.LOAN_RECEIVABLE.code() + " CREDIT 960.00",
+            AccountCode.PENALTY_RECEIVABLE.code() + " CREDIT 75.00",
+            AccountCode.FEE_RECEIVABLE.code() + " CREDIT 30.00");
+
+        // Trial balance: every receivable of the loan nets to 0
         TrialBalance tb = journalService.trialBalance(LoanType.BUSINESS, today);
         assertThat(tb.totalDebit()).isEqualByComparingTo(tb.totalCredit());
-        // Note: loan had 40.00 paid on inst1 without a receipt journal entry in this fixture,
-        // so net LOAN_RECEIVABLE is 40.00; penalty and fee receivables net to 0.
-        BigDecimal penRec = balanceOf(tb, AccountCode.PENALTY_RECEIVABLE);
-        BigDecimal feeRec = balanceOf(tb, AccountCode.FEE_RECEIVABLE);
-        assertThat(penRec).isEqualByComparingTo("0.00");
-        assertThat(feeRec).isEqualByComparingTo("0.00");
+        assertThat(balanceOf(tb, AccountCode.LOAN_RECEIVABLE)).isEqualByComparingTo("0.00");
+        assertThat(balanceOf(tb, AccountCode.PENALTY_RECEIVABLE)).isEqualByComparingTo("0.00");
+        assertThat(balanceOf(tb, AccountCode.FEE_RECEIVABLE)).isEqualByComparingTo("0.00");
 
-        // I19: write-off on WRITTEN_OFF / CLOSED -> 409 LOAN_NOT_OPEN
-        mockMvc.perform(post("/api/loans/{id}/write-off", loan.getId())
-                .with(authentication(adminAuth))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"comment\":\"Retry write off\",\"expectedTotal\":1065.00}"))
-            .andExpect(status().isConflict())
-            .andExpect(jsonPath("$.code").value("LOAN_NOT_OPEN"));
+        // I19: write-off on a CLOSED loan, and again on the WRITTEN_OFF one -> 409 LOAN_NOT_OPEN
+        BusinessLoanAccount closedLoan = saveLoan("BL-I19-CLOSED", LoanStatus.CLOSED, "0.00");
+        for (Long id : List.of(closedLoan.getId(), loan.getId())) {
+            mockMvc.perform(post("/api/loans/{id}/write-off", id)
+                    .with(authentication(adminAuth))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"comment\":\"Retry write off\",\"expectedTotal\":1065.00}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("LOAN_NOT_OPEN"));
+        }
 
         // I19: ACTIVE loan with 0 outstanding -> 409 NOTHING_OWED
         BusinessLoanAccount zeroLoan = saveLoan("BL-I19-ZERO", LoanStatus.ACTIVE, "0.00");
@@ -362,7 +416,20 @@ class LoanStatusControllerIntegrationTest {
             new WaiveRequestDto("Waive after write-off"), adminUser))
             .isInstanceOf(com.shreenidhi.microfin.common.error.ApiException.class)
             .extracting("code").isEqualTo("LOAN_NOT_OPEN");
+        long chargesBefore = businessCharges.findByLoanIdOrderByChargedOnAscIdAsc(loan.getId()).size();
         penaltyJob.run();
+        assertThat(businessCharges.findByLoanIdOrderByChargedOnAscIdAsc(loan.getId())).hasSize((int) chargesBefore);
+    }
+
+    /** I15 / I17 / I18: a refused or read-only call leaves no charge, journal entry or history row behind. */
+    private void assertNothingWritten(Long loanId) {
+        assertThat(businessAccounts.findById(loanId).orElseThrow().getStatus()).isEqualTo(LoanStatus.NPA);
+        assertThat(businessCharges.findByLoanIdOrderByChargedOnAscIdAsc(loanId))
+            .noneMatch(c -> c.getChargeType() == ChargeType.WRITE_OFF);
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_business.journal_entry WHERE loan_id = ? AND entry_type = 'WRITE_OFF'",
+            Integer.class, loanId)).isZero();
+        assertThat(businessHistory.findByLoanIdOrderByChangedAtDescIdDesc(loanId)).isEmpty();
     }
 
     @Test // I21
@@ -377,6 +444,7 @@ class LoanStatusControllerIntegrationTest {
                 CollectionPermissions.COLLECTION_RECORD, DataScope.ALL));
 
         CountDownLatch start = new CountDownLatch(1);
+        List<String> loserCodes = new java.util.concurrent.CopyOnWriteArrayList<>();
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
             Callable<Boolean> doWriteOff = () -> {
@@ -386,7 +454,8 @@ class LoanStatusControllerIntegrationTest {
                     writeOffService.writeOff(LoanType.BUSINESS, loan.getId(),
                         new WriteOffRequest("Concurrent write-off test", new BigDecimal("200.00")), actor);
                     return true;
-                } catch (Exception e) {
+                } catch (LoanStatusException e) {
+                    loserCodes.add(e.getCode());
                     return false;
                 } finally {
                     JobActor.clear();
@@ -401,7 +470,8 @@ class LoanStatusControllerIntegrationTest {
                             new BigDecimal("200.00"), "CASH", null, false, today, null, 1L, null, null),
                         actor);
                     return true;
-                } catch (Exception e) {
+                } catch (ApiException e) {
+                    loserCodes.add(e.getCode());
                     return false;
                 } finally {
                     JobActor.clear();
@@ -413,6 +483,8 @@ class LoanStatusControllerIntegrationTest {
             boolean woOk = f1.get(15, TimeUnit.SECONDS);
             boolean rcOk = f2.get(15, TimeUnit.SECONDS);
             assertThat(woOk ^ rcOk).isTrue();
+            // the loser is refused because the loan is no longer open, not by a deadlock or other error
+            assertThat(loserCodes).containsExactly("LOAN_NOT_OPEN");
         } finally {
             pool.shutdownNow();
         }

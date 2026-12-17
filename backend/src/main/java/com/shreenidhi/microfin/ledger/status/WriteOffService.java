@@ -1,6 +1,8 @@
 package com.shreenidhi.microfin.ledger.status;
 
 import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.error.FieldValidationError;
+import com.shreenidhi.microfin.common.error.FieldValidationException;
 import com.shreenidhi.microfin.common.error.NotFoundException;
 import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.common.security.CurrentUser;
@@ -93,6 +95,11 @@ public class WriteOffService {
     @Transactional
     @SuppressWarnings({"unchecked", "rawtypes"})
     public WriteOffResponse writeOff(LoanType loanType, Long loanId, WriteOffRequest request, CurrentUser user) {
+        // Body checked here, not with @Valid: @PreAuthorize must answer 403 before any 400 (no lock needed for this)
+        if (request == null || request.expectedTotal() == null) {
+            throw new FieldValidationException(List.of(
+                new FieldValidationError("expectedTotal", "REQUIRED", "expectedTotal is required")));
+        }
         ScopeFilter scope = loanScopeGuard.resolveScope(user, LoanStatusPermissions.LOAN_WRITE_OFF);
         LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
         LocalDate today = AppTime.today(clock);
@@ -105,10 +112,6 @@ public class WriteOffService {
             throw LoanStatusException.loanNotOpen(loanId);
         }
 
-        if (request == null || request.expectedTotal() == null) {
-            throw new com.shreenidhi.microfin.common.error.RuleViolationException(
-                "WRITE_OFF_TOTAL_REQUIRED", "expectedTotal is required");
-        }
         String comment = request.comment() == null ? "" : request.comment().trim();
         if (comment.length() < MIN_COMMENT_LEN || comment.length() > MAX_COMMENT_LEN) {
             throw LoanStatusException.commentRequired();
@@ -121,7 +124,7 @@ public class WriteOffService {
         }
         BigDecimal expectedTotal = Money.scale(request.expectedTotal());
         if (split.total().compareTo(expectedTotal) != 0) {
-            throw LoanStatusException.amountChanged(split.total().toPlainString());
+            throw LoanStatusException.amountChanged(split.total());
         }
 
         LoanChargeBase charge = loanType == LoanType.BUSINESS

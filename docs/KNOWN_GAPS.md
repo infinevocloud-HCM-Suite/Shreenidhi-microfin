@@ -30,6 +30,7 @@ row when fixed.
 | 31 | T-36 review (2026-12-16) | Free-text `reason` on assign/move/remove/end-cover is stored verbatim in `sn_core.audit_log.reason` (unmasked) | Keep operational reasons free of PII, or redact `AuditEvent.reason` if needed |
 | 32 | T-36 review (2026-12-16) | `CoverEndJob` counts a due cover that is ended `LOAN_CLOSED` inside `CoverEndWorker.revertOne` (closed loan) under "reverted" in `job_run_log.rows_affected` / the audit counts, not under "closed"; the total is right | Return an outcome (REVERTED / CLOSED) from `revertOne` if ops wants the split |
 | 33 | T-25 review (2026-12-16) | `.env.example` does not list the T-25 settings (`FILE_VIEW_TTL`, `FILE_MAX_IMAGE_INPUT_BYTES`, `FILE_MAX_CONCURRENT_IMAGE_COMPRESSIONS`, …); defaults apply and `docs/developer-setup.md` documents them. Also no test measures the memory saved by subsampled image reads (only the semaphore and output size are tested) | Owner adds the lines to `.env.example`; add a heap-bounded compression test if memory issues show up |
+| 34 | T-11 review (2026-12-17) | The `cached_outstanding` drift check in `LoanStatusJob` computes open charge balances with its own SQL (allocations of POSTED receipts only, `ABS(waiver)`), not through `PostingSupport.loadOpenCharges` (drops reversed charges, counts all allocations). They agree today; once receipt reversal lands they may differ and report false drift (WARN log only, nothing is changed) | T-38 (receipt reversal) moves the drift check onto `PostingSupport` or aligns the SQL with it |
 
 ## Resolved
 

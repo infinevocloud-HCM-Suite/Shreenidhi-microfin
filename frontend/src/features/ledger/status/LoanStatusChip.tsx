@@ -1,4 +1,5 @@
 import { Chip, type ChipProps } from '@mui/material';
+import { useTranslation } from 'react-i18next';
 import type { LoanStatusValue } from './loanStatusApi';
 
 interface LoanStatusChipProps {
@@ -7,24 +8,21 @@ interface LoanStatusChipProps {
 }
 
 export function LoanStatusChip({ status, size = 'small' }: LoanStatusChipProps) {
+  const { t } = useTranslation('ledger');
+  const label = t(`status.chip.${status}`, { defaultValue: status });
+  const common = { label, size, 'data-status': status } as const;
   switch (status) {
     case 'ACTIVE':
-      return <Chip label={status} color="success" size={size} />;
+      return <Chip {...common} color="success" />;
     case 'OVERDUE':
-      return <Chip label={status} color="warning" size={size} />;
+      return <Chip {...common} color="warning" />;
     case 'NPA':
-      return <Chip label={status} color="error" size={size} />;
+      return <Chip {...common} color="error" />;
     case 'WRITTEN_OFF':
-      return (
-        <Chip
-          label={status}
-          size={size}
-          sx={{ bgcolor: '#7f1d1d', color: '#ffffff', fontWeight: 600 }}
-        />
-      );
+      return <Chip {...common} sx={{ bgcolor: '#7f1d1d', color: '#ffffff', fontWeight: 600 }} />;
     case 'CLOSED':
     case 'FORECLOSED':
     default:
-      return <Chip label={status} color="default" size={size} />;
+      return <Chip {...common} color="default" />;
   }
 }

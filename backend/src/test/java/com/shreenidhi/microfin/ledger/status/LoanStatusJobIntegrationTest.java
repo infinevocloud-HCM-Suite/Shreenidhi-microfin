@@ -62,6 +62,7 @@ import com.shreenidhi.microfin.ledger.penalty.api.WaiveRequestDto;
 import com.shreenidhi.microfin.ledger.posting.CollectionPermissions;
 import com.shreenidhi.microfin.ledger.posting.PostingService;
 import com.shreenidhi.microfin.ledger.posting.ReceiptCommand;
+import com.shreenidhi.microfin.ledger.posting.api.ReceiptResponse;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -74,6 +75,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -89,7 +92,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.mysql.MySQLContainer;
 
-/** Integration tests I1–I12 and I23 for {@link LoanStatusJob}, {@link LoanStatusListener}, and V17. */
+/** Integration tests I1–I12 and I23 for {@link LoanStatusJob}, {@link LoanStatusListener}, and V18. */
 @SpringBootTest
 @Import({TestcontainersConfiguration.class, LoanStatusJobIntegrationTest.MutableClockConfig.class})
 @ActiveProfiles("test")
@@ -303,10 +306,42 @@ class LoanStatusJobIntegrationTest {
 
     @Test // I8, I9, I10, I11
     void listenersHandleReceiptCloseArrearClearStickyNpaAndWaiverClose() {
+        // A recorder other than the system user (id 1) and a back-dated receipt, so changed_by = recorder and
+        // closed_on = receipt date cannot pass by accident (they would equal the system user / today otherwise).
+        JdbcTemplate rootJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        createRecorder(rootJdbc);
+        rootJdbc.update("UPDATE sn_core.loan_product SET backdate_limit_days = 3 WHERE id = ?", businessProductId);
+        try {
+            runListenerScenarios();
+        } finally {
+            rootJdbc.update("UPDATE sn_core.loan_product SET backdate_limit_days = 0 WHERE id = ?", businessProductId);
+            dropRecorder(rootJdbc);
+        }
+    }
+
+    private static final long RECORDER_ID = 9_011L;
+
+    private void createRecorder(JdbcTemplate rootJdbc) {
+        dropRecorder(rootJdbc);
+        rootJdbc.update("INSERT INTO sn_core.user_login (id, username, password_hash, must_reset_password, active,"
+            + " created_at, created_by) VALUES (?, 't11.recorder', '!', 0, 1, CURRENT_TIMESTAMP(3), 1)", RECORDER_ID);
+        rootJdbc.update("INSERT INTO sn_core.users (id, login_id, first_name, last_name, active, created_at, created_by)"
+            + " VALUES (?, ?, 'Test', 'Recorder', 1, CURRENT_TIMESTAMP(3), 1)", RECORDER_ID, RECORDER_ID);
+        rootJdbc.update("INSERT INTO sn_core.user_role (user_id, role_id, created_at, created_by)"
+            + " SELECT ?, id, CURRENT_TIMESTAMP(3), 1 FROM sn_core.roles WHERE code = 'ADMIN'", RECORDER_ID);
+    }
+
+    private void dropRecorder(JdbcTemplate rootJdbc) {
+        rootJdbc.update("DELETE FROM sn_core.user_role WHERE user_id = ?", RECORDER_ID);
+        rootJdbc.update("DELETE FROM sn_core.users WHERE id = ?", RECORDER_ID);
+        rootJdbc.update("DELETE FROM sn_core.user_login WHERE id = ?", RECORDER_ID);
+    }
+
+    private void runListenerScenarios() {
         LocalDate d = LocalDate.of(2026, 3, 10);
         testClock.setDate(d);
         CurrentUser collector = new CurrentUser(
-            1L, "admin", "Admin", LoanType.BUSINESS,
+            RECORDER_ID, "t11.recorder", "Test Recorder", LoanType.BUSINESS,
             Set.of(branch.getId()),
             Map.of(
                 CollectionPermissions.COLLECTION_RECORD, DataScope.ALL,
@@ -315,14 +350,16 @@ class LoanStatusJobIntegrationTest {
             )
         );
 
-        // I8: receipt paying full outstanding closes loan with closed_on = receiptDate
+        // I8: back-dated receipt paying full outstanding closes loan with closed_on = receiptDate
         BusinessLoanAccount fullPayLoan = saveBusinessLoan("BL-I8-01", businessProductId, LoanStatus.OVERDUE, "100.00");
         saveBusinessInst(fullPayLoan.getId(), 1, d.minusDays(3), "100.00", "0.00", InstallmentStatus.OVERDUE);
-        JobActor.set(1L);
+        LocalDate backDated = d.minusDays(2);
+        JobActor.set(RECORDER_ID);
         try {
             postingService.postReceipt(
                 new ReceiptCommand(fullPayLoan.getId(), "req-i8-" + UUID.randomUUID(),
-                    new BigDecimal("100.00"), "CASH", null, false, d, null, 1L, null, null),
+                    new BigDecimal("100.00"), "CASH", null, false, backDated, "Collected on field visit",
+                    RECORDER_ID, null, null),
                 collector
             );
         } finally {
@@ -330,36 +367,41 @@ class LoanStatusJobIntegrationTest {
         }
         BusinessLoanAccount closed = businessAccounts.findById(fullPayLoan.getId()).orElseThrow();
         assertThat(closed.getStatus()).isEqualTo(LoanStatus.CLOSED);
-        assertThat(closed.getClosedOn()).isEqualTo(d);
+        assertThat(closed.getClosedOn()).isEqualTo(backDated);
         List<BusinessLoanStatusHistory> hist8 = businessHistory.findByLoanIdOrderByChangedAtDescIdDesc(fullPayLoan.getId());
-        assertThat(hist8.get(0).getChangedBy()).isEqualTo(1L);
+        assertThat(hist8.get(0).getChangedBy()).isEqualTo(RECORDER_ID);
         assertThat(hist8.get(0).getReason()).startsWith("Fully paid by receipt ");
 
         // I9: receipt clearing arrears of OVERDUE loan with future instalment -> ACTIVE
         BusinessLoanAccount arrearLoan = saveBusinessLoan("BL-I9-01", businessProductId, LoanStatus.OVERDUE, "200.00");
         saveBusinessInst(arrearLoan.getId(), 1, d.minusDays(3), "100.00", "0.00", InstallmentStatus.OVERDUE);
         saveBusinessInst(arrearLoan.getId(), 2, d.plusDays(10), "100.00", "0.00", InstallmentStatus.PENDING);
-        JobActor.set(1L);
+        ReceiptResponse i9Receipt;
+        JobActor.set(RECORDER_ID);
         try {
-            postingService.postReceipt(
+            i9Receipt = postingService.postReceipt(
                 new ReceiptCommand(arrearLoan.getId(), "req-i9-" + UUID.randomUUID(),
-                    new BigDecimal("100.00"), "CASH", null, false, d, null, 1L, null, null),
+                    new BigDecimal("100.00"), "CASH", null, false, d, null, RECORDER_ID, null, null),
                 collector
             );
         } finally {
             JobActor.clear();
         }
         assertThat(businessAccounts.findById(arrearLoan.getId()).orElseThrow().getStatus()).isEqualTo(LoanStatus.ACTIVE);
+        BusinessLoanStatusHistory hist9 =
+            businessHistory.findByLoanIdOrderByChangedAtDescIdDesc(arrearLoan.getId()).get(0);
+        assertThat(hist9.getReason()).contains(i9Receipt.receiptNumber());
+        assertThat(hist9.getChangedBy()).isEqualTo(RECORDER_ID);
 
         // I10: receipt on NPA loan clearing part of arrears -> stays NPA
         BusinessLoanAccount npaLoan = saveBusinessLoan("BL-I10-01", businessProductId, LoanStatus.NPA, "200.00");
         saveBusinessInst(npaLoan.getId(), 1, d.minusDays(95), "100.00", "0.00", InstallmentStatus.OVERDUE);
         saveBusinessInst(npaLoan.getId(), 2, d.minusDays(65), "100.00", "0.00", InstallmentStatus.OVERDUE);
-        JobActor.set(1L);
+        JobActor.set(RECORDER_ID);
         try {
             postingService.postReceipt(
                 new ReceiptCommand(npaLoan.getId(), "req-i10-" + UUID.randomUUID(),
-                    new BigDecimal("100.00"), "CASH", null, false, d, null, 1L, null, null),
+                    new BigDecimal("100.00"), "CASH", null, false, d, null, RECORDER_ID, null, null),
                 collector
             );
         } finally {
@@ -385,7 +427,7 @@ class LoanStatusJobIntegrationTest {
         BusinessLoanAccount penaltyLoan = saveBusinessLoan("BL-I11-01", businessProductId, LoanStatus.ACTIVE, "50.00");
         saveBusinessInst(penaltyLoan.getId(), 1, d.minusDays(5), "100.00", "100.00", InstallmentStatus.PAID);
         BusinessLoanCharge penalty = savePenaltyCharge(penaltyLoan.getId(), d.minusDays(1), "50.00");
-        JobActor.set(1L);
+        JobActor.set(RECORDER_ID);
         try {
             penaltyService.waive(LoanType.BUSINESS, penaltyLoan.getId(), penalty.getId(),
                 new WaiveRequestDto("Goodwill waiver for closure"), collector);
@@ -395,6 +437,10 @@ class LoanStatusJobIntegrationTest {
         BusinessLoanAccount waivedClosed = businessAccounts.findById(penaltyLoan.getId()).orElseThrow();
         assertThat(waivedClosed.getStatus()).isEqualTo(LoanStatus.CLOSED);
         assertThat(waivedClosed.getClosedOn()).isEqualTo(d);
+        BusinessLoanStatusHistory hist11 =
+            businessHistory.findByLoanIdOrderByChangedAtDescIdDesc(penaltyLoan.getId()).get(0);
+        assertThat(hist11.getChangedBy()).isEqualTo(RECORDER_ID);
+        assertThat(hist11.getReason()).isEqualTo("Fully paid after penalty waiver");
     }
 
     @Test // I12
@@ -421,12 +467,25 @@ class LoanStatusJobIntegrationTest {
         }
 
         assertThat(businessReceipts.findByLoanIdOrderByReceiptDateAscIdAsc(badProductLoan.getId())).isEmpty();
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_business.loan_allocation", Integer.class)).isZero(); // table emptied in setUp
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_business.journal_entry WHERE loan_id = ?",
+            Integer.class, badProductLoan.getId())).isZero();
         assertThat(businessAccounts.findById(badProductLoan.getId()).orElseThrow().getStatus())
             .isEqualTo(LoanStatus.OVERDUE);
     }
 
     @Test // I23
-    void v17PermissionsAdminGrantsAndMenuItemPresentOnce() {
+    void v18PermissionsAdminGrantsAndMenuItemPresentOnceAndRerunSafe() {
+        // Re-run the migration body: NOT EXISTS guards keep every row single
+        new ResourceDatabasePopulator(new ClassPathResource(
+            "db/migration/V18__T-11_loan_status_write_off_permissions.sql"))
+            .execute(TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer).getDataSource());
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.permission WHERE code IN ('loan.status.view', 'loan.write_off')",
+            Integer.class)).isEqualTo(2);
+
         Permission view = permissionRepository.findByCode(LoanStatusPermissions.LOAN_STATUS_VIEW).orElseThrow();
         Permission writeOff = permissionRepository.findByCode(LoanStatusPermissions.LOAN_WRITE_OFF).orElseThrow();
         assertThat(view.getKind()).isEqualTo(PermissionKind.SCREEN);
