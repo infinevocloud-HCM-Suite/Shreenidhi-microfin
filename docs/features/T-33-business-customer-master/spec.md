@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | C1 (`docs/order-of-work.md`, group C. Business loans) |
 | Loan type | Business |
 | Branch | `feature/T-33-business-customer-master` (from `develop`) |
