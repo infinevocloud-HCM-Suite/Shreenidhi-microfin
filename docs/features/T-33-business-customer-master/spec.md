@@ -427,9 +427,10 @@ narrows (`assertBranch` + `narrowToBranch`); `spec = ScopeSpecifications.of(scop
 number prefix; else name `LIKE %q%` (escape `%`/`_`). `activeLoans` for the page in one grouped query on `loan_account`
 (`borrower_id IN (…) AND status IN ('ACTIVE','OVERDUE','NPA')`). Branch names via `BranchReadService.namesOf`.
 
-**OWN predicate** (`CustomerScope.own(filter)`): `created_by = filter.userId()` OR EXISTS (`loan_account l` JOIN
+**OWN predicate** (`CustomerScope.own(filter, today)`): `created_by = filter.userId()` OR EXISTS (`loan_account l` JOIN
 `agent_loan_assignment a` ON `a.loan_id = l.id` WHERE `l.borrower_id = customer.id` AND `a.agent_user_id = userId`
-AND `a.ended_at IS NULL`).
+AND the row covers today: `a.start_date <= today` AND `end_date` and `planned_end_date` each NULL or `>= today`, the same
+test as T-36 `BusinessOwnLoans`; rule 24, owner 2026-12-18).
 
 **Lookup**: normalise and validate; find by Aadhaar or by `phone` (any `needs_review`); then decide `inScope` by
 running the same scope spec for that id; build the response per rule 27. Never audited (read).

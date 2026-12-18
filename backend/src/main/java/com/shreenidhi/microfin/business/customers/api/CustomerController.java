@@ -4,7 +4,6 @@ import com.shreenidhi.microfin.business.customers.CustomerFileService;
 import com.shreenidhi.microfin.business.customers.CustomerPermissions;
 import com.shreenidhi.microfin.business.customers.CustomerQueryService;
 import com.shreenidhi.microfin.business.customers.CustomerService;
-import com.shreenidhi.microfin.business.customers.domain.CustomerStatus;
 import com.shreenidhi.microfin.common.error.FieldValidationError;
 import com.shreenidhi.microfin.common.error.FieldValidationException;
 import com.shreenidhi.microfin.core.files.FileViewLink;
@@ -43,13 +42,14 @@ public class CustomerController {
     public Page<CustomerListRow> list(
         @RequestParam(required = false) String q,
         @RequestParam(required = false) Long branchId,
-        @RequestParam(required = false) Set<CustomerStatus> status,
+        @RequestParam(required = false) Set<String> status,
         @RequestParam(required = false) Boolean needsReview,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "20") int size,
         @RequestParam(defaultValue = "name") String sort
     ) {
-        return queryService.list(q, branchId, status, needsReview, page, size, sort);
+        return queryService.list(
+            q, branchId, CustomerQueryService.parseStatuses(status), needsReview, page, size, sort);
     }
 
     @GetMapping("/lookup")

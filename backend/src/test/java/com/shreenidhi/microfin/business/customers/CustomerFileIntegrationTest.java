@@ -247,6 +247,16 @@ class CustomerFileIntegrationTest {
 
     private void cleanAll() {
         JdbcTemplate jdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        jdbc.update("DELETE FROM sn_business.agent_loan_assignment");
+        jdbc.update("DELETE FROM sn_business.journal_line");
+        jdbc.update("DELETE FROM sn_business.journal_entry");
+        jdbc.update("DELETE FROM sn_business.loan_allocation");
+        jdbc.update("DELETE FROM sn_business.loan_receipt");
+        jdbc.update("DELETE FROM sn_business.cash_handover");
+        jdbc.update("DELETE FROM sn_business.loan_charge");
+        jdbc.update("DELETE FROM sn_business.loan_installment");
+        jdbc.update("DELETE FROM sn_business.loan_status_history");
+        jdbc.update("DELETE FROM sn_business.loan_account");
         jdbc.update("DELETE FROM sn_business.customer_file");
         jdbc.update("DELETE FROM sn_business.customer");
         jdbc.update("DELETE FROM sn_core.audit_log");

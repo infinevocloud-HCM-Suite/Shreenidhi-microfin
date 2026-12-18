@@ -313,14 +313,14 @@ public class CustomerService {
         if (!CurrentUsers.require().hasAction(CustomerPermissions.VIEW)) {
             throw new NotFoundException("Customer", id);
         }
-        Specification<Customer> spec = CustomerScope.viewSpec()
+        Specification<Customer> spec = CustomerScope.viewSpec(AppTime.today(clock))
             .and((root, query, cb) -> cb.equal(root.get("id"), id));
         return customerRepository.findOne(spec)
             .orElseThrow(() -> new NotFoundException("Customer", id));
     }
 
     void assertActionScope(String permissionCode, Customer customer) {
-        Specification<Customer> spec = CustomerScope.actionSpec(permissionCode)
+        Specification<Customer> spec = CustomerScope.actionSpec(permissionCode, AppTime.today(clock))
             .and((root, query, cb) -> cb.equal(root.get("id"), customer.getId()));
         if (customerRepository.findOne(spec).isEmpty()) {
             throw new AccessDeniedException("Customer is outside scope for " + permissionCode);

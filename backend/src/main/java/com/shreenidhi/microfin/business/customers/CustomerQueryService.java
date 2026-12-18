@@ -60,6 +60,22 @@ public class CustomerQueryService {
     private final CustomerMapper mapper;
     private final Clock clock;
 
+    /** Parses the list's {@code status} filter; an unknown value is 400 {@code INVALID_FILTER} (spec §7). */
+    public static Set<CustomerStatus> parseStatuses(Set<String> raw) {
+        if (raw == null || raw.isEmpty()) {
+            return Set.of();
+        }
+        Set<CustomerStatus> parsed = new HashSet<>();
+        for (String value : raw) {
+            try {
+                parsed.add(CustomerStatus.valueOf(value.trim().toUpperCase(Locale.ROOT)));
+            } catch (IllegalArgumentException ex) {
+                throw new RuleViolationException("INVALID_FILTER", "Unsupported status filter");
+            }
+        }
+        return parsed;
+    }
+
     @Transactional(readOnly = true)
     public Page<CustomerListRow> list(
         String q,
@@ -86,7 +102,8 @@ public class CustomerQueryService {
             scope = scope.narrowToBranch(branchId);
         }
 
-        Specification<Customer> spec = ScopeSpecifications.of(scope, "branchId", CustomerScope::own);
+        LocalDate today = AppTime.today(clock);
+        Specification<Customer> spec = ScopeSpecifications.of(scope, "branchId", f -> CustomerScope.own(f, today));
         if (statuses != null && !statuses.isEmpty()) {
             spec = spec.and((root, query, cb) -> root.get("status").in(statuses));
         }
@@ -161,7 +178,7 @@ public class CustomerQueryService {
         Customer c = found.get();
         boolean inScope = CurrentUsers.require().hasAction(CustomerPermissions.VIEW)
             && customerRepository.findOne(
-                CustomerScope.viewSpec().and((root, query, cb) -> cb.equal(root.get("id"), c.getId()))
+                CustomerScope.viewSpec(AppTime.today(clock)).and((root, query, cb) -> cb.equal(root.get("id"), c.getId()))
             ).isPresent();
 
         if (!inScope) {

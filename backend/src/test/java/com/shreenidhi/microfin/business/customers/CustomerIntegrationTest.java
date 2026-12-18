@@ -557,6 +557,30 @@ class CustomerIntegrationTest {
                 .with(authentication(assignmentViewer)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.content[0].borrowerName").value("Alpha Trader"));
+
+        // I12 (rule 24): an assignment that does not cover today does not make the customer OWN,
+        // as T-36's BusinessOwnLoans (clock is 2026-12-17; this assignment starts 2027-01-01).
+        Customer c5FutureAssignment = insertCustomer(branch1.getId(), "B01/26-27/00004", "Epsilon Trader",
+            "234567890169", "9876543214", "ABCDE1238F", staff1.getId());
+        BusinessLoanAccount loan3 = saveLoan(c5FutureAssignment.getId(), branch1.getId(), "B01/26-27/00003",
+            LocalDate.of(2026, 2, 15));
+        AgentLoanAssignment future = new AgentLoanAssignment();
+        future.setLoanId(loan3.getId());
+        future.setAgentUserId(agent1.getId());
+        future.setKind(AssignmentKind.PERMANENT);
+        future.setStartDate(LocalDate.of(2027, 1, 1));
+        assignmentRepository.saveAndFlush(future);
+
+        mockMvc.perform(get("/api/business/customers/" + c5FutureAssignment.getId()).with(authentication(agentAuth)))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/business/customers").with(authentication(agentAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(2));
+
+        // Spec §7: an unknown status filter is INVALID_FILTER
+        mockMvc.perform(get("/api/business/customers").param("status", "DELETED").with(authentication(branchViewer)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("INVALID_FILTER"));
     }
 
     @Test // I17
