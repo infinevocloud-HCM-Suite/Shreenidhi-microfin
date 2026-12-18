@@ -1117,6 +1117,77 @@ class CashHandoverIntegrationTest {
             .toList()).hasSize(1);
     }
 
+    @Test // I20d: two declarations at once with no row yet (double tap) -> both 200, exactly one OPEN row
+    void concurrentFirstDeclarationsCreateOneRowWithoutError() throws Exception {
+        Authentication alphaAuth = agentAuth(agentAlpha.getId(), branch1.getId(), LoanType.BUSINESS);
+        postReceipt(alphaAuth, bizLoanB1.getId(), "1500.00", "CASH", null);
+        String body = """
+            {"branchId": %d, "declaredAmount": 1500.00, "remarks": "Double tap"}
+            """.formatted(branch1.getId());
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<MvcResult> f1 = pool.submit(() -> runDeclareResult(alphaAuth, body, ready, go));
+            Future<MvcResult> f2 = pool.submit(() -> runDeclareResult(alphaAuth, body, ready, go));
+            ready.await();
+            go.countDown();
+            assertThat(List.of(f1.get().getResponse().getStatus(), f2.get().getResponse().getStatus()))
+                .containsExactly(200, 200);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(businessHandovers.findAll()).hasSize(1);
+        BusinessCashHandover row = businessHandovers.findByAgentUserIdAndHandoverDate(agentAlpha.getId(), DAY1)
+            .orElseThrow();
+        assertThat(row.getStatus()).isEqualTo(HandoverStatus.OPEN);
+        assertThat(row.getDeclaredAmount()).isEqualByComparingTo("1500.00");
+        assertThat(row.getCreatedBy()).isEqualTo(agentAlpha.getId());
+    }
+
+    @Test // I20e: declare and confirm at once with no row yet -> confirm 200, declare 200 or 409, one HANDOVER entry
+    void concurrentFirstDeclareAndConfirmWithoutRowSucceeds() throws Exception {
+        Authentication alphaAuth = agentAuth(agentAlpha.getId(), branch1.getId(), LoanType.BUSINESS);
+        postReceipt(alphaAuth, bizLoanB1.getId(), "1500.00", "CASH", null);
+        Authentication cashierAuth = cashierAuth(cashierOne.getId(), Set.of(branch1.getId()), DataScope.ALL, LoanType.BUSINESS);
+        String declareBody = """
+            {"branchId": %d, "declaredAmount": 1500.00, "remarks": "First action of the day"}
+            """.formatted(branch1.getId());
+        String confirmBody = """
+            {"agentUserId": %d, "branchId": %d, "expectedAmount": 1500.00, "cashHanded": 1500.00}
+            """.formatted(agentAlpha.getId(), branch1.getId());
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<MvcResult> fDeclare = pool.submit(() -> runDeclareResult(alphaAuth, declareBody, ready, go));
+            Future<MvcResult> fConfirm = pool.submit(() -> runConfirmResult(cashierAuth, confirmBody, ready, go));
+            ready.await();
+            go.countDown();
+            assertThat(fConfirm.get().getResponse().getStatus()).isEqualTo(200);
+            MvcResult declareRes = fDeclare.get();
+            assertThat(declareRes.getResponse().getStatus()).isIn(200, 409);
+            if (declareRes.getResponse().getStatus() == 409) {
+                assertThat(objectMapper.readTree(declareRes.getResponse().getContentAsString()).get("code").asString())
+                    .isEqualTo("HANDOVER_ALREADY_CONFIRMED");
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(businessHandovers.findAll()).hasSize(1);
+        BusinessCashHandover row = businessHandovers.findByAgentUserIdAndHandoverDate(agentAlpha.getId(), DAY1)
+            .orElseThrow();
+        assertThat(row.getStatus()).isEqualTo(HandoverStatus.CONFIRMED);
+        assertThat(row.getCashHanded()).isEqualByComparingTo("1500.00");
+        assertThat(businessJournalEntries.findAll().stream()
+            .filter(e -> e.getEntryType() == JournalEntryType.HANDOVER)
+            .toList()).hasSize(1);
+    }
+
     private MvcResult runConfirmResult(Authentication auth, String body, CountDownLatch ready, CountDownLatch go) throws Exception {
         ready.countDown();
         go.await();

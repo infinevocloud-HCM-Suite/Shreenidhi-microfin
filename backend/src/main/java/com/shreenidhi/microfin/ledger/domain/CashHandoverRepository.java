@@ -2,6 +2,7 @@ package com.shreenidhi.microfin.ledger.domain;
 
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -21,6 +22,18 @@ public interface CashHandoverRepository<T extends CashHandoverBase> extends JpaR
     Optional<T> findByAgentUserIdAndHandoverDate(Long agentUserId, LocalDate handoverDate);
 
     boolean existsByAgentUserIdAndHandoverDate(Long agentUserId, LocalDate handoverDate);
+
+    /**
+     * Inserts today's {@code OPEN} row unless {@code uk_cash_handover_agent_date} already has one. Uses
+     * {@code INSERT ... ON DUPLICATE KEY UPDATE id = id}, so a concurrent creator never raises a duplicate-key
+     * error (which would mark the caller's transaction rollback-only). Concrete native SQL per schema.
+     */
+    int insertOpenIfAbsent(
+        @Param("agentUserId") Long agentUserId,
+        @Param("branchId") Long branchId,
+        @Param("handoverDate") LocalDate handoverDate,
+        @Param("now") LocalDateTime now,
+        @Param("actorId") Long actorId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM #{#entityName} c WHERE c.agentUserId = :agentUserId AND c.handoverDate = :handoverDate")

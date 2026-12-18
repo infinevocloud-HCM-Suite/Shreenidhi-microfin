@@ -27,14 +27,11 @@ import com.shreenidhi.microfin.ledger.handover.api.CutoverResult;
 import com.shreenidhi.microfin.ledger.handover.api.DeclareRequest;
 import com.shreenidhi.microfin.ledger.handover.api.HandoverRow;
 import com.shreenidhi.microfin.ledger.journal.JournalService;
-import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
-import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -55,7 +52,6 @@ public class CashHandoverService {
     private static final String MIGRATION_REMARKS = "Migration cut-over";
 
     private final LedgerRepositories ledgerRepositories;
-    private final EntityManager entityManager;
     private final CashInHand cashInHand;
     private final JournalService journalService;
     private final StaffReadService staffReadService;
@@ -77,7 +73,7 @@ public class CashHandoverService {
 
         LocalDate today = AppTime.today(clock);
         LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
-        CashHandoverBase row = lockOrCreateOpenRow(repos, loanType, agentId, request.branchId(), today);
+        CashHandoverBase row = lockOrCreateOpenRow(repos, agentId, request.branchId(), today, agentId);
         if (row.getStatus() != HandoverStatus.OPEN) {
             throw CashHandoverException.alreadyConfirmed();
         }
@@ -135,7 +131,7 @@ public class CashHandoverService {
         LocalDate today = AppTime.today(clock);
         LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
         CashHandoverBase row = lockOrCreateOpenRow(
-            repos, loanType, request.agentUserId(), request.branchId(), today);
+            repos, request.agentUserId(), request.branchId(), today, user.userId());
         if (row.getStatus() != HandoverStatus.OPEN) {
             throw CashHandoverException.alreadyConfirmed();
         }
@@ -279,53 +275,25 @@ public class CashHandoverService {
             .orElseThrow(() -> new IllegalStateException("Loan not found for receipt loanId " + loanId));
     }
 
+    /**
+     * Today's row for the agent, locked {@code FOR UPDATE}. When absent, it is inserted as {@code OPEN} with
+     * {@code INSERT ... ON DUPLICATE KEY UPDATE}: a concurrent creator waits on the unique key instead of failing,
+     * so no duplicate-key exception reaches Hibernate (which would mark this transaction rollback-only). The
+     * existence check never loads the entity, so the locking read always hydrates the committed row.
+     */
     private CashHandoverBase lockOrCreateOpenRow(
         LedgerRepositorySet repos,
-        LoanType loanType,
         Long agentUserId,
         Long branchId,
-        LocalDate handoverDate
+        LocalDate handoverDate,
+        Long actorId
     ) {
         if (!repos.handovers().existsByAgentUserIdAndHandoverDate(agentUserId, handoverDate)) {
-            CashHandoverBase created = newHandover(loanType);
-            created.setAgentUserId(agentUserId);
-            created.setBranchId(branchId);
-            created.setHandoverDate(handoverDate);
-            created.setOpeningBalance(Money.scale(BigDecimal.ZERO));
-            created.setCashCollected(Money.scale(BigDecimal.ZERO));
-            created.setCashHanded(Money.scale(BigDecimal.ZERO));
-            created.setShortfall(Money.scale(BigDecimal.ZERO));
-            created.setStatus(HandoverStatus.OPEN);
-            try {
-                entityManager.persist(created);
-                entityManager.flush();
-                return created;
-            } catch (RuntimeException ex) {
-                if (!isDuplicateHandoverKey(ex)) {
-                    throw ex;
-                }
-                entityManager.clear();
-            }
+            repos.handovers().insertOpenIfAbsent(agentUserId, branchId, handoverDate, AppTime.now(clock), actorId);
         }
         return repos.handovers()
             .lockByAgentUserIdAndHandoverDate(agentUserId, handoverDate)
             .orElseThrow();
-    }
-
-    private static boolean isDuplicateHandoverKey(Throwable ex) {
-        Throwable cursor = ex;
-        while (cursor != null) {
-            if (cursor instanceof SQLException sqlEx) {
-                if (sqlEx.getErrorCode() == 1062 && "23000".equals(sqlEx.getSQLState())) {
-                    String msg = sqlEx.getMessage() == null ? "" : sqlEx.getMessage().toLowerCase(Locale.ROOT);
-                    if (msg.contains("uk_cash_handover_agent_date") || msg.contains("duplicate entry")) {
-                        return true;
-                    }
-                }
-            }
-            cursor = cursor.getCause();
-        }
-        return false;
     }
 
     private static CashHandoverBase newHandover(LoanType loanType) {

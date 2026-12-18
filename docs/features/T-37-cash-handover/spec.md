@@ -306,9 +306,10 @@ Every endpoint has `@PreAuthorize("hasAuthority('<code>')")`; the service resolv
 
 **`CashHandoverService.declare(DeclareRequest, CurrentUser)`** — `@Transactional`
 1. `agent = user.userId()`; `staffReadService.isActiveInBranch(agent, branchId)` else `BRANCH_INVALID`.
-2. `row = repo.lockByAgentUserIdAndHandoverDate(agent, today)`; absent → new row (`status OPEN`, `branchId`, amounts
-   0) and `saveAndFlush`; a `DataIntegrityViolationException` on `uk_cash_handover_agent_date` (two taps) → re-read
-   with lock.
+2. No row today (`existsBy…`, which does not load the entity) → `repo.insertOpenIfAbsent` (native `INSERT … ON
+   DUPLICATE KEY UPDATE id = id`: `status OPEN`, `branchId`, amounts 0; a concurrent creator, e.g. two taps, waits on
+   `uk_cash_handover_agent_date` instead of failing, so no duplicate-key error marks the transaction rollback-only);
+   then `row = repo.lockByAgentUserIdAndHandoverDate(agent, today)` (owner review 2026-12-18).
 3. `row.status != OPEN` → 409 `HANDOVER_ALREADY_CONFIRMED`.
 4. Set `declaredAmount`, `declaredAt = now`, `branchId`, `remarks`; save; publish `CashHandoverDeclared`.
 
@@ -432,6 +433,10 @@ Synthetic data only (fixture branch `B901`, agents `agent.alpha` / `agent.beta`,
 | I18 | `GET /today` as OWN-only | view OWN | 403 |
 | I19 | group workspace: I2–I4 in `sn_group` | as above | rows and entries in `sn_group` only |
 | I20 | concurrent confirms (two threads) | two cashiers | one 200, one 409 `HANDOVER_ALREADY_CONFIRMED`; one HANDOVER entry |
+| I20b | declare first, then two concurrent confirms | two cashiers | one 200, one 409 `HANDOVER_ALREADY_CONFIRMED`; one HANDOVER entry |
+| I20c | declare and confirm at once (row exists) | agent + cashier | row stays CONFIRMED with its figures; never reset to OPEN |
+| I20d | two first declarations at once (no row) | agent (double tap) | both 200; exactly one OPEN row |
+| I20e | first declare and confirm at once (no row) | agent + cashier | confirm 200; declare 200 or 409; one row CONFIRMED; one HANDOVER entry |
 | I21 | 403 per endpoint: `/me`, `/me/declaration`, `/today`, `/confirm`, `/shortfalls`, list, `/{id}` | user without the action | 403 each |
 
 (After T-38 merges, add I22: a CASH reversal on a handed-over receipt lowers cash in hand by the amount; confirm then
