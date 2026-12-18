@@ -1,4 +1,4 @@
-# T-51 — Join the shared platform network
+# T-51 — Shared Front Door and origin lockdown
 
 | Field | Value |
 |---|---|
@@ -7,130 +7,62 @@
 | Loan type | Core (infrastructure; serves both loan types) |
 | Branch | `feature/T-51-shared-platform-network` (from `develop`) |
 | PR | #… |
-| Depends on | **T-28** (Azure production) and **T-30** (release pipeline): both APPROVED, **not yet MERGED** on 2026-12-14. This spec is written against their approved specs, as T-47 was against T-07/T-03. **`/deliver T-51` waits until both are MERGED and the shared production network exists** (T-28 section 4). Decisions **P-3, P-3b, P-4** (DECIDED 2026-12-14); P-6, P-8 for context |
-| Approved by / date | Owner, 2026-12-15 (owner OK to approve against the APPROVED, unmerged T-28/T-30 specs, as T-47 was against T-07/T-03) |
+| Depends on | **T-28** (Azure production with separate `vnet-sn-prod` and MySQL Private Endpoint) and **T-30** (release pipeline): both APPROVED. **`/deliver T-51` waits until both are MERGED and `afd-infinevo-shared` / `CUSTOM_DOMAIN` preconditions hold** (decisions **P-3, P-3b, P-4** amended 2026-12-18) |
+| Approved by / date | Owner, 2026-12-15 |
+| Amended | **2026-12-18 (separate VNet + shared Front Door alignment):** Decisions P-3/P-3b updated. Because T-28 now creates `vnet-sn-prod` (`10.40.0.0/16`), `snet-sn-cae`, `snet-sn-pe`, in-RG DNS, `pe-mysql-sn-prod`, and Storage/KV Service Endpoints from day one, T-51 drops shared VNet (`vnet-platform-prod`) reads and `cae-sn-prod` recreation, focusing purely on shared Front Door `afd-infinevo-shared`, `FrontDoorIdFilter`, ingress IP restriction, same-origin `/api`, SWA `forwardingGateway`, and `wafsnprod`. Rules 1–13, 18, 21, sections 1, 4, 8, 10–15 |
 
 ## 1. Requirement
 
-T-28 put the new app on Azure the simple way: every resource on its own public address, each closed by its own
-firewall and Entra roles, no virtual network, no Front Door (T-28 section 1, owner 2026-12-07). The owner decided on
-2026-12-14 that the three Infinevo apps share one production network and one Front Door (P-3, P-3b, P-4). T-51 moves
-Shreenidhi's production into it, so that:
+T-28 puts Shreenidhi's backend, MySQL (`pe-mysql-sn-prod`), Storage, and Key Vault inside Shreenidhi's own private network (`vnet-sn-prod`, `10.40.0.0/16` in `rg-sn-prod`), leaving the app API and Static Web App reachable directly on their default/custom HTTPS hosts until edge security is attached. Following the shared-edge decision (only Front Door `afd-infinevo-shared` and ACR `crinfinevo` are shared across HCM, Shreenidhi, and InvoiceLLM; VNets stay isolated per app), T-51 attaches Shreenidhi to **`afd-infinevo-shared`**, so that:
 
-- the database, Key Vault and customer-file storage answer **only inside the network**: no `AllowAzureServices` rule,
-  no public endpoints at rest (closes the trade-offs T-28 section 4 accepted);
-- the backend runs in Shreenidhi's **own subnet `snet-sn-cae`** of the shared network `vnet-platform-prod`;
-- users reach the screens and the API through the **shared Front Door `afd-infinevo-shared`** with Shreenidhi's own
-  web firewall rules (rate limit, and the India-only filter that T-28 open question 4 deferred to Front Door);
-- the screens and the API share **one address** (`/api` on `<webHost>`), so browser CORS goes away (T-28 section 4,
-  "Adding the network later");
-- the admin's "open firewall, work, close" routine (T-28 rule 5) keeps working with public access normally off.
+- users and APK traffic reach the screens and API through **`afd-infinevo-shared`** with Shreenidhi's own WAF (`wafsnprod`: rate limit, canary rule, India-only geo-filter);
+- both origins (`ca-sn-api-prod` and `swa-sn-web-prod`) refuse direct internet calls (403 via `AzureFrontDoor.Backend` IP filter + `FrontDoorIdFilter` / `X-Azure-FDID` and SWA `forwardingGateway`);
+- the screens and API share **one web address** (`/api` on `<webHost>`), eliminating browser CORS (`https://localhost` only for the APK);
+- `cae-sn-prod` already resides inside `vnet-sn-prod` (`snet-sn-cae`), so **zero environment delete/recreation window is required**.
 
-**Who uses it:** HCM Suite admins (deploy, cut over, operate); the platform admin who owns `rg-infinevo-shared` (Front
-Door routes, one-time); T-30's pipeline (same jobs, two script changes); every user, invisibly.
+**Who uses it:** HCM Suite admins (Bicep parameters/IP filter updates); the platform admin who owns `rg-infinevo-shared` (Front Door routes, one-time); T-30's pipeline; every user, invisibly.
 
 **Not in T-51:**
-- The shared network itself: `vnet-platform-prod`, its subnets, the shared private DNS zones, the Front Door profile
-  and `snet-shrd-ops`. They are platform work and must exist before the first step (assumption 1).
-- Private access to the shared registry `crinfinevo` (P-4). Image pulls stay on the registry's public endpoint, as for
-  the other two apps (Known gap, section 13).
-- A standing ops container or jump machine in `snet-shrd-ops` (platform decision, HCM plan §8c: declined).
-- Front Door Premium features (managed OWASP rule sets, Private Link origins): the shared profile is Standard
-  (assumption 2).
-- Go-live (T-31). T-51 can run before or after go-live; the cutover runbook says what differs (section 8).
+- Any shared VNet or shared Private DNS zone (`vnet-platform-prod` and cross-app `snet-shrd-pe` are retired; Shreenidhi creates its own `vnet-sn-prod` and DNS zone inside `rg-sn-prod` in T-28).
+- Private access to shared registry `crinfinevo` (P-4). Image pulls stay on its public endpoint with Entra `rbac-abac`.
+- A standing ops container or jump machine (admins use `db-firewall.sh` / `kv-firewall.sh`).
+- Front Door Premium features (managed OWASP rules, Private Link origins): `afd-infinevo-shared` is Standard (assumption 2).
+- Go-live (`T-31a`).
 
 ## 2. Business rules
 
-Naming as T-28: `<env>` = `prod`; `<webHost>`, `<apiHost>` are the deploy parameters settled in T-28 step 8.
-Shared names come from P-3b and the platform plan (`D:\Infinevoclouds\.claude\outputs\2026-09-19-plan-W-51-networking-rev3.md`,
-cited below as `W-51 plan §n`): resource group `rg-infinevo-shared`, network `vnet-platform-prod` `10.30.0.0/16`,
-Shreenidhi's subnet `snet-sn-cae` `10.30.6.0/23`, private-endpoint subnet `snet-shrd-pe` `10.30.3.0/24`, ops subnet
-`snet-shrd-ops`, Front Door profile `afd-infinevo-shared` (Standard), workspace `law-infinevo-shared`.
+Naming as T-28: `<env>` = `prod`; `<webHost>`, `<apiHost>` are the deploy parameters settled in T-28 step 8. Shared `rg-infinevo-shared` holds Front Door profile `afd-infinevo-shared` (Standard) and workspace `law-infinevo-shared`.
 
 **Placement**
-1. T-28 rule 1 stays: every Shreenidhi resource is in `rg-sn-prod`, and `infra/azure/main.bicep` deploys only there.
-   Two bounded exceptions, both new:
-   - `main.bicep` **reads** (`existing`) the shared network, its two subnets and the three private DNS zones in
-     `rg-infinevo-shared`, by name, through parameters (rule 3). The private endpoints it creates in `rg-sn-prod`
-     register their A records in those shared zones (that is what the zones are for, P-3).
-   - Shreenidhi's Front Door pieces (endpoint, origin groups, routes, rule set, WAF policy, security policy, custom
-     domains) are **children of the shared profile**, so they must live in `rg-infinevo-shared`. They are in a separate
-     template **`infra/azure/shared/frontdoor-sn.bicep`**, deployed to `rg-infinevo-shared` by the platform admin
-     (T-28 rule 24 applies: what-if, read, create). `main.bicep` never includes it. Every resource in it carries the
-     T-28 tags plus `ticket=T-51`, and its names start with `sn-` or end in `-sn-prod`, so the three apps' pieces on the
-     one profile never collide.
-2. Tags: T-28 rule 2, with `ticket=T-51` on the resources this ticket adds (private endpoints, NICs, Front Door
-   pieces); the recreated environment and app keep `ticket=T-28`.
-3. New parameters in `main.bicep` / `main.bicepparam` (all read from environment variables, none committed with a value):
+1. Every Shreenidhi workload, VNet, subnet, Private Endpoint, and Private DNS resource stays inside `rg-sn-prod`, and `infra/azure/main.bicep` never reads or writes network/DNS resources in `rg-infinevo-shared`.
+   The **single** shared-resource-group deployment is:
+   - Shreenidhi's Front Door child resources (endpoint `sn-prod`, origin groups, routes, rule set, `wafsnprod`, `sp-sn-prod`, `alert-sn-afd-origin-unhealthy`) live in **`infra/azure/shared/frontdoor-sn.bicep`**, deployed to **`rg-infinevo-shared`** by the platform admin (T-28 rule 24 applies). Every resource carries the T-28 tags plus `ticket=T-51` and starts with `sn-`, `cd-sn-`, `og-sn-`, `rt-sn-`, `sp-sn-`, or `wafsnprod`, so HCM/InvoiceLLM pieces never collide.
+2. Tags: T-28 rule 2, with `ticket=T-51` on the Front Door resources added here.
+3. New parameters in `main.bicep` / `main.bicepparam` (read from environment variables, none committed with a value):
 
    | Parameter | Env var | Default | Meaning |
    |---|---|---|---|
-   | `joinSharedNetwork` | `SN_JOIN_SHARED_NETWORK` | `true` | `false` reproduces the T-28 shape (public endpoints, no Front Door header check). Only for a T-31a temporary copy that has no subnet. Production is always `true` |
-   | `sharedResourceGroup` | `SN_SHARED_RG` | `rg-infinevo-shared` | where the network, zones and Front Door profile live |
-   | `platformVnetName` | `SN_PLATFORM_VNET` | `vnet-platform-prod` | P-3b |
-   | `caeSubnetName` | `SN_CAE_SUBNET` | `snet-sn-cae` | P-3b |
-   | `peSubnetName` | `SN_PE_SUBNET` | `snet-shrd-pe` | P-3 |
-   | `frontDoorId` | `FRONT_DOOR_ID` | `''` | the shared profile's `frontDoorId` GUID (an identifier, not a secret); rule 12 |
+   | `joinFrontDoor` | `SN_JOIN_FRONTDOOR` | `false` (`true` after T-51 step 4) | When `false`, ingress stays unrestricted (`T-28` pre-AFD shape); when `true`, enables `ipSecurityRestrictions`, `FRONT_DOOR_ID`, and removes custom domain bindings from origins |
+   | `frontDoorId` | `FRONT_DOOR_ID` | `''` | `afd-infinevo-shared`'s `frontDoorId` GUID (an identifier, not a secret); rule 12 |
    | `frontDoorBackendPrefixes` | `AFD_BACKEND_PREFIXES` (JSON array) | `[]` | `AzureFrontDoor.Backend` prefixes resolved by `scripts/afd-prefixes.sh`; rule 11 |
 
-   `frontdoor-sn.bicep` / `frontdoor-sn.bicepparam` take `webHost`, `apiHost`, `apiOriginHost` (the Container App's
-   default FQDN, a `main.bicep` output), `webOriginHost` (the Static Web App default hostname, a `main.bicep` output),
-   `actionGroupId` (rule 17), `wafGeoRestrict` (`SN_WAF_GEO_RESTRICT`, default `true`, rule 16),
-   `wafRateLimitPerMinute` (`SN_WAF_RATE_LIMIT`, default `600`, rule 16) and `tags`.
+   `frontdoor-sn.bicep` / `frontdoor-sn.bicepparam` take `webHost`, `apiHost`, `apiOriginHost` (`ca-sn-api-prod` default FQDN from `main.bicep`), `webOriginHost` (`swa-sn-web-prod` default hostname from `main.bicep`), `actionGroupId` (rule 17), `wafGeoRestrict` (`SN_WAF_GEO_RESTRICT`, default `true`, rule 16), `wafRateLimitPerMinute` (`SN_WAF_RATE_LIMIT`, default `600`, rule 16), and `tags`.
 
-**Private endpoints and public access off** (P-3)
-4. Four private endpoints in `rg-sn-prod`, NIC in `snet-shrd-pe`, each with a private DNS zone group on the shared
-   zone (the zones already exist and are linked to the network, assumption 1):
+**Private network baseline (created by T-28; verified and locked here)**
+4. `vnet-sn-prod` (`10.40.0.0/16`), `snet-sn-cae` (`10.40.0.0/23`), `snet-sn-pe` (`10.40.3.0/24`), `pe-mysql-sn-prod` (plus `pe-mysql-sn-prod-replica` once `deployReplica=true` in T-26), and in-RG zone `privatelink.mysql.database.azure.com` are already provisioned in `rg-sn-prod` by **T-28**.
+5. **MySQL** (`mysql-sn-prod`, plus replica if `deployReplica=true`): `mysqlPublicAccess=false` (`network.publicNetworkAccess: Disabled`, `AllowAzureServices` removed).
+6. **Key Vault** `kv-sn-prod`: `publicNetworkAccess: Enabled`, `networkAcls.defaultAction: 'Deny'`, `bypass: 'AzureServices'`, `virtualNetworkRules: [snet-sn-cae]`, no standing `ipRules` (optional `deployKvPrivateEndpoint=true` fallback if `secretRef` spike failed in T-28).
+7. **Storage** `stsndocsprod`: `publicNetworkAccess: Enabled` (required for Service Endpoints), `networkAcls.defaultAction: 'Deny'`, `bypass: 'AzureServices'`, `virtualNetworkRules: [snet-sn-cae]` (`Microsoft.Storage` Service Endpoint in `rg-sn-prod`, saving 1 PE).
 
-   | Private endpoint | Target | Sub-resource | Shared zone |
-   |---|---|---|---|
-   | `pe-mysql-sn-prod` | `mysql-sn-prod` | `mysqlServer` | `privatelink.mysql.database.azure.com` |
-   | `pe-mysql-sn-prod-replica` | `mysql-sn-prod-replica` | `mysqlServer` | `privatelink.mysql.database.azure.com` |
-   | `pe-kv-sn-prod` | `kv-sn-prod` | `vault` | `privatelink.vaultcore.azure.net` |
-   | `pe-stsndocsprod-blob` | `stsndocsprod` | `blob` | `privatelink.blob.core.windows.net` |
-
-   The servers keep their public names (`mysql-sn-prod.mysql.database.azure.com` and so on): inside the network the
-   shared zone resolves them to `10.30.3.x`, so **no connection string, env var or Bicep output changes** (T-28
-   section 6 env vars untouched). The MySQL servers were created in public-access mode (T-28 rule 4), which is the mode
-   that accepts a private endpoint without a rebuild (T-28 section 4; W-51 plan §2.2 table). A replica accepts its own
-   private endpoint (assumption 4).
-5. **MySQL** primary and replica, after the endpoints resolve (cutover step 5): `network.publicNetworkAccess: Disabled`
-   and the `AllowAzureServices` rule **removed** from the templates. The three users, TLS, parameters, diagnostics,
-   backups, replica and locks are unchanged (T-28 rules 11–15, 22).
-6. **Key Vault** `kv-sn-prod`: `publicNetworkAccess` stays `Enabled` **with `networkAcls.defaultAction: 'Deny'` and
-   `bypass: 'AzureServices'`**, no `ipRules` and no `virtualNetworkRules` at rest, plus the private endpoint. Public
-   access is not set to `Disabled` because (a) `main.bicep` reads `mysql-admin-password` with `getSecret` through
-   Resource Manager, a trusted service, and (b) the admin and the pipeline make data-plane calls from outside the
-   network (rules 19, 21). Same pattern as HCM (W-51 plan §2.3, finding F-3). The vault has no open public endpoint at
-   rest; it opens for one address at a time (rule 19).
-7. **Storage** `stsndocsprod`: `publicNetworkAccess: 'Disabled'`, `networkAcls.defaultAction: 'Deny'`, `bypass:
-   'AzureServices'` (for diagnostics and backup services), plus the blob private endpoint. The app reaches it through
-   `id-sn-app-prod` from inside the network (T-29). Nobody needs the storage data plane from a laptop; if that changes,
-   the route is `snet-shrd-ops` (platform), not a public rule.
-
-**Container Apps in the shared network** (P-3b)
-8. A Container Apps environment **cannot join a network after creation** (T-28 section 4). `cae-sn-prod` is
-   **deleted and recreated with the same name** in a maintenance window (section 8), with
-   `vnetConfiguration.infrastructureSubnetId` = `snet-sn-cae`, `internal: false`, workload profile Consumption, logs to
-   `log-sn-prod` as before. `ca-sn-api-prod` (T-28 rule 17, T-30 rule 27) and `caj-flyway-prod` (T-30 rule 26) are
-   recreated in it by the same modules with the same names, env vars and identities. Because the names are unchanged,
-   T-30's workflows, `live-image.sh` and the alert rules keep working; only the app's **default FQDN changes** (it
-   carries the environment's unique domain), and that FQDN is a Front Door origin, not a user address (rule 13).
-9. Ingress stays **external** (`external: true`, HTTPS only, TLS 1.2): the shared Front Door is Standard and has no
-   Private Link origin (W-51 plan §3d), and the T-30 release jobs talk to the app's control plane only. The Container
-   App's **custom domain binding for `<apiHost>` is removed**: the domain now terminates on Front Door (rule 13). The
-   Static Web App's custom domain `<webHost>` is removed for the same reason.
-10. The Flyway job `caj-flyway-prod` runs inside `snet-sn-cae`, so it reaches MySQL over the private endpoint. Nothing
-    else changes in T-30 rules 10 and 19.
+**Container Apps in Front Door mode (no environment recreation)**
+8. Because `cae-sn-prod` was created inside `snet-sn-cae` in **T-28**, **`cae-sn-prod`, `ca-sn-api-prod`, and `caj-flyway-prod` stay in place with zero delete/recreation window** and zero default-FQDN change! Re-running `main.bicep` with `joinFrontDoor=true` only updates ingress restrictions and env vars in-place.
+9. Ingress stays **external** (`external: true`, HTTPS only, TLS 1.2): shared `afd-infinevo-shared` is Standard (`Private Link` origin unavailable), and `T-30` controls revisions via ARM. Once `joinFrontDoor=true`, Container App custom domain `<apiHost>` and Static Web App custom domain `<webHost>` bindings are removed (domains terminate on Front Door, rule 13).
+10. `caj-flyway-prod` already runs inside `snet-sn-cae` and reaches `mysql-sn-prod` via `pe-mysql-sn-prod` (`10.40.3.x`); unchanged.
 
 **Origin protection** (W-51 plan §2.5, finding F-2; HCM deferred the header check to W-57, Shreenidhi does both now)
 11. `ca-sn-api-prod` ingress gets `ipSecurityRestrictions` with one `Allow` rule per prefix in `frontDoorBackendPrefixes`
     (rule 3); when any allow rule exists, the ingress refuses everything else with 403. The prefixes are the
-    `AzureFrontDoor.Backend` service tag for `centralindia`, resolved by `infra/azure/scripts/afd-prefixes.sh` (`az
-    network list-service-tags --location centralindia`, prints a JSON array, fails if the tag is missing or the array is
-    empty). The README says to re-run it before **every** infra deploy; a what-if that shows prefix changes is normal and
-    must be applied (the tag changes over time). Container Apps health probes come from inside the environment and are
-    not affected. With `joinSharedNetwork=false` the list is empty and nothing is restricted.
+    resolved by `infra/azure/scripts/afd-prefixes.sh` (`az network list-service-tags --location centralindia`, prints a JSON array, fails if the tag is missing or empty). Re-run before **every** infra deploy. Container Apps health probes come from inside the environment and are not affected. With `joinFrontDoor=false` the list is empty and ingress stays unrestricted.
 12. **`X-Azure-FDID` check in the app** (defence in depth: the IP boundary admits anything that egresses from a Front
     Door backend address, W-51 plan §7). New `FrontDoorIdFilter` (`common.web`, `OncePerRequestFilter`), registered in
     `SecurityConfig` **before** `AppVersionFilter` (T-30 rule 23) and before token authentication:
@@ -207,9 +139,8 @@ conventions, W-51 plan §3a, §5 step 4)
 18. `infra/azure/scripts/verify-network.sh` (admin, `az` logged in; copies the W-51 plan §5 shape): fails on the first
     broken item, prints `PASS n` otherwise:
     1. `cae-sn-prod` `infrastructureSubnetId` ends with `/subnets/snet-sn-cae`;
-    2. both MySQL servers `publicNetworkAccess = Disabled` and no firewall rule at all; storage
-       `publicNetworkAccess = Disabled`; Key Vault `networkAcls.defaultAction = Deny` with zero `ipRules`;
-    3. the four private endpoints are `Approved` and each shared zone holds an A record for the resource in `10.30.3.0/24`;
+    2. `mysql-sn-prod` (and replica if deployed) `publicNetworkAccess = Disabled` and zero firewall rules; Storage & Key Vault `networkAcls.defaultAction = Deny` allowing `snet-sn-cae` (and zero `ipRules` on Key Vault);
+    3. `pe-mysql-sn-prod` (and replica PE if deployed) is `Approved` and `privatelink.mysql.database.azure.com` in `rg-sn-prod` holds an A record in `10.40.3.0/24`;
     4. `https://<webHost>/` → 200 with `X-Infinevo-Origin: sn-web`; `https://<webHost>/api/actuator/health/readiness`
        and `https://<apiHost>/actuator/health/readiness` → 200 with `X-Infinevo-Origin: sn-api`;
     5. `https://<apiHost>/?wafcanary=block` → 403;
@@ -217,28 +148,11 @@ conventions, W-51 plan §3a, §5 step 4)
        `https://<webOriginHost>/` → 403 (forwarding gateway);
     7. `db-firewall.sh status` and `kv-firewall.sh status` exit 0.
 
-    `--pre` runs only the platform preconditions of section 8 step 0; `--step n` runs the checks that apply after
-    cutover step `n`.
+    `--pre` verifies HCM `CUSTOM_DOMAIN` / `afd-infinevo-shared` / `rg-sn-prod` VNet preconditions of section 8 step 0; `--step n` runs the checks after step `n`.
 
-**Admin routine** (T-28 rule 5 changed; HCM break-glass pattern, W-51 plan §8c)
-19. `infra/azure/scripts/db-firewall.sh`:
-
-    | Command | What it does now |
-    |---|---|
-    | `open [primary\|replica\|both]` | for each target: set `publicNetworkAccess=Enabled` (`az mysql flexible-server update --public-access Enabled`; waits until the server state is `Ready`), then add rule `admin-<yyyyMMddHHmm>` for the caller's `/32` as before. Prints only the rule name |
-    | `close` | remove every `admin-` rule on both servers, then set `publicNetworkAccess=Disabled` on both |
-    | `status` | lists rules and `publicNetworkAccess` per server. Exits 1 if any `admin-` rule exists **or** public access is `Enabled` on either server |
-
-    The `EXIT`/`INT`/`TERM` traps now run the full `close` for the servers the session opened. Default target stays
-    `replica`. The nightly `alert-sn-db-firewall-open` (T-28 rule 5) still catches a leftover `admin-` rule; because
-    `open` always creates one, a forgotten session is still caught even though the real exposure is the access
-    switch. New `infra/azure/scripts/kv-firewall.sh open|close|status` does the same for the vault with an
-    `ipRules` entry `admin-<yyyyMMddHHmm>` for the caller's `/32` (`az keyvault network-rule add/remove`);
-    `seed-secrets.sh`, `create-db-users.sh` and T-30's `seed-android-keystore.sh` call `kv-firewall.sh open`
-    themselves and `close` on exit, so an admin runs them exactly as before. Working from `snet-shrd-ops` (platform)
-    needs none of this; the README names it as the preferred route once the platform provides it.
-20. `docs/runbooks/production-access.md` (T-28, O5): the approved support check is unchanged in who approves and what
-    is read (`sn_report` on the replica); only the mechanics are `db-firewall.sh open replica` as rule 19.
+**Admin routine** (T-28 rules 5–6):
+19. `infra/azure/scripts/db-firewall.sh` (T-28 rule 5) and `kv-firewall.sh` (T-28 rule 6) keep working seamlessly; `db-firewall.sh` skips missing `replica` when `deployReplica=false`.
+20. `docs/runbooks/production-access.md` (T-28, O5): support checks via `db-firewall.sh open [replica|primary]` as `sn_report`.
 
 **Pipeline changes** (T-30; names, jobs and approvals unchanged)
 21. `publish` job (T-30 rule 17.1): before reading the keystore secrets, `scripts/ci/kv-ip.sh open` adds the runner's
@@ -274,30 +188,23 @@ ticket:
 
 ## 4. Differs from legacy
 
-Differences from the legacy hosting and from the **approved T-28 / T-30 specs** this ticket amends.
+Differences from the legacy hosting and from **T-28 / T-30** this ticket extends:
 
 | # | Legacy / T-28 / T-30 | New | Why (issue / decision) |
 |---|---|---|---|
-| 1 | T-28 section 1: no virtual network, no private endpoints, no Front Door | Shared network, four private endpoints, shared Front Door | P-3, P-3b (owner, 2026-12-14); T-28 section 4 "later: T-51" |
-| 2 | T-28 rule 4: MySQL public access with `AllowAzureServices` | Public access `Disabled`, no standing rule; private endpoints | P-3; removes the "any Azure IP" trade-off |
-| 3 | T-28 rule 6: Key Vault and storage on public endpoints, Entra roles only | Key Vault ACL `Deny` + private endpoint; storage public access `Disabled` + private endpoint | P-3; HCM pattern F-3 for the vault |
-| 4 | T-28 rule 7: `<apiHost>` bound on the Container App; T-28 rule 18: `<webHost>` on the Static Web App | Both domains on Front Door; origins reached by their default hosts only | Rule 13; Front Door terminates TLS |
-| 5 | T-28 rule 8 / T-30 rule 27: CORS list `https://<webHost>,https://localhost` | `https://localhost` only; web is same-origin via the `/api` route | T-28 section 4 "CORS dropped"; one less cross-origin surface |
-| 6 | T-28 rule 9: no web firewall; open question 4 "country filter comes back with Front Door" | WAF: rate limit, canary, India-only with health/version/download exemptions | Rule 16; open questions 1–2 |
-| 7 | T-28 rule 1: Bicep never reads another resource group | Reads the shared network and zones; Front Door pieces in their own template deployed to `rg-infinevo-shared` | Rule 1; children of a shared profile cannot live elsewhere |
-| 8 | T-28 rule 5: `open` adds a firewall rule | `open` also switches public access on; `close` switches it off; `status` fails on either | Rule 19; HCM break-glass §8c |
-| 9 | T-30 rule 12: health job calls the revision FQDN directly | Control-plane health states only; `verify` keeps the Front Door path | Rule 22; the ingress refuses non-Front Door addresses |
-| 10 | T-30 rule 17.1: keystore read from the runner against an open vault | Runner opens a one-address rule first, closes it always | Rule 21; vault ACL is `Deny` |
-| 11 | T-28 rule 18 / T-30 rule 25: `SWA_API_ORIGIN` required when `SWA_CONFIG=1` | Optional; `forwardingGateway` from `SWA_FRONT_DOOR_ID` + `SWA_WEB_HOST` | Rule 15 |
-| 12 | HCM W-51 plan: `X-Azure-FDID` check deferred to W-57 | Done here in `FrontDoorIdFilter` | App code is in scope for this repo; cheap defence in depth |
-| 13 | T-28 cost table ≈ 415–425 USD/month | + ≈ 45–50: four private endpoints ≈ 30, WAF policy and rules ≈ 6, Front Door routes and egress share ≈ 10–15 (the profile's base fee is the platform's) | Section 8 cost |
+| 1 | T-28 (amended 2026-12-18): separate `vnet-sn-prod`, `pe-mysql-sn-prod`, Storage/KV SEs, no Front Door yet | Shared Front Door `afd-infinevo-shared` (`sn-prod` endpoint, routes, `wafsnprod`) added | P-3/P-3b amended 2026-12-18: only Front Door and ACR shared; separate VNets |
+| 2 | T-28 rule 7 / 18: `<apiHost>` bound on Container App; `<webHost>` on Static Web App | Both domains terminate on Front Door (`joinFrontDoor=true`); origins keep default hosts only | Rule 13; `cae-sn-prod` stays in place without recreation |
+| 3 | T-28 rule 8 / T-30 rule 27: CORS list `https://<webHost>,https://localhost` | `https://localhost` only; web is same-origin via `/api` route | One less cross-origin surface |
+| 4 | T-28 rule 9: no web firewall; open question 4 | WAF `wafsnprod`: rate limit 600/min, canary, India-only with health/version/download exemptions | Rule 16; open questions 1–2 |
+| 5 | T-30 rule 12: health job calls revision FQDN directly | Control-plane health states only; `verify` keeps Front Door path | Rule 22; ingress refuses non-Front Door callers |
+| 6 | T-30 rule 17.1: keystore read from runner | Runner opens temporary `/32` `ipRule` via `kv-ip.sh` before read and closes in `always()` | Rule 21; vault ACL is `Deny` |
+| 7 | T-28 rule 18 / T-30 rule 25: `SWA_API_ORIGIN` required when `SWA_CONFIG=1` | Optional; `forwardingGateway` from `SWA_FRONT_DOOR_ID` + `SWA_WEB_HOST` | Rule 15 |
+| 8 | HCM W-51 plan: `X-Azure-FDID` check deferred to D-155/W-57 | Done here in `FrontDoorIdFilter` | Defence in depth on shared Front Door ID |
+| 9 | T-28 cost table ≈ 295–315 USD/month (separate VNet + 1 MySQL PE already included) | **+ ≈ 16–21**: WAF policy (`wafsnprod`) ≈ 6, Front Door routes/egress ≈ 10–15 (profile base fee is platform's) | Section 8 cost |
 
 **What this trades away** (for the owner to accept):
-- **Standard Front Door only**: no managed OWASP rules, no Private Link origin; the origin boundary is an IP list plus
-  a header check (W-51 plan §7 risk). The upgrade path is Premium on the shared profile, a platform decision.
-- **A maintenance window** for the environment recreation (about 20 minutes, section 8 step 5). Before go-live it is
-  invisible; after go-live it is announced like a release.
-- **Public image pulls** from `crinfinevo` stay (P-4, Known gap).
+- **Standard Front Door only**: no managed OWASP rules, no Private Link origin; origin protection is `AzureFrontDoor.Backend` IP filter + `X-Azure-FDID` header check.
+- **Public image pulls** from `crinfinevo` stay (entitled via Entra `rbac-abac`).
 
 ## 5. Database
 
@@ -342,90 +249,43 @@ the body).
 
 ```
 infra/azure/
-  main.bicep                       # params of rule 3; module network; passes subnet/prefix/FD id to the modules below
-  main.bicepparam                  # new readEnvironmentVariable() rows (rule 3)
-  modules/network.bicep            # NEW: existing vnet/subnets/zones (scope sharedResourceGroup); 4 private endpoints + zone groups (rule 4)
-  modules/mysql.bicep              # publicNetworkAccess Disabled; AllowAzureServices removed (rule 5)
-  modules/keyvault.bicep           # networkAcls Deny/AzureServices (rule 6)
-  modules/storage.bicep            # publicNetworkAccess Disabled, networkAcls Deny (rule 7)
-  modules/containerapps.bicep      # vnetConfiguration (rule 8); no custom domain (rule 9); ipSecurityRestrictions (rule 11);
-                                   #   FRONT_DOOR_ID; CORS value (rule 14); output apiOriginHost
-  modules/flyway-job.bicep         # unchanged content; recreated in the new environment (rule 10)
-  modules/staticweb.bicep          # no custom domain (rule 9); output webOriginHost
+  main.bicep                       # joinFrontDoor, frontDoorId, frontDoorBackendPrefixes params (VNet/PE already in T-28)
+  main.bicepparam                  # readEnvironmentVariable() rows for SN_JOIN_FRONTDOOR, FRONT_DOOR_ID, AFD_BACKEND_PREFIXES
+  modules/containerapps.bicep      # no custom domain & ipSecurityRestrictions + FRONT_DOOR_ID when joinFrontDoor=true;
+                                   #   CORS = https://localhost; output apiOriginHost
+  modules/staticweb.bicep          # no custom domain when joinFrontDoor=true; output webOriginHost
   modules/rbac.bicep               # + Key Vault Contributor for id-sn-github-prod on kv-sn-prod (rule 21)
-  shared/frontdoor-sn.bicep        # NEW: rules 13, 16, 17; deployed to rg-infinevo-shared by the platform admin
+  shared/frontdoor-sn.bicep        # NEW: rules 13, 16, 17; deployed to rg-infinevo-shared by platform admin
   shared/frontdoor-sn.bicepparam   # NEW: webHost, apiHost, apiOriginHost, webOriginHost, actionGroupId, waf params from env
   scripts/afd-prefixes.sh          # NEW: rule 11
-  scripts/db-firewall.sh           # rule 19
-  scripts/kv-firewall.sh           # NEW: rule 19
-  scripts/seed-secrets.sh, create-db-users.sh, seed-android-keystore.sh   # call kv-firewall.sh open/close (rule 19)
   scripts/verify-network.sh        # NEW: rule 18
-  README.md                        # cutover runbook pointer; new parameters; what-if noise (rule 24); cost; ops-subnet note
+  README.md                        # Front Door onboarding steps; what-if noise; cost delta
 scripts/ci/wait-revision.sh        # rule 22
 scripts/ci/kv-ip.sh                # NEW: rule 21
 .github/workflows/deploy.yml       # publish job: kv-ip open / always close (rule 21)
 .github/workflows/pr-checks.yml    # bicep job covers shared/*.bicep (rule 25)
 frontend/scripts/swa-config.mjs, frontend/swa/staticwebapp.config.template.json   # rule 15
 backend/src/main/java/.../common/web/FrontDoorIdFilter.java, FrontDoorProperties.java  # rule 12
-docs/runbooks/network-cutover.md   # NEW: the sequence below, with the checks after each step
-docs/runbooks/production-access.md # rule 20
-docs/runbooks/release.md           # T-30: note on rule 22 and the vault rule in publish
-docs/runbooks/restore-test.md      # T-28: the restored server is public and temporary (section 10)
+docs/runbooks/network-cutover.md   # NEW: zero-recreate Front Door onboarding steps below
+docs/runbooks/release.md           # T-30: note on rule 22 and vault rule in publish
 ```
 
-**Cutover (`docs/runbooks/network-cutover.md`), HCM admin plus the platform admin for step 2; each step ends with its
-check and is safe to stop after:**
+**Front Door onboarding (`docs/runbooks/network-cutover.md`), zero container recreation needed; each step safe to stop after:**
 
-0. **Preconditions** (platform): `vnet-platform-prod` with `snet-sn-cae` (/23, no delegation, no NSG rule that blocks
-   `10.30.6.0/23` → `10.30.3.0/24` on 3306/443) and `snet-shrd-pe`; the three private DNS zones exist and are linked to
-   the network; `afd-infinevo-shared` exists and the admin has its `frontDoorId`. `verify-network.sh --pre` checks
-   these and stops otherwise. The deploying admin needs `Microsoft.Network/virtualNetworks/subnets/join/action` on
-   both subnets and *Private DNS Zone Contributor* on the three zones (HCM admins hold Contributor on the subscription,
-   T-28 assumption 1).
-1. **Merge and image**: T-51 merged to `main`; a normal T-30 release puts the image with `FrontDoorIdFilter` live
-   (`FRONT_DOOR_ID` still empty, so the check is off and the WARN is logged). The release also ships the new
-   `swa-config.mjs`, still in the `SWA_API_ORIGIN` mode because `FRONT_DOOR_ID` is not yet a repository variable.
-2. **Front Door in front of the current origins** (platform admin, `frontdoor-sn.bicep` with `apiOriginHost` =
-   current app FQDN and `webOriginHost` = Static Web App default host). Add the `_dnsauth` TXT records; wait until the
-   custom domains show `Approved` and the certificates are issued. Check: `https://sn-prod-<hash>.z01.azurefd.net/`
-   serves the app shell with `X-Infinevo-Origin: sn-web` (host-header test with `curl --resolve`).
-3. **DNS move**: change the CNAMEs `<webHost>` and `<apiHost>` from the Container App / Static Web App to the Front
-   Door endpoint host. Users now pass through Front Door; the old bindings still work for stragglers until step 5.
-   Set repository variable `FRONT_DOOR_ID`. Check: `verify-network.sh --step 3` (routes, canary, `X-Infinevo-Origin`).
-4. **Private endpoints** (first `main.bicep` deploy with `joinSharedNetwork=true` and `deployOnly=network`, a new
-   `deployOnly` value that deploys only `modules/network.bicep` and the Key Vault ACL change). Check: the four
-   endpoints `Approved`, A records present in the shared zones. Nothing is closed yet; the app still runs in the old
-   environment over public endpoints.
-5. **Maintenance window, environment recreation** (~20 min; announce as a release if after go-live):
-   1. `live-image.sh` → export `API_IMAGE`, `APP_MIN_VERSION_CODE` (T-30 rule 27) so the recreated app runs the same
-      image;
-   2. `az containerapp delete ca-sn-api-prod`, `az containerapp job delete caj-flyway-prod`,
-      `az containerapp env delete cae-sn-prod` (the delete locks of T-28 rule 22 do not cover these);
-   3. `afd-prefixes.sh` → export `AFD_BACKEND_PREFIXES`; `export FRONT_DOOR_ID`; full deploy (`deployOnly=all`,
-      `bootstrap=false`). This recreates the environment in `snet-sn-cae`, the app and the job, with the ingress
-      restriction, `FRONT_DOOR_ID` and the reduced CORS list; it also switches MySQL and storage public access off and
-      removes `AllowAzureServices`, because the app now reaches them privately. The Container App's custom domain and
-      the Static Web App's are removed by the same deploy;
-   4. the app's default FQDN has changed: the platform admin re-runs `frontdoor-sn.bicep` with the new `apiOriginHost`
-      (what-if shows exactly one origin change). Front Door marks the origin healthy within a minute;
-   5. check: `GET https://<apiHost>/actuator/health/readiness` = 200 three times (T-30 rule 14 shape); log in on
-      `https://<webHost>/`; `verify-network.sh --step 5`.
-6. **Close the web origin**: build and deploy the frontend once with `SWA_FRONT_DOOR_ID`, `SWA_WEB_HOST` set and
-   `SWA_API_ORIGIN` unset (a normal T-30 release does this once the variables exist). Check: `verify-network.sh`
-   full run passes (rule 18), including the direct-origin 403s.
-7. Record dates and pass/fail in the README run log. Run the manual checks M1–M8 (section 11).
+0. **Preconditions** (platform + T-28): `afd-infinevo-shared` exists in `rg-infinevo-shared`, HCM deploy scripts explicitly pin `CUSTOM_DOMAIN` so adding Shreenidhi domains cannot affect HCM, and T-28 (`vnet-sn-prod`, `snet-sn-cae`, `pe-mysql-sn-prod`, Service Endpoints) is already deployed. `verify-network.sh --pre` confirms these.
+1. **Merge and image**: T-51 merged to `main`; T-30 deploys the image containing `FrontDoorIdFilter` (`FRONT_DOOR_ID` still empty, WARN logged).
+2. **Front Door in front of existing origins** (platform admin runs `shared/frontdoor-sn.bicep` with `apiOriginHost` = `ca-sn-api-prod` default FQDN and `webOriginHost` = `swa-sn-web-prod` default host). Add `_dnsauth` TXT records; confirm custom domains `Approved` and certificates issued. Check: `https://sn-prod-<hash>.z01.azurefd.net/` serves the app with `X-Infinevo-Origin: sn-web`.
+3. **DNS move**: point `<webHost>` and `<apiHost>` CNAMEs to the Front Door endpoint host. Set repository variable `FRONT_DOOR_ID` and update `SN_MYSQL_PUBLIC_ACCESS=false`. Check: `verify-network.sh --step 3`.
+4. **Lock origins in place (NO recreate window!)**: Run `afd-prefixes.sh` → export `AFD_BACKEND_PREFIXES`, `FRONT_DOOR_ID`, `SN_JOIN_FRONTDOOR=true`, then run `what-if` → `deploy`. Container App and Static Web App custom domains are removed in-place, `ipSecurityRestrictions` + `FRONT_DOOR_ID` apply, and CORS restricts to `https://localhost` (`cae-sn-prod` and `apiOriginHost` never change!).
+5. **Close web origin**: T-30 (or manual build) deploys frontend with `SWA_FRONT_DOOR_ID` and `SWA_WEB_HOST` set (`SWA_API_ORIGIN` unset), enabling `forwardingGateway` and `/api` same-origin routing. Check: full `verify-network.sh` + M1–M8 pass; record results in README.
 
-**Rollback at any step** is in section 12. **If T-51 runs before go-live**, steps 5 and 6 need no announcement; the
-database is untouched throughout (private endpoints are additive).
-
-**Cost delta** (indicative, list prices, before tax; the README table gains these rows):
+**Cost delta** (above T-28's `~$295–315/mo`, because `vnet-sn-prod` and `pe-mysql-sn-prod` are already included in T-28):
 
 | Item | ≈ USD/month |
 |---|---|
-| 4 private endpoints (≈ 7.3 each) | 30 |
-| WAF policy (Standard) with 3 custom rules | 6 |
-| Front Door routes, requests and egress for Shreenidhi's traffic (profile base fee is the platform's) | 10–15 |
-| **Delta** | **≈ 45–50** |
+| WAF policy `wafsnprod` (Standard) with 3 custom rules | 6 |
+| Front Door routes, requests and egress share (`afd-infinevo-shared` base fee is platform's) | 10–15 |
+| **Delta** | **≈ 16–21** |
 
 ## 9. Screens
 
@@ -454,15 +314,10 @@ database is untouched throughout (private endpoints are additive).
   pipeline's `kv-ip.sh close` removes every `ci-` rule in `always()`.
 - **Pipeline runner address changes between `open` and the secret read**: the read fails with 403; the job fails; the
   `always()` step still closes. Re-run the job.
-- **Environment recreation fails half-way** (step 5.3): the old environment is gone, the new one failed. Re-run the
-  deploy (idempotent); if the subnet is the problem, redeploy with `joinSharedNetwork=false` to get a public
-  environment back in minutes, re-point Front Door's origin, then fix the subnet and repeat step 5. The database is
-  untouched throughout.
 - **MySQL public access switch is slow** (a minute or more per server): `open` waits for state `Ready` before adding
   the rule; `close` does not wait.
 - **Restore test creates a new server** (T-28 rule 12): it starts in public-access mode with no private endpoint.
-  `docs/runbooks/restore-test.md` gains one line: the restored server is temporary and public; open it with a firewall
-  rule for the admin as before and delete it after. No private endpoint for a throw-away server.
+  `docs/runbooks/restore-test.md` covers opening a temporary `/32` rule and deleting the restored server after.
 - **Users behind a corporate proxy outside India** with `wafGeoRestrict=true`: blocked. Owner's call (open question
   1); the temporary fix is `SN_WAF_GEO_RESTRICT=false` and a redeploy of `frontdoor-sn.bicep`.
 - **Static Web App `forwardingGateway` without the matching route**: a `<webHost>` request that reaches the Static
@@ -472,8 +327,7 @@ database is untouched throughout (private endpoints are additive).
   `navigationFallback.exclude` anyway, so a misrouted call fails loudly (404) instead of serving `index.html`.
 - **Android app after cutover**: unchanged address `https://<apiHost>/api`, now via Front Door; CORS origin
   `https://localhost` kept. Installed apps need no update.
-- **T-31a temporary copy**: `joinSharedNetwork=false` gives the T-28 shape in another resource group, no Front Door
-  (test URLs on default hosts, CORS list with the copy's web host via `webHost`).
+- **T-31a temporary copy**: `joinFrontDoor=false` keeps the T-28 shape in another resource group, no Front Door.
 
 ## 11. Tests
 
@@ -515,70 +369,51 @@ database is untouched throughout (private endpoints are additive).
 |---|---|---|
 | M1 | Re-run `what-if` for `main.bicep` and `frontdoor-sn.bicep` with the same parameters | no changes except rule 24 noise; nothing outside `rg-sn-prod` from `main.bicep` |
 | M2 | `verify-network.sh` full run | all `PASS` |
-| M3 | From a laptop: `mysql -h mysql-sn-prod…`; `nslookup mysql-sn-prod.mysql.database.azure.com` | refused (public access disabled); the name resolves to a public address outside the network and to `10.30.3.x` from inside (`caj-flyway-prod` log line added by T-30's `MigrationRunner`: the resolved DB address) |
+| M3 | From a laptop: `mysql -h mysql-sn-prod…`; `nslookup mysql-sn-prod.mysql.database.azure.com` | refused (public access disabled); resolves to a public address outside the network and to `10.40.3.x` inside (`caj-flyway-prod` log line) |
 | M4 | `curl https://<apiOriginHost>/api/auth/login` from the laptop; then the same with the real `X-Azure-FDID` | 403 both times (ingress IP restriction first); `https://<apiHost>/api/auth/login` without a body → 400 from the app (Front Door stamps the real id) |
 | M5 | `https://<apiHost>/?wafcanary=block`; 700 requests in one minute to `https://<webHost>/` from one address | 403; 403s after the threshold, cleared a minute later |
 | M6 | With `wafGeoRestrict=true`, a request from outside India via a VPN to `/` and to `/actuator/health/readiness` | `/` → 403; health → 200 |
-| M7 | `db-firewall.sh open replica` → `mysql` as `sn_report` → `close` → `status` | works while open; `status` exits 0 and shows `Disabled` after; Activity Log shows the rule write/delete and two server updates |
+| M7 | `db-firewall.sh open primary` (or `replica` if `deployReplica=true`) → `mysql` as `sn_report` → `close` → `status` | works while open; `status` exits 0 and shows `Disabled` after; Activity Log shows the rule write/delete and server updates |
 | M8 | One full T-30 release after cutover, then one rollback | release green (publish opened and closed the vault rule: `kv-firewall.sh status` exits 0 after); rollback green |
 
 ## 12. Rollback
 
 - **Code:** revert the PR. `FrontDoorIdFilter` with an empty id and the old `swa-config.mjs` mode change nothing.
 - **Steps 2–3 (Front Door, DNS):** point the CNAMEs back at the Container App and Static Web App (their bindings still
-  exist until step 5); leave or delete the Front Door pieces (`frontdoor-sn.bicep` resources only; the shared profile
+  exist until step 4); leave or delete the Front Door pieces (`frontdoor-sn.bicep` resources only; the shared profile
   is never deleted).
-- **Step 4 (private endpoints):** additive; delete them with the `network` module or leave them.
-- **Step 5 (environment):** redeploy `main.bicep` with `joinSharedNetwork=false`: public environment and app with the
-  T-28 shape, `AllowAzureServices` back, public access on, custom domain back on the app. The database is untouched
-  (no data impact, before or after go-live); the previous image is reused through `API_IMAGE`.
-- **Step 6 (Static Web App):** redeploy the frontend once with `SWA_API_ORIGIN` set and the Front Door vars unset.
+- **Step 4 (`joinFrontDoor=true`):** redeploy `main.bicep` with `joinFrontDoor=false`: removes `ipSecurityRestrictions` and `FRONT_DOOR_ID` check and restores direct origin bindings without rebuilding `cae-sn-prod` or touching MySQL.
+- **Step 5 (Static Web App):** redeploy the frontend once with `SWA_API_ORIGIN` set and the Front Door vars unset.
 - **Database:** no Flyway file; nothing to undo.
 
 ## 13. Docs to update (docs-sync)
-- [ ] `docs/base/database.md`: private endpoints; public access off; the admin routine with the access switch; the
-      vault routine
+- [ ] `docs/base/database.md`: `pe-mysql-sn-prod`, `publicNetworkAccess` off, `db-firewall.sh` toggle, `kv-firewall.sh`
 - [ ] `docs/base/api.md`: one address for the web (`/api` on `<webHost>`); CORS list `https://localhost`; 403
       `ORIGIN_NOT_ALLOWED`; `X-Azure-FDID`
 - [ ] `docs/base/screens.md`: N/A, no screen
-- [ ] `docs/architecture.md` §11: diagram with the shared network, Front Door, private endpoints (the review-page
-      shape, now real); environment in `snet-sn-cae`; `rg-infinevo-shared` pieces; §12 N7 route
-- [ ] T-28 spec cross-refs: rules 4–9, 17, 18, 21 (Key Vault Contributor), section 4 "later" → done in T-51; open
-      question 4 answered. T-30 spec cross-refs: rules 12, 17.1, 20, 25, 27
+- [ ] `docs/architecture.md` §11: diagram with own `vnet-sn-prod` (`10.40.0.0/16`), shared `afd-infinevo-shared`, shared `crinfinevo`; `rg-infinevo-shared` Front Door pieces; §12 N7 route
+- [ ] T-28 spec cross-refs: rules 7–9, 17, 18, 21 (`Key Vault Contributor`) updated for Front Door cutover
 - [ ] `docs/order-of-work.md` D7 and `docs/tracker.md`
-- [ ] `docs/KNOWN_GAPS.md`: new row "Image pulls from `crinfinevo` stay on its public endpoint (P-4); a private
-      endpoint for the shared registry is platform work"; new row "Origin protection is an IP boundary plus a header
-      check, not Private Link (Front Door Standard)"
+- [ ] `docs/KNOWN_GAPS.md`: row "Image pulls from `crinfinevo` stay on its public endpoint with `rbac-abac` (P-4); a private
+      endpoint requires Premium ACR"; row "Origin protection is an IP boundary plus a header check, not Private Link (Front Door Standard)"
 - [ ] `docs/decisions.md`: P-3, P-3b "Blocks" → done; new rows for open questions 1–3 once answered
 - [ ] `CHANGELOG`
 
 ## 14. Assumptions
 
-1. **The shared production network exists before the first step**: `vnet-platform-prod` with `snet-sn-cae` (/23,
-   undelegated, free for a Container Apps environment) and `snet-shrd-pe`; the three private DNS zones of rule 4 exist
-   in `rg-infinevo-shared` and are linked to the network; `afd-infinevo-shared` exists. `verify-network.sh --pre`
-   checks all of it. If a zone is missing, the platform creates it; this repo never creates shared zones.
-2. **`afd-infinevo-shared` is Front Door Standard** (W-51 plan §2.4, §3d: Standard, one profile). If the platform has
-   since moved to Premium, rule 11's IP boundary can be replaced by a Private Link origin in a later ticket; nothing
-   here breaks.
-3. The HCM admins' subscription Contributor (T-28 assumption 1) covers subnet join and private DNS zone writes in
-   `rg-infinevo-shared`; the platform admin deploys `frontdoor-sn.bicep`. No new subscription-scope role.
-4. MySQL Flexible Server read replicas accept a private endpoint of their own, and a server created in public-access
-   mode can later be switched to `publicNetworkAccess: Disabled` with the endpoint in place (T-28 section 4; W-51 plan
-   §2.2, which proved the same for PostgreSQL). If the replica turns out to need recreation, it is recreated from the
-   primary in the maintenance window (no data of its own).
-5. Container Apps supports `ipSecurityRestrictions` with the full `AzureFrontDoor.Backend` list (HCM does this,
-   W-51 plan §2.5). If a size limit appears, the fallback is Premium Private Link (assumption 2).
-6. Front Door overwrites any client-sent `X-Azure-FDID` with the profile's id, so the header check cannot be spoofed
+1. **`afd-infinevo-shared` is Front Door Standard** in `rg-infinevo-shared`, and HCM deploy scripts pin `CUSTOM_DOMAIN` before Shreenidhi attaches its custom domains (`verify-network.sh --pre` verifies preconditions).
+2. **`vnet-sn-prod` (`10.40.0.0/16`), `snet-sn-cae`, `snet-sn-pe`, and `pe-mysql-sn-prod`** already live in `rg-sn-prod` from T-28 (Zero cross-RG VNet or DNS zone access required).
+3. If `afd-infinevo-shared` is later upgraded to Premium (or `originResponseTimeoutSeconds` is adjusted from `60` to `120` across the shared profile), the IP boundary can move to Private Link in a future ticket.
+4. Container Apps supports `ipSecurityRestrictions` with the full `AzureFrontDoor.Backend` list (HCM does this,
+   W-51 plan §2.5). If a size limit appears, the fallback is Premium Private Link (assumption 3).
+5. Front Door overwrites any client-sent `X-Azure-FDID` with the profile's id, so the header check cannot be spoofed
    through Front Door; the IP boundary stops direct calls.
-7. `FRONT_DOOR_ID` is an identifier (it appears in every forwarded request header), so it may be a repository variable
+6. `FRONT_DOOR_ID` is an identifier (it appears in every forwarded request header), so it may be a repository variable
    and a plain env var; it is still never committed.
-8. T-51 is built and cut over like T-28/T-30: a developer prepares the files; the Azure steps are run by an HCM admin
+7. T-51 is built and cut over like T-28/T-30: a developer prepares the files; the Azure steps are run by an HCM admin
    (`main.bicep`) and the platform admin (`frontdoor-sn.bicep`).
-9. Specced against the APPROVED T-28 and T-30 specs (both unmerged on 2026-12-14). Any change to those specs at review
-   or merge that touches the pieces listed in section 4 rows 2–5 and 9–11 is reflected here before `/deliver T-51`.
-10. The Front Door custom-domain hosts are subdomains (as T-28's examples `app.<domain>`, `api.<domain>`), so a
-    CNAME suffices; an apex host would need an alias record at the DNS provider.
+8. The Front Door custom-domain hosts are subdomains (as T-28's examples `app.<domain>`, `api.<domain>`), so a
+   CNAME suffices; an apex host would need an alias record at the DNS provider.
 
 ## 15. Open questions
 
@@ -587,5 +422,5 @@ database is untouched throughout (private endpoints are additive).
 | 1 | **India-only at the Front Door** (T-28 open question 4 said "comes back with Front Door, India only"): on from day one (`wafGeoRestrict=true`) with the three path exemptions of rule 16, or off until someone asks? | **On.** Staff and customers are in Karnataka; the exemptions keep monitoring and the pipeline working. The owner can switch it off with one parameter |
 | 2 | **Rate limit threshold** per client address per minute | **600** (10 requests a second). A branch office on one address with 20 agents collecting at once is well under it; a scripted attack is not |
 | 3 | **Retire `<apiHost>` later?** It is kept for the Android app and the availability tests | **Keep it** until every installed app is on a build whose `VITE_API_BASE_URL` is `https://<webHost>/api` (a T-30 release can switch the app build too, raising the minimum version). Retire in a later ticket; nothing in T-51 depends on it |
-| 4 | **Maintenance window** for the environment recreation if T-51 runs after go-live | **Sunday 03:00–04:00 IST**, the MySQL maintenance window of T-28 rule 11, announced like a release |
+| 4 | **Maintenance window** | **None needed** — `cae-sn-prod` is already inside `vnet-sn-prod` (`snet-sn-cae`) from T-28; enabling `joinFrontDoor=true` updates ingress in place |
 | 5 | Who is **the platform admin** for `frontdoor-sn.bicep` and the pre-checks of step 0: one of the HCM admins, or Mohit (mbirla, P-6)? | Name one person in the tracker row at `/approve`; no name goes in the repo |

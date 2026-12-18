@@ -9,7 +9,7 @@
 | PR | #… |
 | Depends on | **T-28** (Azure production: spec APPROVED and on `main`; the pipeline deploys into what T-28 builds, so `/deliver T-30` needs T-28's `infra/azure/` merged). Uses the approved specs of T-00 (problem body, request id, job scheduler, shell), T-01 (login), T-04 (`X-Client`). Decisions **Q8, Q10, N2, A5, E1**: all DECIDED (Q10 wording changes, section 4 row 3) |
 | Approved by / date | Owner, 2026-12-07 |
-| Amended | **2026-12-14 (owner):** shared registry `crinfinevo` (image `shreenidhi/sn-api`, P-4) and a second federated credential for the new GitHub organisation `Infinevo-Platform` (P-6); rules 6, 11, 28, section 4 rows 13–14, one-time set-up |
+| Amended | **2026-12-14 (owner):** shared registry `crinfinevo` (image `shreenidhi/sn-api`, P-4) and a second federated credential for the new GitHub organisation `Infinevo-Platform` (P-6); rules 6, 11, 28, section 4 rows 13–14, one-time set-up. **2026-12-18 (hybrid VNet + ABAC update):** `crinfinevo` migrates to `rbac-abac` repository-scoped roles (`Container Registry Repository Writer` on `shreenidhi/*` + minimal tag-lock ARM role); `wait-revision.sh` checks control-plane states only once Front Door ingress IP restrictions are active (rules 12, 28) |
 
 ## 1. Requirement
 
@@ -108,8 +108,10 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
     first so the new revision gets **0 %** (`ingress traffic set --revision-weight <prev>=100`). Revision mode
     **Multiple** (rule 22).
 12. **Health:** poll revision `<sfx>` **by name** every 15 s, up to 10 minutes, until `healthState=Healthy` and
-    `runningState=Running`, then `GET https://<revision FQDN>/actuator/health/readiness` = 200. Failure → deactivate
-    the new revision; `prev` still has 100 %.
+    `runningState=Running` (derived from the container's `/actuator/health/readiness` probe). Direct runner
+    HTTP checks to `<revision FQDN>` are skipped whenever Front Door IP restrictions (T-51) are active on ingress,
+    because the ingress rejects non-Front Door callers with 403; `verify` (rule 14) still validates HTTP readiness
+    through `<apiHost>`. Failure → deactivate the new revision; `prev` still has 100 %.
 13. **Shift:** one call, `az containerapp ingress traffic set --revision-weight <sfx>=100 <prev>=0`. Any failure in
     this job shifts back to `<prev>=100` from inside the job (HCM: `verify` never runs if `shift` fails).
 14. **Verify:** the revision with 100 % is `<sfx>`, its image is `sn-api:<tag>`, and `GET
@@ -231,7 +233,7 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
     | Identity | Change | Scope |
     |---|---|---|
     | `id-sn-github-prod` | + federated credential subjects `repo:infinevocloud-HCM-Suite/Shreenidhi-microfin:ref:refs/heads/main` **and** `repo:Infinevo-Platform/Shreenidhi-microfin:ref:refs/heads/main` (jobs after `migrate` have no environment, as HCM; two organisations until the move is done, P-6) | — |
-    | `id-sn-github-prod` | + Contributor (for `az acr build` and the tag lock); keeps AcrPush. Registry scope in `rg-infinevo-shared`, so it is granted by a subscription *User Access Administrator* via `shared-roles.sh` (T-28 rule 21), not by this repo's Bicep. It can build and lock images of the other apps too; accepted under P-4 (CI only, repo `main` + owner approval) | `crinfinevo` |
+    | `id-sn-github-prod` | **Container Registry Repository Writer** (ABAC condition restricting data actions to `shreenidhi/*`), **`Infinevo ACR Build Queue`**, and minimal registry ARM tag-lock permission (replacing legacy `AcrPush` / broad `Contributor` once `crinfinevo` is in `rbac-abac` mode). Granted via `shared-roles.sh` in `rg-infinevo-shared` (T-28 rule 21, P-4) | `crinfinevo` (`shreenidhi/*`) |
     | `id-sn-github-prod` | + Contributor | `caj-flyway-prod` |
     | `id-sn-github-prod` | + Key Vault Secrets User, **per secret** | `kv-sn-prod/secrets/android-keystore`, `…/android-keystore-password`, `…/android-key-password` |
 

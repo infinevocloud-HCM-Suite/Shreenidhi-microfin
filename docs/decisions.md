@@ -48,7 +48,7 @@ Detail: [architecture.md section 6a](architecture.md#6a-scaling-concurrency-and-
 |---|---|---|---|---|---|
 | A1 | Double-entry journal under the ledger | DECIDED | Yes: `journal_entry` / `journal_line` written by the posting service in the same transaction; chart of accounts seeded. T-08 scope grown | 2026-12-04 | T-08, T-07 |
 | A2 | Money tables immutable in the database | DECIDED | Yes: no UPDATE/DELETE grants for the app user on journal, allocation, receipt, charge and audit tables; corrections by reversal | 2026-12-04 | T-07, T-08 |
-| A3 | Read replica for reports | DECIDED | Yes: `reports` on a read-only datasource; replica created in T-28 | 2026-12-04 | T-26, T-28 |
+| A3 | Read replica for reports | DECIDED | Yes: `reports` on a read-only datasource; `mysql-sn-prod-replica` creation is **deferred until T-26** (`deployReplica=false` in T-28/T-51; `REPORT_DB_HOST` points to primary until then; amended 2026-12-18) | 2026-12-04 | T-26, T-28 |
 | A4 | Domain events in process, outbox for the outside, no broker | DECIDED | Yes | 2026-12-04 | T-08, T-47, T-11 |
 | A5 | Observability: OpenTelemetry traces with the request id into Application Insights | DECIDED | Yes | 2026-12-04 | T-28, T-30 |
 | A6 | Regulatory hygiene: data in India, immutable loan records, retention policy, auditor export | DECIDED | Yes; owner confirms clauses with a compliance adviser | 2026-12-04 | T-26, T-28, T-29 |
@@ -80,9 +80,9 @@ rows that touch this repo are binding here; the rest are recorded so the specs c
 |---|---|---|---|---|---|
 | P-1 | Azure naming | DECIDED | Rename the tenant and the subscription **display names** to `Infinevo-Platform`; no management group for now. Ids unchanged, so nothing in this repo changes | 2026-12-14 | — |
 | P-2 | InvoiceLLM dev network | DECIDED | Shares the HCM dev virtual network. Not Shreenidhi's concern | 2026-12-14 | — |
-| P-3 | Database connectivity in production | DECIDED | Private endpoints for all three apps' databases, in the shared subnet `snet-shrd-pe` | 2026-12-14 | T-51 |
-| P-3b | Where the shared production network lives | DECIDED | `vnet-platform-prod` `10.30.0.0/16` in `rg-infinevo-shared` (not in HCM's resource group); Shreenidhi's subnet `snet-sn-cae` `10.30.6.0/23` | 2026-12-14 | T-51 |
-| P-4 | Container registry | DECIDED | One shared registry `crinfinevo` (Standard) for the three apps; Shreenidhi images under `shreenidhi/`; `acrsnprod` dropped from T-28 | 2026-12-14 | T-28, T-30 |
+| P-3 | Database connectivity in production | DECIDED | Separate network per app: Shreenidhi places `pe-mysql-sn-prod` in its own `snet-sn-pe` (`10.40.3.0/24`), replica PE deferred to T-26, `stsndocsprod` on free `Microsoft.Storage` Service Endpoint, and `kv-sn-prod` on `Microsoft.KeyVault` Service Endpoint (PE fallback if `secretRef` spike fails) (amended 2026-12-18) | 2026-12-14 | T-28, T-51 |
+| P-3b | Where production networks live | DECIDED | Each app keeps its own VNet: HCM keeps `vnet-infinevo-*` (`10.10/16`, `10.30/16`), InvoiceLLM needs no VNet behind shared Front Door, and Shreenidhi creates **`vnet-sn-prod` (`10.40.0.0/16`) + own Private DNS zone inside `rg-sn-prod`** (`snet-sn-cae` `10.40.0.0/23`, `snet-sn-pe` `10.40.3.0/24`) directly in T-28. Only `afd-infinevo-shared` and `crinfinevo` (`rg-infinevo-shared`) are shared (amended 2026-12-18) | 2026-12-14 | T-28, T-51 |
+| P-4 | Container registry | DECIDED | One shared registry `crinfinevo` (Standard, **`rbac-abac` repository permissions** for `shreenidhi/*`) for the three apps; `acrsnprod` dropped from T-28 (amended 2026-12-18) | 2026-12-14 | T-28, T-30 |
 | P-5 | Key Vaults | DECIDED | One environment per app, each app its own vault (`kv-sn-prod` unchanged); the orphan `kv-invoice-llm-dev-rb6z` is deleted | 2026-12-14 | — |
 | P-6 | GitHub organisation | DECIDED | New organisation `Infinevo-Platform` with the three app repos; Mohit (mbirla) creates it and transfers, after dual OIDC trust exists. `id-sn-github-prod` trusts both organisations until then | 2026-12-14 | T-28, T-30 |
 | P-7 | CI identities | DECIDED | Each deploy identity scoped to its own resource groups; unused ones disabled 30 days, then deleted (platform phase 5). Shreenidhi's identities are already resource-scoped | 2026-12-14 | — |
