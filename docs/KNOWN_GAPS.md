@@ -33,6 +33,7 @@ row when fixed.
 | 34 | T-33 spec (2026-12-17) | A business customer cannot move to another branch: T-33 sets the home branch at creation and never changes it (question B2: who approves, history, which branch reports use) | Decide B2, then a small ticket: transfer with permission, `customer_branch_history`, reports by branch as of date |
 | 35 | T-33 spec (2026-12-17) | `BorrowerNamePort` has one implementation for business (T-33) that returns empty for group; group names need a second source | T-41: turn the port into one source per loan type (map of `LoanType` → source) instead of a single bean |
 | 36 | T-11 review (2026-12-17) | The `cached_outstanding` drift check in `LoanStatusJob` computes open charge balances with its own SQL (allocations of POSTED receipts only, `ABS(waiver)`), not through `PostingSupport.loadOpenCharges` (drops reversed charges, counts all allocations). They agree today; once receipt reversal lands they may differ and report false drift (WARN log only, nothing is changed) | T-38 (receipt reversal) moves the drift check onto `PostingSupport` or aligns the SQL with it |
+| 37 | T-33 review (2026-12-18) | The 30-active-files limit per customer (`CUSTOMER_FILE_LIMIT`, spec rule 20) is checked by a count without a lock on the customer row (`CustomerFileService.upload`), so two uploads at the same moment can leave 31 active files | Lock the customer row (`SELECT … FOR UPDATE`) before the count, if a stuck upload loop is ever seen |
 
 ## Resolved
 

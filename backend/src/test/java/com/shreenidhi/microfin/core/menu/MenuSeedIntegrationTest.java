@@ -57,7 +57,7 @@ class MenuSeedIntegrationTest {
     void seededMenuRowsAndAccountMenuPermissionSatisfyInvariants() {
         List<MenuItemRow> rows = menuItemRepository.findAllWithPermissionCode();
         assertThat(rows).extracting(MenuItemRow::getKey)
-            .contains("home", "admin", "settings", "users", "roles", "loan-settings");
+            .contains("home", "admin", "settings", "users", "roles", "loan-settings", "customers");
 
         Map<Long, MenuItemRow> byId = rows.stream()
             .collect(Collectors.toMap(MenuItemRow::getId, r -> r));

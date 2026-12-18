@@ -178,6 +178,7 @@ public class AgentAssignmentQueryService {
         Map<Long, AgentLoanAssignment> openByLoan = new HashMap<>();
         Set<Long> userIds = new HashSet<>();
         Set<Long> branchIds = new HashSet<>();
+        Set<Long> borrowerIds = new HashSet<>();
         for (AgentLoanAssignment a : assignmentRepository.findOpenByLoanIdIn(loanIds)) {
             openByLoan.put(a.getLoanId(), a);
             userIds.add(a.getAgentUserId());
@@ -187,14 +188,16 @@ public class AgentAssignmentQueryService {
         }
         for (BusinessLoanAccount l : loanPage.getContent()) {
             branchIds.add(l.getBranchId());
+            borrowerIds.add(l.getBorrowerId());
         }
 
         Map<Long, String> userNames = staffReadService.displayNames(userIds);
         Map<Long, String> branchNames = branchReadService.namesOf(branchIds);
+        Map<Long, String> borrowerNames = borrowerNamePort.namesOf(LoanType.BUSINESS, borrowerIds);
 
         return loanPage.map(loan -> {
             AgentLoanAssignment open = openByLoan.get(loan.getId());
-            String borrowerName = borrowerNamePort.nameOf(LoanType.BUSINESS, loan.getBorrowerId()).orElse("");
+            String borrowerName = borrowerNames.getOrDefault(loan.getBorrowerId(), "");
             return new AssignmentLoanRow(
                 loan.getId(),
                 loan.getLoanNumber(),

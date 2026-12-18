@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.ledger.domain.business;
 
 import com.shreenidhi.microfin.ledger.domain.LoanAccountRepository;
+import com.shreenidhi.microfin.ledger.domain.LoanStatus;
 import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
@@ -20,4 +21,15 @@ public interface BusinessLoanAccountRepository
 
     Optional<BusinessLoanAccount> findFirstByBorrowerIdAndBranchIdOrderByDisbursedOnDescIdDesc(
         Long borrowerId, Long branchId);
+
+    List<BusinessLoanAccount> findByBorrowerIdOrderByDisbursedOnDescIdDesc(Long borrowerId);
+
+    long countByBorrowerId(Long borrowerId);
+
+    long countByBorrowerIdAndStatusIn(Long borrowerId, Collection<LoanStatus> statuses);
+
+    @Query("SELECT a.borrowerId, COUNT(a) FROM BusinessLoanAccount a WHERE a.borrowerId IN :borrowerIds AND a.status IN :statuses GROUP BY a.borrowerId")
+    List<Object[]> countGroupedByBorrowerIdInAndStatusIn(
+        @Param("borrowerIds") Collection<Long> borrowerIds,
+        @Param("statuses") Collection<LoanStatus> statuses);
 }

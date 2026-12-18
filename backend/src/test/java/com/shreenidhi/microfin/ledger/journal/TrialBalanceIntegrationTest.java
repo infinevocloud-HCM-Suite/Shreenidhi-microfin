@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
@@ -96,6 +97,7 @@ class TrialBalanceIntegrationTest {
     @Autowired MockMvc mockMvc;
     @Autowired ObjectMapper objectMapper;
     @Autowired MySQLContainer mysqlContainer;
+    @Autowired JdbcTemplate appJdbc;
     @Autowired TransactionTemplate transactionTemplate;
     @Autowired JournalService journalService;
     @Autowired PostingService postingService;
@@ -180,6 +182,8 @@ class TrialBalanceIntegrationTest {
             jdbc.update("DELETE FROM " + schema + ".loan_status_history");
             jdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        jdbc.update("DELETE FROM sn_business.customer_file");
+        jdbc.update("DELETE FROM sn_business.customer");
         jdbc.update("DELETE FROM sn_core.audit_log");
         jdbc.update("DELETE FROM sn_core.number_sequence");
         jdbc.update("DELETE FROM sn_core.user_branch");
@@ -201,7 +205,7 @@ class TrialBalanceIntegrationTest {
         BusinessLoanAccount biz = new BusinessLoanAccount();
         biz.setApplicationId(8201L);
         biz.setLoanNumber("B001/25-26/00301");
-        biz.setBorrowerId(1L);
+        biz.setBorrowerId(TestCustomers.insert(appJdbc, branch.getId()));
         biz.setBranchId(branch.getId());
         biz.setProductId(blProd);
         biz.setPrincipal(new BigDecimal("100000.00"));

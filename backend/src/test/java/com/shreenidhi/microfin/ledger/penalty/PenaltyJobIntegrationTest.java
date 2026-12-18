@@ -3,6 +3,7 @@ package com.shreenidhi.microfin.ledger.penalty;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.jobs.JobResult;
 import com.shreenidhi.microfin.common.jobs.JobRunLog;
@@ -220,6 +221,8 @@ class PenaltyJobIntegrationTest {
             rootJdbc.update("DELETE FROM " + schema + ".loan_status_history");
             rootJdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        rootJdbc.update("DELETE FROM sn_business.customer_file");
+        rootJdbc.update("DELETE FROM sn_business.customer");
         rootJdbc.update("DELETE FROM sn_core.job_run_log WHERE job_name = 'penalty-charge'");
         rootJdbc.update("DELETE FROM sn_core.audit_log WHERE table_name = 'loan_charge'");
     }
@@ -261,7 +264,8 @@ class PenaltyJobIntegrationTest {
         BusinessLoanAccount acc = new BusinessLoanAccount();
         acc.setApplicationId(1001L);
         acc.setLoanNumber("BL-T10-" + UUID.randomUUID().toString().substring(0, 6));
-        acc.setBorrowerId(1L);
+        acc.setBorrowerId(TestCustomers.insert(
+            TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer), branch.getId()));
         acc.setBranchId(branch.getId());
         acc.setProductId(businessProductId);
         acc.setPrincipal(new BigDecimal("100000.00"));

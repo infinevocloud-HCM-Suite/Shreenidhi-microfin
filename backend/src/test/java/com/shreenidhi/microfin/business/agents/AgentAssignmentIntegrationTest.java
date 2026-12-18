@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignment;
 import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignmentRepository;
 import com.shreenidhi.microfin.business.agents.domain.AssignmentEndReason;
@@ -709,7 +710,10 @@ class AgentAssignmentIntegrationTest {
 
     @Test // U14 against the real query: latest by disbursed_on, not by id
     void suggestAgentUsesTheBorrowersLatestLoanByDisbursedDate() {
-        // same borrower (100) and branch: loan1 is the newest by date but has the LOWER id
+        // same borrower and branch: loan1 is the newest by date but has the LOWER id
+        long borrowerId = loan1.getBorrowerId();
+        loan2.setBorrowerId(borrowerId);
+        loanClosed.setBorrowerId(borrowerId);
         loan1.setDisbursedOn(TODAY.minusDays(10));
         loanRepository.saveAndFlush(loan1);
         loan2.setDisbursedOn(TODAY.minusDays(60));
@@ -721,7 +725,7 @@ class AgentAssignmentIntegrationTest {
         saveAssignment(loan2.getId(), agentB.getId(), AssignmentKind.PERMANENT, TODAY.minusDays(5), null,
             null, null, null, null, null);
 
-        assertThat(assignmentService.suggestAgent(100L, branch1.getId())).contains(agentA.getId());
+        assertThat(assignmentService.suggestAgent(borrowerId, branch1.getId())).contains(agentA.getId());
     }
 
     @Test // I18
@@ -777,6 +781,8 @@ class AgentAssignmentIntegrationTest {
         migrateJdbc.update("DELETE FROM sn_business.loan_installment");
         migrateJdbc.update("DELETE FROM sn_business.loan_status_history");
         migrateJdbc.update("DELETE FROM sn_business.loan_account");
+        migrateJdbc.update("DELETE FROM sn_business.customer_file");
+        migrateJdbc.update("DELETE FROM sn_business.customer");
         migrateJdbc.update("DELETE FROM sn_core.audit_log");
         migrateJdbc.update("DELETE FROM sn_core.job_run_log");
         migrateJdbc.update("DELETE FROM sn_core.number_sequence");
@@ -856,7 +862,7 @@ class AgentAssignmentIntegrationTest {
         BusinessLoanAccount l = new BusinessLoanAccount();
         l.setApplicationId(Math.abs(UUID.randomUUID().getMostSignificantBits()));
         l.setLoanNumber(number);
-        l.setBorrowerId(100L);
+        l.setBorrowerId(TestCustomers.insert(appJdbc, branchId));
         l.setBranchId(branchId);
         l.setProductId(productId);
         l.setPrincipal(new BigDecimal("10000.00"));
