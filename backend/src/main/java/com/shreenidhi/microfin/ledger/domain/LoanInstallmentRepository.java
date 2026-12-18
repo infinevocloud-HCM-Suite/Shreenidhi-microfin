@@ -9,4 +9,8 @@ import org.springframework.data.repository.NoRepositoryBean;
 public interface LoanInstallmentRepository<T extends LoanInstallmentBase> extends JpaRepository<T, Long> {
 
     List<T> findByLoanIdOrderBySeqNo(Long loanId);
+
+    List<T> findByLoanIdAndStatusNotOrderBySeqNo(Long loanId, InstallmentStatus status);
+
+    boolean existsByLoanId(Long loanId);
 }

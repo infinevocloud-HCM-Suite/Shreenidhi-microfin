@@ -8,5 +8,9 @@ public class ForbiddenException extends ApiException {
     public ForbiddenException(String detail) {
         super(HttpStatus.FORBIDDEN, "FORBIDDEN", detail);
     }
+
+    public ForbiddenException(String code, String detail) {
+        super(HttpStatus.FORBIDDEN, code, detail);
+    }
 }
 

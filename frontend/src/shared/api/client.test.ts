@@ -1,13 +1,18 @@
 import axios, { AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppStore } from '../../app/store';
+import { SESSION_STORAGE_KEY } from '../../features/core/auth/authSlice';
 import { attachApiInterceptors, toApiError } from './client';
-import type { ApiError } from './types';
+import { runSingleFlightRefresh } from './refresh';
+import type { ApiError, Session } from './types';
 
-function makeAuthState() {
+function makeAuthState(refreshToken: string | null = 'ref-1') {
   return {
     status: 'authenticated' as const,
     accessToken: 'jwt-123',
+    refreshToken,
+    refreshExpiresAt: '2026-12-05T10:30:00+05:30',
+    idleMinutes: 30,
     user: {
       id: 7,
       username: 'asha',
@@ -48,6 +53,7 @@ describe('apiClient interceptors and error mapping', () => {
 
     await instance.get('/test/ping');
     expect(capturedHeaders.Authorization).toBe('Bearer jwt-123');
+    expect(capturedHeaders['X-Client']).toBe('WEB');
     expect(typeof capturedHeaders['X-Request-Id']).toBe('string');
     expect(capturedHeaders['Accept-Language']).toBe('en');
   });
@@ -138,5 +144,191 @@ describe('apiClient interceptors and error mapping', () => {
     });
     expect(testStore.getState().auth.status).toBe('anonymous');
     expect(onUnauthorized).toHaveBeenCalledWith('/app/home');
+  });
+
+  it('runs a single refresh on concurrent TOKEN_EXPIRED 401s and retries all requests once', async () => {
+    const testStore = createAppStore(makeAuthState('ref-old'));
+    const onUnauthorized = vi.fn();
+    let refreshCount = 0;
+
+    const refreshSession = vi.fn(async (): Promise<Session> => {
+      refreshCount += 1;
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      return {
+        ...makeAuthState('ref-new'),
+        accessToken: 'jwt-new',
+        user: makeAuthState().user,
+      };
+    });
+
+    const instance = attachApiInterceptors(
+      axios.create({
+        baseURL: 'http://localhost:8080/api',
+        adapter: async (config: InternalAxiosRequestConfig) => {
+          const authHeader = String(config.headers.Authorization ?? '');
+          if (authHeader === 'Bearer jwt-123') {
+            throw new axios.AxiosError(
+              'Expired',
+              'ERR_BAD_REQUEST',
+              config,
+              undefined,
+              {
+                status: 401,
+                statusText: 'Unauthorized',
+                headers: new AxiosHeaders(),
+                config,
+                data: { status: 401, code: 'TOKEN_EXPIRED', title: 'Unauthorized', detail: 'Expired' },
+              },
+            );
+          }
+          return {
+            data: { ok: config.url, token: authHeader },
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+            config,
+          };
+        },
+      }),
+      () => ({
+        getStore: () => testStore,
+        onUnauthorized,
+        getCurrentPath: () => '/app/home',
+        refreshSession,
+      }),
+    );
+
+    const results = await Promise.all([
+      instance.get('/one'),
+      instance.get('/two'),
+      instance.get('/three'),
+    ]);
+
+    expect(refreshCount).toBe(1);
+    expect(results.map((r) => r.data.token)).toEqual([
+      'Bearer jwt-new',
+      'Bearer jwt-new',
+      'Bearer jwt-new',
+    ]);
+    expect(testStore.getState().auth.refreshToken).toBe('ref-new');
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('redirects with revoked reason when refresh returns SESSION_REVOKED and handles REFRESH_RACE via storage', async () => {
+    const testStore = createAppStore(makeAuthState('ref-race'));
+    const fakeStorageData: Record<string, string> = {
+      [SESSION_STORAGE_KEY]: JSON.stringify(makeAuthState('ref-winner')),
+    };
+    fakeStorageData[SESSION_STORAGE_KEY] = JSON.stringify({
+      ...makeAuthState('ref-winner'),
+      accessToken: 'jwt-winner',
+    });
+
+    const newToken = await runSingleFlightRefresh(
+      testStore,
+      'ref-race',
+      async () => {
+        throw {
+          status: 409,
+          code: 'REFRESH_RACE',
+          title: 'Conflict',
+          detail: 'Race',
+        } satisfies ApiError;
+      },
+      { getItem: (k: string) => fakeStorageData[k] ?? null },
+    );
+    expect(newToken).toBe('jwt-winner');
+
+    const failStore = createAppStore(makeAuthState('ref-bad'));
+    const onUnauthorized = vi.fn();
+    const failInstance = attachApiInterceptors(
+      axios.create({
+        baseURL: 'http://localhost:8080/api',
+        adapter: async (config: InternalAxiosRequestConfig) => {
+          throw new axios.AxiosError(
+            'Expired',
+            'ERR_BAD_REQUEST',
+            config,
+            undefined,
+            {
+              status: 401,
+              statusText: 'Unauthorized',
+              headers: new AxiosHeaders(),
+              config,
+              data: { status: 401, code: 'TOKEN_EXPIRED', title: 'Unauthorized', detail: 'Expired' },
+            },
+          );
+        },
+      }),
+      () => ({
+        getStore: () => failStore,
+        onUnauthorized,
+        getCurrentPath: () => '/app/account',
+        refreshSession: async () => {
+          throw {
+            status: 401,
+            code: 'SESSION_REVOKED',
+            title: 'Unauthorized',
+            detail: 'Revoked',
+          } satisfies ApiError;
+        },
+      }),
+    );
+
+    await expect(failInstance.get('/test/ping')).rejects.toMatchObject({ code: 'SESSION_REVOKED' });
+    expect(failStore.getState().auth.status).toBe('anonymous');
+    expect(onUnauthorized).toHaveBeenCalledWith('/app/account', 'revoked');
+  });
+
+  it('decodes Blob problem bodies on 403 and skips global popup when suppressForbiddenNotification is set', async () => {
+    const testStore = createAppStore(makeAuthState('ref-1'));
+    const blobProblem = new Blob(
+      [
+        JSON.stringify({
+          status: 403,
+          code: 'FILE_LINK_EXPIRED',
+          title: 'Forbidden',
+          detail: 'File link has expired',
+        }),
+      ],
+      { type: 'application/problem+json' },
+    );
+
+    const instance = attachApiInterceptors(
+      axios.create({
+        baseURL: 'http://localhost:8080/api',
+        adapter: async (config: InternalAxiosRequestConfig) => {
+          throw new axios.AxiosError(
+            'Forbidden',
+            'ERR_BAD_REQUEST',
+            config,
+            undefined,
+            {
+              status: 403,
+              statusText: 'Forbidden',
+              headers: new AxiosHeaders(),
+              config,
+              data: blobProblem,
+            },
+          );
+        },
+      }),
+      () => ({
+        getStore: () => testStore,
+        onUnauthorized: vi.fn(),
+        getCurrentPath: () => '/app/home',
+      }),
+    );
+
+    await expect(
+      instance.get('/files/view', {
+        responseType: 'blob',
+        suppressForbiddenNotification: true,
+      }),
+    ).rejects.toMatchObject({
+      status: 403,
+      code: 'FILE_LINK_EXPIRED',
+    });
+    expect(testStore.getState().notifications.current).toBeNull();
   });
 });

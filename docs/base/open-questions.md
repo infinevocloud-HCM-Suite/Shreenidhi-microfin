@@ -30,7 +30,7 @@ first: they shape the database or the money rules.
 | O1 time | **IST everywhere** |
 | O2 numbers | **Readable receipt and loan numbers**, format `<branch>/<FY>/<seq>`, pattern kept in settings |
 | D4, D5 language and formats | **As today by default** (English screens, the existing Hindi labels on the business form, Indian number grouping), built on an i18n framework so Kannada or a per-user language can be added without code changes |
-| S1 daily collection days | **Every calendar day, as legacy** (decision 3). Product flags for Sundays and holidays exist but are off |
+| S1 daily collection days | **Every calendar day, as legacy** (decision 3). Product flags for Sundays and holidays exist but are off; non-daily due dates never move for a Sunday or holiday (S2; T-09) |
 | F3 foreclosure rebate | **Server computes;** override with permission within a cap; approval by branch manager or admin (decision 2) |
 | B1 agent link questions (features Q7–Q9) | Manager moves loans, agents request; agents see own loans only; temporary cover ends by date, manager can end early |
 | Migration figure (decision 9) | **Decide loan by loan** from the difference list, with the choice and reason recorded |
@@ -141,9 +141,9 @@ first: they shape the database or the money rules.
 | # | Question | Legacy today | Suggestion | Blocks |
 |---|---|---|---|---|
 | L1 | **Password policy**: length, complexity, expiry, reuse? **Lockout** after N failures? **2FA / OTP** for admins? | Only "fields match" | 10+ chars, lockout after 5, no expiry; TOTP for admin roles later | T-01 |
-| L2 | **Idle timeout** for office and for phone? One **device / session** per user? | 24 h token, no idle timeout | 30 min office, 12 h phone (refresh token); allow 2 sessions; admin can end sessions | T-04 |
+| L2 | **Idle timeout** for office and for phone? One **device / session** per user? | 24 h token, no idle timeout | 30 min office, 12 h phone (refresh token); allow 2 sessions; admin can end sessions **Decided 2026-12-04 (owner): the suggestion, plus a 12 h maximum per session; built by T-04 (PR #33)** | T-04 |
 | L3 | **Login id**: user name, email or phone? Legacy accepts all three | `LoginForm.jsx:105` | User name or email; phone later | T-01 |
-| L4 | Which **3–4 tasks** should each role reach in one tap on the phone? | Fixed bottom bar per role name (`MainLayout.jsx:543-610`) | Bottom bar built from the first four permitted screens, ordered per role by admin | T-06 |
+| L4 | Which **3–4 tasks** should each role reach in one tap on the phone? | Fixed bottom bar per role name (`MainLayout.jsx:543-610`) | Bottom bar built from the first four permitted screens, ordered per role by admin **Answered 2026-12-04 (owner, T-06): up to 4 shortcuts per role set by admin, filled from menu order; built by T-06 _(pending merge)_** | T-06 |
 | L5 | Must **login / logout** and **file views** be in the audit log? Audit **retention**? | Not logged | Yes to both; keep 7 years | T-07 |
 
 ## 10. Documents, output and language

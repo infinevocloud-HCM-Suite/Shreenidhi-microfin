@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | A. Foundation (A8) — `docs/order-of-work.md` |
 | Loan type | Both (roles, users and branch links in `sn_core`) |
 | Branch | `feature/T-24-roles-users-screens` (from `develop`) |
-| PR | — |
+| PR | [#37](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/37) (merged 2026-12-10) |
 | Depends on | T-03, T-01 (specs APPROVED and on `main`, code not merged; owner OK 2026-12-04, Assumption 1); also T-00, T-07, T-04, T-05 (same state); no open decision (decisions 4 and 5 DECIDED) |
 | Approved by / date | Owner, 2026-12-04 (approved before T-00, T-07, T-03, T-01, T-04 and T-05 code merged; build waits for all six) |
 
@@ -590,13 +590,13 @@ codes to non-admin roles are lost. Reverting the code also restores the parent-l
 
 ## 13. Docs to update (docs-sync)
 
-- [ ] `docs/base/database.md`: `roles.single_branch`, `uk_roles_name_type`, `uk_user_login_phone`; the 5 codes and the new parents
-- [ ] `docs/base/api.md`: `/api/roles/**`, `/api/users/**` (section 7)
-- [ ] `docs/base/screens.md`: Roles list and form with tree picker; Users list and form; temporary password dialog; sessions panel
-- [ ] `docs/architecture.md` §8: picker rules (parent closure, fit, no escalation, implicit codes hidden); "at least one administrator"; narrowing ends holders' sessions
-- [ ] `docs/base/features.md`: A4, A7, A12 rows → T-24
+- [x] `docs/base/database.md`: `roles.single_branch`, `uk_roles_name_type`, `uk_user_login_phone`; the 5 codes and the new parents
+- [x] `docs/base/api.md`: `/api/roles/**`, `/api/users/**` (section 7)
+- [x] `docs/base/screens.md`: Roles list and form with tree picker; Users list and form; temporary password dialog; sessions panel
+- [x] `docs/architecture.md` §8: picker rules (parent closure, fit, no escalation, implicit codes hidden); "at least one administrator"; narrowing ends holders' sessions
+- [x] `docs/base/features.md`: A4, A7, A12 rows → T-24
 - [ ] `docs/features/T-04-session-refresh-revoke/spec.md`, `T-03`: note Open questions answered by T-24
-- [ ] `docs/KNOWN_GAPS.md`: "Agent cannot leave a branch while holding its loans (G-35) — hook in T-24, rule in T-36"
+- [x] `docs/KNOWN_GAPS.md`: "Agent cannot leave a branch while holding its loans (G-35) — hook in T-24, rule in T-36"
 
 ## 14. Assumptions
 

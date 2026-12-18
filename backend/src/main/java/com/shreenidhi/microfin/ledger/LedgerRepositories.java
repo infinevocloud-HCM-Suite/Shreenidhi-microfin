@@ -2,6 +2,8 @@ package com.shreenidhi.microfin.ledger;
 
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessCashHandoverRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalEntryRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalLineRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccountRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAllocationRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanChargeRepository;
@@ -9,6 +11,8 @@ import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanInstallmentRep
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceiptRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanStatusHistoryRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupCashHandoverRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupJournalEntryRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupJournalLineRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAccountRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAllocationRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanChargeRepository;
@@ -33,13 +37,17 @@ public class LedgerRepositories {
         BusinessLoanAllocationRepository businessAllocations,
         BusinessCashHandoverRepository businessHandovers,
         BusinessLoanStatusHistoryRepository businessStatusHistory,
+        BusinessJournalEntryRepository businessJournalEntries,
+        BusinessJournalLineRepository businessJournalLines,
         GroupLoanAccountRepository groupAccounts,
         GroupLoanInstallmentRepository groupInstallments,
         GroupLoanChargeRepository groupCharges,
         GroupLoanReceiptRepository groupReceipts,
         GroupLoanAllocationRepository groupAllocations,
         GroupCashHandoverRepository groupHandovers,
-        GroupLoanStatusHistoryRepository groupStatusHistory) {
+        GroupLoanStatusHistoryRepository groupStatusHistory,
+        GroupJournalEntryRepository groupJournalEntries,
+        GroupJournalLineRepository groupJournalLines) {
         this.business = new LedgerRepositorySet(
             businessAccounts,
             businessInstallments,
@@ -47,7 +55,9 @@ public class LedgerRepositories {
             businessReceipts,
             businessAllocations,
             businessHandovers,
-            businessStatusHistory);
+            businessStatusHistory,
+            businessJournalEntries,
+            businessJournalLines);
         this.group = new LedgerRepositorySet(
             groupAccounts,
             groupInstallments,
@@ -55,7 +65,9 @@ public class LedgerRepositories {
             groupReceipts,
             groupAllocations,
             groupHandovers,
-            groupStatusHistory);
+            groupStatusHistory,
+            groupJournalEntries,
+            groupJournalLines);
     }
 
     /** Returns the repository bundle bound to the schema for {@code loanType}. */

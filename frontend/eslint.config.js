@@ -25,7 +25,8 @@ export default tseslint.config(
       ...reactHooks.configs.recommended.rules,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
       'no-console': 'error',
-      'i18next/no-literal-string': ['warn', { markupOnly: true }],
+      'no-alert': 'error',
+      'i18next/no-literal-string': ['error', { markupOnly: true }],
     },
   },
   {

@@ -89,8 +89,16 @@ mock it.
 
 Backend settings added in T-00 (all optional locally, listed in `.env.example`): `FILE_STORE_DIR` (default
 `./data/files`, gitignored), `FILE_STORE_SIGNING_KEY` (required, ≥ 32 chars, outside `dev`/`test`), `MAIL_PROVIDER`
-(`log`), `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `JOB_STALE_AFTER` (`PT6H`). Backend tests run with
+(`log`), `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `JOB_STALE_AFTER` (`PT6H`). File preview and upload settings
+(`T-25`, optional; the defaults shown apply unless you set them in your `.env`): `FILE_VIEW_TTL` (`PT5M`), `FILE_MAX_IMAGE_INPUT_BYTES` (`15728640`, 15 MB),
+`FILE_MAX_IMAGE_STORED_BYTES` (`1048576`, 1 MB), `FILE_MAX_PDF_BYTES` (`10485760`, 10 MB), `FILE_MAX_CONCURRENT_IMAGE_COMPRESSIONS` (`2`, images decoded at once). Backend tests run with
 `-Duser.timezone=Asia/Kolkata` (surefire), the same zone the app sets at start-up.
+
+Authentication settings added in T-01 (listed in `.env.example`):
+- `APP_JWT_SECRET` (**required** at startup): base64-encoded HS256 signing key, at least 32 decoded bytes (`openssl rand -base64 48`).
+- `APP_ACCESS_TOKEN_MINUTES` (default `15`, allowed `5`–`60`): access token lifetime in minutes.
+- Session & refresh settings (`T-04`, defaults in `application.yml`): `app.auth.refresh.reuse-grace-seconds` (`10`), `app.auth.session-check-seconds` (`30`), `app.auth.refresh.purge-after-days` (`30`); idle/cap limits (`session.idle_minutes_office`, `session.idle_minutes_app`, `session.max_hours`, `session.max_active`) are configured in `sn_core.app_setting` via Loan Settings. Frontend `VITE_CLIENT_KIND` defaults to `WEB` (`APP` in the mobile build).
+- First-admin bootstrap (when no active `system_role = 1` admin exists yet): `APP_BOOTSTRAP_ADMIN_USERNAME`, `APP_BOOTSTRAP_ADMIN_PASSWORD` (10–64 chars, letter + digit, not containing username or equal to email), optional `APP_BOOTSTRAP_ADMIN_EMAIL` and `APP_BOOTSTRAP_ADMIN_NAME` (default `Administrator`). Once the first admin logs in and changes the password, remove `APP_BOOTSTRAP_ADMIN_*` from `.env`. If the bootstrap admin is later deactivated and no other active admin remains, bootstrap again using a new `APP_BOOTSTRAP_ADMIN_USERNAME` (existing usernames are never overwritten).
 
 ## 5. Legacy reference folders (only if you have legacy access)
 
@@ -159,6 +167,7 @@ owner confirms, merge to develop and main  →  /docs-sync T-xx
 - Adding a permission (T-03): add a `@PermissionDef` constant to your module's `*Permissions` class, insert the same
   row in your Flyway file, grant it to `ADMIN` in that file (pattern in the T-03 spec §5), and use the constant in
   `@PreAuthorize`. `PermissionCatalogueConsistencyTest` and `EndpointSecurityTest` fail the build if any piece is missing.
+- Adding a screen _(T-06)_: seed its `SCREEN`/`MENU` permission row, insert a `sn_core.menu_item` row in Flyway (`MenuSeedIntegrationTest` enforces key/path/group invariants), and register the route in `frontend/src/app/appRoutes.ts` (`APP_ROUTES`) + `routes.tsx` (`APP_ROUTE_ELEMENTS`).
 - DB changes only through a new Flyway file `V<n>__T-xx_<desc>.sql`; never edit one already on `develop`.
 - All balance changes go through the ledger posting service.
 - `business` and `group` packages never import each other (ArchUnit test fails the build).

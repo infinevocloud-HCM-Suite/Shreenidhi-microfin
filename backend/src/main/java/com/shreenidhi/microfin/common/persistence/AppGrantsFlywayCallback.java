@@ -31,14 +31,18 @@ public class AppGrantsFlywayCallback implements Callback {
         "sn_core", Set.of(
             "job_run_log", "user_login", "users", "roles", "permission", "role_permission",
             "user_role", "user_branch", "refresh_token", "login_audit", "state", "region",
-            "branch", "number_sequence", "stage", "notification_outbox"),
-        "sn_business", Set.of("loan_account", "loan_installment", "cash_handover", "loan_status_history"),
+            "branch", "number_sequence", "stage", "notification_outbox",
+            "loan_product", "loan_product_range", "penalty_rule", "penalty_slab", "product_document",
+            "app_setting", "holiday", "financial_year", "lookup_type", "lookup_value",
+            "menu_item", "role_phone_bar"),
+        "sn_business", Set.of("loan_account", "loan_installment", "cash_handover", "loan_status_history",
+            "agent_loan_assignment", "customer", "customer_file"),
         "sn_group", Set.of("loan_account", "loan_installment", "cash_handover", "loan_status_history"));
 
     private static final Map<String, Set<String>> IMMUTABLE_TABLES = Map.of(
-        "sn_core", Set.of("audit_log", "stage_event"),
-        "sn_business", Set.of("loan_charge", "loan_receipt", "loan_allocation"),
-        "sn_group", Set.of("loan_charge", "loan_receipt", "loan_allocation"));
+        "sn_core", Set.of("audit_log", "stage_event", "ledger_account"),
+        "sn_business", Set.of("loan_charge", "loan_receipt", "loan_allocation", "journal_entry", "journal_line"),
+        "sn_group", Set.of("loan_charge", "loan_receipt", "loan_allocation", "journal_entry", "journal_line"));
 
     private static final String FLYWAY_HISTORY_SCHEMA = "sn_core";
     private static final String FLYWAY_HISTORY_TABLE = "flyway_schema_history";

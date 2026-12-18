@@ -27,6 +27,33 @@ async function seedSession(
   overrides: Parameters<typeof makeStoredAuth>[0] = {},
 ) {
   const auth = makeStoredAuth(overrides);
+  await page.route('**/api/me/menu', async (route) => {
+    const actions = auth.actions ?? [];
+    const items = actions.includes('home.view')
+      ? [
+          {
+            key: 'home',
+            kind: 'ITEM',
+            labelKey: 'menu.home',
+            label: 'Home',
+            path: '/app/home',
+            icon: 'home',
+            children: [],
+          },
+        ]
+      : [];
+    const phoneBar = actions.includes('home.view')
+      ? [{ key: 'home', labelKey: 'menu.home', label: 'Home', path: '/app/home', icon: 'home' }]
+      : [];
+    await route.fulfill({
+      json: {
+        workspace: auth.workspace ?? 'BUSINESS',
+        items,
+        phoneBar,
+        landingPath: items.length > 0 ? '/app/home' : null,
+      },
+    });
+  });
   await page.addInitScript(
     ({ key, value }) => {
       window.localStorage.setItem(key, JSON.stringify(value));
@@ -63,7 +90,7 @@ test.describe('T-00 shared frontend shell', () => {
     });
 
     await page.goto('/login');
-    await page.getByLabel('Username').fill('asha.k');
+    await page.getByLabel('User name or email').fill('asha.k');
     await page.getByLabel('Password').fill('wrong-pass');
     await page.getByRole('button', { name: 'Sign in' }).click();
 
@@ -93,9 +120,9 @@ test.describe('T-00 shared frontend shell', () => {
       });
     });
 
+    let pickedBody: { choice?: string } | null = null;
     await page.route('**/api/auth/workspace', async (route) => {
-      const body = route.request().postDataJSON() as { loanType: string };
-      expect(body.loanType).toBe('BUSINESS');
+      pickedBody = route.request().postDataJSON() as { choice?: string };
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -115,7 +142,7 @@ test.describe('T-00 shared frontend shell', () => {
     });
 
     await page.goto('/login');
-    await page.getByLabel('Username').fill('asha.k');
+    await page.getByLabel('User name or email').fill('asha.k');
     await page.getByLabel('Password').fill('secret');
     await page.getByRole('button', { name: 'Sign in' }).click();
 
@@ -124,6 +151,7 @@ test.describe('T-00 shared frontend shell', () => {
 
     await expect(page).toHaveURL(/\/app\/home$/);
     await expect(page.getByTestId('workspace-chip')).toHaveText('Business');
+    expect(pickedBody).toEqual({ choice: 'BUSINESS' });
   });
 
   test('P4: user with one workspace goes straight to /app/home without /select-workspace', async ({
@@ -149,7 +177,7 @@ test.describe('T-00 shared frontend shell', () => {
     });
 
     await page.goto('/login');
-    await page.getByLabel('Username').fill('single');
+    await page.getByLabel('User name or email').fill('single');
     await page.getByLabel('Password').fill('secret');
     await page.getByRole('button', { name: 'Sign in' }).click();
 
@@ -180,7 +208,7 @@ test.describe('T-00 shared frontend shell', () => {
     });
 
     await page.goto('/login');
-    await page.getByLabel('Username').fill('limited');
+    await page.getByLabel('User name or email').fill('limited');
     await page.getByLabel('Password').fill('secret');
     await page.getByRole('button', { name: 'Sign in' }).click();
 
@@ -190,7 +218,7 @@ test.describe('T-00 shared frontend shell', () => {
     await seedSession(page, { actions: [] });
     await page.goto('/app/home');
     await expect(page).toHaveURL(/\/unauthorized$/);
-    // No Home entry anywhere for this user; the registry filter itself is unit-tested in src/app/menu.test.ts.
+    // No Home entry anywhere for this user; menu filtering is unit-tested in features/core/menu/menuHelpers.test.ts.
     await expect(page.getByRole('link', { name: 'Home' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Home' })).toHaveCount(0);
   });
@@ -300,9 +328,10 @@ test.describe('T-00 shared frontend shell', () => {
       await route.fulfill({ status: 204 });
     });
 
-    await seedSession(page, { actions: ['home.view'] });
+    await seedSession(page, { actions: ['home.view', 'account.view', 'account.logout'] });
     await page.goto('/app/home');
-    await page.getByRole('button', { name: 'Log out' }).click();
+    await page.getByRole('button', { name: 'Account menu' }).click();
+    await page.getByRole('menuitem', { name: 'Log out' }).click();
 
     await expect(page).toHaveURL(/\/login$/);
     const stored = await page.evaluate(

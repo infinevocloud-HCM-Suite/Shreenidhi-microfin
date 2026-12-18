@@ -48,6 +48,9 @@ public class UserLogin extends AuditedEntity {
     @Column(name = "last_login_at")
     private LocalDateTime lastLoginAt;
 
+    @Column(name = "sessions_valid_after")
+    private LocalDateTime sessionsValidAfter;
+
     @Column(name = "active", nullable = false)
     private boolean active = true;
 }

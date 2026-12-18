@@ -1,13 +1,79 @@
-import { createBrowserRouter, Navigate } from 'react-router';
+import type { ReactNode } from 'react';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
+import { AccountPage } from '../features/core/account/AccountPage';
+import { ChangePasswordPage } from '../features/core/auth/ChangePasswordPage';
 import { LoginPage } from '../features/core/auth/LoginPage';
 import { SelectWorkspacePage } from '../features/core/auth/SelectWorkspacePage';
 import { HomePage } from '../features/core/home/HomePage';
+import { LocationsPage } from '../features/core/locations/LocationsPage';
+import { SharedKitPage } from '../features/dev/SharedKitPage';
+import { RoleFormPage } from '../features/core/roles/RoleFormPage';
+import { RolesPage } from '../features/core/roles/RolesPage';
+import { LoanSettingsPage } from '../features/core/settings/LoanSettingsPage';
+import { EmiCalculatorPage } from '../features/ledger/quote/EmiCalculatorPage';
+import { AgentAllocationPage } from '../features/business/agentAllocation/AgentAllocationPage';
+import { CustomerProfilePage } from '../features/business/customers/CustomerProfilePage';
+import { CustomersPage } from '../features/business/customers/CustomersPage';
+import { PenaltiesPage } from '../features/ledger/penalties/PenaltiesPage';
+import { LoanStatusPage } from '../features/ledger/status/LoanStatusPage';
+import { TrialBalancePage } from '../features/ledger/journal/TrialBalancePage';
+import { ReceiptPage } from '../features/ledger/receipts/ReceiptPage';
+import { RecordReceiptPage } from '../features/ledger/receipts/RecordReceiptPage';
+import { UserFormPage } from '../features/core/users/UserFormPage';
+import { UsersPage } from '../features/core/users/UsersPage';
 import { NotFoundPage } from '../shared/pages/NotFoundPage';
 import { UnauthorizedPage } from '../shared/pages/UnauthorizedPage';
+import { APP_ROUTES } from './appRoutes';
 import { AppLayout } from './layout/AppLayout';
 import { AppIndexRedirect } from './routing/AppIndexRedirect';
 import { RequireAction } from './routing/RequireAction';
 import { RequireAuth } from './routing/RequireAuth';
+
+const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
+  '/app/home': <HomePage />,
+  '/app/account': <AccountPage />,
+  '/app/roles': <RolesPage />,
+  '/app/roles/new': <RoleFormPage mode="new" />,
+  '/app/roles/:id': <RoleFormPage mode="view" />,
+  '/app/roles/:id/edit': <RoleFormPage mode="edit" />,
+  '/app/users': <UsersPage />,
+  '/app/users/new': <UserFormPage mode="new" />,
+  '/app/users/:id': <UserFormPage mode="view" />,
+  '/app/users/:id/edit': <UserFormPage mode="edit" />,
+  '/app/locations': <LocationsPage />,
+  '/app/settings/loan': <LoanSettingsPage />,
+  '/app/tools/emi-calculator': <EmiCalculatorPage />,
+  '/app/collection/receipt': <RecordReceiptPage />,
+  '/app/business/agent-allocation': <AgentAllocationPage />,
+  '/app/business/customers': <CustomersPage />,
+  '/app/business/customers/:id': <CustomerProfilePage />,
+  '/app/penalties': <PenaltiesPage />,
+  '/app/loans/status': <LoanStatusPage />,
+  '/app/receipts/:id': <ReceiptPage />,
+  '/app/ledger/trial-balance': <TrialBalancePage />,
+  ...(import.meta.env.DEV || import.meta.env.VITE_E2E === '1'
+    ? { '/app/dev/shared-kit': <SharedKitPage /> }
+    : {}),
+};
+
+const appChildRoutes: RouteObject[] = [
+  {
+    index: true,
+    element: <AppIndexRedirect />,
+  },
+  ...APP_ROUTES.map((entry) => ({
+    path: entry.path.replace(/^\/app\//, ''),
+    element: (
+      <RequireAction action={entry.requiredAction}>
+        {APP_ROUTE_ELEMENTS[entry.path]}
+      </RequireAction>
+    ),
+  })),
+  {
+    path: '*',
+    element: <Navigate to="/not-found" replace />,
+  },
+];
 
 export const router = createBrowserRouter([
   {
@@ -23,6 +89,10 @@ export const router = createBrowserRouter([
     element: <SelectWorkspacePage />,
   },
   {
+    path: '/change-password',
+    element: <ChangePasswordPage />,
+  },
+  {
     path: '/unauthorized',
     element: <UnauthorizedPage />,
   },
@@ -36,24 +106,7 @@ export const router = createBrowserRouter([
     children: [
       {
         element: <AppLayout />,
-        children: [
-          {
-            index: true,
-            element: <AppIndexRedirect />,
-          },
-          {
-            path: 'home',
-            element: (
-              <RequireAction action="home.view">
-                <HomePage />
-              </RequireAction>
-            ),
-          },
-          {
-            path: '*',
-            element: <Navigate to="/not-found" replace />,
-          },
-        ],
+        children: appChildRoutes,
       },
     ],
   },

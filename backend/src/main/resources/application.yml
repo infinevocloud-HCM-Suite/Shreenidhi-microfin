@@ -1,6 +1,10 @@
 spring:
   application:
     name: microfin
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 40MB
   config:
     # Local secrets (gitignored). Run from backend/ (../.env) or repo root (./.env).
     import:
@@ -25,6 +29,9 @@ spring:
     password: ${FLYWAY_PASSWORD}
 server:
   port: 8080
+  forward-headers-strategy: framework
+  tomcat:
+    max-swallow-size: 45MB
 management:
   endpoints:
     web:
@@ -42,9 +49,39 @@ app:
   files:
     dir: ${FILE_STORE_DIR:./data/files}
     signing-key: ${FILE_STORE_SIGNING_KEY:}
+    view-ttl: ${FILE_VIEW_TTL:PT5M}
+    upload:
+      max-image-input-bytes: ${FILE_MAX_IMAGE_INPUT_BYTES:15728640}
+      max-image-stored-bytes: ${FILE_MAX_IMAGE_STORED_BYTES:1048576}
+      max-pdf-bytes: ${FILE_MAX_PDF_BYTES:10485760}
+      max-image-pixels: 50000000
+      max-image-side-px: 2000
+      fallback-image-side-px: 1400
+      max-concurrent-image-compressions: ${FILE_MAX_CONCURRENT_IMAGE_COMPRESSIONS:2}
+      compression-wait-seconds: 30
   mail:
     provider: ${MAIL_PROVIDER:log}
     from-address: ${MAIL_FROM_ADDRESS:no-reply@shreenidhi.local}
     from-name: ${MAIL_FROM_NAME:Shreenidhi Finance}
   jobs:
     stale-after: ${JOB_STALE_AFTER:PT6H}
+  auth:
+    token:
+      secret: ${APP_JWT_SECRET:}
+      issuer: shreenidhi-microfin
+      access-minutes: ${APP_ACCESS_TOKEN_MINUTES:15}
+    refresh:
+      reuse-grace-seconds: 10
+      purge-after-days: 30
+    session-check-seconds: 30
+    lockout:
+      max-failures: 5
+      lock-minutes: 15
+    password:
+      min-length: 10
+      max-length: 64
+    bootstrap-admin:
+      username: ${APP_BOOTSTRAP_ADMIN_USERNAME:}
+      email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}
+      name: ${APP_BOOTSTRAP_ADMIN_NAME:Administrator}
+      password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}

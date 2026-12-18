@@ -2,7 +2,7 @@ import { Box, Button, Card, CardContent, Container, Stack, Typography } from '@m
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router';
-import { getFirstAllowedPath } from '../../app/menu';
+import { firstAllowedFallbackPath } from '../../app/appRoutes';
 import type { AppDispatch, RootState } from '../../app/store';
 import { loggedOut } from '../../features/core/auth/authSlice';
 
@@ -11,8 +11,12 @@ export function UnauthorizedPage() {
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
   const auth = useSelector((state: RootState) => state.auth);
+  const menu = useSelector((state: RootState) => state.menu);
 
-  const firstAllowed = getFirstAllowedPath(auth.actions);
+  const firstAllowed =
+    menu.status === 'ready'
+      ? (menu.view?.landingPath ?? null)
+      : firstAllowedFallbackPath(auth.actions);
   const canSwitchWorkspace = (auth.user?.workspaces.length ?? 0) > 1;
 
   return (

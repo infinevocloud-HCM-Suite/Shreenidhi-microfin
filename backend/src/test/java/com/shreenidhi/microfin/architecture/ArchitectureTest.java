@@ -11,9 +11,12 @@ import com.shreenidhi.microfin.architecture.fixtures.PrintStreamViolationFixture
 import com.shreenidhi.microfin.architecture.fixtures.ScheduledWithoutJobRunnerFixture;
 import com.shreenidhi.microfin.architecture.fixtures.StagePortBypassFixture;
 import com.shreenidhi.microfin.common.jobs.JobRunner;
+import com.shreenidhi.microfin.common.security.PublicEndpoints;
 import com.shreenidhi.microfin.core.pipeline.StageChange;
 import com.shreenidhi.microfin.core.pipeline.StageEngine;
 import com.shreenidhi.microfin.core.pipeline.StageSubjectPort;
+import com.shreenidhi.microfin.ledger.domain.LoanAccountBase;
+import com.shreenidhi.microfin.ledger.domain.LoanInstallmentBase;
 import com.shreenidhi.microfin_arch_fixtures.BadControllerRulesFixture;
 import com.shreenidhi.microfin_arch_fixtures.ClassLevelRoleFixture;
 import com.shreenidhi.microfin_arch_fixtures.MissingCatalogEntityFixture;
@@ -33,6 +36,7 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.io.PrintStream;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -42,7 +46,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Guards the CLAUDE.md, T-00, T-07, and T-03 rules that code review alone tends to miss. */
@@ -83,7 +89,8 @@ class ArchitectureTest {
         .and().arePublic()
         .should().beAnnotatedWith(PreAuthorize.class)
         .orShould().beDeclaredInClassesThat().areAnnotatedWith(PreAuthorize.class)
-        .because("every endpoint checks an action (CLAUDE.md rule 5)")
+        .orShould(beDeclaredInPublicEndpoints())
+        .because("every endpoint checks an action (CLAUDE.md rule 5) unless listed in PublicEndpoints.PATHS")
         .allowEmptyShould(true);
 
     @ArchTest
@@ -153,10 +160,76 @@ class ArchitectureTest {
         .allowEmptyShould(true);
 
     @ArchTest
+    static final ArchRule productDomainEncapsulated = noClasses()
+        .that().resideOutsideOfPackage("..core.products..")
+        .should().dependOnClassesThat().resideInAPackage("..core.products.domain..")
+        .because("other modules must read products via ProductCatalog only (T-32)")
+        .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule settingsDomainEncapsulated = noClasses()
+        .that().resideOutsideOfPackage("..core.settings..")
+        .should().dependOnClassesThat().resideInAPackage("..core.settings.domain..")
+        .because("other modules must use AppSettings, CalendarService, and LookupService only (T-32)")
+        .allowEmptyShould(true);
+
+    @ArchTest
     static final ArchRule onlyStageEngineAppliesStageChanges = noClasses()
         .that().doNotHaveFullyQualifiedName(StageEngine.class.getName())
         .should().callMethod(StageSubjectPort.class, "apply", Long.class, StageChange.class)
         .because("only StageEngine may apply stage or status changes via StageSubjectPort (T-47 rule 12)")
+        .allowEmptyShould(true);
+
+    @ArchTest // U17
+    static final ArchRule scheduleDoesNotUseCoreDomainOrLoanTypes = noClasses()
+        .that().resideInAPackage("..microfin.ledger.schedule..")
+        .should().dependOnClassesThat().resideInAnyPackage(
+            "..microfin.business..",
+            "..microfin.group..",
+            "..microfin.core..domain..")
+        .because("schedule module accesses products/holidays through services only and never touches concrete loan modules (T-09 U17)")
+        .allowEmptyShould(true);
+
+    @ArchTest // T-08 U16
+    static final ArchRule postingAndJournalDoNotUseLoanTypes = noClasses()
+        .that().resideInAnyPackage("..microfin.ledger.posting..", "..microfin.ledger.journal..")
+        .should().dependOnClassesThat().resideInAnyPackage("..microfin.business..", "..microfin.group..")
+        .because("posting and journal stay schema-agnostic across loan types (T-08 U16)")
+        .allowEmptyShould(true);
+
+    @ArchTest // T-08 U16
+    static final ArchRule paidAmountOnlyWrittenByPosting = noClasses()
+        .that().resideOutsideOfPackage("..microfin.ledger.posting..")
+        .should().callMethod(LoanInstallmentBase.class, "setPaidAmount", BigDecimal.class)
+        .because("instalment paid_amount cache is maintained solely by ledger.posting (T-08 U16)")
+        .allowEmptyShould(true);
+
+    @ArchTest // T-08 U16, T-11 rule 16
+    static final ArchRule cachedOutstandingOnlyWrittenByPosting = noClasses()
+        .that().resideOutsideOfPackages("..microfin.ledger.posting..", "..microfin.ledger.status..")
+        .should().callMethod(LoanAccountBase.class, "setCachedOutstanding", BigDecimal.class)
+        .because("loan_account.cached_outstanding is maintained solely by ledger.posting and ledger.status write-off (T-08 U16, T-11)")
+        .allowEmptyShould(true);
+
+    @ArchTest // T-10 U15
+    static final ArchRule penaltyDoesNotUseCoreDomainOrLoanTypes = noClasses()
+        .that().resideInAPackage("..microfin.ledger.penalty..")
+        .should().dependOnClassesThat().resideInAnyPackage(
+            "..microfin.business..",
+            "..microfin.group..",
+            "..microfin.core.identity.domain..",
+            "..microfin.core.products.domain..",
+            "..microfin.core.settings.domain..",
+            "..microfin.core.masters.domain..")
+        .because("penalty module accesses products/staff through services only and never touches concrete loan modules (T-10 U15)")
+        .allowEmptyShould(true);
+
+    @ArchTest // T-10 U15, T-11 rule 16
+    static final ArchRule onlyPenaltyOrPostingSetsChargeType = noClasses()
+        .that().resideOutsideOfPackages("..microfin.ledger.penalty..", "..microfin.ledger.posting..", "..microfin.ledger.status..")
+        .should().callMethod(com.shreenidhi.microfin.ledger.domain.LoanChargeBase.class, "setChargeType",
+            com.shreenidhi.microfin.ledger.domain.ChargeType.class)
+        .because("only ledger.penalty, ledger.posting, and ledger.status may create loan_charge rows (T-10 U15, T-11)")
         .allowEmptyShould(true);
 
     @Test
@@ -263,6 +336,26 @@ class ArchitectureTest {
             @Override
             public boolean test(JavaClass javaClass) {
                 return javaClass.getMethods().stream().anyMatch(m -> m.isAnnotatedWith(Scheduled.class));
+            }
+        };
+    }
+
+    private static ArchCondition<JavaMethod> beDeclaredInPublicEndpoints() {
+        return new ArchCondition<>("be a POST endpoint in PublicEndpoints.PATHS") {
+            @Override
+            public void check(JavaMethod method, ConditionEvents events) {
+                String prefix = method.getOwner().tryGetAnnotationOfType(RequestMapping.class)
+                    .map(rm -> rm.value().length > 0 ? rm.value()[0] : "")
+                    .orElse("");
+                String sub = method.tryGetAnnotationOfType(PostMapping.class)
+                    .map(pm -> pm.value().length > 0 ? pm.value()[0] : "")
+                    .orElse(null);
+                if (sub != null && PublicEndpoints.PATHS.contains(prefix + sub)) {
+                    return;
+                }
+                events.add(SimpleConditionEvent.violated(
+                    method,
+                    method.getFullName() + " lacks @PreAuthorize and is not in PublicEndpoints.PATHS"));
             }
         };
     }

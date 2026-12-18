@@ -1,5 +1,6 @@
 package com.shreenidhi.microfin.ledger.domain;
 
+import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.common.persistence.AuditedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.EnumType;
@@ -44,7 +45,7 @@ public abstract class LoanInstallmentBase extends AuditedEntity {
     private BigDecimal amountDue = BigDecimal.ZERO;
 
     @Column(name = "paid_amount", nullable = false, precision = 15, scale = 2)
-    private BigDecimal paidAmount = BigDecimal.ZERO;
+    private BigDecimal paidAmount = Money.scale(BigDecimal.ZERO);
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)

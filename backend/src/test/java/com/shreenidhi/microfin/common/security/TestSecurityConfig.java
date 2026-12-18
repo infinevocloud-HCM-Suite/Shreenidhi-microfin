@@ -1,5 +1,9 @@
 package com.shreenidhi.microfin.common.security;
 
+import com.shreenidhi.microfin.common.security.token.AccessTokenCodec;
+import com.shreenidhi.microfin.common.security.token.AccessTokenFilter;
+import com.shreenidhi.microfin.common.security.token.SessionGuard;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.Ordered;
@@ -8,6 +12,7 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 
 /** Test-only filter chain exposing {@code /api/test/**} to authenticated users so {@code @PreAuthorize} runs. */
 @TestConfiguration(proxyBeanMethods = false)
@@ -18,8 +23,12 @@ public class TestSecurityConfig {
     SecurityFilterChain testEndpointsSecurity(
         HttpSecurity http,
         ProblemAuthEntryPoint authEntryPoint,
-        ProblemAccessDeniedHandler accessDeniedHandler
+        ProblemAccessDeniedHandler accessDeniedHandler,
+        AccessTokenCodec accessTokenCodec,
+        ObjectProvider<SessionGuard> sessionGuardProvider
     ) throws Exception {
+        AccessTokenFilter accessTokenFilter = new AccessTokenFilter(
+            accessTokenCodec, authEntryPoint, sessionGuardProvider.getIfAvailable());
         http
             .securityMatcher("/api/test/**")
             .cors(Customizer.withDefaults())
@@ -30,7 +39,8 @@ public class TestSecurityConfig {
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint(authEntryPoint)
                 .accessDeniedHandler(accessDeniedHandler))
-            .authorizeHttpRequests(auth -> auth.anyRequest().authenticated());
+            .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
+            .addFilterBefore(accessTokenFilter, AuthorizationFilter.class);
         return http.build();
     }
 }

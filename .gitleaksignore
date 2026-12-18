@@ -1,3 +1,6 @@
 # Not secrets. Each line: commit:file:rule:line, with the reason above it.
 # T-00: LocalFileStoreTest VALID_KEY is the test-only HMAC key 0123456789abcdef x2 (owner review 2026-12-07)
 20558ed35deb5221d63a6f8bb1871b41d630b328:backend/src/test/java/com/shreenidhi/microfin/common/files/LocalFileStoreTest.java:generic-api-key:25
+# T-28: Azure built-in role definition GUIDs in rbac.bicep (public Microsoft constants, not secrets; owner 2026-12-09)
+5821998f753aa0dfa80fe5bc377813aa656c7d97:infra/azure/modules/rbac.bicep:generic-api-key:40
+5821998f753aa0dfa80fe5bc377813aa656c7d97:infra/azure/modules/rbac.bicep:generic-api-key:41

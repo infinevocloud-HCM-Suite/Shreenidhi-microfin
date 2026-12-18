@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | A. Foundation (A9) — `docs/order-of-work.md` |
 | Loan type | Both (menu data in `sn_core`) |
 | Branch | `feature/T-06-menu-phone-bar` (from `develop`) |
-| PR | — |
+| PR | none for the build (pushed to `develop` directly, on `main` via #41); review fixes [#43](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/43); merged 2026-12-11 |
 | Depends on | T-03, T-24 (specs APPROVED and on `main`; code not yet built: Assumption 1). Decision N2 (DECIDED: web app wrapped with Capacitor, layout by screen width works inside it). Open question L4 (suggestion taken: Assumption 2) |
 | Approved by / date | Owner, 2026-12-04 (approved before T-03 and T-24 are built; build waits for them) |
 
@@ -269,7 +269,7 @@ Backend, package root `com.shreenidhi.microfin`.
 | `MenuItem` entity | `core.menu.domain` | New | maps `menu_item` (`@Table(catalog = "sn_core")`, T-00 X1); `kind` as enum `MenuItemKind {GROUP, ITEM}`; `loanType` as `RoleLoanType` (T-03 `common.security`); `permission` `@ManyToOne(fetch = LAZY)` |
 | `RolePhoneBar` entity | `core.menu.domain` | New | maps `role_phone_bar`; extends `AuditedEntity` (T-07) |
 | `MenuItemRepository` | `core.menu.domain` | New | `findAllWithPermissionCode()`: one JPQL query returning `(id, key, kind, parentId, labelKey, label, path, icon, permissionCode, permissionKind, loanType, sortOrder, phoneBarAllowed)` ordered by `sortOrder, itemKey`; `findByItemKeyIn(Collection<String>)` |
-| `RolePhoneBarRepository` | `core.menu.domain` | New | `findForUser(Long userId, LoanType ws)`: shortcut rows of the user's active roles with `loan_type IN (ws, 'BOTH')`, selecting `(itemId, slot, roleName, roleId)` ordered by `slot, roleName, roleId`; `findByRoleIdOrderBySlot(Long)`; `deleteByRoleId(Long)` |
+| `RolePhoneBarRepository` | `core.menu.domain` | New | `findForUser(Long userId, Set<RoleLoanType> loanTypes)` (built as the set `{ws, BOTH}`, the same set `GrantResolver` uses; review 2026-12-11): shortcut rows of the user's active roles with `loan_type IN (ws, 'BOTH')`, selecting `(itemId, slot, roleName, roleId)` ordered by `slot, roleName, roleId`; `findByRoleIdOrderBySlot(Long)`; `deleteByRoleId(Long)` |
 | `MenuService` | `core.menu` | New | `MenuView forCurrentUser()` (rules 8–15), `@Transactional(readOnly = true)` |
 | `RolePhoneBarService` | `core.menu` | New | `RolePhoneBarView get(Long roleId)`, `RolePhoneBarView replace(Long roleId, List<String> itemKeys)` (rules 16–19), `@Transactional` |
 | `MenuView` | `core.menu.api` | New | `record(LoanType workspace, List<MenuNode> items, List<MenuLeaf> phoneBar, String landingPath)` |
@@ -280,6 +280,7 @@ Backend, package root `com.shreenidhi.microfin`.
 | `PhoneBarRequest` | `core.menu.api` | New | `@NotNull List<@NotBlank String> itemKeys` (the size check is rule 16, so that all violations come back together) |
 | `MeMenuController`, `RolePhoneBarController` | `core.menu.api` | New | section 7 |
 | `AccountPermissions` | `core.auth` | Changed (T-01) | + `ACCOUNT_MENU_VIEW = "account.menu.view"` with `@PermissionDef(kind = API, parent = "account.view", sortOrder = 804, …)`; added to `IMPLICIT` |
+| `SessionService` | `core.auth` | Changed (T-01) | the `WS` stage uses `ImplicitGrants.WS_CODES`, so the `WS` list stays unchanged when `FULL` gains `account.menu.view` (review 2026-12-11) |
 | `ImplicitGrants` | `common.security.token` | Changed (T-01) | `forStage(FULL)` adds `account.menu.view`; `PWD`, `WS` unchanged (test U6 of T-01 keeps the two lists equal) |
 | `RoleRules.fits` | `core.identity` | Reused (T-05) | item loan type vs role loan type |
 
@@ -294,7 +295,7 @@ Frontend, `frontend/src`
 | `menuSlice` | `features/core/menu/menuSlice.ts` | new: `{status: 'idle'|'loading'|'ready'|'error', view: MenuView|null, loadedFor: string|null}`; thunk `loadMenu()` → `GET /api/me/menu`; `loadedFor` = `` `${userId}|${workspace}|${sortedActions}` `` (rule 21); cleared on `loggedOut` and `workspacePicked` |
 | `useMenu()` | `features/core/menu/useMenu.ts` | new: loads when `loadedFor` differs from the session key; returns the view with items filtered to known routes (rule 22) |
 | `menuIcons` | `app/menuIcons.ts` | new: `Record<string, SvgIconComponent>` (`home`, `admin`, `people`, `shield`, `tune`, `wallet`, `add_loan`, `dashboard`, `document`, `phone`, `rupee`, `store`, `report`, `circle`) + `iconFor(name)` with fallback `circle` |
-| `appRoutes` | `app/routes.ts` | new or extracted from the T-00 router: `APP_ROUTES: {path: string; requiredAction: string}[]` and `matchRoute(pathname)`; the router and `useMenu` both use it |
+| `appRoutes` | `app/appRoutes.ts` (built under this name, not `app/routes.ts`; review 2026-12-11) | new or extracted from the T-00 router: `APP_ROUTES: {path: string; requiredAction: string}[]` and `matchRoute(pathname)`; the router and `useMenu` both use it |
 | `menu.ts` | `app/menu.ts` | **removed** (with T-24's and T-32's entries, now rows in V9) |
 | `menuHelpers` | `features/core/menu/menuHelpers.ts` | new, pure: `flatten(items)`, `activeItem(items, pathname)` (longest path prefix), `moreItems(items, phoneBar)`, `titleFor(items, pathname)` |
 | `AppLayout` | `app/layout/AppLayout.tsx` | changed: drawer from `items`, bottom bar from `phoneBar`, "More" sheet, title (section 9) |
@@ -393,7 +394,8 @@ Behaviour:
 - A workspace switch: the slice is cleared on `workspacePicked`, the menu reloads, and `/app` lands on the new
   workspace's `landingPath`.
 - The backend sends an item whose path the frontend does not know (the frontend is older than the backend):
-  hidden, with a warning in dev (rule 22).
+  hidden, with a warning in dev (rule 22). If the server's `landingPath` itself has no route, the client lands on
+  the first bar item, else the first drawer item (`useMenu.ts`; review 2026-12-11).
 - An unknown icon name: the `circle` icon.
 - `PUT` with `itemKeys: []`: the shortcuts are cleared; the bar is filled from the menu.
 - Two admins saving shortcuts of the same role at once: the row lock (step 1) serialises them, and the last one
@@ -446,7 +448,7 @@ data only
 | P3 | user with a mock holding only home | log in | drawer shows Home only; no Administration or Settings |
 | P4 | phone 390×844, `phoneBar = [home, t-collect, t-apply]`, plus desk-only users | log in | bottom bar shows 3 items + More; More opens a sheet listing Users under "Administration"; tapping Users navigates and closes the sheet |
 | P5 | phone, `phoneBar` holds every item | log in | no More button |
-| P6 | mock with `landingPath = "/app/t-collect"` | log in | lands on `/app/t-collect` (mock route registered in the test route table) |
+| P6 | mock with `landingPath = "/app/roles"` (built with the real Roles route instead of a test-registered `/app/t-collect`; review 2026-12-11) | log in | lands on `/app/roles` |
 | P7 | mock with `items = []`, `landingPath = null` | log in | `/unauthorized`; user menu still has Log out |
 | P8 | menu endpoint answers 500, then 200 | log in, click Retry | error text, then the drawer is filled; `/app` landed on the T-00 fallback before the retry |
 | P9 | workspace switch (two workspaces, different mocks) | switch via user menu | the menu is reloaded (second request seen) and the new items are shown |
@@ -483,7 +485,7 @@ Data impact: the per-role shortcuts that admins saved are lost. Nothing else dep
 - [ ] `docs/base/api.md`: `GET /api/me/menu`, `GET/PUT /api/roles/{id}/phone-bar`
 - [ ] `docs/base/screens.md`: drawer, bottom bar, More sheet; role form "Phone bottom bar" card
 - [ ] `docs/architecture.md` §8: "Menu" row → server table + per-role phone shortcuts; `core.menu` package
-- [ ] `docs/developer-setup.md`: "How to add a screen": permission row + menu row + route in `app/routes.ts`
+- [ ] `docs/developer-setup.md`: "How to add a screen": permission row + menu row + route in `app/appRoutes.ts`
 - [ ] `docs/base/open-questions.md` L4: answered (per-role shortcuts, fill from menu)
 - [ ] `docs/features/T-00-shared-pieces/spec.md` note: bottom bar 4 + More; `app/menu.ts` removed
 - [ ] `docs/KNOWN_GAPS.md`: none expected

@@ -14,6 +14,7 @@ import com.shreenidhi.microfin.common.security.AccessClaims;
 import com.shreenidhi.microfin.common.security.DataScope;
 import com.shreenidhi.microfin.common.security.PermissionCatalogueScanner;
 import com.shreenidhi.microfin.common.security.PermissionCatalogueScanner.PermissionSpec;
+import com.shreenidhi.microfin.common.security.PublicEndpoints;
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.common.security.WithCurrentUser;
 import java.net.URL;
@@ -97,6 +98,9 @@ class EndpointSecurityTest {
             Set<String> handlerCodes = extractHandlerCodes(hm);
 
             for (String pattern : info.getPatternValues()) {
+                if (PublicEndpoints.PATHS.contains(pattern)) {
+                    continue;
+                }
                 String path = pattern.replaceAll("\\{[^}]+\\}", "1");
                 Set<RequestMethod> methods = info.getMethodsCondition().getMethods().isEmpty()
                     ? Set.of(RequestMethod.GET)
@@ -132,7 +136,18 @@ class EndpointSecurityTest {
                         "allowed", "Allowed User");
                     MvcResult allowedRes = mockMvc.perform(buildRequest(method, path).with(authentication(allowedAuth)))
                         .andReturn();
-                    assertThat(allowedRes.getResponse().getStatus()).isNotIn(401, 403);
+                    int status = allowedRes.getResponse().getStatus();
+                    assertThat(status).isNotEqualTo(401);
+                    if (status == 403) {
+                        String body = allowedRes.getResponse().getContentAsString();
+                        if ("/api/files/view".equals(path)) {
+                            // Unsigned request passes @PreAuthorize and stops at signed-link verification (T-25 rule 10).
+                            assertThat(body).contains("\"code\":\"FILE_LINK_INVALID\"");
+                        } else {
+                            // Only the system-role lock on seeded ADMIN (id=1) may answer 403 after @PreAuthorize passes (T-24 rule 7).
+                            assertThat(body).contains("\"code\":\"SYSTEM_ROLE_LOCKED\"");
+                        }
+                    }
                 }
             }
         }
@@ -156,11 +171,11 @@ class EndpointSecurityTest {
         mockMvc.perform(get("/api/permissions"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].code").value("home.view"))
-            .andExpect(jsonPath("$[1].code").value("permission.view"))
+            .andExpect(jsonPath("$[?(@.code=='role.view')].children[0].code").value("permission.view"))
             // sort_order first (z and m at 10 before a at 30), then code as the tie-break (m before z)
-            .andExpect(jsonPath("$[1].children[0].code").value("test.child_m"))
-            .andExpect(jsonPath("$[1].children[1].code").value("test.child_z"))
-            .andExpect(jsonPath("$[1].children[2].code").value("test.child_a"));
+            .andExpect(jsonPath("$[?(@.code=='role.view')].children[0].children[0].code").value("test.child_m"))
+            .andExpect(jsonPath("$[?(@.code=='role.view')].children[0].children[1].code").value("test.child_z"))
+            .andExpect(jsonPath("$[?(@.code=='role.view')].children[0].children[2].code").value("test.child_a"));
     }
 
     private static MockHttpServletRequestBuilder buildRequest(RequestMethod method, String path) {

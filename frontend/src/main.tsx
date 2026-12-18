@@ -12,17 +12,24 @@ import { RouterProvider } from 'react-router';
 import { router } from './app/routes';
 import { store } from './app/store';
 import { appTheme } from './app/theme';
+import { attachSessionStorageListener } from './features/core/auth/authSlice';
 import { setApiClientHooks } from './shared/api/client';
+import { ConfirmProvider } from './shared/feedback/ConfirmProvider';
+import { NotifyProvider } from './shared/feedback/NotifyProvider';
+import { PreviewProvider } from './shared/files/PreviewProvider';
 import { PICKER_DATE_FORMATS } from './shared/format/date';
 import { initI18n } from './shared/i18n';
-import { NotificationSnackbar } from './shared/notifications/NotificationSnackbar';
 
 async function bootstrap() {
   await initI18n();
+  attachSessionStorageListener(store);
 
   setApiClientHooks({
-    onUnauthorized: (returnTo) => {
-      void router.navigate(`/login?returnTo=${encodeURIComponent(returnTo)}`, {
+    onUnauthorized: (returnTo, reason) => {
+      const qs = new URLSearchParams();
+      if (reason) qs.set('reason', reason);
+      qs.set('returnTo', returnTo);
+      void router.navigate(`/login?${qs.toString()}`, {
         replace: true,
       });
     },
@@ -36,8 +43,13 @@ async function bootstrap() {
         <ThemeProvider theme={appTheme}>
           <CssBaseline />
           <LocalizationProvider dateAdapter={AdapterDayjs} dateFormats={PICKER_DATE_FORMATS}>
-            <NotificationSnackbar />
-            <RouterProvider router={router} />
+            <NotifyProvider>
+              <ConfirmProvider>
+                <PreviewProvider>
+                  <RouterProvider router={router} />
+                </PreviewProvider>
+              </ConfirmProvider>
+            </NotifyProvider>
           </LocalizationProvider>
         </ThemeProvider>
       </Provider>

@@ -41,13 +41,6 @@ public abstract class LoanChargeBase extends AuditedEntity {
     @Column(name = "amount", nullable = false, precision = 15, scale = 2)
     private BigDecimal amount = BigDecimal.ZERO;
 
-    @Column(name = "paid_amount", nullable = false, precision = 15, scale = 2)
-    private BigDecimal paidAmount = BigDecimal.ZERO;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, length = 30)
-    private ChargeStatus status = ChargeStatus.OPEN;
-
     @Column(name = "reason", length = 500)
     private String reason;
 

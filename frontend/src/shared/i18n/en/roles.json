@@ -1,0 +1,85 @@
+{
+  "title": "Roles",
+  "subtitle": "Manage roles, workspace scope, and permission grants",
+  "addRole": "Add role",
+  "searchPlaceholder": "Search by label or permission code",
+  "table": {
+    "name": "Name",
+    "code": "Code",
+    "appliesTo": "Applies to",
+    "users": "Users",
+    "permissions": "Permissions",
+    "waiveLimit": "Waive limit",
+    "noLimit": "No limit",
+    "status": "Status",
+    "empty": "No roles found."
+  },
+  "status": {
+    "active": "Active",
+    "inactive": "Inactive"
+  },
+  "appliesTo": {
+    "BUSINESS": "Business",
+    "GROUP": "Group",
+    "BOTH": "Both"
+  },
+  "scope": {
+    "OWN": "Own",
+    "BRANCH": "Branch",
+    "ALL": "All"
+  },
+  "form": {
+    "newTitle": "Add role",
+    "editTitle": "Edit role",
+    "viewTitle": "Role details",
+    "backToList": "Back to roles",
+    "edit": "Edit",
+    "save": "Save role",
+    "deactivate": "Deactivate",
+    "activate": "Reactivate",
+    "code": "Role code",
+    "codeHelp": "Uppercase letters, digits, underscores (2-40 characters)",
+    "name": "Role name",
+    "description": "Description",
+    "appliesTo": "Applies to",
+    "singleBranch": "Staff with only this role work in one branch",
+    "penaltyWaiveLimit": "Penalty waive limit (₹)",
+    "penaltyWaiveLimitHelp": "Leave empty for no limit",
+    "penaltyWaiveLimitInvalid": "Enter a non-negative amount with at most 2 decimal places.",
+    "systemRoleBadge": "System role",
+    "systemRoleHint": "System role: holds every permission and cannot be changed.",
+    "narrowConfirmTitle": "Remove incompatible permissions?",
+    "narrowConfirmBody": "{{count}} permission(s) do not fit and will be removed.",
+    "narrowConfirmSingular": "1 permission does not fit and will be removed.",
+    "deactivateTitle": "Deactivate role?",
+    "deactivateBody": "{{count}} active user(s) currently hold this role. Deactivating immediately ends their sessions.",
+    "activateTitle": "Reactivate role?",
+    "activateBody": "Reactivating allows this role to be assigned to staff again.",
+    "saved": "Role saved.",
+    "created": "Role created.",
+    "deactivated": "Role deactivated.",
+    "activated": "Role reactivated."
+  },
+  "picker": {
+    "title": "Permissions",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all",
+    "selectedCount": "{{count}} permissions selected",
+    "empty": "No permissions match the current filter.",
+    "scopeLabel": "Scope"
+  },
+  "phoneBar": {
+    "title": "Phone bottom bar",
+    "hint": "Staff see these first on the phone. Empty slots are filled from the menu. The first one is where they land after login.",
+    "save": "Save shortcuts",
+    "saved": "Phone shortcuts saved.",
+    "add": "Add shortcut",
+    "empty": "No pinned shortcuts. Slots are filled from the menu.",
+    "slotLabel": "Shortcut {{slot}}",
+    "moveUp": "Move shortcut {{slot}} up",
+    "moveDown": "Move shortcut {{slot}} down",
+    "remove": "Remove shortcut {{slot}}",
+    "notGrantedSkipped": "Not granted, skipped"
+  }
+}
+

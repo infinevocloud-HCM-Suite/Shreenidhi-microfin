@@ -2,11 +2,12 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | A. Foundation (A5) — `docs/order-of-work.md` |
 | Loan type | Both (login and accounts in `sn_core`) |
 | Branch | `feature/T-01-login-workspace` (from `develop`) |
-| PR | — |
+| PR | [#30](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/30) (merged to develop 2026-12-09) |
+| Superseded | Assumptions 3–5 and 11 (12 h token, no revocation, reset does not cut tokens) are replaced by T-04 (merged 2026-12-10, PR #33): 15 min access token, refresh-token sessions, cut-off on reset / deactivation / admin end |
 | Depends on | T-07, T-03 (specs APPROVED and on `main`; code not yet merged, Assumption 1), T-00 (same); decision 4 DECIDED. Open-questions L1 and L3 are taken at their suggestion (Assumptions 6, 7) |
 | Approved by / date | Owner, 2026-12-04 (approved before T-00, T-07 and T-03 code merged; build waits for all three) |
 
@@ -206,11 +207,10 @@ No new tables or columns: T-07 already has `user_login` (`failed_attempts`, `loc
 `must_reset_password`, `last_login_at`, `active`), `users`, `user_role`, `user_branch` and `login_audit`. The first
 admin is **not** seeded by Flyway (rule 18).
 
-Version: T-00 = V1, T-07 = V2, T-32 = V3, T-03 = V4 (all approved, none built), so this ticket is **V5**. Confirm
-by listing `backend/src/main/resources/db/migration/` at build time and renumber if needed (Assumption 2).
+Version: T-00 = V1, T-07 = V2, T-03 = V3, T-47 = V4, T-32 = V5 are merged on `develop`, so at build time this ticket uses **V6** (`V6__T-01_login_account_permissions.sql`; renumbered from V5 on 2026-12-09 when T-32 merged first).
 
 ```sql
--- backend/src/main/resources/db/migration/V5__T-01_login_account_permissions.sql
+-- backend/src/main/resources/db/migration/V6__T-01_login_account_permissions.sql
 -- T-01: login audit event check; account and password-reset permissions, granted to ADMIN (T-03 rule 14).
 -- created_by = 1 (system user, T-07). No users are seeded: the first admin comes from the environment.
 
@@ -298,7 +298,7 @@ admin uses the reset endpoint per person (or T-46 adds a one-off bulk reset; Ope
 | `Workspaces` | `core.auth` | New | `List<LoanType> of(Long userId)` (rule 6) via `UserRoleRepository.findActiveRoleLoanTypes(userId)` |
 | `LoginService` | `core.auth` | New | `LoginOutcome attempt(String loginId, String password, String ip)` `@Transactional` (rules 1–5, 19, 20) |
 | `LoginOutcome` | `core.auth` | New | sealed: `Success(SessionView)`, `BadCredentials`, `Locked`, `NoAccess` |
-| `SessionService` | `core.auth` | New | `SessionView open(Long userId)` (picks stage per rule 7), `SessionView pick(Long userId, LoanType choice)`, `SessionView reissue(CurrentUser)`; uses `GrantResolver`, `Workspaces`, `AccessTokenCodec` |
+| `SessionService` | `core.auth` | New | `SessionView open(Long userId)` (picks stage per rule 7), `SessionView pick(Long userId, LoanType choice)`; uses `GrantResolver`, `Workspaces`, `AccessTokenCodec`. > CHANGED during build: the planned `reissue(CurrentUser)` wrapper was dropped; `PasswordService.changeOwn` reissues directly via `open` / `pick` (same behaviour, one method fewer) |
 | `PasswordService` | `core.auth` | New | `SessionView changeOwn(CurrentUser, String current, String next, String ip)`; `String adminReset(Long targetUserId, CurrentUser admin, String ip)` |
 | `LoginAuditWriter` | `core.auth` | New | `void write(Long loginId, String usernameTried, LoginEvent event, String ip)` |
 | `FirstAdminBootstrap` | `core.auth` | New | `ApplicationRunner` (rule 18) |
@@ -462,7 +462,7 @@ and branches are made-up rows inserted by each test.
 
 | ID | Call | User/action | Expected |
 |---|---|---|---|
-| I1 | Flyway V1..V5 on an empty DB | — | 5 new `permission` rows with the parents of section 5; each granted to `ADMIN` scope `ALL`; inserting `login_audit.event = 'X'` fails; T-03 I1 and I2 still pass; no `user_login` row except id 1 |
+| I1 | Flyway V1..V6 on an empty DB | — | 5 new `permission` rows with the parents of section 5; each granted to `ADMIN` scope `ALL`; inserting `login_audit.event = 'X'` fails; T-03 I1 and I2 still pass; no `user_login` row except id 1 |
 | I2 | `POST /api/auth/login` by username | person with a BUSINESS role | 200, `workspace = BUSINESS`, `mustResetPassword false`, actions = role grants + 4 account codes; token decodes to `FULL`; `last_login_at` set; `LOGIN_OK` row with `ip`; `Cache-Control: no-store` |
 | I3 | login with `"  Asha.K@Example.TEST  "` | same person, email `asha.k@example.test` | 200 |
 | I4 | wrong password | person | 401 `BAD_CREDENTIALS`; `failed_attempts = 1`; `LOGIN_FAIL` |
@@ -510,7 +510,7 @@ and branches are made-up rows inserted by each test.
 
 Code: revert the PR.
 
-DB (Flyway has no undo; run by hand, then delete the V5 row from `flyway_schema_history`):
+DB (Flyway has no undo; run by hand, then delete the V6 row from `flyway_schema_history`):
 ```sql
 DELETE rp FROM sn_core.role_permission rp JOIN sn_core.permission p ON p.id = rp.permission_id
  WHERE p.code IN ('account.view', 'account.password.change', 'account.workspace.pick', 'account.logout',
@@ -538,7 +538,7 @@ ticket nobody can log in again (T-00 deny-all).
 1. **T-07, T-03 and T-00 are APPROVED and on `main` as specs, not built.** The owner confirmed on 2026-12-04 that
    this is enough to write the spec. `/build T-01` must not start until T-00, T-07 and T-03 are merged to
    `develop`; re-check table, column and class names against the merged code first.
-2. **Migration V5** follows T-03's V4. If the build order changes, renumber at build time.
+2. **Migration V6** follows T-32's V5. If the build order changes, renumber at build time.
 3. **No refresh token, no revocation here.** T-04 adds the refresh token (`sn_core.refresh_token` from T-07),
    revocation on logout and deactivation, and the idle timeout, and then lowers the access life.
 4. **Access token life 12 hours** until T-04, so office staff do not log in again during a working day. Legacy was
@@ -550,7 +550,7 @@ ticket nobody can log in again (T-00 deny-all).
 7. **Login id = L3 suggestion**: user name or email; phone later.
 8. **Account codes are implicit** (rule 9) rather than granted per role: every person must be able to change their
    password and pick a workspace whatever their roles. T-24's tree picker should hide `account.*` (note for T-24).
-9. **Workspaces come only from role loan types** (decision 5). `users.default_workspace` is not used yet (T-05).
+9. **Workspaces come only from role loan types** (decision 5). `users.default_workspace` is used by T-05 (default workspace, rules 6-9); superseded there.
 10. **Same origin.** The frontend calls `/api` on the same host (Front Door in production, the Vite proxy in
     development), so no CORS set-up is added.
 11. **Token in `localStorage`** as T-00 decided (`sn.session`), sent as a Bearer header; no cookie, so no CSRF

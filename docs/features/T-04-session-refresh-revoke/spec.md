@@ -2,13 +2,19 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | A. Foundation (A6) — `docs/order-of-work.md` |
 | Loan type | Both (sessions in `sn_core`) |
 | Branch | `feature/T-04-session-refresh-revoke` (from `develop`) |
-| PR | — |
-| Depends on | T-01 (spec APPROVED and on `main`; code not yet merged, Assumption 1), and through it T-00, T-07, T-03, T-32. Open question L2 answered by the owner on 2026-12-04: the suggested answer (Assumption 2) |
-| Approved by / date | Owner, 2026-12-04 (approved before T-01 code merged; build waits for it) |
+| PR | #33 (review fixes; build commits were pushed to `develop` directly on 2026-12-09), merged 2026-12-10, `main` fast-forwarded |
+| Depends on | T-01 (MERGED, PR #30), T-00, T-07, T-03, T-32 (all MERGED). Open question L2 answered by the owner on 2026-12-04: the suggested answer (Assumption 2) |
+| Approved by / date | Owner, 2026-12-04 |
+
+> **CHANGED during build (2026-12-09; items 1-4 approved by the owner at review, 2026-12-10):**
+> 1. Migration renumbered from `V6` to **`V7`** because `T-32` merged as `V5` and `T-01` merged as `V6`.
+> 2. Added `AppSettingValidator` hook in `core.settings` (`AppSettingsImpl`) implemented by `SessionSettingsValidator` in `core.auth` throwing `FieldValidationException` (`400 VALIDATION_FAILED`) so `core.settings` remains independent of `core.auth`.
+> 3. Entity timestamps in `RefreshToken` (`sessionStartedAt`) and `UserLogin` (`sessionsValidAfter`) use IST `LocalDateTime` matching `T-01` (`V2`/`V6` Hibernate `validate`), while API DTOs emit `OffsetDateTime` (`+05:30`). Repository and `revoke` signatures take `LocalDateTime`, not `Instant`.
+> 4. Review 2026-12-10: `RefreshService` locks `user_login` **before** the token row (same order as `SessionRevoker`), see §8. Signatures as built: `SessionService.open(login, user, ctx)`, `pick(userId, choice, sid, ctx)`, `SessionStore.enforceLimit(loginId, username, ip)`; `RefreshService` uses a `TransactionTemplate` (same effect as `@Transactional`). Rule 19: the client refreshes on every `TOKEN_EXPIRED` except from `/auth/login|workspace|password|logout|refresh` (so `/auth/me` is retried). Rule 21: the idle redirect is `/login?reason=idle&minutes={n}`.
 
 ## 1. Requirement
 
@@ -198,11 +204,11 @@ calls `SessionRevoker`, Open question 3); minimum app version check (T-30); 2FA;
 | `sn_core.role_permission` | Changed (data) | `ADMIN` × the 2 new rows, scope `ALL` |
 
 `refresh_token` has no rows before this ticket (T-07 created it, nobody writes it until now), so the `NOT NULL`
-columns need no default. Version: T-00 = V1, T-07 = V2, T-32 = V3, T-03 = V4, T-01 = V5, so this ticket is
-**V6**. Confirm by listing `backend/src/main/resources/db/migration/` at build time and renumber if needed.
+columns need no default. Version: T-00 = V1, T-07 = V2, T-03 = V3, T-47 = V4, T-32 = V5, T-01 = V6, so this ticket is
+**V7**.
 
 ```sql
--- backend/src/main/resources/db/migration/V6__T-04_sessions_refresh_tokens.sql
+-- backend/src/main/resources/db/migration/V7__T-04_sessions_refresh_tokens.sql
 -- T-04: refresh-token sessions (family, client kind, workspace), per-login cut-off, login-audit events,
 -- session settings, admin session permissions granted to ADMIN. created_by = 1 (system user, T-07).
 
@@ -367,8 +373,9 @@ t.hash`, `client_kind`, `workspace`, `device`, `ip`, `issued_at = session_starte
 If the computed expiry ≤ now (12 h reached) → do not insert; throw `SessionExpiredException` (→ 401
 `SESSION_EXPIRED`).
 
-**`RefreshService.refresh(value, ip)`**: rule 6, in order, one `@Transactional`; the `user_login` row is locked
-(`SELECT … FOR UPDATE`) after the token row so a concurrent `revokeAll` and refresh serialise. Outcomes are
+**`RefreshService.refresh(value, ip)`**: rule 6, in order, one transaction; the token's `login_id` is read without a
+lock, then the `user_login` row is locked (`SELECT … FOR UPDATE`), then the token row — the same order as
+`SessionRevoker`, so a concurrent `revokeAll` and refresh serialise instead of deadlocking. Outcomes are
 returned (not thrown) so the `REUSE` revocation and the `TOKEN_REUSE` row commit; the controller then throws the
 matching 401/409.
 
@@ -459,7 +466,7 @@ Behaviour:
 
 | ID | Call | User/action | Expected |
 |---|---|---|---|
-| I1 | Flyway V1..V6 on an empty DB | — | new columns exist; `revoke_reason = 'X'` insert fails; `revoked_at` set with null reason fails; `login_audit.event = 'TOKEN_REUSE'` accepted, `'X'` refused; 4 `session.*` settings; 2 new permissions granted to `ADMIN`; T-03 I1/I2 and T-01 I1 still pass |
+| I1 | Flyway V1..V7 on an empty DB | — | new columns exist; `revoke_reason = 'X'` insert fails; `revoked_at` set with null reason fails; `login_audit.event = 'TOKEN_REUSE'` accepted, `'X'` refused; 4 `session.*` settings; 2 new permissions granted to `ADMIN`; T-03 I1/I2 and T-01 I1 still pass |
 | I2 | login (BUSINESS only) with `X-Client: WEB`, `User-Agent` set | person | `refreshToken` 43 chars, `refreshExpiresAt = now + 30 min`, `idleMinutes 30`; one `refresh_token` row with hash ≠ value, `client_kind WEB`, `workspace BUSINESS`, `device` = UA; access JWT has `sid` = `family_id`, `exp = now + 15 min` |
 | I3 | login with `X-Client: APP` | person | `refreshExpiresAt = now + 12 h`, `idleMinutes 720` |
 | I4 | `POST /api/auth/refresh` at +10 min | I2 session | 200; new access and refresh token; old row `ROTATED`; new row same family, `expires_at = now + 30 min`; old access token still accepted until its `exp` |
@@ -513,7 +520,7 @@ Behaviour:
 
 Code: revert the PR (T-01 behaviour returns: one token, 12 h if `APP_ACCESS_TOKEN_MINUTES` is set back to 720).
 
-DB (run by hand, then delete the V6 row from `flyway_schema_history`):
+DB (run by hand, then delete the V7 row from `flyway_schema_history`):
 ```sql
 DELETE rp FROM sn_core.role_permission rp JOIN sn_core.permission p ON p.id = rp.permission_id
  WHERE p.code IN ('user.session.view', 'user.session.end');
@@ -538,14 +545,14 @@ loses that part of the trail; export them first if needed.
 
 ## 13. Docs to update (docs-sync)
 
-- [ ] `docs/base/database.md`: `refresh_token` new columns and checks; `user_login.sessions_valid_after`; login-audit events; the 4 `session.*` settings
-- [ ] `docs/base/api.md`: `/api/auth/refresh`, the 3 session endpoints, `SessionView` fields, codes `TOKEN_EXPIRED`, `SESSION_EXPIRED`, `SESSION_REVOKED`, `REFRESH_RACE`
-- [ ] `docs/base/screens.md`: idle dialog, login banners
-- [ ] `docs/architecture.md` §8: token row → 15 min access, rotated refresh token, cut-off check; X4 answered (localStorage, rotation, hash at rest)
-- [ ] `docs/base/open-questions.md`: L2 answered (2026-12-04)
-- [ ] `docs/developer-setup.md`: new properties; `VITE_CLIENT_KIND`; `APP_ACCESS_TOKEN_MINUTES` default 15
-- [ ] `docs/features/T-01-login-workspace/spec.md` note: Assumptions 3–5 and 11 superseded by T-04
-- [ ] `docs/KNOWN_GAPS.md`: single-session logout leaves the access token valid ≤ 15 min (Assumption 6)
+- [x] `docs/base/database.md`: `refresh_token` new columns and checks; `user_login.sessions_valid_after`; login-audit events; the 4 `session.*` settings
+- [x] `docs/base/api.md`: `/api/auth/refresh`, the 3 session endpoints, `SessionView` fields, codes `TOKEN_EXPIRED`, `SESSION_EXPIRED`, `SESSION_REVOKED`, `REFRESH_RACE`
+- [x] `docs/base/screens.md`: idle dialog, login banners
+- [x] `docs/architecture.md` §8: token row → 15 min access, rotated refresh token, cut-off check; X4 answered (localStorage, rotation, hash at rest)
+- [x] `docs/base/open-questions.md`: L2 answered (2026-12-04)
+- [x] `docs/developer-setup.md` (done in the build): new properties; `VITE_CLIENT_KIND`; `APP_ACCESS_TOKEN_MINUTES` default 15
+- [x] `docs/features/T-01-login-workspace/spec.md` note: Assumptions 3–5 and 11 superseded by T-04
+- [x] `docs/KNOWN_GAPS.md` (row 17): single-session logout leaves the access token valid ≤ 15 min (Assumption 6)
 
 ## 14. Assumptions
 
@@ -571,7 +578,7 @@ loses that part of the trail; export them first if needed.
    app-version header.
 8. **Caffeine** (managed by Spring Boot) is added for the guard cache. One cache per app instance; an `evict` only
    reaches the instance that made the change, the others catch up within 30 seconds.
-9. **Migration V6** follows T-01's V5; renumber at build time if the order changes.
+9. **Migration V7** follows T-01's V6 (and T-32's V5).
 10. **Session settings live in `app_setting`** (database.md already names `session.idle_minutes_office`) so the
     business can change them on the Loan Settings screen; the access-token life and the security timings stay in
     application properties.

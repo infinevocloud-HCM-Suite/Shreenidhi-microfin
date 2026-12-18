@@ -61,7 +61,7 @@ Detail: [architecture.md section 6a](architecture.md#6a-scaling-concurrency-and-
 | D-01 | Interest method | DECIDED | Flat on the original amount, monthly rate × months; annual ÷ 12 (as legacy). Method stored per loan | T-09 |
 | D-02 | Rounding | DECIDED | Instalments to paise; the last instalment carries the difference | T-09 |
 | D-03 | Allocation order | DECIDED | Penalty first, then oldest instalment; "apply to EMI only" toggle kept, behind a permission | T-08 |
-| D-04 | Penalty rule | DECIDED | Configurable per product; one charge per instalment per period; start date for migrated loans | T-10 |
+| D-04 | Penalty rule | DECIDED | Configurable per product; one charge per instalment per period; start date for migrated loans. Implemented by T-10 (merged 2026-12-15, #56) | T-10 |
 | D-05 | Overdue and NPA days | DECIDED | Configurable per product | T-11 |
 | D-06 | Close with balance | DECIDED | Admin only, as a write-off with a comment | T-11 |
 | D-07 | Loan products | DECIDED | Yes; one default product per loan type carrying today's settings | T-32 |
@@ -70,6 +70,23 @@ Detail: [architecture.md section 6a](architecture.md#6a-scaling-concurrency-and-
 | D-10 | Back-dating receipts | DECIDED | Limit in days on the product; agents today only | T-08 |
 | D-11 | Cash handover | DECIDED | Yes; table with the ledger, screen may follow | T-37 |
 | D-12 | Time, numbers, language | DECIDED | IST everywhere; readable `<branch>/<FY>/<seq>` numbers; English as today on an i18n base | T-00, T-07 |
+
+## Shared platform (P), owner 2026-12-14
+
+Decisions on the Infinevo platform plan (HCM Suite, InvoiceLLM and Shreenidhi on one Azure subscription). Only the
+rows that touch this repo are binding here; the rest are recorded so the specs can cite them.
+
+| # | Decision | Status | Answer | Date | Blocks |
+|---|---|---|---|---|---|
+| P-1 | Azure naming | DECIDED | Rename the tenant and the subscription **display names** to `Infinevo-Platform`; no management group for now. Ids unchanged, so nothing in this repo changes | 2026-12-14 | — |
+| P-2 | InvoiceLLM dev network | DECIDED | Shares the HCM dev virtual network. Not Shreenidhi's concern | 2026-12-14 | — |
+| P-3 | Database connectivity in production | DECIDED | Private endpoints for all three apps' databases, in the shared subnet `snet-shrd-pe` | 2026-12-14 | T-51 |
+| P-3b | Where the shared production network lives | DECIDED | `vnet-platform-prod` `10.30.0.0/16` in `rg-infinevo-shared` (not in HCM's resource group); Shreenidhi's subnet `snet-sn-cae` `10.30.6.0/23` | 2026-12-14 | T-51 |
+| P-4 | Container registry | DECIDED | One shared registry `crinfinevo` (Standard) for the three apps; Shreenidhi images under `shreenidhi/`; `acrsnprod` dropped from T-28 | 2026-12-14 | T-28, T-30 |
+| P-5 | Key Vaults | DECIDED | One environment per app, each app its own vault (`kv-sn-prod` unchanged); the orphan `kv-invoice-llm-dev-rb6z` is deleted | 2026-12-14 | — |
+| P-6 | GitHub organisation | DECIDED | New organisation `Infinevo-Platform` with the three app repos; Mohit (mbirla) creates it and transfers, after dual OIDC trust exists. `id-sn-github-prod` trusts both organisations until then | 2026-12-14 | T-28, T-30 |
+| P-7 | CI identities | DECIDED | Each deploy identity scoped to its own resource groups; unused ones disabled 30 days, then deleted (platform phase 5). Shreenidhi's identities are already resource-scoped | 2026-12-14 | — |
+| P-8 | Activity Log and platform alerts | DECIDED | Subscription Activity Log exported once to `law-infinevo-shared`; `log-sn-prod` keeps app telemetry only; `alert-sn-db-firewall-open` reads the shared workspace. Shared platform alerts go to the `application@` platform mailbox (address held outside the repo) | 2026-12-14 | T-28 |
 
 ## Still open from the legacy review (answer at spec time)
 

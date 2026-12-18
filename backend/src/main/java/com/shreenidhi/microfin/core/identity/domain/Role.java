@@ -10,6 +10,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -41,6 +42,12 @@ public class Role extends AuditedEntity {
 
     @Column(name = "system_role", nullable = false)
     private boolean systemRole = false;
+
+    @Column(name = "single_branch", nullable = false)
+    private boolean singleBranch = false;
+
+    @Column(name = "penalty_waive_limit", precision = 15, scale = 2)
+    private BigDecimal penaltyWaiveLimit;
 
     @Column(name = "active", nullable = false)
     private boolean active = true;

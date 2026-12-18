@@ -41,7 +41,7 @@ have no ticket because the legacy app already had them. In a new build each one 
 | A13 | Permission catalogue: every menu, screen, button and API registered once in code, with a stable code | Both | `be-main C/ActionsController.java:11` lists actions; no tree and no link to screens | New | T-03 |
 | A14 | Data scope per permission: own (assigned records only), branch, or all; enforced in every list, total and export | Both | None; scope taken from request headers in 25 endpoints | New | T-02, T-03 |
 | A11 | First admin created safely (no fixed passwords) | Both | Seed users with known passwords at every start | Changed | T-01 |
-| A12 | Assign staff to branches; lists and reports limited to those branches | Both | `be-main C/branch/BusinessBranchController.java:18` (BL only) | Changed: for both loan types | **NEW** |
+| A12 | Assign staff to branches; lists and reports limited to those branches | Both | `be-main C/branch/BusinessBranchController.java:18` (BL only) | Changed: for both loan types | T-24 _(T-24)_ |
 
 ## B. Locations
 
@@ -111,7 +111,7 @@ have no ticket because the legacy app already had them. In a new build each one 
 | H4 | One Collection screen: today's dues, collect, history; scope decides what each user sees (an agent: own loans; a manager: branch; group: centres the user holds) | Both | 3 screens | Changed | T-20 (depends on I1 and A14) |
 | H5 | Receipt for each payment (view, print) | Both | GL only, in `be-gl` | Changed: for both | T-08, T-20 |
 | H6 | Correct or reverse a wrong payment, with approval | Both | BL edits collection rows in place (`/collections/status`) | Changed: a reversing entry, never an edit | **NEW** |
-| H7 | Penalty: charged by a nightly job from the rule on the product (type, slabs, grace, cap, start date for migrated loans); one charge per instalment per period; list per loan; waive with reason | Both | BL: `be-main C/collection/PenaltyController.java:31`, monthly flat from settings. GL: `be-gl C/groupLoans/LoanPenaltyController.java:11`, slab hard-coded (`LoanPenaltyServiceImpl.java:151-175`) | Changed: configurable, run once per date | T-10 |
+| H7 | Penalty: charged by a nightly job from the rule on the product (type, slabs, grace, cap, start date for migrated loans); one charge per instalment per period; list per loan; waive with reason | Both | BL: `be-main C/collection/PenaltyController.java:31`, monthly flat from settings. GL: `be-gl C/groupLoans/LoanPenaltyController.java:11`, slab hard-coded (`LoanPenaltyServiceImpl.java:151-175`) | Changed: configurable, run once per date | T-10 (built 2026-12-15) |
 | H8 | Overdue and NPA status after the days set on the product | Both | None | New | T-11 |
 | H9 | Close a loan: automatic when the balance is zero (decision 6) | Both | BL by hand (`/loan-schedule/{id}/close`); GL `/member-loans/{id}/close` | Changed | T-11 |
 | H9a | Write-off: close a loan with money still owed; admin only, with a comment; shortfall recorded as a charge; status WRITTEN_OFF | Both | BL close has no balance check and no permission (`LoanScheduleController.java:68`) | New (decided 2026-12-03) | T-11 |
@@ -125,8 +125,8 @@ have no ticket because the legacy app already had them. In a new build each one 
 
 | # | Feature | Type | Legacy | New app | Ticket |
 |---|---|---|---|---|---|
-| I1 | Agent-to-loan link (per loan, as legacy; decided 2026-12-03): assign, move and remove loans between agents; a new loan defaults to the agent of the customer's latest loan; unassigned list; history. The record that "own" scope reads (architecture 8a) | BL | `be-main C/AgentAssignmentController.java:21` (per loan, PERMANENT / TEMPORARY) | Same; designed as a feature, not a role setting | **NEW** (spec first; T-20 depends on it) |
-| I2 | Temporary allocation that ends by itself | BL | Nightly job `be-main …/Scheduler/TemporaryAllocationReversionScheduler.java:28` | Same | **NEW** (with I1) |
+| I1 | Agent-to-loan link (per loan, as legacy; decided 2026-12-03): assign, move and remove loans between agents; a new loan defaults to the agent of the customer's latest loan; unassigned list; history. The record that "own" scope reads (architecture 8a) | BL | `be-main C/AgentAssignmentController.java:21` (per loan, PERMANENT / TEMPORARY) | Same; designed as a feature, not a role setting | **NEW** (spec first; T-20 depends on it); T-36 (built 2026-12-16) |
+| I2 | Temporary allocation that ends by itself | BL | Nightly job `be-main …/Scheduler/TemporaryAllocationReversionScheduler.java:28` | Same | **NEW** (with I1); T-36 (built 2026-12-16) |
 | I3 | Agent for a centre, with the agent's centres and members following from it | GL | Field on the centre | Same, with history (F5) | **NEW** (with F2) |
 
 ## J. Viewing loans, dashboards and reports
@@ -147,9 +147,9 @@ have no ticket because the legacy app already had them. In a new build each one 
 
 | # | Job | Type | Legacy | New app | Ticket |
 |---|---|---|---|---|---|
-| K1 | Penalty run | Both | BL monthly `be-main …/service/impl/PenaltyScheduler.java:61`; GL nightly `…/Scheduler/LoanEmiScheduler/EmiDueAndPenaltyScheduler.java:37` | One job, once per date, logged | T-10 |
+| K1 | Penalty run | Both | BL monthly `be-main …/service/impl/PenaltyScheduler.java:61`; GL nightly `…/Scheduler/LoanEmiScheduler/EmiDueAndPenaltyScheduler.java:37` | One job, once per date, logged | T-10 (built 2026-12-15) |
 | K2 | Overdue and NPA status | Both | GL marks EMIs DUE in the job above; BL none | New | T-11 |
-| K3 | End temporary agent allocations | BL | `…/Scheduler/TemporaryAllocationReversionScheduler.java:28` | Same | with I2 |
+| K3 | End temporary agent allocations | BL | `…/Scheduler/TemporaryAllocationReversionScheduler.java:28` | Same | with I2; T-36 (built 2026-12-16, job `agent-cover-end` 00:15 IST) |
 | K4 | Send scheduled reports by email | Both | 2 jobs, every minute (`ReportSchedulerRunner.java:16`, `EmailScheduleRunner.java:52`) | One job | T-26 |
 | K5 | Lock and run log for every job | Both | None (jobs can run twice) | New | T-00 |
 

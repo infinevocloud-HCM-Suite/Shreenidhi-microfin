@@ -1,0 +1,21 @@
+{
+  "title": "My account",
+  "profileTitle": "Profile",
+  "name": "Name",
+  "username": "User name",
+  "email": "Email",
+  "phone": "Phone",
+  "employeeCode": "Employee code",
+  "designation": "Designation",
+  "workspace": "Active workspace",
+  "roles": "Roles",
+  "branches": "Branches",
+  "lastLoginAt": "Last login",
+  "none": "—",
+  "switchWorkspace": "Switch workspace",
+  "startIn": "Start in",
+  "startInAsk": "Ask each time",
+  "startInSaved": "Start workspace updated.",
+  "changePasswordTitle": "Change password",
+  "passwordUpdated": "Password updated."
+}

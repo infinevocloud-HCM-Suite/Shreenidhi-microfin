@@ -36,6 +36,15 @@ public final class DataScopes {
         return new ScopeFilter(code, scope, user.userId(), user.branchIds());
     }
 
+    /** Returns whether the permission catalogue marks {@code code} as branch-scoped ({@code scopeApplies = true}). */
+    public static boolean isBranchScoped(String code) {
+        if (code == null) {
+            return false;
+        }
+        PermissionCatalogueScanner.PermissionSpec spec = catalogue().get(code);
+        return spec != null && spec.scopeApplies();
+    }
+
     private static Map<String, PermissionCatalogueScanner.PermissionSpec> catalogue() {
         Map<String, PermissionCatalogueScanner.PermissionSpec> current = registry;
         if (current == null) {

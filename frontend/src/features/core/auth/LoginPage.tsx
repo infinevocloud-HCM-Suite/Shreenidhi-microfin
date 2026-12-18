@@ -12,10 +12,10 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
-import { apiClient, toApiError } from '../../../shared/api/client';
+import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
-import type { Session } from '../../../shared/api/types';
 import type { AppDispatch, RootState } from '../../../app/store';
+import { authApi } from './authApi';
 import { clearSkipReturnTo, sessionStarted } from './authSlice';
 
 function sanitizeReturnTo(raw: string | null): string {
@@ -24,7 +24,7 @@ function sanitizeReturnTo(raw: string | null): string {
 }
 
 export function LoginPage() {
-  const { t } = useTranslation(['common', 'shell', 'errors']);
+  const { t } = useTranslation(['auth', 'common', 'shell', 'errors']);
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -36,12 +36,26 @@ export function LoginPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const returnTo = sanitizeReturnTo(searchParams.get('returnTo'));
+  const reason = searchParams.get('reason');
+  const rawMinutes = Number(searchParams.get('minutes'));
+  const idleMinutes = Number.isFinite(rawMinutes) && rawMinutes > 0 ? Math.trunc(rawMinutes) : 30;
+  const infoMessage =
+    reason === 'idle'
+      ? t('auth:sessionBanners.idle', { count: idleMinutes })
+      : reason === 'expired'
+        ? t('auth:sessionBanners.expired')
+        : reason === 'revoked'
+          ? t('auth:sessionBanners.revoked')
+          : null;
 
   useEffect(() => {
     clearSkipReturnTo();
   }, []);
 
   if (auth.status === 'authenticated' && auth.user) {
+    if (auth.mustResetPassword) {
+      return <Navigate to="/change-password" replace />;
+    }
     if (!auth.workspace) {
       if (auth.user.workspaces.length === 0) {
         return <Navigate to="/unauthorized" replace />;
@@ -61,18 +75,14 @@ export function LoginPage() {
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      const response = await apiClient.post<Session>('/auth/login', {
-        username: username.trim(),
-        password,
-      });
-      const session = response.data;
+      const session = await authApi.login(username, password);
       dispatch(sessionStarted(session));
 
-      const hasSingleOrChosen =
-        session.workspace !== null || session.user.workspaces.length === 1;
-      if (session.user.workspaces.length === 0) {
+      if (session.mustResetPassword) {
+        navigate('/change-password', { replace: true });
+      } else if (session.user.workspaces.length === 0) {
         navigate('/unauthorized', { replace: true });
-      } else if (!hasSingleOrChosen) {
+      } else if (session.workspace === null) {
         navigate(`/select-workspace?returnTo=${encodeURIComponent(returnTo)}`, {
           replace: true,
         });
@@ -106,6 +116,12 @@ export function LoginPage() {
             <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
               {t('shell:login.subtitle')}
             </Typography>
+
+            {infoMessage ? (
+              <Alert severity="info" sx={{ mb: 2 }}>
+                {infoMessage}
+              </Alert>
+            ) : null}
 
             {errorMessage ? (
               <Alert severity="error" sx={{ mb: 2 }}>

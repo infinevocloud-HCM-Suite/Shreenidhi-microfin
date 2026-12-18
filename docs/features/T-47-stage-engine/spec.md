@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | A. Foundation (A12) — `docs/order-of-work.md` |
 | Loan type | Both (engine, stage list and history in `sn_core`; the loan modules plug in) |
 | Branch | `feature/T-47-stage-engine` (from `develop`) |
-| PR | — |
+| PR | [#28](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/28) (review fixes; the build itself was pushed to `develop` directly, `a8dcd91..5a85d48`) |
 | Depends on | T-07 (APPROVED, **not yet MERGED**), T-03 (APPROVED, **not yet MERGED**); see Assumption 1. Decision A4 (DECIDED). Open question F5 (suggestion used, rule 9 and rule 11) |
 | Approved by / date | Owner, 2026-12-07 (build and merge only after T-07 and T-03 are MERGED) |
 

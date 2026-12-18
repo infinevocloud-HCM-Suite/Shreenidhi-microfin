@@ -48,9 +48,11 @@ if (gitSub('commit').test(cmd)) {
 
 if (/\bgh pr create\b/.test(cmd) && !/--base[ =]develop\b/.test(cmd)) block('PRs must target develop (--base develop).');
 if (/ddl-auto[=: ]+(update|create)/.test(cmd)) block('ddl-auto stays validate; use a Flyway migration.');
-if (/\b(cat|type|more|less|head|tail|Get-Content|gc|sed|awk|grep)\b[^|;&]*\.env(\.\w+)?(\s|$|["'])/i.test(cmd)
-    && !/\.env\.example/.test(cmd)) {
-  block('.env files hold secrets; do not read them.');
+for (const seg of cmd.split(/[|;&]+/)) {
+  if (/\b(cat|type|more|less|head|tail|Get-Content|gc|sed|awk|grep)\b[^|;&]*\.env(\.\w+)?(\s|$|["'])/i.test(seg)
+      && !/\.env\.example/.test(seg)) {
+    block('.env files hold secrets; do not read them.');
+  }
 }
 if (/profiles(\.active)?=\S*(prod|nonprod|uat)/.test(cmd)) block('never run against remote profiles; use dev + the local DB.');
 

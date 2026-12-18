@@ -9,4 +9,6 @@ import org.springframework.data.repository.NoRepositoryBean;
 public interface LoanStatusHistoryRepository<T extends LoanStatusHistoryBase> extends JpaRepository<T, Long> {
 
     List<T> findByLoanIdOrderByChangedAtAsc(Long loanId);
+
+    List<T> findByLoanIdOrderByChangedAtDescIdDesc(Long loanId);
 }

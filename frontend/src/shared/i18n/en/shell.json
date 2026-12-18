@@ -1,14 +1,28 @@
 {
   "menu": {
-    "groups": {
-      "home": "Home"
-    },
-    "items": {
-      "home": "Home",
-      "more": "More"
-    }
+    "home": "Home",
+    "admin": "Administration",
+    "settings": "Settings",
+    "users": "Users",
+    "roles": "Roles",
+    "locations": "Locations",
+    "loan-settings": "Loan Settings",
+    "emi-calculator": "EMI Calculator",
+    "collection": "Collection",
+    "ledger": "Ledger",
+    "record-receipt": "Record receipt",
+    "agent-allocation": "Agent allocation",
+    "customers": "Customers",
+    "penalties": "Penalties",
+    "loan-status": "Loan status",
+    "trial-balance": "Trial balance",
+    "more": "More",
+    "loadFailed": "Menu could not be loaded",
+    "retry": "Retry"
   },
   "topbar": {
+    "accountMenu": "Account menu",
+    "myAccount": "My account",
     "switchWorkspace": "Switch workspace",
     "language": "Language",
     "logout": "Log out"
@@ -16,7 +30,7 @@
   "login": {
     "title": "Sign in",
     "subtitle": "Sign in to Shreenidhi Microfinance",
-    "username": "Username",
+    "username": "User name or email",
     "password": "Password",
     "submit": "Sign in",
     "submitting": "Signing in..."
@@ -25,7 +39,10 @@
     "title": "Select workspace",
     "subtitle": "Choose the loan workspace you want to open",
     "businessDescription": "Shop and small-business daily loans",
-    "groupDescription": "Centre-based group loans"
+    "groupDescription": "Centre-based group loans",
+    "asRoles": "As: {{roles}}",
+    "alwaysStartHere": "Always start here",
+    "saveDefaultFailed": "Could not save your start workspace"
   },
   "home": {
     "title": "Home",
