@@ -76,6 +76,8 @@ resource apiAvailabilityTest 'Microsoft.Insights/webtests@2022-06-15' = if (!emp
     }
     ValidationRules: {
       ExpectedHttpStatusCode: 200
+      SSLCheck: true
+      SSLCertRemainingLifetimeCheck: 7
     }
   }
 }
@@ -125,6 +127,8 @@ resource webAvailabilityTest 'Microsoft.Insights/webtests@2022-06-15' = if (!emp
     }
     ValidationRules: {
       ExpectedHttpStatusCode: 200
+      SSLCheck: true
+      SSLCertRemainingLifetimeCheck: 7
     }
   }
 }
