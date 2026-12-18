@@ -9,7 +9,7 @@
 | PR | #… |
 | Depends on | **T-00** (request id, health probes, `SecurityConfig`, safe logging, IST clock): spec approved; **`/deliver T-28` waits until T-00 is MERGED** (owner, 2026-12-07: spec now, build after T-00). Decisions **7, N1, E1, Q8, Q9, Q10, O5, A3, A5, A6**: all DECIDED (7, Q10, O5 on 2026-12-07) |
 | Approved by / date | Owner, 2026-12-07 |
-| Amended | **2026-12-14 (owner):** shared-platform decisions **P-1 to P-8** (`docs/decisions.md`). Shared registry `crinfinevo` replaces `acrsnprod`; the firewall alert reads the subscription Activity Log in `law-infinevo-shared`; `id-sn-github-prod` trusts the repo under both GitHub organisations. **2026-12-18 (hybrid separate VNet + cost optimization):** `T-28` provisions Shreenidhi's own VNet `vnet-sn-prod` (`10.40.0.0/16`) + `pe-mysql-sn-prod` + free Storage/KV Service Endpoints from day one so `cae-sn-prod` needs no later rebuild; `mysql-sn-prod-replica` is deferred until `T-26` (`deployReplica=false`, optional `Standard_B2s` pre-go-live SKU); `Directory Readers` removed from `id-sn-app-prod`; `id-sn-github-prod` adds `main` + `Infinevo-Platform` federated credentials; `crinfinevo` uses `rbac-abac` roles. Rules 4–6, 10–14, 17, 21–22, sections 1, 4, 6, 8, 11–15 |
+| Amended | **2026-12-14 (owner):** `id-sn-github-prod` trusts the repo under both GitHub organisations (`P-6`). **2026-12-18 (hybrid separate VNet + isolated T-28 + cost optimization):** `T-28` provisions Shreenidhi's own VNet `vnet-sn-prod` (`10.40.0.0/16`) + `nsg-sn-cae` / `nsg-sn-pe` (`3306` only) + `pe-mysql-sn-prod` + free Storage/KV Service Endpoints + VNet/DNS delete locks from day one so `cae-sn-prod` (`rg-sn-prod-cae-infra`) needs no later rebuild; keeps **`acrsnprod`** (Basic, `rg-sn-prod`) and **no shared workspace** (`alert-sn-db-firewall-open` uses in-RG `activityLogAlerts`, `kv-sn-prod` `AuditEvent` → `log-sn-prod`) so Front Door in `T-51` is the only shared item; `mysql-sn-prod-replica` is deferred until `T-26` (`deployReplica=false`, optional `Standard_B2s` pre-go-live SKU); `Directory Readers` removed from `id-sn-app-prod`; `id-sn-github-prod` adds `main` + `Infinevo-Platform` federated credentials. Rules 4–6, 10–14, 16–17, 21–23, sections 1, 4, 8, 10–11, 13–15 |
 
 ## 1. Requirement
 
@@ -56,9 +56,9 @@ Naming: `<env>` = `prod`. Two public addresses, both deploy parameters, settled 
 
 **Network and access (separate VNet `vnet-sn-prod`, `P-3`/`P-3b` amended 2026-12-18)**
 4. **Virtual network and MySQL (`pe-mysql-sn-prod`):**
-   - `vnet-sn-prod` (`10.40.0.0/16`) in `rg-sn-prod` with two subnets:
-     - `snet-sn-cae` (`10.40.0.0/23`), delegated to `Microsoft.App/environments`, Service Endpoints enabled for `Microsoft.Storage` and `Microsoft.KeyVault`;
-     - `snet-sn-pe` (`10.40.3.0/24`) for Private Endpoints.
+   - `vnet-sn-prod` (`10.40.0.0/16`) in `rg-sn-prod` with two subnets and NSGs:
+     - `snet-sn-cae` (`10.40.0.0/23`), NSG `nsg-sn-cae` (platform defaults, empty custom rules), delegated to `Microsoft.App/environments`, Service Endpoints enabled for `Microsoft.Storage` and `Microsoft.KeyVault`;
+     - `snet-sn-pe` (`10.40.3.0/24`), `privateEndpointNetworkPolicies: 'NetworkSecurityGroupEnabled'`, NSG `nsg-sn-pe` allowing inbound TCP `3306` **only from `snet-sn-cae` (`10.40.0.0/23`)** and denying all other inbound VNet/external traffic.
    - In-RG Private DNS Zone `privatelink.mysql.database.azure.com` linked to `vnet-sn-prod` (zero cross-RG VNet or DNS dependency).
    - MySQL `mysql-sn-prod` connects privately via Private Endpoint `pe-mysql-sn-prod` in `snet-sn-pe` (and `pe-mysql-sn-prod-replica` once `deployReplica=true` in `T-26`).
    - Parameter `mysqlPublicAccess` (`SN_MYSQL_PUBLIC_ACCESS`): `true` only during initial schema/user/grant provisioning (`AllowAzureServices` briefly active if needed); once `pe-mysql-sn-prod` resolves and bootstrap finishes, `mysqlPublicAccess` is set to `false` (`publicNetworkAccess: 'Disabled'`, `AllowAzureServices` removed).
@@ -72,7 +72,7 @@ Naming: `<env>` = `prod`. Two public addresses, both deploy parameters, settled 
    | `status` | Lists rules and `publicNetworkAccess` on existing servers. Exits 1 if any `admin-` rule exists **or** `publicNetworkAccess=Enabled` |
 
    The admin runs `open`, does the work (e.g. `mysql` as `sn_report`), then runs `close`. The script registers `close` on `EXIT`, `INT`, and `TERM`, so an interrupted session still closes the firewall and disables public access.
-   A nightly safety net, `alert-sn-db-firewall-open`, e-mails the admins when any `admin-` rule is older than 12 hours. It is a Log Analytics query on the Activity Log, `Microsoft.DBforMySQL/flexibleServers/firewallRules/write` with no matching delete. The subscription's Activity Log is exported once, to the shared workspace **`law-infinevo-shared`** in `rg-infinevo-shared` (P-8), so the alert rule (in `rg-sn-prod`) queries that workspace (`sharedLogAnalyticsId` parameter), filtered on `resourceGroup == 'rg-sn-prod'`. `log-sn-prod` carries only the app's own telemetry. The query needs *Log Analytics Reader* on `law-infinevo-shared` for the alert rule's identity, granted by an admin (rule 21).
+   A safety-net alert, `alert-sn-db-firewall-open`, e-mails the admins immediately whenever any MySQL firewall rule write succeeds in `rg-sn-prod`. It is an in-RG **`Microsoft.Insights/activityLogAlerts`** rule scoped to `rg-sn-prod` filtering `category = 'Administrative'`, `operationName = 'Microsoft.DBforMySQL/flexibleServers/firewallRules/write'`, and `status = 'Succeeded'`. It requires **no Log Analytics workspace (no shared `law-infinevo-shared`)** and no cross-RG role assignment. `log-sn-prod` carries Shreenidhi's own app, MySQL, and Key Vault logs only.
 6. **Key Vault and storage** use **free Service Endpoints (`snet-sn-cae`) + Entra ID RBAC**:
    - **Storage (`stsndocsprod`):** `publicNetworkAccess: 'Enabled'` (required for Azure Service Endpoints), `networkAcls: { defaultAction: 'Deny', bypass: 'AzureServices', virtualNetworkRules: [snet-sn-cae] }`, `allowSharedKeyAccess=false`, `allowBlobPublicAccess=false`, TLS 1.2. No public data access from unknown IPs.
    - **Key Vault (`kv-sn-prod`):** RBAC mode (no access policies), `publicNetworkAccess: 'Enabled'`, `networkAcls: { defaultAction: 'Deny', bypass: 'AzureServices', virtualNetworkRules: [snet-sn-cae] }`, plus optional toggle `deployKvPrivateEndpoint=true` (`pe-kv-sn-prod` in `snet-sn-pe`) if Container Apps `keyVaultUrl` `secretRef` startup fails under Service Endpoints alone. Admin/bootstrap runs `kv-firewall.sh open` (temporary `/32` `ipRule`) → work → `close`.
@@ -114,7 +114,7 @@ Naming: `<env>` = `prod`. Two public addresses, both deploy parameters, settled 
 
 **Secrets**
 16. Key Vault `kv-sn-prod`:
-    - RBAC mode, purge protection on, soft delete 90 days, `enabledForTemplateDeployment=true` so Bicep can read `mysql-admin-password` with `getSecret`.
+    - RBAC mode, purge protection on, soft delete 90 days, `enabledForTemplateDeployment=true` so Bicep can read `mysql-admin-password` with `getSecret`. Diagnostic settings send **`AuditEvent` logs to `log-sn-prod`** (attached during `deployOnly=all` once `log-sn-prod` exists).
     - Secrets (names fixed): `mysql-admin-password`, `db-migrate-password`, `db-app-password`, `db-report-password`, `app-jwt-secret` (T-01), `file-store-signing-key` (T-00).
     - Later tickets add their own secrets, for example the mail key and the temporary bootstrap-admin password at go-live.
     - Values are created by `infra/azure/scripts/seed-secrets.sh` (`az keyvault secret set`, run by an admin holding *Key Vault Secrets Officer*):
@@ -127,13 +127,14 @@ Naming: `<env>` = `prod`. Two public addresses, both deploy parameters, settled 
 **Backend container**
 17. Container Apps environment `cae-sn-prod`:
     - workload profile *Consumption*, **VNet-injected into `vnet-sn-prod` / `snet-sn-cae`** (`internal: false` so Front Door Standard & external ingress reach it cleanly);
+    - managed infrastructure resource group explicitly named **`rg-sn-prod-cae-infra`** (holds the internal load balancer and public IP; tagged `app=shreenidhi-microfin`; note `budget-sn-prod` scopes `rg-sn-prod` per rule 1);
     - logs go to `log-sn-prod`.
 
     Container App `ca-sn-api-prod`:
     - **1 vCPU, 2 GiB**; min replicas **1**, max **2** (HTTP scale rule, 50 concurrent requests). A7: stateless, and every lock is in the database. Also executes the 4 daily `@Scheduled` IST cron jobs (`JobRunner`).
     - Revision mode Single; T-30 changes it to Multiple.
     - Target port 8080.
-    - Image `crinfinevo.azurecr.io/shreenidhi/sn-api:<git-sha>` from the shared registry **`crinfinevo`** (`rg-infinevo-shared`, P-4), pulled with `id-sn-app-prod` (*Container Registry Repository Reader* under `rbac-abac`). Shreenidhi images live only under the `shreenidhi/` repository path.
+    - Image `acrsnprod.azurecr.io/sn-api:<git-sha>` from Shreenidhi's own registry **`acrsnprod`** (`Basic`, `rg-sn-prod`, admin user disabled, P-4 amended 2026-12-18), pulled with `id-sn-app-prod` (*AcrPull*).
 
     Probes:
     - startup `/actuator/health/liveness` (period 10 s, failure threshold 30, so Flyway has 5 minutes);
@@ -177,11 +178,10 @@ Naming: `<env>` = `prod`. Two public addresses, both deploy parameters, settled 
 
 | Identity / group | Role | Scope |
 |---|---|---|
-| `id-sn-app-prod` (user-assigned, used by the Container App) | **Container Registry Repository Reader** (ABAC condition restricting to `shreenidhi/*`, P-4) | `crinfinevo` (`rg-infinevo-shared`, `shreenidhi/*`) |
+| `id-sn-app-prod` (user-assigned, used by the Container App; **no Entra directory roles**) | **AcrPull** | `acrsnprod` (`rg-sn-prod`) |
 | `id-sn-app-prod` | Key Vault Secrets User | `kv-sn-prod` |
 | `id-sn-app-prod` | Storage Blob Data Contributor | `stsndocsprod` (used from T-29) |
-| `id-sn-github-prod` (user-assigned; **four** federated credentials: `{infinevocloud-HCM-Suite, Infinevo-Platform}/Shreenidhi-microfin` × `{environment:production, ref:refs/heads/main}` so both orgs and non-environment `T-30` deploy jobs authenticate without break, P-6) | **Container Registry Repository Writer** (ABAC `shreenidhi/*`), **`Infinevo ACR Build Queue`**, and minimal tag-lock ARM role | `crinfinevo` (`rg-infinevo-shared`, `shreenidhi/*`) |
-| `alert-sn-db-firewall-open` / monitoring reader | Log Analytics Reader | `law-infinevo-shared` (`rg-infinevo-shared`) |
+| `id-sn-github-prod` (user-assigned; **four** federated credentials: `{infinevocloud-HCM-Suite, Infinevo-Platform}/Shreenidhi-microfin` × `{environment:production, ref:refs/heads/main}` so both orgs and non-environment `T-30` deploy jobs authenticate without break, P-6) | **AcrPush** | `acrsnprod` (`rg-sn-prod`) |
 | `id-sn-github-prod` | Container Apps Contributor | `ca-sn-api-prod` |
 | `id-sn-github-prod` | Contributor | `mysql-sn-prod` (on-demand backup before a release, T-30) |
 | `id-sn-github-prod` | Contributor | `swa-sn-web-prod` (deploy token read at run time, T-30) |
@@ -189,9 +189,9 @@ Naming: `<env>` = `prod`. Two public addresses, both deploy parameters, settled 
 
 HCM admins already hold Contributor or Owner on the subscription (assumption 1), which covers opening and closing the MySQL/Key Vault firewalls.
 
-The roles on `crinfinevo` and `law-infinevo-shared` are in `rg-infinevo-shared`. They are not in this repo's Bicep (`modules/rbac.bicep` only assigns roles inside `rg-sn-prod`); `infra/azure/scripts/shared-roles.sh` creates/prints the ABAC and reader assignments and a *User Access Administrator* on the subscription runs them once (section 8, step 3a). Note `registry.bicep` and in-RG ACR assignments are removed.
+Every role in T-28 stays inside `rg-sn-prod` and is deployed by `modules/rbac.bicep`. No cross-resource-group role assignments or shared registry/workspace permissions are needed (`T-51` Front Door is the only shared resource).
 
-22. **Delete locks** (`CanNotDelete`) on `mysql-sn-prod`, `kv-sn-prod`, `stsndocsprod`, and (only when `deployReplica=true`) `mysql-sn-prod-replica`.
+22. **Delete locks** (`CanNotDelete`) on **`vnet-sn-prod`**, **`privatelink.mysql.database.azure.com`**, `mysql-sn-prod`, `kv-sn-prod`, `stsndocsprod`, and (only when `deployReplica=true`) `mysql-sn-prod-replica`.
 23. Action group `ag-sn-prod` e-mails the addresses in parameter `alertEmails`. The list is supplied at deploy time and never committed.
 
 | Alert | Signal | Condition | Severity |
@@ -204,7 +204,7 @@ The roles on `crinfinevo` and `law-infinevo-shared` are in `rg-infinevo-shared`.
 | `alert-sn-db-storage` | MySQL `storage_percent` | > 80 % | 1 |
 | `alert-sn-db-cpu` | MySQL `cpu_percent` | > 80 % for 30 min | 2 |
 | `alert-sn-db-replica-lag` | Replica `replication_lag` | > 300 s for 15 min | 2 |
-| `alert-sn-db-firewall-open` | Activity Log query on `law-infinevo-shared` (rule 5) | an `admin-` rule older than 12 h | 2 |
+| `alert-sn-db-firewall-open` | Activity Log alert (`Microsoft.Insights/activityLogAlerts`) scoped to `rg-sn-prod` (rule 5; no shared workspace) | `Microsoft.DBforMySQL/flexibleServers/firewallRules/write` succeeds | 2 |
 | Budget | rule 3 | 80 %, 100 %, forecast 100 % | — |
 
 24. **Changing the Azure set-up** works as follows:
@@ -241,8 +241,8 @@ The legacy app is not on Azure. These rows are differences from the legacy hosti
 | 7 | Static Web Apps in India | Static Web Apps in `eastasia` (no Indian region); static files only; API calls go straight to India | A6 concerns customer data; the bundle holds none |
 | 8 | Review: one database user | Three users: migrate, app, report | A2 (no DDL for the app), A3 (read-only reports) |
 | 9 | Review: monitoring agent captures logs | Agent log capture off; masked console logs only; query strings dropped from telemetry | No personal data in logs (architecture §4) |
-| 10 | Spec of 2026-12-07: own registry `acrsnprod` (Basic) | Shared registry `crinfinevo` (Standard, `rg-infinevo-shared`), images under `shreenidhi/` | P-4 (owner, 2026-12-14): one registry for the three apps; HCM and InvoiceLLM pipelines unaffected |
-| 11 | Spec of 2026-12-07: Activity Log query in `log-sn-prod` | Subscription Activity Log exported once to `law-infinevo-shared`; the alert reads it there | P-8 (owner, 2026-12-14): `log-sn-prod` stays app telemetry only |
+| 10 | Spec of 2026-12-07 / Manager 26-row list (2026-12-18): own registry `acrsnprod` (Basic) | Kept: `acrsnprod` (`Basic`, `rg-sn-prod`), image `sn-api:<tag>`, admin off | P-4 amended 2026-12-18: Front Door (`T-51`) is the only shared resource (~$5/mo for pure ACR isolation) |
+| 11 | Activity Log query on workspace (`log-sn-prod` / `law-infinevo-shared`) | Native **`Microsoft.Insights/activityLogAlerts`** scoped to `rg-sn-prod` (no shared workspace) | P-8 amended 2026-12-18: zero shared workspace dependency, $0 cost |
 | 12 | Spec of 2026-12-07: one federated credential, org `infinevocloud-HCM-Suite` | Four federated credentials: both `infinevocloud-HCM-Suite` & `Infinevo-Platform` × `{environment:production, ref:refs/heads/main}` | P-6 (owner, 2026-12-14) + T-30 rule 28 (non-environment jobs) |
 | 13 | Spec of 2026-12-07: MySQL replica created in T-28 (`D2ads_v5` × 2 ≈ $300/mo) | `mysql-sn-prod-replica` gated on `deployReplica=false` until T-26 Reports (`REPORT_DB_HOST` falls back to primary); optional `B2s` SKU pre-go-live | Cost optimization (owner/manager, 2026-12-18): saves ~150 USD/mo until T-26 and allows stopping primary pre-launch |
 | 14 | Spec of 2026-12-14 (T-51): shared VNet `vnet-platform-prod` + 4 PEs later | Separate **`vnet-sn-prod` (`10.40.0.0/16`) + MySQL PE + Storage/KV Service Endpoints in T-28** | P-3/P-3b amended 2026-12-18: isolates VNets per app, saves ~$7–15/mo on PEs, avoids `cae-sn-prod` recreation |
@@ -386,24 +386,24 @@ infra/azure/
   bicepconfig.json           # linter: secure-parameter-default, outputs-should-not-contain-secrets,
                              #   no-hardcoded-env-urls, no-unused-params, use-secure-value-for-secure-inputs → error
   modules/monitoring.bicep   # log-sn-prod (90 days), appi-sn-prod
-  modules/vnet.bicep         # vnet-sn-prod (10.40.0.0/16): snet-sn-cae (/23, Storage/KV SEs), snet-sn-pe (/24)
+  modules/vnet.bicep         # vnet-sn-prod (10.40.0.0/16): snet-sn-cae (nsg-sn-cae, /23, Storage/KV SEs), snet-sn-pe (nsg-sn-pe 3306-only, /24)
   modules/private-dns.bicep  # privatelink.mysql.database.azure.com (+ optional vaultcore) linked to vnet-sn-prod
   modules/identity.bicep     # id-sn-app-prod, id-sn-github-prod + 4 federated credentials (both orgs × env/main)
-  modules/keyvault.bicep     # kv-sn-prod (RBAC, networkAcls Deny + snet-sn-cae SE, optional PE toggle)
+  modules/registry.bicep     # acrsnprod (Basic, admin user disabled)
+  modules/keyvault.bicep     # kv-sn-prod (RBAC, networkAcls Deny + snet-sn-cae SE, AuditEvent → log-sn-prod, optional PE toggle)
   modules/mysql.bicep        # mysql-sn-prod + pe-mysql-sn-prod + databases/params/diagnostics; replica gated on deployReplica
   modules/storage.bicep      # stsndocsprod: StorageV2, Standard_GRS, networkAcls Deny + snet-sn-cae SE, container loan-docs
-  modules/containerapps.bicep# cae-sn-prod (VNet-injected snet-sn-cae), ca-sn-api-prod (rule 17; env vars section 6)
+  modules/containerapps.bicep# cae-sn-prod (snet-sn-cae, rg-sn-prod-cae-infra), ca-sn-api-prod (rule 17; env vars section 6)
   modules/staticweb.bicep    # swa-sn-web-prod (Standard, custom domain <webHost>)
-  modules/alerts.bicep       # ag-sn-prod, availability tests, metric alerts, firewall alert on sharedLogAnalyticsId (P-8)
+  modules/alerts.bicep       # ag-sn-prod, availability tests, metric alerts, in-RG activityLogAlerts firewall rule (no shared workspace)
   modules/budget.bicep       # budget-sn-prod
-  modules/rbac.bicep         # in-RG role assignments of rule 21; delete locks of rule 22
+  modules/rbac.bicep         # in-RG role assignments of rule 21 (incl. AcrPull/AcrPush); delete locks of rule 22 (incl. vnet & DNS)
   sql/db-users.sql           # section 5
   scripts/db-firewall.sh     # rule 5: open | close | status (toggles publicNetworkAccess + /32 rule)
   scripts/kv-firewall.sh     # rule 6: open | close | status (temporary /32 ipRule on kv-sn-prod)
   scripts/seed-secrets.sh    # rule 16 (uses kv-firewall.sh if vault ACL closed)
   scripts/create-db-users.sh # reads 3 passwords from Key Vault into mysql session vars, runs db-users.sql
-  scripts/first-image.sh     # az acr build -r crinfinevo -t shreenidhi/sn-api:<git-sha> backend/ (first image, before T-30)
-  scripts/shared-roles.sh    # grants ABAC repository roles on crinfinevo + Log Analytics Reader on law-infinevo-shared
+  scripts/first-image.sh     # az acr build -r acrsnprod -t sn-api:<git-sha> backend/ (first image, before T-30)
   README.md                  # runbook below; parameters; cost; what-if noise; pre-go-live B2s + Front Door link
 docs/runbooks/restore-test.md      # monthly restore test (rule 12), result log (date, restore point, minutes, checks OK)
 docs/runbooks/production-access.md # O5: who approves, open → read as sn_report → close; replica once T-26 deploys it
@@ -414,9 +414,9 @@ docs/runbooks/production-access.md # O5: who approves, open → read as sn_repor
 - `webHost`, `apiHost`
 - `monthlyBudget`, `alertEmails`
 - `adminGroupObjectId`
-- `apiImage`, `bootstrap`, `deployOnly`, `acrLoginServer` (`crinfinevo.azurecr.io`)
+- `apiImage`, `bootstrap`, `deployOnly`
 - `mysqlHa` (`false`), `deployReplica` (`false`), `mysqlPrimarySku` (`Standard_D2ads_v5`), `mysqlPrimaryTier` (`GeneralPurpose`), `mysqlPublicAccess` (`true` for initial schema creation, `false` after)
-- `deployKvPrivateEndpoint` (`false`), `sharedLogAnalyticsId` (`''`)
+- `deployKvPrivateEndpoint` (`false`)
 
 None is committed with a real value.
 
@@ -424,10 +424,9 @@ None is committed with a real value.
 1. `az group create -n rg-sn-prod -l centralindia --tags …`. The resource group is created by hand once, so the templates stay resource-group scoped.
 2. Deploy with `deployOnly=keyvault` (creates `kv-sn-prod` and the admin group's role on it).
 3. `scripts/seed-secrets.sh` creates the six secrets of rule 16. It is idempotent.
-   3a. `scripts/shared-roles.sh` configures the ABAC `shreenidhi/*` roles on `crinfinevo` and *Log Analytics Reader* on `law-infinevo-shared` (rule 21); a subscription *User Access Administrator* runs them once. Idempotent. Confirm Subscription Activity Log diagnostic export → `law-infinevo-shared` exists (`P-8`).
-4. Deploy with `deployOnly=all`, `bootstrap=true`, `deployReplica=false`, `mysqlPublicAccess=true`, and `apiImage` = a public placeholder (`mcr.microsoft.com/k8se/quickstart:latest`), with probes switched off (use `SN_MYSQL_SKU=Standard_B2s SN_MYSQL_TIER=Burstable` pre-go-live if desired). This creates `vnet-sn-prod`, `pe-mysql-sn-prod`, Service Endpoints, MySQL primary, Container App in `snet-sn-cae`, Storage, SWA, monitoring, alerts, budget, and RBAC (no `Directory Readers` grant). Verify Key Vault `secretRef` resolves over the Service Endpoint (`deployKvPrivateEndpoint=true` only if 403 occurs).
+4. Deploy with `deployOnly=all`, `bootstrap=true`, `deployReplica=false`, `mysqlPublicAccess=true`, and `apiImage` = a public placeholder (`mcr.microsoft.com/k8se/quickstart:latest`), with probes switched off (use `SN_MYSQL_SKU=Standard_B2s SN_MYSQL_TIER=Burstable` pre-go-live if desired). This creates `vnet-sn-prod`, `nsg-sn-cae` / `nsg-sn-pe`, `pe-mysql-sn-prod`, Service Endpoints, `acrsnprod`, MySQL primary, Container App (`cae-sn-prod` / `rg-sn-prod-cae-infra`) in `snet-sn-cae`, Storage, SWA, monitoring, alerts, budget, and RBAC/locks (no `Directory Readers` grant). Verify Key Vault `secretRef` resolves over the Service Endpoint (`deployKvPrivateEndpoint=true` only if 403 occurs).
 5. `db-firewall.sh open primary` → `scripts/create-db-users.sh` → `db-firewall.sh close`.
-6. `scripts/first-image.sh` (pushes to `crinfinevo.azurecr.io/shreenidhi/sn-api:<sha>`), then deploy with `apiImage=crinfinevo.azurecr.io/shreenidhi/sn-api:<sha>` and `bootstrap=false`. The container starts, Flyway builds the three schemas as `sn_migrate` over `pe-mysql-sn-prod`, and readiness turns UP.
+6. `scripts/first-image.sh` (pushes to `acrsnprod.azurecr.io/sn-api:<sha>`), then deploy with `apiImage=acrsnprod.azurecr.io/sn-api:<sha>` and `bootstrap=false`. The container starts, Flyway builds the three schemas as `sn_migrate` over `pe-mysql-sn-prod`, and readiness turns UP.
 7. `db-firewall.sh open primary` → run T-07's grant file (rule 14) → `close`. Once T-07 is merged, this step is part of every first build. Then re-deploy with **`mysqlPublicAccess=false`** so `AllowAzureServices` is removed and `publicNetworkAccess` stays `Disabled`.
 8. DNS at the domain provider (or proceed straight to `T-51` Front Door): the validation TXT records and the CNAMEs `<apiHost>` → Container App and `<webHost>` → Static Web App. The managed certificates are issued. Then set `CORS_ALLOWED_ORIGINS` (deploy again).
 9. Build the frontend with `VITE_API_BASE_URL=https://<apiHost>/api SWA_CONFIG=1 SWA_API_ORIGIN=https://<apiHost>`. Deploy it once with `swa deploy`, reading the token at run time with `az staticwebapp secrets list`. T-30 automates this.
@@ -445,8 +444,8 @@ None is committed with a real value.
 | `pe-mysql-sn-prod` + `privatelink.mysql` DNS zone (`Storage` & `KV` on free Service Endpoints) | 8 |
 | Static Web App Standard | 9 |
 | Log Analytics + Application Insights (~5 GB/month) + Scheduled alerts | 17 |
-| Key Vault, Storage GRS (`crinfinevo` shared in `rg-infinevo-shared`) | 5 |
-| **Total (Production Optimized)** | **≈ 295–315** *(excl. pre-go-live B2s savings)* |
+| Key Vault, Storage GRS, Container Registry (`acrsnprod` Basic) | 10 |
+| **Total (Production Optimized)** | **≈ 300–320** *(excl. pre-go-live B2s savings)* |
 
 Shared Front Door in `T-51` adds only **≈ 16–21** (`wafsnprod` ≈ 6 + AFD egress/routes ≈ 10–15), enabling `deployReplica=true` at `T-26` adds ≈ 158, and zone-redundant HA adds ≈ 140.
 
@@ -463,7 +462,7 @@ Shared Front Door in `T-51` adds only **≈ 16–21** (`wafsnprod` ≈ 6 + AFD e
 
 ## 10. Edge cases
 
-- **Admin forgets to close the firewall** (or the laptop dies mid-session). The `EXIT` trap closes it in most cases. `alert-sn-db-firewall-open` e-mails the admins after 12 h, and `db-firewall.sh status` shows what is open.
+- **Admin forgets to close the firewall** (or the laptop dies mid-session). The `EXIT` trap closes it in most cases. `alert-sn-db-firewall-open` e-mails the admins immediately whenever any MySQL firewall rule write succeeds in `rg-sn-prod`, and `db-firewall.sh status` shows what is open.
 - **Admin's IP changes during the session** (mobile hotspot, VPN). Their connection drops. Run `close` then `open` again.
 - **Two admins at once.** Rule names are per minute. `close` removes all `admin-` rules, so the second admin re-opens. The README says to agree in chat first.
 - **Chicken and egg at first build.** MySQL needs its admin password from the vault: `deployOnly=keyvault`, seed, then `all` (section 8).
@@ -524,7 +523,7 @@ Shared Front Door in `T-51` adds only **≈ 16–21** (`wafsnprod` ≈ 6 + AFD e
 | M2 | Browse `https://<webHost>/`, a deep link such as `/loans/123`, and log in | the app loads, the deep link serves `index.html`, API calls to `<apiHost>` succeed (CORS ok); `http://<apiHost>` is refused |
 | M3 | From a laptop without `open`: `mysql -h mysql-sn-prod…` | refused (`publicNetworkAccess = Disabled`); inside `snet-sn-cae`, DNS resolves to `10.40.3.x` |
 | M4 | `db-firewall.sh open primary` → `mysql` as `sn_report` → `SELECT` works, `INSERT` denied → `close` → `status` | works while open; `status` exits 0 and shows `Disabled` after close; Activity Log shows the write, delete, and server public-access toggles |
-| M5 | `db-firewall.sh open`, then kill the terminal | rule removed by the trap; if not, `alert-sn-db-firewall-open` after 12 h (test once with a 1-hour threshold) |
+| M5 | `db-firewall.sh open`, then kill the terminal | rule removed by the trap; `alert-sn-db-firewall-open` fires on the Activity Log `firewallRules/write` event (no shared workspace) |
 | M6 | `SELECT NOW(), @@time_zone`; a log line in `ContainerAppConsoleLogs` | IST / `+05:30`; log time in IST |
 | M7 | Restore test per `docs/runbooks/restore-test.md` | restored server comes up; `flyway_schema_history` row count equals the primary's; server deleted; result logged |
 | M8 | Set Container App max replicas to 0 for 10 minutes, then restore | `alert-sn-api-down` e-mail within 10 min; recovery clears it |
@@ -542,7 +541,7 @@ Shared Front Door in `T-51` adds only **≈ 16–21** (`wafsnprod` ≈ 6 + AFD e
 - [ ] `docs/base/database.md`: the three database users and what each may do; server parameters; the firewall routine
 - [ ] `docs/base/api.md`: two addresses, CORS allow-list from `CORS_ALLOWED_ORIGINS`
 - [ ] `docs/base/screens.md`: N/A, no screen
-- [ ] `docs/architecture.md` §11: diagram with own `vnet-sn-prod` (`10.40.0.0/16`), `pe-mysql-sn-prod`, Storage/KV Service Endpoints, deferred replica, no Front Door yet; two addresses; HCM subscription (`2ae37d8b-...`) and `rg-sn-prod`; infra applied by an admin with what-if; §12 N7 route = `db-firewall.sh`
+- [ ] `docs/architecture.md` §11: diagram with own `vnet-sn-prod` (`10.40.0.0/16`), `pe-mysql-sn-prod`, Storage/KV Service Endpoints, `acrsnprod`, deferred replica, no Front Door yet; two addresses; HCM subscription (`2ae37d8b-...`) and `rg-sn-prod`; infra applied by an admin with what-if; §12 N7 route = `db-firewall.sh`
 - [ ] T-01 spec assumption 10 is superseded by this spec (same origin → CORS allow-list); note it in T-01's docs-sync
 - [ ] `docs/developer-setup.md`: build and run the Docker image locally; `infra/azure/README.md` pointer; new env vars `CORS_ALLOWED_ORIGINS`, `REPORT_DB_*`, `DB_SSL_MODE`
 - [ ] `docs/order-of-work.md` D4: "temporary test environment" moved to T-31a (Q9, 2026-12-07)
@@ -561,7 +560,7 @@ Shared Front Door in `T-51` adds only **≈ 16–21** (`wafsnprod` ≈ 6 + AFD e
 8. T-26 reads `REPORT_DB_HOST/USER/PASSWORD` for the `reports` datasource.
 9. Front Door (`afd-infinevo-shared`) is deferred to T-51 (section 4; P-3/P-3b amended 2026-12-18). Own `vnet-sn-prod` (`10.40.0.0/16`), `pe-mysql-sn-prod`, and Service Endpoints live in T-28 from day one so `cae-sn-prod` needs no later recreation.
 10. `/deliver T-28` starts only after T-00 is merged (owner, 2026-12-07). The Azure steps of section 8 need an HCM admin. The developer prepares the files and the admin runs the deploys.
-11. The shared registry `crinfinevo` (Standard, `rg-infinevo-shared`) and the shared workspace `law-infinevo-shared` exist (they do, live) and the subscription's Activity Log is exported to that workspace by the platform work (P-8) before the first production deploy. Renaming the subscription and tenant display names (P-1) changes nothing here: Bicep, scripts and GitHub variables use ids only.
+11. Shreenidhi uses no shared registry (`acrsnprod` stays in `rg-sn-prod`) and no shared workspace (`log-sn-prod` + in-RG `activityLogAlerts` in `rg-sn-prod`), so `T-28` is 100% self-contained in `rg-sn-prod` (only `T-51` Front Door touches `rg-infinevo-shared`). Renaming the subscription and tenant display names (P-1) changes nothing here: Bicep, scripts and GitHub variables use ids only.
 
 ## 15. Open questions
 
@@ -576,4 +575,4 @@ All answered by the owner on 2026-12-07:
 | 5 | Route to the private network | **Own VNet `vnet-sn-prod` (`10.40.0.0/16`)** with `pe-mysql-sn-prod` & Storage/KV Service Endpoints from day one; admins use `db-firewall.sh` / `kv-firewall.sh` temporarily (rules 5–6) |
 | 6 | Monthly budget amount | **Set at deploy time** (`monthlyBudget`, no default) |
 | 7 | Customer files before T-29 | **T-29 first.** No upload feature goes live in production before T-29 is merged |
-| 8 | Share HCM Suite resources | 2026-12-07: separate. **Changed 2026-12-14 (P-4, P-8):** shared registry `crinfinevo`; own workspace `log-sn-prod` for app telemetry, subscription Activity Log in the shared `law-infinevo-shared`. **Amended 2026-12-18 (P-3/P-3b):** separate `vnet-sn-prod` + DNS zone inside `rg-sn-prod`, shared Front Door in T-51 (no shared VNet). Databases, Key Vault, storage and identities stay Shreenidhi's own |
+| 8 | Share HCM Suite resources | 2026-12-07: separate. **Amended 2026-12-18 (Manager 26-row alignment):** T-28 is **100% isolated inside `rg-sn-prod`** (own `vnet-sn-prod` + DNS zone, `acrsnprod`, `log-sn-prod`, in-RG `activityLogAlerts`, Key Vault, Storage, MySQL, identities). Only shared Front Door (`afd-infinevo-shared`, `T-51`) sits in `rg-infinevo-shared` |

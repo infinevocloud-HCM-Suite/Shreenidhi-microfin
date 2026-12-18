@@ -9,7 +9,7 @@
 | PR | #… |
 | Depends on | **T-28** (Azure production: spec APPROVED and on `main`; the pipeline deploys into what T-28 builds, so `/deliver T-30` needs T-28's `infra/azure/` merged). Uses the approved specs of T-00 (problem body, request id, job scheduler, shell), T-01 (login), T-04 (`X-Client`). Decisions **Q8, Q10, N2, A5, E1**: all DECIDED (Q10 wording changes, section 4 row 3) |
 | Approved by / date | Owner, 2026-12-07 |
-| Amended | **2026-12-14 (owner):** shared registry `crinfinevo` (image `shreenidhi/sn-api`, P-4) and a second federated credential for the new GitHub organisation `Infinevo-Platform` (P-6); rules 6, 11, 28, section 4 rows 13–14, one-time set-up. **2026-12-18 (hybrid VNet + ABAC update):** `crinfinevo` migrates to `rbac-abac` repository-scoped roles (`Container Registry Repository Writer` on `shreenidhi/*` + minimal tag-lock ARM role); `wait-revision.sh` checks control-plane states only once Front Door ingress IP restrictions are active (rules 12, 28) |
+| Amended | **2026-12-14 (owner):** second federated credential for the new GitHub organisation `Infinevo-Platform` (P-6). **2026-12-18 (hybrid separate VNet + isolated registry alignment):** Shreenidhi keeps its own **`acrsnprod`** (Basic, `rg-sn-prod`, `sn-api:<tag>`) instead of shared `crinfinevo` (Front Door in `T-51` is the only shared resource); `id-sn-github-prod` uses in-RG `AcrPush` + `Contributor` on `acrsnprod`; `wait-revision.sh` checks control-plane states only once Front Door ingress IP restrictions are active (rules 6, 11–12, 28) |
 
 ## 1. Requirement
 
@@ -68,10 +68,10 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
 5. No release windows (owner, 2026-12-07): the owner chooses when to approve.
 
 **Build job** (before approval; changes nothing in production)
-6. **Backend image, once ever:** if `az acr manifest show --registry crinfinevo --name shreenidhi/sn-api:<tag>` succeeds, skip the
-   build; else `az acr build --registry crinfinevo --image shreenidhi/sn-api:<tag> --platform linux/amd64 backend/`, then lock it:
-   `az acr repository update --name crinfinevo --image shreenidhi/sn-api:<tag> --write-enabled false --delete-enabled false`
-   (shared registry, P-4; Shreenidhi writes only under `shreenidhi/`)
+6. **Backend image, once ever:** if `az acr manifest show --registry acrsnprod --name sn-api:<tag>` succeeds, skip the
+   build; else `az acr build --registry acrsnprod --image sn-api:<tag> --platform linux/amd64 backend/`, then lock it:
+   `az acr repository update --name acrsnprod --image sn-api:<tag> --write-enabled false --delete-enabled false`
+   (isolated registry `acrsnprod` in `rg-sn-prod`, P-4)
    (every released image stays available for rollback). Log in again to Azure after the build (HCM's note: the OIDC
    assertion expires after 5 minutes).
 7. **Frontend, twice** (no Azure): web build to `dist/` and app build to `dist-app/` → Capacitor → **unsigned** release
@@ -87,7 +87,7 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
     1. **Backup:** `az mysql flexible-server backup create -g rg-sn-prod -n mysql-sn-prod --backup-name
        pre-<sha7>-<yyyyMMddHHmm>` (IST). Kept with the other backups (35 days, T-28 rule 12).
     2. **Pin the job image:** `az containerapp job update -g rg-sn-prod -n caj-flyway-prod --image
-       crinfinevo.azurecr.io/shreenidhi/sn-api:<tag>`, then read it back; a different image fails the job.
+       acrsnprod.azurecr.io/sn-api:<tag>`, then read it back; a different image fails the job.
     3. **Start** `caj-flyway-prod` (`az containerapp job start`, keep the execution name); poll its status every 15 s up
        to 20 minutes until `Succeeded`, `Failed` or `Degraded`. A failed status query is retried, never read as a result.
     4. **Log:** `az containerapp job logs show … --tail 300` (the CLI maximum), retried up to 6 times 20 s apart until
@@ -103,7 +103,7 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
 **Release, health, shift, verify** (log in as `id-sn-github-prod`, no environment, as HCM)
 11. **Release:** check `sn-api:<tag>` is in ACR; record the revision now serving traffic (`ingress.traffic[?weight>0]`,
     else the newest active one; none → fail "no rollback target") as `prev`; create revision
-    `ca-sn-api-prod--<sfx>` with `az containerapp update … --image crinfinevo.azurecr.io/shreenidhi/sn-api:<tag>
+    `ca-sn-api-prod--<sfx>` with `az containerapp update … --image acrsnprod.azurecr.io/sn-api:<tag>
     --revision-suffix <sfx> --set-env-vars APP_VERSION=<sha> APP_MIN_VERSION_CODE=<versionCode>`, with traffic pinned
     first so the new revision gets **0 %** (`ingress traffic set --revision-weight <prev>=100`). Revision mode
     **Multiple** (rule 22).
@@ -233,7 +233,7 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
     | Identity | Change | Scope |
     |---|---|---|
     | `id-sn-github-prod` | + federated credential subjects `repo:infinevocloud-HCM-Suite/Shreenidhi-microfin:ref:refs/heads/main` **and** `repo:Infinevo-Platform/Shreenidhi-microfin:ref:refs/heads/main` (jobs after `migrate` have no environment, as HCM; two organisations until the move is done, P-6) | — |
-    | `id-sn-github-prod` | **Container Registry Repository Writer** (ABAC condition restricting data actions to `shreenidhi/*`), **`Infinevo ACR Build Queue`**, and minimal registry ARM tag-lock permission (replacing legacy `AcrPush` / broad `Contributor` once `crinfinevo` is in `rbac-abac` mode). Granted via `shared-roles.sh` in `rg-infinevo-shared` (T-28 rule 21, P-4) | `crinfinevo` (`shreenidhi/*`) |
+    | `id-sn-github-prod` | + Contributor on `acrsnprod` (for `az acr build` and the tag lock); keeps `AcrPush` from T-28 (`modules/rbac.bicep`, `rg-sn-prod` only, P-4) | `acrsnprod` |
     | `id-sn-github-prod` | + Contributor | `caj-flyway-prod` |
     | `id-sn-github-prod` | + Key Vault Secrets User, **per secret** | `kv-sn-prod/secrets/android-keystore`, `…/android-keystore-password`, `…/android-key-password` |
 
@@ -285,7 +285,7 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
 | 10 | T-28 rule 8 CORS headers | + `X-Client`, `X-App-Version` | T-04 sends `X-Client`; T-28 missed it |
 | 11 | T-28: `id-sn-github-prod` only federated to environment `production` | Also federated to `ref:refs/heads/main` | As HCM: jobs after `migrate` carry no environment, so the owner approves once |
 | 12 | Review page: approver "two named people" | **Owner only** | Owner, 2026-12-07 |
-| 13 | T-28 (2026-12-07): own registry `acrsnprod`, image `sn-api` | Shared `crinfinevo`, image `shreenidhi/sn-api` | P-4 (owner, 2026-12-14) |
+| 13 | T-28 (2026-12-07) / Manager 26-row table (2026-12-18): own registry `acrsnprod`, image `sn-api` | Kept (`acrsnprod` in `rg-sn-prod`, image `sn-api:<tag>`, Front Door is the only shared resource) | P-4 (amended 2026-12-18) |
 | 14 | One GitHub organisation in the federated credentials | Old and new organisation (`Infinevo-Platform`) until the repo move is complete | P-6 (owner, 2026-12-14) |
 
 ## 5. Database

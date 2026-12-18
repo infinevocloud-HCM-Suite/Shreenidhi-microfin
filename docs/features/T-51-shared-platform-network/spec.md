@@ -13,7 +13,7 @@
 
 ## 1. Requirement
 
-T-28 puts Shreenidhi's backend, MySQL (`pe-mysql-sn-prod`), Storage, and Key Vault inside Shreenidhi's own private network (`vnet-sn-prod`, `10.40.0.0/16` in `rg-sn-prod`), leaving the app API and Static Web App reachable directly on their default/custom HTTPS hosts until edge security is attached. Following the shared-edge decision (only Front Door `afd-infinevo-shared` and ACR `crinfinevo` are shared across HCM, Shreenidhi, and InvoiceLLM; VNets stay isolated per app), T-51 attaches Shreenidhi to **`afd-infinevo-shared`**, so that:
+T-28 puts Shreenidhi's backend, MySQL (`pe-mysql-sn-prod`), Storage, Key Vault, registry (`acrsnprod`), and logs (`log-sn-prod`) inside Shreenidhi's own private network and resource group (`vnet-sn-prod`, `10.40.0.0/16` in `rg-sn-prod`), leaving the app API and Static Web App reachable directly on their default/custom HTTPS hosts until edge security is attached. Following the shared-edge decision (**Front Door `afd-infinevo-shared` is the only shared Azure resource** across HCM, Shreenidhi, and InvoiceLLM; VNets, registries, vaults, and logs stay isolated per app), T-51 attaches Shreenidhi to **`afd-infinevo-shared`**, so that:
 
 - users and APK traffic reach the screens and API through **`afd-infinevo-shared`** with Shreenidhi's own WAF (`wafsnprod`: rate limit, canary rule, India-only geo-filter);
 - both origins (`ca-sn-api-prod` and `swa-sn-web-prod`) refuse direct internet calls (403 via `AzureFrontDoor.Backend` IP filter + `FrontDoorIdFilter` / `X-Azure-FDID` and SWA `forwardingGateway`);
@@ -24,14 +24,14 @@ T-28 puts Shreenidhi's backend, MySQL (`pe-mysql-sn-prod`), Storage, and Key Vau
 
 **Not in T-51:**
 - Any shared VNet or shared Private DNS zone (`vnet-platform-prod` and cross-app `snet-shrd-pe` are retired; Shreenidhi creates its own `vnet-sn-prod` and DNS zone inside `rg-sn-prod` in T-28).
-- Private access to shared registry `crinfinevo` (P-4). Image pulls stay on its public endpoint with Entra `rbac-abac`.
+- Changing `acrsnprod` or `log-sn-prod` (they stay isolated in `rg-sn-prod`; `afd-infinevo-shared` is the only shared resource).
 - A standing ops container or jump machine (admins use `db-firewall.sh` / `kv-firewall.sh`).
 - Front Door Premium features (managed OWASP rules, Private Link origins): `afd-infinevo-shared` is Standard (assumption 2).
 - Go-live (`T-31a`).
 
 ## 2. Business rules
 
-Naming as T-28: `<env>` = `prod`; `<webHost>`, `<apiHost>` are the deploy parameters settled in T-28 step 8. Shared `rg-infinevo-shared` holds Front Door profile `afd-infinevo-shared` (Standard) and workspace `law-infinevo-shared`.
+Naming as T-28: `<env>` = `prod`; `<webHost>`, `<apiHost>` are the deploy parameters settled in T-28 step 8. Shared `rg-infinevo-shared` holds Front Door profile `afd-infinevo-shared` (Standard), which is the only shared resource used by Shreenidhi.
 
 **Placement**
 1. Every Shreenidhi workload, VNet, subnet, Private Endpoint, and Private DNS resource stays inside `rg-sn-prod`, and `infra/azure/main.bicep` never reads or writes network/DNS resources in `rg-infinevo-shared`.
@@ -192,7 +192,7 @@ Differences from the legacy hosting and from **T-28 / T-30** this ticket extends
 
 | # | Legacy / T-28 / T-30 | New | Why (issue / decision) |
 |---|---|---|---|
-| 1 | T-28 (amended 2026-12-18): separate `vnet-sn-prod`, `pe-mysql-sn-prod`, Storage/KV SEs, no Front Door yet | Shared Front Door `afd-infinevo-shared` (`sn-prod` endpoint, routes, `wafsnprod`) added | P-3/P-3b amended 2026-12-18: only Front Door and ACR shared; separate VNets |
+| 1 | T-28 (amended 2026-12-18): separate `vnet-sn-prod`, `pe-mysql-sn-prod`, Storage/KV SEs, `acrsnprod`, no Front Door yet | Shared Front Door `afd-infinevo-shared` (`sn-prod` endpoint, routes, `wafsnprod`) added — the only shared item | P-3/P-3b/P-4 amended 2026-12-18: separate VNets & isolated `acrsnprod`; Front Door only shared |
 | 2 | T-28 rule 7 / 18: `<apiHost>` bound on Container App; `<webHost>` on Static Web App | Both domains terminate on Front Door (`joinFrontDoor=true`); origins keep default hosts only | Rule 13; `cae-sn-prod` stays in place without recreation |
 | 3 | T-28 rule 8 / T-30 rule 27: CORS list `https://<webHost>,https://localhost` | `https://localhost` only; web is same-origin via `/api` route | One less cross-origin surface |
 | 4 | T-28 rule 9: no web firewall; open question 4 | WAF `wafsnprod`: rate limit 600/min, canary, India-only with health/version/download exemptions | Rule 16; open questions 1–2 |
@@ -204,7 +204,7 @@ Differences from the legacy hosting and from **T-28 / T-30** this ticket extends
 
 **What this trades away** (for the owner to accept):
 - **Standard Front Door only**: no managed OWASP rules, no Private Link origin; origin protection is `AzureFrontDoor.Backend` IP filter + `X-Azure-FDID` header check.
-- **Public image pulls** from `crinfinevo` stay (entitled via Entra `rbac-abac`).
+- **Public image pulls** from `acrsnprod` stay over managed identity `AcrPull` (isolated in `rg-sn-prod`, Basic tier).
 
 ## 5. Database
 
@@ -391,11 +391,10 @@ docs/runbooks/release.md           # T-30: note on rule 22 and vault rule in pub
 - [ ] `docs/base/api.md`: one address for the web (`/api` on `<webHost>`); CORS list `https://localhost`; 403
       `ORIGIN_NOT_ALLOWED`; `X-Azure-FDID`
 - [ ] `docs/base/screens.md`: N/A, no screen
-- [ ] `docs/architecture.md` §11: diagram with own `vnet-sn-prod` (`10.40.0.0/16`), shared `afd-infinevo-shared`, shared `crinfinevo`; `rg-infinevo-shared` Front Door pieces; §12 N7 route
+- [ ] `docs/architecture.md` §11: diagram with own `vnet-sn-prod` (`10.40.0.0/16`), own `acrsnprod`, shared `afd-infinevo-shared`; `rg-infinevo-shared` Front Door pieces; §12 N7 route
 - [ ] T-28 spec cross-refs: rules 7–9, 17, 18, 21 (`Key Vault Contributor`) updated for Front Door cutover
 - [ ] `docs/order-of-work.md` D7 and `docs/tracker.md`
-- [ ] `docs/KNOWN_GAPS.md`: row "Image pulls from `crinfinevo` stay on its public endpoint with `rbac-abac` (P-4); a private
-      endpoint requires Premium ACR"; row "Origin protection is an IP boundary plus a header check, not Private Link (Front Door Standard)"
+- [ ] `docs/KNOWN_GAPS.md`: row "Origin protection is an IP boundary plus a header check, not Private Link (Front Door Standard)"
 - [ ] `docs/decisions.md`: P-3, P-3b "Blocks" → done; new rows for open questions 1–3 once answered
 - [ ] `CHANGELOG`
 
