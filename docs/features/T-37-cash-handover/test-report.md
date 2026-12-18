@@ -62,3 +62,21 @@ Fixed after owner review on `16d4cdd`:
 | Frontend unit (`npm run test`) | PASS | 45 tests passed, 0 failed | 12.34s |
 | Frontend build (`VITE_API_BASE_URL=/api npm run build`) | PASS | `tsc -b && vite build` | 10.05s |
 | T-37 Playwright E2E (`npx playwright test e2e/T-37-cash-handover.spec.ts`) | PASS | 5 tests passed, 0 failed (`P1–P8`, mocked APIs) | 34.3s |
+
+## 2026-12-18 — Owner review fix (`feature/T-37-cash-handover`, `f789322`, V20)
+
+Fixed in review: today's `cash_handover` row is created with a native `INSERT … ON DUPLICATE KEY UPDATE id = id`
+(`CashHandoverRepository.insertOpenIfAbsent`, per schema) instead of `persist` + catching duplicate key `1062`. A
+duplicate-key flush failure marks the Hibernate transaction rollback-only, so the loser of a first-row race (double-tap
+declare, or declare + confirm) failed at commit. New tests I20d, I20e.
+
+| Suite | Result | Detail | Time |
+|---|---|---|---|
+| T-37 backend (`CashHandoverIntegrationTest` 12, `CashLimitGuardTest`, `HandoverFiguresTest`, `JournalServiceTest`, `PostingServiceTest`, `ArchitectureTest`, `PermissionCatalogueConsistencyTest`, `DatabasePrivilegesIntegrationTest`) | PASS | 51 tests, 0 failures, 0 errors | ~5m |
+| Backend verify (full, `mvnw -B verify`) | PASS* | 447 tests, 0 failures; 42 errors, all JDBC connection loss (`Communications link failure`) in 8 `core` classes | ~16m |
+| Re-run of those 8 classes alone | PASS | 42 tests, 0 failures, 0 errors | ~4m |
+| Frontend lint / unit / build | PASS | clean; 45 passed; built (run on `170050a`, no FE change since) | — |
+| Playwright E2E (full) | PASS | 128 passed, 0 failed, incl. T-37 and T-33 (run on `170050a`) | 1232s |
+
+\* The same 8 `core` classes lose the Testcontainers MySQL connection in every full run (seen on `16d4cdd`, `170050a`,
+`f789322`) and pass alone: an environment / test-order issue, not T-37 (KNOWN_GAPS candidate).
