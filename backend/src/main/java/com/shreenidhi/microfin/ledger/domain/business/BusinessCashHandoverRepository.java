@@ -33,10 +33,12 @@ public interface BusinessCashHandoverRepository extends CashHandoverRepository<B
     @Override
     @Query("""
         SELECT c FROM BusinessCashHandover c
-        WHERE c.handoverDate = (
-            SELECT MAX(c2.handoverDate) FROM BusinessCashHandover c2
-            WHERE c2.agentUserId = c.agentUserId
-        )
+        WHERE c.status <> com.shreenidhi.microfin.ledger.domain.HandoverStatus.OPEN
+          AND c.handoverDate = (
+              SELECT MAX(c2.handoverDate) FROM BusinessCashHandover c2
+              WHERE c2.agentUserId = c.agentUserId
+                AND c2.status <> com.shreenidhi.microfin.ledger.domain.HandoverStatus.OPEN
+          )
           AND (:filterBranch = false OR c.branchId IN :branchIds)
         """)
     List<BusinessCashHandover> latestPerAgentInternal(

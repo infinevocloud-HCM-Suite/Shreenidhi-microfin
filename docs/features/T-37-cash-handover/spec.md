@@ -7,7 +7,7 @@
 | Loan type | Both (code in `ledger`; one handover path for `sn_business` and `sn_group`) |
 | Branch | `feature/T-37-cash-handover` (from `develop`) |
 | PR | — |
-| Depends on | T-08 (MERGED #50, 2026-12-14); T-32 (MERGED #29: `cash.limit_per_agent` setting); T-11 (MERGED #66: V18); decisions D-11, A1, A2, A4 (DECIDED). **Flyway V19** (renumbered from V20 at build since T-37 builds before T-38; T-38 will take V20) |
+| Depends on | T-08 (MERGED #50, 2026-12-14); T-32 (MERGED #29: `cash.limit_per_agent` setting); T-11 (MERGED #66: V18); T-33 (MERGED #68: V19); decisions D-11, A1, A2, A4 (DECIDED). **Flyway V20** (T-33 took V19; T-38 will take V21) |
 | Approved by / date | Owner, 2026-12-17 (open questions 1-5 answered the same day, suggestions taken) |
 
 ## 1. Requirement
@@ -153,7 +153,7 @@ reconciliation record, the journal is the book of record (A1).
 | `sn_*.loan_receipt.handover_id` | unchanged | stays NULL (section 4 row 4; owner 2026-12-17: keep) |
 
 ```sql
--- backend/src/main/resources/db/migration/V19__T-37_cash_handover.sql
+-- backend/src/main/resources/db/migration/V20__T-37_cash_handover.sql
 -- T-37: cash handover (D-11). Handover snapshot columns, HANDOVER journal entries without a loan,
 -- Cash at branch account, permissions and menu. created_by = 1 (system user).
 
@@ -289,8 +289,8 @@ All in `CashHandoverController` (`/api/cash-handovers`). The schema is the calle
 | PUT | `/api/cash-handovers/me/declaration` | `cash.handover.submit` | `DeclareRequest` | 200 `HandoverRow` (status OPEN) | 400 `VALIDATION_FAILED`, `BRANCH_INVALID`; 403; 409 `HANDOVER_ALREADY_CONFIRMED` |
 | GET | `/api/cash-handovers/today?branchId=` | `cash.handover.view` (scope ALL / BRANCH; OWN → 403) | `branchId` required | 200 `List<AgentTodayRow>` by agent name | 400 missing branch; 403 (OWN, branch out of scope) |
 | POST | `/api/cash-handovers/confirm` | `cash.handover.confirm` (scoped) | `ConfirmRequest` | 200 `HandoverRow` (CONFIRMED / SHORT) | 400 `VALIDATION_FAILED`, `AGENT_INVALID`, `SHORTFALL_REMARKS_REQUIRED`; 403 branch out of scope, `HANDOVER_SELF_CONFIRM`; 409 `HANDOVER_ALREADY_CONFIRMED`, `NOTHING_TO_HAND_OVER`, `HANDOVER_EXPECTED_CHANGED`, `HANDOVER_EXCEEDS_EXPECTED` |
-| GET | `/api/cash-handovers/shortfalls?branchId=` | `cash.handover.view` (scoped; OWN = own row only) | `branchId` ∅ (narrows scope) | 200 `List<ShortfallRow>` largest shortfall first | 403 |
-| GET | `/api/cash-handovers?from=&to=&status=&branchId=&agentUserId=&page=&size=` | `cash.handover.view` (scoped) | query; `from`/`to` default today−30 / today, span ≤ 366 days | 200 `Page<HandoverRow>` newest first (`handover_date desc, id desc`) | 400 bad range; 403 |
+| GET | `/api/cash-handovers/shortfalls?branchId=` | `cash.handover.view` (scoped; OWN = own row only) | `branchId` ∅ (narrows scope; out-of-scope returns empty) | 200 `List<ShortfallRow>` largest shortfall first | 403 |
+| GET | `/api/cash-handovers?from=&to=&status=&branchId=&agentUserId=&page=&size=` | `cash.handover.view` (scoped) | query; `from`/`to` default today−30 / today, span ≤ 366 days (out-of-scope `branchId` returns empty) | 200 `Page<HandoverRow>` newest first (`handover_date desc, id desc`) | 400 bad range; 403 |
 | GET | `/api/cash-handovers/{id}` | `cash.handover.view` (scoped) | — | 200 `HandoverDetail` | 403; 404 unknown / out of scope |
 
 T-08 change: `POST /api/receipts` adds 409 `CASH_LIMIT_EXCEEDED` (body `held`, `limit`, `amount`) to its errors.
@@ -326,7 +326,7 @@ Every endpoint has `@PreAuthorize("hasAuthority('<code>')")`; the service resolv
 7. `cashHanded > 0` → `journalService.postHandover(type, row, description)` (rule 12).
 8. Publish `CashHandoverConfirmed` (with the entry id); return `HandoverRow`.
 
-Locking: today's `cash_handover` row is the lock for that agent's handover. When today's row is absent, `CashHandoverRowEnsure.insertOpenRow` inserts the initial `OPEN` row in `Propagation.REQUIRES_NEW` (via `saveAndFlush`) and the caller ignores only MySQL duplicate-key `1062` (`uk_cash_handover_agent_date`) before acquiring `lockByAgentUserIdAndHandoverDate`—avoiding InnoDB gap-lock deadlocks and outer Hibernate session poisoning (`confirm` pre-validates figures before calling `insertOpenRow` so validation errors leave no `OPEN` row). A receipt posted concurrently is not
+Locking: today's `cash_handover` row is the lock for that agent's handover. A receipt posted concurrently is not
 blocked; if it commits after step 3 it simply carries into tomorrow's expected (no money is lost). The limit check
 (rule 4) is not serialised per agent: two CASH receipts by the same agent at the same instant on two loans can both
 pass (accepted; one phone, one receipt at a time; section 10).
@@ -412,8 +412,8 @@ Synthetic data only (fixture branch `B901`, agents `agent.alpha` / `agent.beta`,
 **Backend integration (Testcontainers)** — including a 403 per endpoint for a user without the action
 | ID | Call | User/action | Expected |
 |---|---|---|---|
-| I1 | V19 applied | — | new columns and checks on both `cash_handover`; `journal_entry.loan_id` nullable, FK `fk_journal_entry_loan` still present; type check accepts HANDOVER; account 1030; 3 permissions (kind, parent, scope_applies), ADMIN holds all three at ALL; menu item; `sn_app` still cannot UPDATE `loan_receipt` / `journal_entry` |
-| I2 | `POST /api/receipts` CASH 1 000 + 2 500, UPI 1 200 (business), then `GET /me` as agent | `collection.record`, `cash.handover.view` | `cashInHand 3 500.00`, `cashCollected 3 500.00`, 2 receipts listed |
+| I1 | V20 applied | — | new columns and checks on both `cash_handover`; `journal_entry.loan_id` nullable, FK `fk_journal_entry_loan` still present; type check accepts HANDOVER; account 1030; 3 permissions (kind, parent, scope_applies), ADMIN holds all three at ALL; menu item; `sn_app` still cannot UPDATE `loan_receipt` / `journal_entry` |
+| I2 | `POST /api/loans/{loanId}/receipts` CASH 1 000 + 2 500, UPI 1 200 (business), then `GET /me` as agent | `collection.record`, `cash.handover.view` | `cashInHand 3 500.00`, `cashCollected 3 500.00`, 2 receipts listed |
 | I3 | `PUT /me/declaration` 3 500.00 | `cash.handover.submit` | 200 OPEN, `declaredAmount 3 500.00`; again with 3 400.00 → overwritten; audit UPDATE row |
 | I4 | `POST /confirm` expected 3 500.00, handed 3 000.00, remarks | cashier with `cash.handover.confirm` BRANCH B901 | 200 SHORT, shortfall 500.00, `opening_balance 0.00`, `cash_collected 3 500.00`; HANDOVER entry `loan_id` NULL with Dr 1030 / Cr 1010(agent) 3 000.00; agent cash in hand 500.00; trial balance balanced, 1030 = 3 000.00; audit POST row |
 | I5 | I4 again | cashier | 409 `HANDOVER_ALREADY_CONFIRMED`; declare by agent → 409 too |
@@ -483,7 +483,7 @@ Data impact: handover rows lose their snapshot columns; if HANDOVER entries exis
 
 ## 13. Docs to update (docs-sync)
 - [ ] `docs/base/database.md` (`cash_handover` new columns and checks; `journal_entry.loan_id` nullable, `HANDOVER`; account 1030; `loan_receipt.handover_id` unused)
-- [ ] `docs/base/api.md` (7 endpoints; `CASH_LIMIT_EXCEEDED` on `POST /api/receipts`)
+- [ ] `docs/base/api.md` (7 endpoints; `CASH_LIMIT_EXCEEDED` on `POST /api/loans/{loanId}/receipts`)
 - [ ] `docs/base/screens.md` (Cash handover page; limit pop-up on Record receipt)
 - [ ] `docs/architecture.md` (posting table: HANDOVER entry; Cash handover row → Built; `ledger.handover` package)
 - [ ] `docs/KNOWN_GAPS.md` (branch cash → bank deposit; agent shortfall write-off / recovery; limit race; cash at branch not split per branch in the journal; refund of a reversed handed-over cash receipt)

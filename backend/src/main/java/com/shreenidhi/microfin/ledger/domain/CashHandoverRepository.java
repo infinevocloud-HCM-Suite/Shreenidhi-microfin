@@ -20,6 +20,8 @@ public interface CashHandoverRepository<T extends CashHandoverBase> extends JpaR
 
     Optional<T> findByAgentUserIdAndHandoverDate(Long agentUserId, LocalDate handoverDate);
 
+    boolean existsByAgentUserIdAndHandoverDate(Long agentUserId, LocalDate handoverDate);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM #{#entityName} c WHERE c.agentUserId = :agentUserId AND c.handoverDate = :handoverDate")
     Optional<T> lockByAgentUserIdAndHandoverDate(

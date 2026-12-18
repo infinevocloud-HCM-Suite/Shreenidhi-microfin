@@ -27,6 +27,7 @@ import com.shreenidhi.microfin.ledger.handover.api.CutoverResult;
 import com.shreenidhi.microfin.ledger.handover.api.DeclareRequest;
 import com.shreenidhi.microfin.ledger.handover.api.HandoverRow;
 import com.shreenidhi.microfin.ledger.journal.JournalService;
+import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -41,7 +42,6 @@ import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,7 +55,7 @@ public class CashHandoverService {
     private static final String MIGRATION_REMARKS = "Migration cut-over";
 
     private final LedgerRepositories ledgerRepositories;
-    private final CashHandoverRowEnsure rowEnsure;
+    private final EntityManager entityManager;
     private final CashInHand cashInHand;
     private final JournalService journalService;
     private final StaffReadService staffReadService;
@@ -134,22 +134,8 @@ public class CashHandoverService {
 
         LocalDate today = AppTime.today(clock);
         LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
-        if (repos.handovers().findByAgentUserIdAndHandoverDate(request.agentUserId(), today).isEmpty()) {
-            // Validate before creating an OPEN row so failed confirms leave no phantom row.
-            BigDecimal preCollected = cashInHand.onDate(loanType, request.agentUserId(), today);
-            BigDecimal preOpening = cashInHand.inSchema(loanType, request.agentUserId(), today.minusDays(1));
-            HandoverFigures.evaluate(
-                preOpening,
-                preCollected,
-                request.expectedAmount(),
-                request.cashHanded(),
-                request.remarks()
-            );
-            ensureOpenRowIgnoringDuplicate(loanType, request.agentUserId(), request.branchId(), today);
-        }
-        CashHandoverBase row = repos.handovers()
-            .lockByAgentUserIdAndHandoverDate(request.agentUserId(), today)
-            .orElseThrow();
+        CashHandoverBase row = lockOrCreateOpenRow(
+            repos, loanType, request.agentUserId(), request.branchId(), today);
         if (row.getStatus() != HandoverStatus.OPEN) {
             throw CashHandoverException.alreadyConfirmed();
         }
@@ -203,7 +189,7 @@ public class CashHandoverService {
             eval.status(),
             journalEntryId,
             user.userId(),
-            saved.getRemarks()
+            eval.remarks()
         ));
 
         return CashHandoverSupport.toHandoverRow(saved, today, null, null, staffNames, branchNames);
@@ -300,25 +286,30 @@ public class CashHandoverService {
         Long branchId,
         LocalDate handoverDate
     ) {
-        if (repos.handovers().findByAgentUserIdAndHandoverDate(agentUserId, handoverDate).isEmpty()) {
-            ensureOpenRowIgnoringDuplicate(loanType, agentUserId, branchId, handoverDate);
-        }
-        return repos.handovers().lockByAgentUserIdAndHandoverDate(agentUserId, handoverDate).orElseThrow();
-    }
-
-    private void ensureOpenRowIgnoringDuplicate(
-        LoanType loanType,
-        Long agentUserId,
-        Long branchId,
-        LocalDate handoverDate
-    ) {
-        try {
-            rowEnsure.insertOpenRow(loanType, agentUserId, branchId, handoverDate);
-        } catch (DataIntegrityViolationException ex) {
-            if (!isDuplicateHandoverKey(ex)) {
-                throw ex;
+        if (!repos.handovers().existsByAgentUserIdAndHandoverDate(agentUserId, handoverDate)) {
+            CashHandoverBase created = newHandover(loanType);
+            created.setAgentUserId(agentUserId);
+            created.setBranchId(branchId);
+            created.setHandoverDate(handoverDate);
+            created.setOpeningBalance(Money.scale(BigDecimal.ZERO));
+            created.setCashCollected(Money.scale(BigDecimal.ZERO));
+            created.setCashHanded(Money.scale(BigDecimal.ZERO));
+            created.setShortfall(Money.scale(BigDecimal.ZERO));
+            created.setStatus(HandoverStatus.OPEN);
+            try {
+                entityManager.persist(created);
+                entityManager.flush();
+                return created;
+            } catch (RuntimeException ex) {
+                if (!isDuplicateHandoverKey(ex)) {
+                    throw ex;
+                }
+                entityManager.clear();
             }
         }
+        return repos.handovers()
+            .lockByAgentUserIdAndHandoverDate(agentUserId, handoverDate)
+            .orElseThrow();
     }
 
     private static boolean isDuplicateHandoverKey(Throwable ex) {

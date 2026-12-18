@@ -26,7 +26,6 @@ import com.shreenidhi.microfin.ledger.handover.api.HandoverDetail;
 import com.shreenidhi.microfin.ledger.handover.api.HandoverRow;
 import com.shreenidhi.microfin.ledger.handover.api.MyCashResponse;
 import com.shreenidhi.microfin.ledger.handover.api.ShortfallRow;
-import com.shreenidhi.microfin.ledger.posting.CollectionPermissions;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -58,6 +57,7 @@ public class CashHandoverQueryService {
 
     private static final int MAX_HISTORY_SPAN_DAYS = 366;
     private static final int DEFAULT_HISTORY_DAYS = 30;
+    private static final String COLLECTION_RECORD_ACTION = "collection.record";
 
     private final LedgerRepositories ledgerRepositories;
     private final CashInHand cashInHand;
@@ -135,7 +135,7 @@ public class CashHandoverQueryService {
         LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
 
         List<StaffRef> holders = staffReadService.activeHoldersInBranch(
-            loanType, CollectionPermissions.COLLECTION_RECORD, branchId);
+            loanType, COLLECTION_RECORD_ACTION, branchId);
         List<? extends CashHandoverBase> todayRows = repos.handovers().findByBranchIdAndHandoverDate(branchId, today);
 
         Set<Long> agentIds = new LinkedHashSet<>();

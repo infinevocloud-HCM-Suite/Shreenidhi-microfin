@@ -41,3 +41,24 @@ Fixed in this pass (committed locally under `BirenGit`, not pushed):
 | Frontend unit (`npm run test`) | PASS | 45 tests passed, 0 failed | 4.54s |
 | Frontend build (`VITE_API_BASE_URL=/api npm run build`) | PASS | `tsc -b && vite build` | 14.65s |
 | T-37 Playwright E2E (`npx playwright test e2e/T-37-cash-handover.spec.ts`) | PASS | 5 tests passed, 0 failed (`P1–P8`) | 21.5s |
+
+## 2026-12-18 — Owner review send-back fixes (`feature/T-37-cash-handover`, merged `origin/develop`, V20)
+
+Fixed after owner review on `16d4cdd`:
+1. **Must Fix #1 & #2 (`CashHandoverService.lockOrCreateOpenRow`, deleted `CashHandoverRowEnsure`):** Merged `origin/develop` (`T-33` `V19`) and restored §8 in-transaction `INSERT` (`entityManager.persist` + `flush` with narrow `1062`/`uk_cash_handover_agent_date` duplicate-key catch and `entityManager.clear()`). Replaced `findByAgentUserIdAndHandoverDate` + `entityManager.refresh` with `existsByAgentUserIdAndHandoverDate` so `lockByAgentUserIdAndHandoverDate` (`SELECT ... FOR UPDATE`) always hydrates fresh committed state without overwriting concurrent `CONFIRMED`/`SHORT` rows. Reverted `spec.md` §8 `Locking:` paragraph to approved wording.
+2. **Must Fix #3 (`BusinessCashHandoverRepository`, `GroupCashHandoverRepository`):** Excluded `OPEN` rows from `latestPerAgentInternal` (`c.status <> OPEN` and `MAX(c2.handoverDate) ... WHERE c2.status <> OPEN`) so a prior `SHORT` stays listed on `/shortfalls` even after today's `OPEN` declaration.
+3. **Should Fix #4 (`I19`):** Added dedicated `@Test groupWorkspaceLifecycleAndIsolation` running full `I2–I4` in `sn_group` (`GET /me`, declaration + `audit_log`, `SHORT` confirm + `sn_group.journal_entry`, and empty `sn_business` verification).
+4. **Should Fix #5 (`I1`):** Added assertions that `ck_journal_entry_type` accepts `HANDOVER`, `ck_cash_handover_amounts` rejects negative `shortfall` and negative `declared_amount`, account `1030` is `ASSET`, and `cash-handover` menu parent is `collection`.
+5. **Should Fix #6 (package cycle):** Removed `ledger.posting.CollectionPermissions` import from `CashHandoverQueryService`.
+6. **Should Fix #7 & Notes #8–#11:** Renumbered `V19__T-37_cash_handover.sql` → `V20__T-37_cash_handover.sql` after `T-33` (`V19`) merged to `develop`, updated `CashHandoverIntegrationTest` for `TestCustomers` FK, fixed `V20` / `POST /api/loans/{loanId}/receipts` and out-of-scope `branchId` notes in `spec.md` / `tracker.md` / `checklist.md`, and passed confirmer-only `eval.remarks()` to `CashHandoverConfirmed` (`reason` stays `null` when cashier leaves remarks blank).
+7. **Playwright mock note (Note #10):** `frontend/e2e/T-37-cash-handover.spec.ts` (`P1–P8`) uses mocked `/api/**` Playwright route handlers (consistent with the rest of the repo's Playwright suites) rather than live backend receipt posting or a second browser context.
+
+| Suite | Result | Detail | Time |
+|---|---|---|---|
+| Harness check (`node .claude/scripts/check-harness.js`) | PASS | 0 findings | <1s |
+| T-37 & impacted backend suite (`CashHandoverIntegrationTest` 10, `CashLimitGuardTest` 1, `HandoverFiguresTest` 1, `JournalServiceTest` 5, `PostingServiceTest` 5, `MenuIntegrationTest` 3, `TrialBalanceIntegrationTest` 1, `ReceiptControllerIntegrationTest` 7, `ArchitectureTest` 23) | PASS | 57 tests, 0 failures, 0 errors, 0 skipped (`V1..V20` on MySQL 8.4) | 7m25s |
+| DB privileges, menu seed & startup (`DatabasePrivilegesIntegrationTest` 1, `MenuSeedIntegrationTest` 1, `MicrofinApplicationTests` 1) | PASS | 3 tests, 0 failures, 0 errors, 0 skipped | 2m40s |
+| Frontend lint (`npm run lint`) | PASS | 0 errors | <5s |
+| Frontend unit (`npm run test`) | PASS | 45 tests passed, 0 failed | 12.34s |
+| Frontend build (`VITE_API_BASE_URL=/api npm run build`) | PASS | `tsc -b && vite build` | 10.05s |
+| T-37 Playwright E2E (`npx playwright test e2e/T-37-cash-handover.spec.ts`) | PASS | 5 tests passed, 0 failed (`P1–P8`, mocked APIs) | 34.3s |

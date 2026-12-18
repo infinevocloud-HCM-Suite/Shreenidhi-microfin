@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
@@ -267,6 +268,8 @@ class CashHandoverIntegrationTest {
             jdbc.update("DELETE FROM " + schema + ".loan_status_history");
             jdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        jdbc.update("DELETE FROM sn_business.customer_file");
+        jdbc.update("DELETE FROM sn_business.customer");
         jdbc.update("DELETE FROM sn_core.audit_log");
         jdbc.update("DELETE FROM sn_core.number_sequence");
         jdbc.update("DELETE FROM sn_core.user_branch");
@@ -279,7 +282,7 @@ class CashHandoverIntegrationTest {
     }
 
     @Test // I1
-    void migrationV19SchemaAccountsPermissionsMenuAndAppPrivileges() {
+    void migrationV20SchemaAccountsPermissionsMenuAndAppPrivileges() {
         JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
 
         for (String schema : List.of("sn_business", "sn_group")) {
@@ -307,10 +310,29 @@ class CashHandoverIntegrationTest {
                 "INSERT INTO " + schema + ".cash_handover (agent_user_id, branch_id, handover_date, cash_handed, status, created_at, created_by) VALUES (1, 1, '2026-02-20', -1.00, 'OPEN', NOW(3), 1)"))
                 .isInstanceOf(DataAccessException.class)
                 .hasMessageContaining("ck_cash_handover_amounts");
+
+            assertThatThrownBy(() -> migrateJdbc.update(
+                "INSERT INTO " + schema + ".cash_handover (agent_user_id, branch_id, handover_date, shortfall, status, created_at, created_by) VALUES (1, 1, '2026-02-20', -1.00, 'OPEN', NOW(3), 1)"))
+                .isInstanceOf(DataAccessException.class)
+                .hasMessageContaining("ck_cash_handover_amounts");
+
+            assertThatThrownBy(() -> migrateJdbc.update(
+                "INSERT INTO " + schema + ".cash_handover (agent_user_id, branch_id, handover_date, declared_amount, status, created_at, created_by) VALUES (1, 1, '2026-02-20', -1.00, 'OPEN', NOW(3), 1)"))
+                .isInstanceOf(DataAccessException.class)
+                .hasMessageContaining("ck_cash_handover_amounts");
+
+            // ck_journal_entry_type accepts HANDOVER with loan_id = NULL
+            migrateJdbc.update(
+                "INSERT INTO " + schema + ".journal_entry (entry_date, entry_type, loan_id, source_table, source_id, description, posted_at, created_at, created_by) VALUES ('2026-02-20', 'HANDOVER', NULL, 'cash_handover', 90001, 'test handover', NOW(3), NOW(3), 1)");
+            migrateJdbc.update(
+                "DELETE FROM " + schema + ".journal_entry WHERE source_table = 'cash_handover' AND source_id = 90001");
         }
 
-        // Account 1030
+        // Account 1030 (ASSET)
         assertThat(chartOfAccounts.idOf(AccountCode.CASH_AT_BRANCH)).isPositive();
+        String acctType = appJdbc.queryForObject(
+            "SELECT account_type FROM sn_core.ledger_account WHERE code = '1030'", String.class);
+        assertThat(acctType).isEqualTo("ASSET");
 
         // 3 permissions & ADMIN ALL grants
         Permission viewPerm = permissionRepository.findByCode(CashHandoverPermissions.CASH_HANDOVER_VIEW).orElseThrow();
@@ -336,10 +358,14 @@ class CashHandoverIntegrationTest {
             assertThat(adminGrants.get(p.getId()).getScope()).isEqualTo(DataScope.ALL);
         }
 
-        // Menu item
+        // Menu item under parent collection
         MenuItemRow menuItem = menuItemRepository.findAllWithPermissionCode().stream()
             .filter(m -> "cash-handover".equals(m.getKey()))
             .findFirst().orElseThrow();
+        MenuItemRow collectionParent = menuItemRepository.findAllWithPermissionCode().stream()
+            .filter(m -> "collection".equals(m.getKey()))
+            .findFirst().orElseThrow();
+        assertThat(menuItem.getParentId()).isEqualTo(collectionParent.getId());
         assertThat(menuItem.getPath()).isEqualTo("/app/collection/cash-handover");
         assertThat(menuItem.getIcon()).isEqualTo("wallet");
         assertThat(menuItem.getSortOrder()).isEqualTo(405);
@@ -525,9 +551,25 @@ class CashHandoverIntegrationTest {
             .andExpect(jsonPath("$[0].shortfall").value(500.00))
             .andExpect(jsonPath("$[0].cashInHandToday").value(500.00));
 
-        // I6: advance clock +1 day, collect 2000.00, check /today, confirm 2500.00
+        // I6: advance clock +1 day, collect 2000.00, declare (OPEN) -> shortfall MUST stay visible behind OPEN row!
         mutableClock.setInstant(DAY2_INSTANT);
         postReceipt(alphaAuth, bizLoanB1.getId(), "2000.00", "CASH", null);
+
+        mockMvc.perform(put("/api/cash-handovers/me/declaration")
+                .with(authentication(alphaAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"branchId": %d, "declaredAmount": 2500.00, "remarks": "Day 2 agent count"}
+                    """.formatted(branch1.getId())))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("OPEN"));
+
+        mockMvc.perform(get("/api/cash-handovers/shortfalls").with(authentication(cashierAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].agentUserId").value(agentAlpha.getId()))
+            .andExpect(jsonPath("$[0].shortfall").value(500.00))
+            .andExpect(jsonPath("$[0].cashInHandToday").value(2500.00));
 
         mockMvc.perform(get("/api/cash-handovers/today")
                 .param("branchId", String.valueOf(branch1.getId()))
@@ -537,7 +579,7 @@ class CashHandoverIntegrationTest {
             .andExpect(jsonPath("$[?(@.agentUserId==%d)].cashCollected".formatted(agentAlpha.getId())).value(2000.00))
             .andExpect(jsonPath("$[?(@.agentUserId==%d)].expected".formatted(agentAlpha.getId())).value(2500.00));
 
-        mockMvc.perform(post("/api/cash-handovers/confirm")
+        MvcResult day2Confirm = mockMvc.perform(post("/api/cash-handovers/confirm")
                 .with(authentication(cashierAuth))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -547,7 +589,17 @@ class CashHandoverIntegrationTest {
             .andExpect(jsonPath("$.status").value("CONFIRMED"))
             .andExpect(jsonPath("$.openingBalance").value(500.00))
             .andExpect(jsonPath("$.cashCollected").value(2000.00))
-            .andExpect(jsonPath("$.shortfall").value(0.00));
+            .andExpect(jsonPath("$.shortfall").value(0.00))
+            .andReturn();
+
+        long handoverIdDay2 = objectMapper.readTree(day2Confirm.getResponse().getContentAsString()).get("id").asLong();
+        // Confirmer omitted remarks -> audit POST reason must be null (not agent's declaration remarks)
+        AuditLog day2PostAudit = auditLogRepository.findAll().stream()
+            .filter(a -> "cash_handover".equals(a.getTableName())
+                && handoverIdDay2 == a.getRowId()
+                && a.getAction() == AuditAction.POST)
+            .findFirst().orElseThrow();
+        assertThat(day2PostAudit.getReason()).isNull();
 
         assertThat(cashInHand.inSchema(LoanType.BUSINESS, agentAlpha.getId(), DAY2)).isEqualByComparingTo("0.00");
 
@@ -852,25 +904,6 @@ class CashHandoverIntegrationTest {
                 .with(authentication(alphaBizAuth)))
             .andExpect(status().isForbidden());
 
-        // I19: group workspace writes sn_group only
-        Authentication alphaGrpAuth = agentAuth(agentAlpha.getId(), branch1.getId(), LoanType.GROUP);
-        Authentication cashierGrpAuth = cashierAuth(cashierOne.getId(), Set.of(branch1.getId()), DataScope.BRANCH, LoanType.GROUP);
-        postReceipt(alphaGrpAuth, grpLoanB1.getId(), "900.00", "CASH", null);
-        mockMvc.perform(post("/api/cash-handovers/confirm")
-                .with(authentication(cashierGrpAuth))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {"agentUserId": %d, "branchId": %d, "expectedAmount": 900.00, "cashHanded": 900.00}
-                    """.formatted(agentAlpha.getId(), branch1.getId())))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("CONFIRMED"));
-
-        assertThat(groupHandovers.findAll()).hasSize(1);
-        assertThat(groupJournalEntries.findAll().stream()
-            .filter(e -> e.getEntryType() == JournalEntryType.HANDOVER).toList()).hasSize(1);
-        assertThat(businessJournalEntries.findAll().stream()
-            .filter(e -> e.getEntryType() == JournalEntryType.HANDOVER).toList()).isEmpty();
-
         // I21: 403 per endpoint without the required action
         Authentication noPermAuth = AccessAuthentications.from(
             new AccessClaims(cashierOne.getId(), LoanType.BUSINESS, Set.of(branch1.getId()), Map.of("home.view", DataScope.ALL)),
@@ -887,7 +920,66 @@ class CashHandoverIntegrationTest {
         mockMvc.perform(get("/api/cash-handovers/{id}", rowAId).with(authentication(noPermAuth))).andExpect(status().isForbidden());
     }
 
-    @Test // I20: concurrent confirm threads -> one 200, one 409, one HANDOVER entry
+    @Test // I19: full I2–I4 lifecycle in sn_group without writing to sn_business
+    void groupWorkspaceLifecycleAndIsolation() throws Exception {
+        Authentication alphaGrpAuth = agentAuth(agentAlpha.getId(), branch1.getId(), LoanType.GROUP);
+        Authentication cashierGrpAuth = cashierAuth(cashierOne.getId(), Set.of(branch1.getId()), DataScope.BRANCH, LoanType.GROUP);
+
+        postReceipt(alphaGrpAuth, grpLoanB1.getId(), "1000.00", "CASH", null);
+        postReceipt(alphaGrpAuth, grpLoanB1.getId(), "2500.00", "CASH", null);
+        postReceipt(alphaGrpAuth, grpLoanB1.getId(), "1200.00", "UPI", "GRP-UPI-01");
+
+        mockMvc.perform(get("/api/cash-handovers/me").with(authentication(alphaGrpAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.cashInHand").value(3500.00))
+            .andExpect(jsonPath("$.cashCollected").value(3500.00))
+            .andExpect(jsonPath("$.receipts.length()").value(2));
+
+        mockMvc.perform(put("/api/cash-handovers/me/declaration")
+                .with(authentication(alphaGrpAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"branchId": %d, "declaredAmount": 3500.00, "remarks": "Group cash count"}
+                    """.formatted(branch1.getId())))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("OPEN"))
+            .andExpect(jsonPath("$.declaredAmount").value(3500.00));
+
+        assertThat(auditLogRepository.findAll().stream()
+            .filter(a -> "sn_group".equals(a.getSchemaName())
+                && "cash_handover".equals(a.getTableName())
+                && a.getAction() == AuditAction.UPDATE)
+            .toList()).hasSize(1);
+
+        mockMvc.perform(post("/api/cash-handovers/confirm")
+                .with(authentication(cashierGrpAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"agentUserId": %d, "branchId": %d, "expectedAmount": 3500.00, "cashHanded": 3000.00, "remarks": "Left 500 in group bag"}
+                    """.formatted(agentAlpha.getId(), branch1.getId())))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("SHORT"))
+            .andExpect(jsonPath("$.shortfall").value(500.00));
+
+        assertThat(groupHandovers.findAll()).hasSize(1);
+        assertThat(groupHandovers.findAll().getFirst().getShortfall()).isEqualByComparingTo("500.00");
+        List<GroupJournalEntry> groupEntries = groupJournalEntries.findAll().stream()
+            .filter(e -> e.getEntryType() == JournalEntryType.HANDOVER)
+            .toList();
+        assertThat(groupEntries).hasSize(1);
+        assertThat(groupEntries.getFirst().getLoanId()).isNull();
+        assertThat(auditLogRepository.findAll().stream()
+            .filter(a -> "sn_group".equals(a.getSchemaName())
+                && "cash_handover".equals(a.getTableName())
+                && a.getAction() == AuditAction.POST)
+            .toList()).hasSize(1);
+
+        assertThat(businessHandovers.findAll()).isEmpty();
+        assertThat(businessJournalEntries.findAll().stream()
+            .filter(e -> e.getEntryType() == JournalEntryType.HANDOVER).toList()).isEmpty();
+    }
+
+    @Test // I20: concurrent confirm threads (no row yet) -> one 200, one 409, one HANDOVER entry
     void concurrentConfirmThreadsAllowOnlyOneConfirm() throws Exception {
         Authentication alphaAuth = agentAuth(agentAlpha.getId(), branch1.getId(), LoanType.BUSINESS);
         postReceipt(alphaAuth, bizLoanB1.getId(), "1500.00", "CASH", null);
@@ -919,6 +1011,130 @@ class CashHandoverIntegrationTest {
             .filter(e -> e.getEntryType() == JournalEntryType.HANDOVER)
             .toList();
         assertThat(entries).hasSize(1);
+    }
+
+    @Test // I20b: declare first, then two cashiers confirm concurrently -> one 200, one 409 HANDOVER_ALREADY_CONFIRMED
+    void concurrentConfirmAfterDeclareAllowsOnlyOneConfirm() throws Exception {
+        Authentication alphaAuth = agentAuth(agentAlpha.getId(), branch1.getId(), LoanType.BUSINESS);
+        postReceipt(alphaAuth, bizLoanB1.getId(), "1500.00", "CASH", null);
+
+        mockMvc.perform(put("/api/cash-handovers/me/declaration")
+                .with(authentication(alphaAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"branchId": %d, "declaredAmount": 1500.00, "remarks": "Ready for handover"}
+                    """.formatted(branch1.getId())))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("OPEN"));
+
+        Authentication c1 = cashierAuth(cashierOne.getId(), Set.of(branch1.getId()), DataScope.ALL, LoanType.BUSINESS);
+        Authentication c2 = cashierAuth(agentBeta.getId(), Set.of(branch1.getId()), DataScope.ALL, LoanType.BUSINESS);
+
+        String body = """
+            {"agentUserId": %d, "branchId": %d, "expectedAmount": 1500.00, "cashHanded": 1500.00}
+            """.formatted(agentAlpha.getId(), branch1.getId());
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<MvcResult> f1 = pool.submit(() -> runConfirmResult(c1, body, ready, go));
+            Future<MvcResult> f2 = pool.submit(() -> runConfirmResult(c2, body, ready, go));
+            ready.await();
+            go.countDown();
+            List<MvcResult> results = List.of(f1.get(), f2.get());
+            List<Integer> statuses = results.stream().map(r -> r.getResponse().getStatus()).toList();
+            assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+            MvcResult conflict = results.stream()
+                .filter(r -> r.getResponse().getStatus() == 409)
+                .findFirst().orElseThrow();
+            assertThat(objectMapper.readTree(conflict.getResponse().getContentAsString()).get("code").asString())
+                .isEqualTo("HANDOVER_ALREADY_CONFIRMED");
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(businessJournalEntries.findAll().stream()
+            .filter(e -> e.getEntryType() == JournalEntryType.HANDOVER)
+            .toList()).hasSize(1);
+        BusinessCashHandover row = businessHandovers.findByAgentUserIdAndHandoverDate(agentAlpha.getId(), DAY1)
+            .orElseThrow();
+        assertThat(row.getStatus()).isEqualTo(HandoverStatus.CONFIRMED);
+        assertThat(row.getCashHanded()).isEqualByComparingTo("1500.00");
+    }
+
+    @Test // I20c: declare and confirm run concurrently -> row ends CONFIRMED with figures intact, never reset to OPEN
+    void concurrentDeclareAndConfirmNeverResetsConfirmedRow() throws Exception {
+        Authentication alphaAuth = agentAuth(agentAlpha.getId(), branch1.getId(), LoanType.BUSINESS);
+        postReceipt(alphaAuth, bizLoanB1.getId(), "1500.00", "CASH", null);
+
+        mockMvc.perform(put("/api/cash-handovers/me/declaration")
+                .with(authentication(alphaAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"branchId": %d, "declaredAmount": 1400.00, "remarks": "Initial count"}
+                    """.formatted(branch1.getId())))
+            .andExpect(status().isOk());
+
+        Authentication cashierAuth = cashierAuth(cashierOne.getId(), Set.of(branch1.getId()), DataScope.ALL, LoanType.BUSINESS);
+        String declareBody = """
+            {"branchId": %d, "declaredAmount": 1500.00, "remarks": "Updated concurrent count"}
+            """.formatted(branch1.getId());
+        String confirmBody = """
+            {"agentUserId": %d, "branchId": %d, "expectedAmount": 1500.00, "cashHanded": 1500.00}
+            """.formatted(agentAlpha.getId(), branch1.getId());
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<MvcResult> fDeclare = pool.submit(() -> runDeclareResult(alphaAuth, declareBody, ready, go));
+            Future<MvcResult> fConfirm = pool.submit(() -> runConfirmResult(cashierAuth, confirmBody, ready, go));
+            ready.await();
+            go.countDown();
+            MvcResult declareRes = fDeclare.get();
+            MvcResult confirmRes = fConfirm.get();
+            assertThat(confirmRes.getResponse().getStatus()).isEqualTo(200);
+            int declareStatus = declareRes.getResponse().getStatus();
+            assertThat(declareStatus).isIn(200, 409);
+            if (declareStatus == 409) {
+                assertThat(objectMapper.readTree(declareRes.getResponse().getContentAsString()).get("code").asString())
+                    .isEqualTo("HANDOVER_ALREADY_CONFIRMED");
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        BusinessCashHandover row = businessHandovers.findByAgentUserIdAndHandoverDate(agentAlpha.getId(), DAY1)
+            .orElseThrow();
+        assertThat(row.getStatus()).isEqualTo(HandoverStatus.CONFIRMED);
+        assertThat(row.getCashCollected()).isEqualByComparingTo("1500.00");
+        assertThat(row.getCashHanded()).isEqualByComparingTo("1500.00");
+        assertThat(row.getShortfall()).isEqualByComparingTo("0.00");
+        assertThat(row.getReceivedBy()).isEqualTo(cashierOne.getId());
+        assertThat(businessJournalEntries.findAll().stream()
+            .filter(e -> e.getEntryType() == JournalEntryType.HANDOVER)
+            .toList()).hasSize(1);
+    }
+
+    private MvcResult runConfirmResult(Authentication auth, String body, CountDownLatch ready, CountDownLatch go) throws Exception {
+        ready.countDown();
+        go.await();
+        return mockMvc.perform(post("/api/cash-handovers/confirm")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andReturn();
+    }
+
+    private MvcResult runDeclareResult(Authentication auth, String body, CountDownLatch ready, CountDownLatch go) throws Exception {
+        ready.countDown();
+        go.await();
+        return mockMvc.perform(put("/api/cash-handovers/me/declaration")
+                .with(authentication(auth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andReturn();
     }
 
     private int runConfirm(Authentication auth, String body, CountDownLatch ready, CountDownLatch go) throws Exception {
@@ -1018,7 +1234,8 @@ class CashHandoverIntegrationTest {
         BusinessLoanAccount loan = new BusinessLoanAccount();
         loan.setApplicationId(appId);
         loan.setLoanNumber(loanNumber);
-        loan.setBorrowerId(1L);
+        loan.setBorrowerId(TestCustomers.insert(
+            TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer), branchId));
         loan.setBranchId(branchId);
         loan.setProductId(productId);
         loan.setPrincipal(new BigDecimal("20000.00"));
@@ -1056,7 +1273,8 @@ class CashHandoverIntegrationTest {
         GroupLoanAccount loan = new GroupLoanAccount();
         loan.setApplicationId(appId);
         loan.setLoanNumber(loanNumber);
-        loan.setBorrowerId(1L);
+        loan.setBorrowerId(TestCustomers.insert(
+            TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer), branchId));
         loan.setBranchId(branchId);
         loan.setProductId(productId);
         loan.setPrincipal(new BigDecimal("10000.00"));
