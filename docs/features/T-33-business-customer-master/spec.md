@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | PR-OPEN |
+| Status | MERGED |
 | Phase | C1 (`docs/order-of-work.md`, group C. Business loans) |
 | Loan type | Business |
 | Branch | `feature/T-33-business-customer-master` (from `develop`) |
