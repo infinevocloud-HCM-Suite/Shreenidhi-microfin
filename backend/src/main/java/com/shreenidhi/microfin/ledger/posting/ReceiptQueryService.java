@@ -19,6 +19,7 @@ import com.shreenidhi.microfin.ledger.domain.LoanReceiptBase;
 import com.shreenidhi.microfin.ledger.domain.ReceiptStatus;
 import com.shreenidhi.microfin.ledger.posting.api.LoanLookup;
 import com.shreenidhi.microfin.ledger.posting.api.ReceiptResponse;
+import com.shreenidhi.microfin.ledger.posting.api.ReceiptResponse.ReversalOptions;
 import com.shreenidhi.microfin.ledger.posting.api.ReceiptSummary;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -49,6 +50,7 @@ public class ReceiptQueryService {
     private final LoanOwnership loanOwnership;
     private final LookupService lookupService;
     private final ProductCatalog productCatalog;
+    private final ReversalOptionsProvider reversalOptionsProvider;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -67,6 +69,7 @@ public class ReceiptQueryService {
             scope, effectiveType, loan, receipt.getReceiptDate(), loanOwnership, "Receipt", receiptId);
 
         List<? extends LoanAllocationBase> allocations = repos.allocations().findByReceiptId(receipt.getId());
+        ReversalOptions options = reversalOptionsProvider.optionsFor(effectiveType, receipt, loan, user);
         return PostingSupport.buildReceiptResponse(
             effectiveType,
             repos,
@@ -75,6 +78,41 @@ public class ReceiptQueryService {
             allocations,
             null,
             false,
+            options,
+            staffReadService,
+            branchReadService,
+            borrowerNamePort,
+            lookupService
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public ReceiptResponse receiptByNumber(LoanType loanType, String receiptNumber, CurrentUser user) {
+        Objects.requireNonNull(user, "user must not be null");
+        LoanType effectiveType = requireWorkspace(loanType);
+        LedgerRepositorySet repos = ledgerRepositories.forType(effectiveType);
+
+        ScopeFilter scope = PostingSupport.resolveScope(user, CollectionPermissions.COLLECTION_VIEW);
+        String trimmed = receiptNumber == null ? "" : receiptNumber.trim();
+        LoanReceiptBase receipt = repos.receipts().findByReceiptNumber(trimmed)
+            .orElseThrow(() -> new NotFoundException("Receipt", trimmed));
+        LoanAccountBase loan = repos.accounts().findById(receipt.getLoanId())
+            .orElseThrow(() -> new NotFoundException("Receipt", trimmed));
+
+        PostingSupport.assertLoanInScope(
+            scope, effectiveType, loan, receipt.getReceiptDate(), loanOwnership, "Receipt", trimmed);
+
+        List<? extends LoanAllocationBase> allocations = repos.allocations().findByReceiptId(receipt.getId());
+        ReversalOptions options = reversalOptionsProvider.optionsFor(effectiveType, receipt, loan, user);
+        return PostingSupport.buildReceiptResponse(
+            effectiveType,
+            repos,
+            loan,
+            receipt,
+            allocations,
+            null,
+            false,
+            options,
             staffReadService,
             branchReadService,
             borrowerNamePort,
@@ -140,7 +178,8 @@ public class ReceiptQueryService {
                 Money.scale(sums.getOrDefault("PENALTY", zero)),
                 Money.scale(sums.getOrDefault("FEE", zero)),
                 Money.scale(sums.getOrDefault("INTEREST", zero)),
-                Money.scale(sums.getOrDefault("PRINCIPAL", zero))
+                Money.scale(sums.getOrDefault("PRINCIPAL", zero)),
+                r.getReversesReceiptId() != null
             );
         });
     }

@@ -3,6 +3,7 @@ package com.shreenidhi.microfin.ledger.status;
 import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.ledger.penalty.PenaltyWaived;
 import com.shreenidhi.microfin.ledger.posting.ReceiptPosted;
+import com.shreenidhi.microfin.ledger.posting.ReceiptReversed;
 import java.time.Clock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
@@ -37,6 +38,17 @@ public class LoanStatusListener {
             event.approvedBy(),
             LoanStatusService.waiverCloseReason(),
             "Arrears cleared after penalty waiver"
+        );
+    }
+
+    @EventListener
+    public void onReceiptReversed(ReceiptReversed event) {
+        loanStatusService.applyAfterReversal(
+            event.loanType(),
+            event.loanId(),
+            event.approvedBy(),
+            "Reopened: receipt " + event.originalReceiptNumber() + " reversed by " + event.reversalReceiptNumber(),
+            "Receipt " + event.originalReceiptNumber() + " reversed"
         );
     }
 }

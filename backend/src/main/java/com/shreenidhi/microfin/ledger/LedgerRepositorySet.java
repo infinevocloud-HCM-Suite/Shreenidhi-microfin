@@ -18,8 +18,10 @@ import com.shreenidhi.microfin.ledger.domain.LoanReceiptBase;
 import com.shreenidhi.microfin.ledger.domain.LoanReceiptRepository;
 import com.shreenidhi.microfin.ledger.domain.LoanStatusHistoryBase;
 import com.shreenidhi.microfin.ledger.domain.LoanStatusHistoryRepository;
+import com.shreenidhi.microfin.ledger.domain.ReversalRequestBase;
+import com.shreenidhi.microfin.ledger.domain.ReversalRequestRepository;
 
-/** Bundle of the nine ledger repositories for one loan schema ({@code sn_business} or {@code sn_group}). */
+/** Bundle of the ten ledger repositories for one loan schema ({@code sn_business} or {@code sn_group}). */
 public record LedgerRepositorySet(
     LoanAccountRepository<? extends LoanAccountBase> accounts,
     LoanInstallmentRepository<? extends LoanInstallmentBase> installments,
@@ -29,5 +31,6 @@ public record LedgerRepositorySet(
     CashHandoverRepository<? extends CashHandoverBase> handovers,
     LoanStatusHistoryRepository<? extends LoanStatusHistoryBase> statusHistory,
     JournalEntryRepository<? extends JournalEntryBase> journalEntries,
-    JournalLineRepository<? extends JournalLineBase> journalLines) {
+    JournalLineRepository<? extends JournalLineBase> journalLines,
+    ReversalRequestRepository<? extends ReversalRequestBase> reversalRequests) {
 }
