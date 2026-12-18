@@ -16,6 +16,9 @@ param kvDnsZoneId string = ''
 @description('Attach Private Endpoint pe-kv-sn-prod (fallback if Container Apps secretRef fails under Service Endpoint)')
 param deployKvPrivateEndpoint bool = false
 
+@description('Log Analytics workspace resource id for AuditEvent logs (empty during deployOnly=keyvault)')
+param logAnalyticsId string = ''
+
 @description('Standard tags applied to every resource')
 param tags object
 
@@ -83,6 +86,20 @@ resource kvDnsZoneGroup 'Microsoft.Network/privateEndpoints/privateDnsZoneGroups
         properties: {
           privateDnsZoneId: kvDnsZoneId
         }
+      }
+    ]
+  }
+}
+
+resource kvDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (!empty(logAnalyticsId)) {
+  name: 'diag-kv-sn-${env}'
+  scope: keyVault
+  properties: {
+    workspaceId: logAnalyticsId
+    logs: [
+      {
+        category: 'AuditEvent'
+        enabled: true
       }
     ]
   }

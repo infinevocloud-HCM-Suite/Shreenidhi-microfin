@@ -21,7 +21,7 @@ var caeSubnetName = 'snet-sn-cae'
 var peSubnetName = 'snet-sn-pe'
 
 resource caeNsg 'Microsoft.Network/networkSecurityGroups@2023-11-01' = {
-  name: 'nsg-${caeSubnetName}-${vnetName}'
+  name: 'nsg-sn-cae'
   location: location
   tags: tags
   properties: {
@@ -30,11 +30,38 @@ resource caeNsg 'Microsoft.Network/networkSecurityGroups@2023-11-01' = {
 }
 
 resource peNsg 'Microsoft.Network/networkSecurityGroups@2023-11-01' = {
-  name: 'nsg-${peSubnetName}-${vnetName}'
+  name: 'nsg-sn-pe'
   location: location
   tags: tags
   properties: {
-    securityRules: []
+    securityRules: [
+      {
+        name: 'allow-mysql-from-cae'
+        properties: {
+          priority: 100
+          direction: 'Inbound'
+          access: 'Allow'
+          protocol: 'Tcp'
+          sourceAddressPrefix: caeSubnetPrefix
+          sourcePortRange: '*'
+          destinationAddressPrefix: peSubnetPrefix
+          destinationPortRange: '3306'
+        }
+      }
+      {
+        name: 'deny-all-other-inbound'
+        properties: {
+          priority: 4096
+          direction: 'Inbound'
+          access: 'Deny'
+          protocol: '*'
+          sourceAddressPrefix: '*'
+          sourcePortRange: '*'
+          destinationAddressPrefix: '*'
+          destinationPortRange: '*'
+        }
+      }
+    ]
   }
 }
 
@@ -84,7 +111,7 @@ resource vnet 'Microsoft.Network/virtualNetworks@2023-11-01' = {
         name: peSubnetName
         properties: {
           addressPrefix: peSubnetPrefix
-          privateEndpointNetworkPolicies: 'Disabled'
+          privateEndpointNetworkPolicies: 'NetworkSecurityGroupEnabled'
           networkSecurityGroup: {
             id: peNsg.id
           }

@@ -24,9 +24,6 @@ param alertEmails string
 @description('Object id of the HCM Suite admins Entra group')
 param adminGroupObjectId string
 
-@description('Shared Azure Container Registry login server (leave empty to use crinfinevo)')
-param acrLoginServer string = ''
-
 @description('API container image reference')
 param apiImage string = 'mcr.microsoft.com/k8se/quickstart:latest'
 
@@ -74,9 +71,6 @@ param frontDoorId string = ''
 @description('AzureFrontDoor.Backend CIDR prefixes resolved by scripts/afd-prefixes.sh')
 param frontDoorBackendPrefixes array = []
 
-@description('Shared Log Analytics workspace resource id for subscription Activity Log alerts (law-infinevo-shared)')
-param sharedLogAnalyticsId string = ''
-
 var tags = {
   app: 'shreenidhi-microfin'
   env: env
@@ -85,7 +79,6 @@ var tags = {
 }
 
 var isAll = deployOnly == 'all'
-var effectiveAcrLoginServer = empty(acrLoginServer) ? 'crinfinevo${environment().suffixes.acrLoginServer}' : acrLoginServer
 var corsOrigins = joinFrontDoor ? 'https://localhost' : (empty(webHost) ? '' : 'https://${webHost}')
 
 module vnet 'modules/vnet.bicep' = if (isAll) {
@@ -107,6 +100,15 @@ module privateDns 'modules/private-dns.bicep' = if (isAll) {
   }
 }
 
+module monitoring 'modules/monitoring.bicep' = if (isAll) {
+  name: 'deploy-monitoring-${env}'
+  params: {
+    location: location
+    env: env
+    tags: tags
+  }
+}
+
 module keyvault 'modules/keyvault.bicep' = {
   name: 'deploy-keyvault-${env}'
   params: {
@@ -116,6 +118,7 @@ module keyvault 'modules/keyvault.bicep' = {
     peSubnetId: isAll ? vnet!.outputs.peSubnetId : ''
     kvDnsZoneId: isAll ? privateDns!.outputs.kvZoneId : ''
     deployKvPrivateEndpoint: deployKvPrivateEndpoint
+    logAnalyticsId: isAll ? monitoring!.outputs.logAnalyticsId : ''
     tags: tags
   }
 }
@@ -124,8 +127,8 @@ resource existingKv 'Microsoft.KeyVault/vaults@2023-07-01' existing = {
   name: keyvault.outputs.keyVaultName
 }
 
-module monitoring 'modules/monitoring.bicep' = if (isAll) {
-  name: 'deploy-monitoring-${env}'
+module registry 'modules/registry.bicep' = if (isAll) {
+  name: 'deploy-registry-${env}'
   params: {
     location: location
     env: env
@@ -191,7 +194,7 @@ module containerapps 'modules/containerapps.bicep' = if (isAll) {
     env: env
     logAnalyticsName: isAll ? monitoring!.outputs.logAnalyticsName : ''
     appInsightsConnectionString: isAll ? monitoring!.outputs.appInsightsConnectionString : ''
-    acrLoginServer: effectiveAcrLoginServer
+    acrLoginServer: isAll ? registry!.outputs.loginServer : ''
     keyVaultUri: keyvault.outputs.keyVaultUri
     appIdentityId: isAll ? identity!.outputs.appIdentityId : ''
     apiImage: apiImage
@@ -215,8 +218,6 @@ module alerts 'modules/alerts.bicep' = if (isAll) {
     env: env
     alertEmails: alertEmails
     appInsightsId: isAll ? monitoring!.outputs.appInsightsId : ''
-    logAnalyticsId: isAll ? monitoring!.outputs.logAnalyticsId : ''
-    sharedLogAnalyticsId: sharedLogAnalyticsId
     containerAppId: isAll ? containerapps!.outputs.containerAppId : ''
     mysqlPrimaryId: isAll ? mysql!.outputs.primaryId : ''
     deployReplica: deployReplica
@@ -245,6 +246,8 @@ module rbac 'modules/rbac.bicep' = {
     keyVaultName: keyvault.outputs.keyVaultName
     appIdentityPrincipalId: isAll ? identity!.outputs.appIdentityPrincipalId : ''
     githubIdentityPrincipalId: isAll ? identity!.outputs.githubIdentityPrincipalId : ''
+    registryName: isAll ? registry!.outputs.registryName : ''
+    vnetName: isAll ? vnet!.outputs.vnetName : ''
     storageName: isAll ? storage!.outputs.storageName : ''
     containerAppName: isAll ? containerapps!.outputs.containerAppName : ''
     mysqlPrimaryName: isAll ? mysql!.outputs.primaryName : ''
@@ -260,5 +263,5 @@ output mysqlPrimaryFqdn string = isAll ? mysql!.outputs.primaryFqdn : ''
 output mysqlReplicaFqdn string = isAll ? mysql!.outputs.replicaFqdn : ''
 output apiDefaultFqdn string = isAll ? containerapps!.outputs.fqdn : ''
 output swaDefaultHostname string = isAll ? staticweb!.outputs.defaultHostname : ''
-output acrLoginServer string = effectiveAcrLoginServer
+output acrLoginServer string = isAll ? registry!.outputs.loginServer : ''
 output appInsightsName string = isAll ? monitoring!.outputs.appInsightsName : ''

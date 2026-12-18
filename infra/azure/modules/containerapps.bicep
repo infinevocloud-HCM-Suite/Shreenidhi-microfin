@@ -69,6 +69,7 @@ resource containerAppEnv 'Microsoft.App/managedEnvironments@2024-03-01' = {
   location: location
   tags: tags
   properties: {
+    infrastructureResourceGroup: 'rg-sn-${env}-cae-infra'
     vnetConfiguration: {
       infrastructureSubnetId: caeSubnetId
       internal: false

@@ -16,6 +16,12 @@ param appIdentityPrincipalId string = ''
 @description('GitHub managed identity principal id')
 param githubIdentityPrincipalId string = ''
 
+@description('Container Registry name')
+param registryName string = ''
+
+@description('Virtual network name')
+param vnetName string = ''
+
 @description('Storage account name')
 param storageName string = ''
 
@@ -35,6 +41,8 @@ param mysqlReplicaName string = ''
 param staticWebName string = ''
 
 // Built-in Azure role definition GUIDs (only place GUID literals appear in infra/azure)
+var roleAcrPull = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
+var roleAcrPush = '8311e382-0749-4cb8-b61a-304f252e45ec'
 var roleKvSecretsUser = '4633458b-17de-408a-b874-0445c86b69e6'
 var roleKvSecretsOfficer = 'b86a8fe4-44ce-4948-aee5-eccb2c155dd7'
 var roleStorageBlobContributor = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
@@ -43,6 +51,18 @@ var roleContributor = 'b24988ac-6180-42a0-ab88-20f7382dd24c'
 
 resource kv 'Microsoft.KeyVault/vaults@2023-07-01' existing = {
   name: keyVaultName
+}
+
+resource acr 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = if (!keyVaultOnly) {
+  name: !keyVaultOnly ? registryName : 'acrsn${env}'
+}
+
+resource vnet 'Microsoft.Network/virtualNetworks@2023-11-01' existing = if (!keyVaultOnly) {
+  name: !keyVaultOnly ? vnetName : 'vnet-sn-${env}'
+}
+
+resource mysqlDnsZone 'Microsoft.Network/privateDnsZones@2020-06-01' existing = if (!keyVaultOnly) {
+  name: 'privatelink.mysql.database.azure.com'
 }
 
 resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' existing = if (!keyVaultOnly) {
@@ -84,6 +104,16 @@ resource kvDeleteLock 'Microsoft.Authorization/locks@2020-05-01' = {
   }
 }
 
+resource appAcrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!keyVaultOnly) {
+  scope: acr
+  name: guid(acr.id, appIdentityPrincipalId, roleAcrPull)
+  properties: {
+    principalId: appIdentityPrincipalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roleAcrPull)
+  }
+}
+
 resource appKvUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!keyVaultOnly) {
   scope: kv
   name: guid(kv.id, appIdentityPrincipalId, roleKvSecretsUser)
@@ -101,6 +131,16 @@ resource appStorageBlob 'Microsoft.Authorization/roleAssignments@2022-04-01' = i
     principalId: appIdentityPrincipalId
     principalType: 'ServicePrincipal'
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roleStorageBlobContributor)
+  }
+}
+
+resource githubAcrPush 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!keyVaultOnly) {
+  scope: acr
+  name: guid(acr.id, githubIdentityPrincipalId, roleAcrPush)
+  properties: {
+    principalId: githubIdentityPrincipalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roleAcrPush)
   }
 }
 
@@ -158,5 +198,23 @@ resource storageLock 'Microsoft.Authorization/locks@2020-05-01' = if (!keyVaultO
   properties: {
     level: 'CanNotDelete'
     notes: 'Prevent accidental deletion of production storage account'
+  }
+}
+
+resource vnetDeleteLock 'Microsoft.Authorization/locks@2020-05-01' = if (!keyVaultOnly) {
+  scope: vnet
+  name: 'lock-${vnetName}'
+  properties: {
+    level: 'CanNotDelete'
+    notes: 'Prevent accidental deletion of production virtual network'
+  }
+}
+
+resource mysqlDnsDeleteLock 'Microsoft.Authorization/locks@2020-05-01' = if (!keyVaultOnly) {
+  scope: mysqlDnsZone
+  name: 'lock-dns-mysql-${env}'
+  properties: {
+    level: 'CanNotDelete'
+    notes: 'Prevent accidental deletion of MySQL Private DNS zone'
   }
 }

@@ -10,9 +10,6 @@ param alertEmails string
 @description('Application Insights resource id')
 param appInsightsId string
 
-@description('Log Analytics workspace resource id (for Activity Log query alerts)')
-param logAnalyticsId string
-
 @description('Container App resource id')
 param containerAppId string
 
@@ -24,9 +21,6 @@ param deployReplica bool = false
 
 @description('Replica MySQL resource id (when deployReplica is true)')
 param mysqlReplicaId string = ''
-
-@description('Shared Log Analytics workspace id holding subscription Activity Logs (law-infinevo-shared)')
-param sharedLogAnalyticsId string = ''
 
 @description('API hostname for availability tests, or empty before DNS setup')
 param apiHost string = ''
@@ -322,55 +316,37 @@ resource dbReplicaLagAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (de
   }
 }
 
-var firewallQuery = '''
-let writes = AzureActivity
-| where ResourceGroup =~ '${resourceGroup().name}'
-| where OperationNameValue =~ 'Microsoft.DBforMySQL/flexibleServers/firewallRules/write'
-| where ActivityStatusValue =~ 'Success'
-| extend ruleName = tostring(split(ResourceId, '/')[-1])
-| where ruleName startswith 'admin-'
-| summarize lastWrite = max(TimeGenerated) by ResourceId, ruleName;
-let deletes = AzureActivity
-| where ResourceGroup =~ '${resourceGroup().name}'
-| where OperationNameValue =~ 'Microsoft.DBforMySQL/flexibleServers/firewallRules/delete'
-| where ActivityStatusValue =~ 'Success'
-| summarize lastDelete = max(TimeGenerated) by ResourceId;
-writes
-| join kind=leftouter deletes on ResourceId
-| where isnull(lastDelete) or lastWrite > lastDelete
-| where lastWrite < ago(12h)
-'''
-
-resource firewallOpenAlert 'Microsoft.Insights/scheduledQueryRules@2023-03-15-preview' = {
+resource firewallOpenAlert 'Microsoft.Insights/activityLogAlerts@2020-10-01' = {
   name: 'alert-sn-db-firewall-open'
-  location: location
+  location: 'Global'
   tags: tags
   properties: {
-    description: 'Nightly check for temporary admin MySQL firewall rules left open longer than 12 hours'
-    severity: 2
+    description: 'Alert when any MySQL firewall rule write succeeds in this resource group (no shared workspace)'
     enabled: true
-    evaluationFrequency: 'P1D'
-    windowSize: 'P2D'
     scopes: [
-      empty(sharedLogAnalyticsId) ? logAnalyticsId : sharedLogAnalyticsId
+      resourceGroup().id
     ]
-    criteria: {
+    condition: {
       allOf: [
         {
-          query: firewallQuery
-          timeAggregation: 'Count'
-          operator: 'GreaterThan'
-          threshold: 0
-          failingPeriods: {
-            numberOfEvaluationPeriods: 1
-            minFailingPeriodsToAlert: 1
-          }
+          field: 'category'
+          equals: 'Administrative'
+        }
+        {
+          field: 'operationName'
+          equals: 'Microsoft.DBforMySQL/flexibleServers/firewallRules/write'
+        }
+        {
+          field: 'status'
+          equals: 'Succeeded'
         }
       ]
     }
     actions: {
       actionGroups: [
-        actionGroup.id
+        {
+          actionGroupId: actionGroup.id
+        }
       ]
     }
   }
