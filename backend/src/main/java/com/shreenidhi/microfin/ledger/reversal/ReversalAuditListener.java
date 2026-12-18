@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.ledger.reversal;
 
 import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.core.audit.AuditEvent;
 import com.shreenidhi.microfin.core.audit.AuditLogService;
 import com.shreenidhi.microfin.core.audit.domain.AuditAction;
@@ -20,7 +21,8 @@ public class ReversalAuditListener {
     @EventListener
     public void onReceiptReversed(ReceiptReversed event) {
         String schema = event.loanType() == LoanType.BUSINESS ? "sn_business" : "sn_group";
-        boolean selfApproved = Objects.equals(event.requestedBy(), event.approvedBy());
+        boolean isSystemReplay = Objects.equals(event.requestedBy(), SystemUser.ID);
+        boolean selfApproved = !isSystemReplay && Objects.equals(event.requestedBy(), event.approvedBy());
         String reason = selfApproved ? "SELF-APPROVED: " + event.reason() : event.reason();
         auditLogService.record(new AuditEvent(
             schema,

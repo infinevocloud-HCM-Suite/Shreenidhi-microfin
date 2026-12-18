@@ -33,8 +33,11 @@ public interface LoanReceiptRepository<T extends LoanReceiptBase> extends JpaRep
     List<Long> findReversedReceiptIds(@Param("receiptIds") Collection<Long> receiptIds);
 
     @Query("select r from #{#entityName} r where r.mode = :mode"
-        + " and (r.reference = :ref or r.reference like concat(:ref, '/%'))")
-    List<T> findByModeAndReferenceOrSuffix(@Param("mode") PaymentMode mode, @Param("ref") String ref);
+        + " and (r.reference = :ref or r.reference like :refPrefixPattern escape '!')")
+    List<T> findByModeAndReferenceOrSuffix(
+        @Param("mode") PaymentMode mode,
+        @Param("ref") String ref,
+        @Param("refPrefixPattern") String refPrefixPattern);
 
     @Query("select max(r.receiptDate) from #{#entityName} r where r.loanId = :loanId"
         + " and r.status = com.shreenidhi.microfin.ledger.domain.ReceiptStatus.POSTED"

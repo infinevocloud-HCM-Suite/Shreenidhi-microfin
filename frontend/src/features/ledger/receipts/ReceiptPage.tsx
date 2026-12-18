@@ -150,7 +150,11 @@ export function ReceiptPage() {
               open
               receiptId={receipt.id}
               kind={dialogKind}
-              windowEndsOn={reversal?.windowEndsOn ?? null}
+              windowEndsOn={
+                dialogKind === 'CHEQUE_BOUNCE'
+                  ? (reversal?.bounceWindowEndsOn ?? null)
+                  : (reversal?.windowEndsOn ?? null)
+              }
               onClose={() => setDialogKind(null)}
               onSubmitted={() => {
                 void loadReceipt();

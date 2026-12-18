@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
@@ -51,6 +52,7 @@ import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalEntry;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalEntryRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccount;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccountRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAllocationRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanCharge;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanChargeRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanInstallment;
@@ -110,9 +112,9 @@ import tools.jackson.databind.ObjectMapper;
 /** Integration tests I1–I12 and I14–I19 for T-38 receipt reversal and cheque bounce. */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, ReversalControllerIT.MutableClockConfig.class})
+@Import({TestcontainersConfiguration.class, ReversalControllerIntegrationTest.MutableClockConfig.class})
 @ActiveProfiles("test")
-class ReversalControllerIT {
+class ReversalControllerIntegrationTest {
 
     static class MutableClock extends Clock {
         private final AtomicReference<Instant> current =
@@ -173,6 +175,7 @@ class ReversalControllerIT {
     @Autowired BusinessLoanInstallmentRepository bizInstRepo;
     @Autowired BusinessLoanChargeRepository bizChargeRepo;
     @Autowired BusinessLoanReceiptRepository bizReceiptRepo;
+    @Autowired BusinessLoanAllocationRepository bizAllocRepo;
     @Autowired BusinessJournalEntryRepository bizEntryRepo;
     @Autowired BusinessLoanStatusHistoryRepository bizHistoryRepo;
     @Autowired BusinessReversalRequestRepository bizReqRepo;
@@ -212,6 +215,8 @@ class ReversalControllerIT {
             migrateJdbc.update("DELETE FROM " + schema + ".loan_status_history");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        migrateJdbc.update("DELETE FROM sn_business.customer_file");
+        migrateJdbc.update("DELETE FROM sn_business.customer");
         migrateJdbc.update("DELETE FROM sn_core.audit_log");
         migrateJdbc.update("DELETE FROM sn_core.number_sequence");
         migrateJdbc.update("DELETE FROM sn_core.user_branch");
@@ -309,6 +314,10 @@ class ReversalControllerIT {
                     CollectionPermissions.COLLECTION_VIEW, DataScope.ALL)))))
             .andExpect(status().isNotFound());
 
+        long allocCountBefore = bizAllocRepo.count();
+        long entryCountBefore = bizEntryRepo.count();
+        long chargeCountBefore = bizChargeRepo.count();
+
         clock.setDate(LocalDate.of(2026, 2, 21));
         MvcResult reqRes = mockMvc.perform(post("/api/receipts/" + origReceiptId + "/reversal-requests")
                 .with(authentication(auth(makerId, LoanType.BUSINESS, Set.of(branchId), Map.of(
@@ -322,6 +331,9 @@ class ReversalControllerIT {
         Long requestId = objectMapper.readTree(reqRes.getResponse().getContentAsString()).get("id").asLong();
 
         assertThat(bizReceiptRepo.findByLoanIdOrderByReceiptDateAscIdAsc(businessLoanId)).hasSize(1);
+        assertThat(bizAllocRepo.count()).isEqualTo(allocCountBefore);
+        assertThat(bizEntryRepo.count()).isEqualTo(entryCountBefore);
+        assertThat(bizChargeRepo.count()).isEqualTo(chargeCountBefore);
         List<AuditLog> insertAudits = auditLogRepository.findAll().stream()
             .filter(a -> "receipt_reversal_request".equals(a.getTableName()) && a.getAction() == AuditAction.INSERT)
             .toList();
@@ -353,6 +365,16 @@ class ReversalControllerIT {
             .orElseThrow();
         assertThat(revEntry.getReversalOfEntryId()).isEqualTo(origEntry.getId());
 
+        var origAllocs = bizAllocRepo.findByReceiptId(origReceiptId);
+        var mirrorAllocs = bizAllocRepo.findByReceiptId(revReceiptId);
+        assertThat(mirrorAllocs).hasSameSizeAs(origAllocs);
+        for (int i = 0; i < origAllocs.size(); i++) {
+            assertThat(mirrorAllocs.get(i).getKind()).isEqualTo(origAllocs.get(i).getKind());
+            assertThat(mirrorAllocs.get(i).getInstallmentId()).isEqualTo(origAllocs.get(i).getInstallmentId());
+            assertThat(mirrorAllocs.get(i).getChargeId()).isEqualTo(origAllocs.get(i).getChargeId());
+            assertThat(mirrorAllocs.get(i).getAmount()).isEqualByComparingTo(origAllocs.get(i).getAmount().negate());
+        }
+
         List<AuditLog> reverseAudits = auditLogRepository.findAll().stream()
             .filter(a -> "loan_receipt".equals(a.getTableName()) && a.getAction() == AuditAction.REVERSE)
             .toList();
@@ -364,7 +386,16 @@ class ReversalControllerIT {
                     CollectionPermissions.COLLECTION_VIEW, DataScope.ALL)))))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("REVERSED"))
-            .andExpect(jsonPath("$.reversedByReceiptNumber").value(revReceiptNo));
+            .andExpect(jsonPath("$.reversedByReceiptNumber").value(revReceiptNo))
+            .andExpect(jsonPath("$.reversedByReceiptDate").value("2026-02-22"))
+            .andExpect(jsonPath("$.reversedByReason").value("CORRECTION: Posted to the wrong loan account"))
+            .andExpect(jsonPath("$.reversedByUserName").isString());
+
+        mockMvc.perform(get("/api/receipts/" + revReceiptId)
+                .with(authentication(auth(makerId, LoanType.BUSINESS, Set.of(branchId), Map.of(
+                    CollectionPermissions.COLLECTION_VIEW, DataScope.ALL)))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.journalEntryId").value(revEntry.getId()));
 
         TrialBalance afterReversalTb = journalService.trialBalance(LoanType.BUSINESS, LocalDate.of(2026, 2, 22));
         for (int i = 0; i < beforeReceiptTb.rows().size(); i++) {
@@ -381,9 +412,20 @@ class ReversalControllerIT {
         BusinessLoanAccount restoredLoan = bizAccountRepo.findById(businessLoanId).orElseThrow();
         assertThat(restoredLoan.getCachedOutstanding()).isEqualByComparingTo("11850.00");
         List<BusinessLoanInstallment> instsAfter = bizInstRepo.findByLoanIdOrderBySeqNo(businessLoanId);
+        LocalDate revDate = LocalDate.of(2026, 2, 22);
+        Set<Long> touchedInstIds = origAllocs.stream()
+            .map(a -> a.getInstallmentId())
+            .filter(java.util.Objects::nonNull)
+            .collect(java.util.stream.Collectors.toSet());
+        assertThat(touchedInstIds).isNotEmpty();
         assertThat(instsAfter).allSatisfy(inst -> {
             assertThat(inst.getPaidAmount()).isEqualByComparingTo("0.00");
             assertThat(inst.getPaidOn()).isNull();
+            if (touchedInstIds.contains(inst.getId()) && inst.getDueDate().isBefore(revDate)) {
+                assertThat(inst.getStatus()).isEqualTo(com.shreenidhi.microfin.ledger.domain.InstallmentStatus.OVERDUE);
+            } else {
+                assertThat(inst.getStatus()).isEqualTo(com.shreenidhi.microfin.ledger.domain.InstallmentStatus.PENDING);
+            }
         });
     }
 
@@ -797,7 +839,7 @@ class ReversalControllerIT {
         BusinessLoanAccount loan = new BusinessLoanAccount();
         loan.setApplicationId(appId);
         loan.setLoanNumber(loanNumber);
-        loan.setBorrowerId(501L);
+        loan.setBorrowerId(TestCustomers.insert(appJdbc, bId));
         loan.setBranchId(bId);
         loan.setProductId(blStdId);
         loan.setPrincipal(new BigDecimal("10000.00"));

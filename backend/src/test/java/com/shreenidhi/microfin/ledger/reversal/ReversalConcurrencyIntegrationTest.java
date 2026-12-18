@@ -3,6 +3,7 @@ package com.shreenidhi.microfin.ledger.reversal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.error.ConflictException;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
@@ -78,9 +79,9 @@ import org.testcontainers.mysql.MySQLContainer;
 
 /** Concurrency integration test I13 for {@link ReversalService#approve}. */
 @SpringBootTest
-@Import({TestcontainersConfiguration.class, ReversalConcurrencyIT.FixedClockConfig.class})
+@Import({TestcontainersConfiguration.class, ReversalConcurrencyIntegrationTest.FixedClockConfig.class})
 @ActiveProfiles("test")
-class ReversalConcurrencyIT {
+class ReversalConcurrencyIntegrationTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class FixedClockConfig {
@@ -135,6 +136,8 @@ class ReversalConcurrencyIT {
             migrateJdbc.update("DELETE FROM " + schema + ".loan_status_history");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        migrateJdbc.update("DELETE FROM sn_business.customer_file");
+        migrateJdbc.update("DELETE FROM sn_business.customer");
         migrateJdbc.update("DELETE FROM sn_core.audit_log");
         migrateJdbc.update("DELETE FROM sn_core.number_sequence");
         migrateJdbc.update("DELETE FROM sn_core.user_branch");
@@ -181,7 +184,7 @@ class ReversalConcurrencyIT {
         BusinessLoanAccount loan = new BusinessLoanAccount();
         loan.setApplicationId(9101L);
         loan.setLoanNumber("BL-CONC-1");
-        loan.setBorrowerId(501L);
+        loan.setBorrowerId(TestCustomers.insert(migrateJdbc, branchId));
         loan.setBranchId(branchId);
         loan.setProductId(blStdId);
         loan.setPrincipal(new BigDecimal("10000.00"));

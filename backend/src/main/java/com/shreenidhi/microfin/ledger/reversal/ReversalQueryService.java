@@ -119,6 +119,12 @@ public class ReversalQueryService implements ReversalOptionsProvider {
             : repos.charges().findAllById(chargeIds).stream()
                 .collect(Collectors.toMap(LoanChargeBase::getId, c -> c));
         Map<Long, String> staffNames = staffReadService.displayNames(staffIds);
+        Set<Long> loanBranchIds = loans.values().stream()
+            .map(LoanAccountBase::getBranchId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+        Map<Long, String> branchNames = loanBranchIds.isEmpty() ? Map.of() : branchReadService.namesOf(loanBranchIds);
+        LocalDate today = AppTime.today(clock);
 
         return page.map(req -> {
             LoanAccountBase loan = loans.get(req.getLoanId());
@@ -127,9 +133,10 @@ public class ReversalQueryService implements ReversalOptionsProvider {
                 ? receipts.get(req.getReversalReceiptId()) : null;
             LoanChargeBase bounceCharge = req.getBounceChargeId() != null
                 ? charges.get(req.getBounceChargeId()) : null;
-            String branchName = loan != null
-                ? branchReadService.nameOf(loan.getBranchId()).orElse("") : "";
-            return toRow(req, loan, receipt, revReceipt, bounceCharge, branchName, staffNames, user);
+            String branchName = loan != null ? branchNames.getOrDefault(loan.getBranchId(), "") : "";
+            boolean approveInScope = isLoanInScope(
+                user, ReversalPermissions.COLLECTION_REVERSAL_APPROVE, loanType, loan, today, loanOwnership);
+            return toRow(req, loan, receipt, revReceipt, bounceCharge, branchName, staffNames, user, approveInScope);
         });
     }
 
@@ -165,8 +172,11 @@ public class ReversalQueryService implements ReversalOptionsProvider {
         }
         Map<Long, String> staffNames = staffReadService.displayNames(staffIds);
         String branchName = branchReadService.nameOf(loan.getBranchId()).orElse("");
+        boolean approveInScope = isLoanInScope(
+            user, ReversalPermissions.COLLECTION_REVERSAL_APPROVE, loanType, loan, AppTime.today(clock), loanOwnership);
 
-        ReversalRow row = toRow(req, loan, receipt, revReceipt, bounceCharge, branchName, staffNames, user);
+        ReversalRow row = toRow(
+            req, loan, receipt, revReceipt, bounceCharge, branchName, staffNames, user, approveInScope);
         List<AllocationItem> allocationItems = buildAllocationItems(repos, receipt.getId());
         BigDecimal bounceIfApproved = req.getKind() == ReversalKind.CHEQUE_BOUNCE
             ? Money.scale(reversalSettings.bounceCharge())
@@ -200,13 +210,13 @@ public class ReversalQueryService implements ReversalOptionsProvider {
             .map(ReversalRequestBase::getId)
             .orElse(null);
 
-        boolean hasRequestAction = user != null
-            && user.hasAction(ReversalPermissions.COLLECTION_REVERSAL_REQUEST);
-        if (!hasRequestAction) {
-            return new ReversalOptions(false, false, pendingId, null, null);
+        LocalDate today = AppTime.today(clock);
+        boolean inRequestScope = isLoanInScope(
+            user, ReversalPermissions.COLLECTION_REVERSAL_REQUEST, loanType, loan, today, loanOwnership);
+        if (!inRequestScope) {
+            return new ReversalOptions(false, false, pendingId, null, null, null);
         }
 
-        LocalDate today = AppTime.today(clock);
         String correctionBlocked = ReversalGuards.blockedReason(
             receipt, loan, ReversalKind.CORRECTION, today, reversalSettings, repos);
         boolean canRequest = correctionBlocked == null;
@@ -218,18 +228,42 @@ public class ReversalQueryService implements ReversalOptionsProvider {
             canReportBounce = bounceBlocked == null;
         }
 
-        long window = receipt.getMode() == PaymentMode.CHEQUE
-            ? Math.max(reversalSettings.reversalWindowDays(), reversalSettings.bounceWindowDays())
-            : reversalSettings.reversalWindowDays();
-        LocalDate windowEndsOn = window > 0 ? receipt.getReceiptDate().plusDays(window) : null;
+        long correctionWindow = reversalSettings.reversalWindowDays();
+        LocalDate windowEndsOn = correctionWindow > 0 ? receipt.getReceiptDate().plusDays(correctionWindow) : null;
+        LocalDate bounceWindowEndsOn = null;
+        if (receipt.getMode() == PaymentMode.CHEQUE) {
+            long bounceWindow = reversalSettings.bounceWindowDays();
+            bounceWindowEndsOn = bounceWindow > 0 ? receipt.getReceiptDate().plusDays(bounceWindow) : null;
+        }
 
         return new ReversalOptions(
             canRequest,
             canReportBounce,
             pendingId,
             correctionBlocked,
-            windowEndsOn
+            windowEndsOn,
+            bounceWindowEndsOn
         );
+    }
+
+    static boolean isLoanInScope(
+        CurrentUser user,
+        String permissionCode,
+        LoanType loanType,
+        LoanAccountBase loan,
+        LocalDate on,
+        LoanOwnership loanOwnership
+    ) {
+        if (user == null || loan == null) {
+            return false;
+        }
+        return user.scopeOf(permissionCode)
+            .map(scope -> switch (scope) {
+                case ALL -> true;
+                case BRANCH -> user.branchIds().contains(loan.getBranchId());
+                case OWN -> loanOwnership.holds(loanType, loan.getId(), user.userId(), on);
+            })
+            .orElse(false);
     }
 
     static ReversalRow toRow(
@@ -240,11 +274,13 @@ public class ReversalQueryService implements ReversalOptionsProvider {
         LoanChargeBase bounceCharge,
         String branchName,
         Map<Long, String> staffNames,
-        CurrentUser user
+        CurrentUser user,
+        boolean approveInScope
     ) {
         boolean isPending = req.getStatus() == ReversalStatus.PENDING;
         boolean isMaker = Objects.equals(req.getRequestedBy(), user.userId());
         boolean canDecide = isPending
+            && approveInScope
             && user.hasAction(ReversalPermissions.COLLECTION_REVERSAL_APPROVE)
             && (!isMaker || isSelfApprovalAllowed(user));
         boolean selfApproved = req.getDecidedBy() != null

@@ -52,6 +52,8 @@ export function ReceiptCard({ receipt }: ReceiptCardProps) {
             <Typography variant="body2" color="error" fontWeight={600} data-testid="reversed-by-line">
               {t('reversal.reversedByLine', {
                 number: receipt.reversedByReceiptNumber,
+                date: receipt.reversedByReceiptDate ? formatDate(receipt.reversedByReceiptDate) : '',
+                reason: receipt.reversedByReason ?? '',
               })}
             </Typography>
           ) : null}

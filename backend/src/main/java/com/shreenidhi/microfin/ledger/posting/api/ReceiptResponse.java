@@ -44,6 +44,10 @@ public record ReceiptResponse(
     String reversalReason,
     Long reversedByReceiptId,
     String reversedByReceiptNumber,
+    LocalDate reversedByReceiptDate,
+    String reversedByReason,
+    Long reversedByUserId,
+    String reversedByUserName,
     ReversalOptions reversal
 ) {
 
@@ -63,7 +67,8 @@ public record ReceiptResponse(
         boolean canReportBounce,
         Long pendingRequestId,
         String blockedReason,
-        LocalDate windowEndsOn
+        LocalDate windowEndsOn,
+        LocalDate bounceWindowEndsOn
     ) {
     }
 }

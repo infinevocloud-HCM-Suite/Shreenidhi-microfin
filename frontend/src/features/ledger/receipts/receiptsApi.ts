@@ -92,6 +92,10 @@ export interface ReceiptResponse {
   reversalReason?: string | null;
   reversedByReceiptId?: number | null;
   reversedByReceiptNumber?: string | null;
+  reversedByReceiptDate?: string | null;
+  reversedByReason?: string | null;
+  reversedByUserId?: number | null;
+  reversedByUserName?: string | null;
   reversal?: ReversalOptions | null;
 }
 
@@ -101,6 +105,7 @@ export interface ReversalOptions {
   pendingRequestId: number | null;
   blockedReason: string | null;
   windowEndsOn: string | null;
+  bounceWindowEndsOn: string | null;
 }
 
 export interface PostReceiptRequest {

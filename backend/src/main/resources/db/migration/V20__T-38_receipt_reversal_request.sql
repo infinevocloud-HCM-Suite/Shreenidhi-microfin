@@ -1,4 +1,4 @@
--- backend/src/main/resources/db/migration/V19__T-38_receipt_reversal_request.sql
+-- backend/src/main/resources/db/migration/V20__T-38_receipt_reversal_request.sql
 -- T-38: receipt reversal requests (maker-checker), reversal / bounce settings, permissions and menu item.
 -- Money rows (reversing receipt, allocations, journal, BOUNCE charge) use existing insert-only tables.
 -- created_by = 1 (system user).

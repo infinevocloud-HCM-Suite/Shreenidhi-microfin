@@ -232,13 +232,15 @@ public class ReversalService {
         LoanType loanType = requireWorkspace(user);
         LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
 
-        PostingSupport.resolveScope(user, ReversalPermissions.COLLECTION_REVERSAL_REQUEST);
+        ScopeFilter scope = PostingSupport.resolveScope(user, ReversalPermissions.COLLECTION_REVERSAL_REQUEST);
         Long loanId = repos.reversalRequests().findLoanIdById(requestId)
             .orElseThrow(() -> new NotFoundException("ReversalRequest", requestId));
 
         return transactionTemplate.execute(status -> {
             LoanAccountBase loan = repos.accounts().lockById(loanId)
                 .orElseThrow(() -> new NotFoundException("ReversalRequest", requestId));
+            PostingSupport.assertLoanInScope(
+                scope, loanType, loan, AppTime.today(clock), loanOwnership, "ReversalRequest", requestId);
             ReversalRequestBase req = repos.reversalRequests().lockById(requestId)
                 .orElseThrow(() -> new NotFoundException("ReversalRequest", requestId));
 
@@ -327,7 +329,16 @@ public class ReversalService {
         }
         Map<Long, String> staffNames = staffReadService.displayNames(staffIds);
         String branchName = branchReadService.nameOf(loan.getBranchId()).orElse("");
-        return ReversalQueryService.toRow(req, loan, receipt, revReceipt, bounceCharge, branchName, staffNames, user);
+        boolean approveInScope = ReversalQueryService.isLoanInScope(
+            user,
+            ReversalPermissions.COLLECTION_REVERSAL_APPROVE,
+            requireWorkspace(user),
+            loan,
+            AppTime.today(clock),
+            loanOwnership
+        );
+        return ReversalQueryService.toRow(
+            req, loan, receipt, revReceipt, bounceCharge, branchName, staffNames, user, approveInScope);
     }
 
     private static boolean isPendingUniqueViolation(DataIntegrityViolationException ex) {

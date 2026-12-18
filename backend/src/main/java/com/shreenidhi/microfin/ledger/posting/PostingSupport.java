@@ -218,8 +218,11 @@ public final class PostingSupport {
 
         Long resolvedJournalId = journalEntryId;
         if (resolvedJournalId == null) {
+            JournalEntryType entryType = receipt.getReversesReceiptId() != null
+                ? JournalEntryType.REVERSAL
+                : JournalEntryType.RECEIPT;
             resolvedJournalId = repos.journalEntries()
-                .findBySourceTableAndSourceIdAndEntryType("loan_receipt", receipt.getId(), JournalEntryType.RECEIPT)
+                .findBySourceTableAndSourceIdAndEntryType("loan_receipt", receipt.getId(), entryType)
                 .map(JournalEntryBase::getId)
                 .orElse(null);
         }
@@ -235,6 +238,9 @@ public final class PostingSupport {
         Set<Long> staffIds = new HashSet<>();
         staffIds.add(receipt.getCollectedBy());
         staffIds.add(receipt.getRecordedBy());
+        if (reversedByReceipt != null) {
+            staffIds.add(reversedByReceipt.getRecordedBy());
+        }
         Map<Long, String> staffNames = staffReadService.displayNames(staffIds);
         String branchName = branchReadService.nameOf(loan.getBranchId()).orElse("");
         String borrowerName = borrowerNamePort.nameOf(loanType, loan.getBorrowerId()).orElse(null);
@@ -278,6 +284,10 @@ public final class PostingSupport {
             receipt.getReversalReason(),
             reversedByReceipt != null ? reversedByReceipt.getId() : null,
             reversedByReceipt != null ? reversedByReceipt.getReceiptNumber() : null,
+            reversedByReceipt != null ? reversedByReceipt.getReceiptDate() : null,
+            reversedByReceipt != null ? reversedByReceipt.getReversalReason() : null,
+            reversedByReceipt != null ? reversedByReceipt.getRecordedBy() : null,
+            reversedByReceipt != null ? staffNames.getOrDefault(reversedByReceipt.getRecordedBy(), "") : null,
             reversalOptions
         );
     }

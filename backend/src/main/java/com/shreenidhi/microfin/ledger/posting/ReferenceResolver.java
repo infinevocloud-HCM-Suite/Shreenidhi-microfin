@@ -8,6 +8,7 @@ import com.shreenidhi.microfin.ledger.domain.LoanReceiptBase;
 import com.shreenidhi.microfin.ledger.domain.PaymentMode;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import org.springframework.stereotype.Component;
 
@@ -29,7 +30,9 @@ public class ReferenceResolver {
         if (mode == PaymentMode.CASH || ref == null || ref.isBlank()) {
             return ref;
         }
-        List<? extends LoanReceiptBase> candidates = repos.receipts().findByModeAndReferenceOrSuffix(mode, ref).stream()
+        String refPrefixPattern = escapeLike(ref) + "/%";
+        List<? extends LoanReceiptBase> candidates = repos.receipts()
+            .findByModeAndReferenceOrSuffix(mode, ref, refPrefixPattern).stream()
             .filter(r -> isExactOrNumericSuffix(r.getReference(), ref))
             .toList();
         if (candidates.isEmpty()) {
@@ -49,9 +52,11 @@ public class ReferenceResolver {
 
         Set<String> takenRefs = new HashSet<>();
         for (LoanReceiptBase holder : candidates) {
-            takenRefs.add(holder.getReference());
+            if (holder.getReference() != null) {
+                takenRefs.add(holder.getReference().toLowerCase(Locale.ROOT));
+            }
         }
-        if (!takenRefs.contains(ref)) {
+        if (!takenRefs.contains(ref.toLowerCase(Locale.ROOT))) {
             return ref;
         }
 
@@ -61,7 +66,7 @@ public class ReferenceResolver {
             if (candidate.length() > MAX_REFERENCE_LENGTH) {
                 throw new PostingException("VALIDATION_FAILED", "reference too long to re-use");
             }
-            if (!takenRefs.contains(candidate)) {
+            if (!takenRefs.contains(candidate.toLowerCase(Locale.ROOT))) {
                 return candidate;
             }
             suffix++;
@@ -76,18 +81,27 @@ public class ReferenceResolver {
         return isExactOrNumericSuffix(storedRef, baseRef);
     }
 
+    private static String escapeLike(String value) {
+        return value
+            .replace("!", "!!")
+            .replace("%", "!%")
+            .replace("_", "!_");
+    }
+
     private static boolean isExactOrNumericSuffix(String storedRef, String baseRef) {
         if (storedRef == null) {
             return false;
         }
-        if (storedRef.equals(baseRef)) {
+        String lowerStored = storedRef.toLowerCase(Locale.ROOT);
+        String lowerBase = baseRef.toLowerCase(Locale.ROOT);
+        if (lowerStored.equals(lowerBase)) {
             return true;
         }
-        String prefix = baseRef + "/";
-        if (!storedRef.startsWith(prefix)) {
+        String prefix = lowerBase + "/";
+        if (!lowerStored.startsWith(prefix)) {
             return false;
         }
-        String tail = storedRef.substring(prefix.length());
+        String tail = lowerStored.substring(prefix.length());
         if (tail.isEmpty()) {
             return false;
         }

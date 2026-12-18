@@ -43,6 +43,7 @@ function makeReceipt(overrides: Partial<Record<string, unknown>> = {}) {
       pendingRequestId: null,
       blockedReason: null,
       windowEndsOn: null,
+      bounceWindowEndsOn: null,
     },
     ...overrides,
   };
@@ -249,6 +250,7 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
 
     let pendingRows = [makeReversalRow()];
     let rejectPosts = 0;
+    let approvePosts = 0;
 
     await page.route('**/api/receipt-reversals*', async (route) => {
       const url = new URL(route.request().url());
@@ -270,6 +272,7 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
     });
 
     await page.route('**/api/receipt-reversals/11/approve', async (route) => {
+      approvePosts++;
       pendingRows = [];
       await route.fulfill({
         json: makeReversalRow({
@@ -283,17 +286,29 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
     await page.goto('/app/collection/reversals');
     await expect(page.getByText('Pending (1)')).toBeVisible();
 
-    // P6: reject validation
+    // P6: reject validation then valid reject
     await page.getByRole('button', { name: 'Reject' }).click();
     await page.getByRole('button', { name: 'Confirm reject' }).click();
     await expect(page.getByText('Note must be between 10 and 500 characters')).toBeVisible();
     expect(rejectPosts).toBe(0);
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByLabel('Rejection note').fill('Receipt belongs to branch B002');
+    await page.getByRole('button', { name: 'Confirm reject' }).click();
+    await expect.poll(() => rejectPosts).toBe(1);
+    await expect(page.getByText('Reversal request rejected')).toBeVisible();
+    await expect(page.getByText('Pending (0)')).toBeVisible();
+
+    // Restore pending row for P5 approve
+    pendingRows = [makeReversalRow()];
+    await page.reload();
+    await expect(page.getByText('Pending (1)')).toBeVisible();
 
     // P5: approve
     await page.getByRole('button', { name: 'Approve' }).click();
     await page.getByRole('button', { name: 'Confirm approve' }).click();
+    await expect.poll(() => approvePosts).toBe(1);
     await expect(page.getByText('Reversal approved (B001/25-26/00002)')).toBeVisible();
+    await expect(page.getByText('Pending (0)')).toBeVisible();
+    await expect(page.locator('tbody tr').filter({ hasText: 'B001/25-26/00001' })).toHaveCount(0);
 
     // P7: own request (canDecide=false, canCancel=true) then self-approval warning (canDecide=true, requestedBy=1)
     pendingRows = [
@@ -311,7 +326,9 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
     await page.getByRole('button', { name: 'Cancel' }).click();
 
     // P10: receipt-number search navigates to /app/receipts/7
+    let byNumberUrl = '';
     await page.route('**/api/receipts/by-number*', async (route) => {
+      byNumberUrl = route.request().url();
       await route.fulfill({ json: makeReceipt() });
     });
     await page.route('**/api/receipts/7', async (route) => {
@@ -320,6 +337,7 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
     await page.getByLabel('Receipt number').fill('B001/25-26/00001');
     await page.getByRole('button', { name: 'Open' }).click();
     await expect(page).toHaveURL(/\/app\/receipts\/7$/);
+    expect(byNumberUrl).toContain('receiptNumber=B001%2F25-26%2F00001');
     expect(consoleErrors).toEqual([]);
   });
 
@@ -331,6 +349,9 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
           status: 'REVERSED',
           reversedByReceiptId: 99,
           reversedByReceiptNumber: 'B001/25-26/00002',
+          reversedByReceiptDate: '2026-02-22',
+          reversedByReason: 'CORRECTION: Posted to wrong loan',
+          reversedByUserName: 'Branch Manager',
           reversal: null,
         }),
       });
@@ -338,7 +359,9 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
 
     await page.goto('/app/receipts/7');
     await expect(page.getByText('REVERSED', { exact: true })).toBeVisible();
-    await expect(page.getByTestId('reversed-by-line')).toContainText('B001/25-26/00002');
+    await expect(page.getByTestId('reversed-by-line')).toHaveText(
+      'Reversed by B001/25-26/00002 on 22-02-2026: CORRECTION: Posted to wrong loan',
+    );
     await page.emulateMedia({ media: 'print' });
     await expect(page.getByTestId('receipt-cancelled-stamp')).toBeVisible();
   });

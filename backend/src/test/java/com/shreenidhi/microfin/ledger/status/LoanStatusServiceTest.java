@@ -19,7 +19,9 @@ import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccountReposit
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanChargeRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanInstallment;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanInstallmentRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanStatusHistory;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanStatusHistoryRepository;
+import org.mockito.ArgumentCaptor;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -96,7 +98,11 @@ class LoanStatusServiceTest {
         svc.applyAfterReversal(LoanType.BUSINESS, 1L, 12L, "Reopened: receipt R1 reversed by R2", "Receipt R1 reversed");
         assertThat(closedLoan.getStatus()).isEqualTo(LoanStatus.ACTIVE);
         assertThat(closedLoan.getClosedOn()).isNull();
-        verify(historyRepo).save(any());
+        ArgumentCaptor<BusinessLoanStatusHistory> historyCaptor = ArgumentCaptor.forClass(BusinessLoanStatusHistory.class);
+        verify(historyRepo).save(historyCaptor.capture());
+        assertThat(historyCaptor.getValue().getReason()).isEqualTo("Reopened: receipt R1 reversed by R2");
+        assertThat(historyCaptor.getValue().getFromStatus()).isEqualTo(LoanStatus.CLOSED);
+        assertThat(historyCaptor.getValue().getToStatus()).isEqualTo(LoanStatus.ACTIVE);
 
         BusinessLoanInstallment overdueInst = new BusinessLoanInstallment();
         overdueInst.setId(2L);

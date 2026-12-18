@@ -4,12 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.security.JobActor;
+import com.shreenidhi.microfin.common.security.SystemUser;
+import com.shreenidhi.microfin.core.audit.AuditEvent;
+import com.shreenidhi.microfin.core.audit.AuditLogService;
 import com.shreenidhi.microfin.core.numbers.NumberGenerator;
 import com.shreenidhi.microfin.core.numbers.domain.NumberKind;
 import com.shreenidhi.microfin.core.settings.AppSettings;
@@ -38,7 +43,9 @@ import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanInstallmentRep
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceipt;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceiptRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessReversalRequest;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessReversalRequestRepository;
 import com.shreenidhi.microfin.ledger.journal.JournalService;
+import com.shreenidhi.microfin.ledger.reversal.ReversalAuditListener;
 import com.shreenidhi.microfin.ledger.reversal.ReversalSettings;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -86,9 +93,18 @@ class ReversalPostingServiceTest {
         appSettings = mock(AppSettings.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
 
+        BusinessReversalRequestRepository requestRepo = mock(BusinessReversalRequestRepository.class);
+        when(requestRepo.saveAndFlush(any())).thenAnswer(inv -> {
+            BusinessReversalRequest req = inv.getArgument(0);
+            if (req.getId() == null) {
+                req.setId(500L);
+            }
+            return req;
+        });
+
         LedgerRepositorySet set = new LedgerRepositorySet(
             accountRepo, instRepo, chargeRepo, receiptRepo, allocRepo,
-            null, null, entryRepo, mock(BusinessJournalLineRepository.class), null);
+            null, null, entryRepo, mock(BusinessJournalLineRepository.class), requestRepo);
         LedgerRepositories repos = mock(LedgerRepositories.class);
         when(repos.forType(LoanType.BUSINESS)).thenReturn(set);
 
@@ -205,8 +221,33 @@ class ReversalPostingServiceTest {
         assertThat(i31.getPaidOn()).isNull();
         assertThat(i32.getPaidAmount()).isEqualByComparingTo("0.00");
         assertThat(i32.getStatus()).isEqualTo(InstallmentStatus.OVERDUE);
+        assertThat(i32.getPaidOn()).isNull();
         assertThat(i33.getPaidAmount()).isEqualByComparingTo("0.00");
+        assertThat(i33.getStatus()).isEqualTo(InstallmentStatus.OVERDUE);
+        assertThat(i33.getPaidOn()).isNull();
         assertThat(i34.getPaidAmount()).isEqualByComparingTo("0.00");
+        assertThat(i34.getStatus()).isEqualTo(InstallmentStatus.OVERDUE);
+        assertThat(i34.getPaidOn()).isNull();
+
+        ArgumentCaptor<List<BusinessLoanAllocation>> allocCap = ArgumentCaptor.forClass(List.class);
+        verify(allocRepo).saveAllAndFlush(allocCap.capture());
+        List<BusinessLoanAllocation> mirrors = allocCap.getValue();
+        assertThat(mirrors).hasSize(8);
+        assertThat(mirrors).extracting(
+            BusinessLoanAllocation::getKind,
+            BusinessLoanAllocation::getInstallmentId,
+            BusinessLoanAllocation::getChargeId,
+            a -> a.getAmount().toPlainString()
+        ).containsExactly(
+            org.assertj.core.groups.Tuple.tuple(AllocationKind.PENALTY, null, 50L, "-50.00"),
+            org.assertj.core.groups.Tuple.tuple(AllocationKind.PRINCIPAL, 31L, null, "-223.29"),
+            org.assertj.core.groups.Tuple.tuple(AllocationKind.INTEREST, 32L, null, "-49.32"),
+            org.assertj.core.groups.Tuple.tuple(AllocationKind.PRINCIPAL, 32L, null, "-273.97"),
+            org.assertj.core.groups.Tuple.tuple(AllocationKind.INTEREST, 33L, null, "-49.32"),
+            org.assertj.core.groups.Tuple.tuple(AllocationKind.PRINCIPAL, 33L, null, "-273.97"),
+            org.assertj.core.groups.Tuple.tuple(AllocationKind.INTEREST, 34L, null, "-49.32"),
+            org.assertj.core.groups.Tuple.tuple(AllocationKind.PRINCIPAL, 34L, null, "-30.81")
+        );
 
         ArgumentCaptor<BusinessLoanReceipt> rcptCap = ArgumentCaptor.forClass(BusinessLoanReceipt.class);
         verify(receiptRepo).saveAndFlush(rcptCap.capture());
@@ -217,11 +258,18 @@ class ReversalPostingServiceTest {
         assertThat(rev.getReference()).isNull();
         assertThat(rev.getCollectedBy()).isEqualTo(5L);
         assertThat(rev.getRecordedBy()).isEqualTo(12L);
+        assertThat(rev.getOutstandingAfter()).isEqualByComparingTo("1243.16");
+        assertThat(rev.getInstalmentDueAfter()).isEqualByComparingTo("1193.16");
         assertThat(rev.getChargesDueAfter()).isEqualByComparingTo("50.00");
+
+        verify(journalService).postReversal(eq(LoanType.BUSINESS), eq(300L), any());
 
         ArgumentCaptor<ReceiptReversed> evCap = ArgumentCaptor.forClass(ReceiptReversed.class);
         verify(eventPublisher).publishEvent(evCap.capture());
         ReceiptReversed ev = evCap.getValue();
+        assertThat(ev.kind()).isEqualTo(ReversalKind.CORRECTION);
+        assertThat(ev.requestId()).isEqualTo(7L);
+        assertThat(ev.reason()).isEqualTo("Posted to the wrong loan");
         assertThat(ev.originalReceiptId()).isEqualTo(10L);
         assertThat(ev.reversalReceiptNumber()).isEqualTo("B001/25-26/00002");
         assertThat(ev.amount()).isEqualByComparingTo("-1000.00");
@@ -340,6 +388,67 @@ class ReversalPostingServiceTest {
         ReversalResult noCharge = service.post(LoanType.BUSINESS, loan, original, req, 12L);
         assertThat(noCharge.bounceChargeId()).isNull();
         assertThat(storedCharges).isEmpty();
+    }
+
+    @Test
+    void replaySetsJobActorMigratedFromAndSkipsSelfApprovedTag() {
+        BusinessLoanAccount loan = new BusinessLoanAccount();
+        loan.setId(1L);
+        loan.setBranchId(1L);
+        loan.setStatus(LoanStatus.ACTIVE);
+        when(accountRepo.lockById(1L)).thenReturn(Optional.of(loan));
+
+        BusinessLoanReceipt original = new BusinessLoanReceipt();
+        original.setId(10L);
+        original.setLoanId(1L);
+        original.setReceiptNumber("B001/25-26/00001");
+        original.setReceiptDate(LocalDate.of(2026, 2, 20));
+        original.setAmount(new BigDecimal("100.00"));
+        original.setMode(PaymentMode.CASH);
+        original.setCollectedBy(5L);
+        when(receiptRepo.findById(10L)).thenReturn(Optional.of(original));
+
+        BusinessLoanInstallment i1 = inst(1L, 1, LocalDate.of(2026, 3, 1), "100.00", "0.00", "100.00",
+            InstallmentStatus.PAID, LocalDate.of(2026, 2, 20));
+        when(allocRepo.findByReceiptId(10L)).thenReturn(List.of(instAlloc(10L, 1L, AllocationKind.PRINCIPAL, "100.00")));
+        when(instRepo.findAllById(any())).thenReturn(List.of(i1));
+        when(instRepo.findByLoanIdAndStatusNotOrderBySeqNo(1L, InstallmentStatus.PAID))
+            .thenReturn(List.of(i1));
+
+        BusinessJournalEntry origEntry = new BusinessJournalEntry();
+        origEntry.setId(300L);
+        when(entryRepo.findBySourceTableAndSourceIdAndEntryType("loan_receipt", 10L, JournalEntryType.RECEIPT))
+            .thenReturn(Optional.of(origEntry));
+        when(numberGenerator.next(NumberKind.RECEIPT, LoanType.BUSINESS, 1L, today))
+            .thenReturn("B001/25-26/00009");
+
+        doAnswer(inv -> {
+            BusinessLoanReceipt r = inv.getArgument(0);
+            assertThat(JobActor.get()).contains(SystemUser.ID);
+            r.setId(99L);
+            return r;
+        }).when(receiptRepo).saveAndFlush(any());
+
+        assertThat(JobActor.get()).isEmpty();
+        ReversalResult res = service.replay(LoanType.BUSINESS, 10L, today, "Legacy reversal", "LEG-REV-42");
+        assertThat(JobActor.get()).isEmpty();
+        assertThat(res.reversalReceiptId()).isEqualTo(99L);
+
+        ArgumentCaptor<BusinessLoanReceipt> rcptCap = ArgumentCaptor.forClass(BusinessLoanReceipt.class);
+        verify(receiptRepo).saveAndFlush(rcptCap.capture());
+        BusinessLoanReceipt rev = rcptCap.getValue();
+        assertThat(rev.getMigratedFrom()).isEqualTo("LEG-REV-42");
+        assertThat(rev.getRequestId()).isEqualTo("MIG-REV-LEG-REV-42");
+        assertThat(rev.getRecordedBy()).isEqualTo(SystemUser.ID);
+
+        ArgumentCaptor<ReceiptReversed> evCap = ArgumentCaptor.forClass(ReceiptReversed.class);
+        verify(eventPublisher).publishEvent(evCap.capture());
+        ReceiptReversed ev = evCap.getValue();
+        AuditLogService auditLogService = mock(AuditLogService.class);
+        new ReversalAuditListener(auditLogService).onReceiptReversed(ev);
+        ArgumentCaptor<AuditEvent> auditCap = ArgumentCaptor.forClass(AuditEvent.class);
+        verify(auditLogService).record(auditCap.capture());
+        assertThat(auditCap.getValue().reason()).isEqualTo("Legacy reversal");
     }
 
     private static BusinessLoanInstallment inst(

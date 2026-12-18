@@ -2,6 +2,7 @@ package com.shreenidhi.microfin.ledger.posting;
 
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.money.Money;
+import com.shreenidhi.microfin.common.security.JobActor;
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.core.numbers.NumberGenerator;
@@ -85,7 +86,7 @@ public class ReversalPostingService {
     ) {
         LocalDate today = AppTime.today(clock);
         String requestId = "REV-" + String.format("%010d", request.getId());
-        return postInternal(loanType, lockedLoan, original, request, approverId, today, requestId);
+        return postInternal(loanType, lockedLoan, original, request, approverId, today, requestId, null);
     }
 
     /**
@@ -100,29 +101,40 @@ public class ReversalPostingService {
         String reason,
         String migratedFrom
     ) {
-        LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
-        LoanReceiptBase original = repos.receipts().findById(originalReceiptId)
-            .orElseThrow(() -> new IllegalArgumentException("Original receipt not found: " + originalReceiptId));
-        LoanAccountBase lockedLoan = repos.accounts().lockById(original.getLoanId())
-            .orElseThrow(() -> new IllegalStateException("Loan not found: " + original.getLoanId()));
+        boolean setActor = false;
+        if (JobActor.get().isEmpty()) {
+            JobActor.set(SystemUser.ID);
+            setActor = true;
+        }
+        try {
+            LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
+            LoanReceiptBase original = repos.receipts().findById(originalReceiptId)
+                .orElseThrow(() -> new IllegalArgumentException("Original receipt not found: " + originalReceiptId));
+            LoanAccountBase lockedLoan = repos.accounts().lockById(original.getLoanId())
+                .orElseThrow(() -> new IllegalStateException("Loan not found: " + original.getLoanId()));
 
-        LocalDateTime now = AppTime.now(clock);
-        ReversalRequestBase request = newReversalRequest(loanType);
-        request.initApprovedForReplay(
-            lockedLoan.getId(),
-            original.getId(),
-            truncate(reason, MAX_REASON_LENGTH),
-            SystemUser.ID,
-            now
-        );
-        ReversalRequestBase savedRequest = saveReversalRequest(repos, request);
+            LocalDateTime now = AppTime.now(clock);
+            ReversalRequestBase request = newReversalRequest(loanType);
+            request.initApprovedForReplay(
+                lockedLoan.getId(),
+                original.getId(),
+                truncate(reason, MAX_REASON_LENGTH),
+                SystemUser.ID,
+                now
+            );
+            ReversalRequestBase savedRequest = saveReversalRequest(repos, request);
 
-        String requestId = "MIG-REV-" + migratedFrom;
-        ReversalResult result = postInternal(
-            loanType, lockedLoan, original, savedRequest, SystemUser.ID, reversalDate, requestId);
-        savedRequest.setReversalReceiptId(result.reversalReceiptId());
-        saveReversalRequest(repos, savedRequest);
-        return result;
+            String requestId = "MIG-REV-" + migratedFrom;
+            ReversalResult result = postInternal(
+                loanType, lockedLoan, original, savedRequest, SystemUser.ID, reversalDate, requestId, migratedFrom);
+            savedRequest.setReversalReceiptId(result.reversalReceiptId());
+            saveReversalRequest(repos, savedRequest);
+            return result;
+        } finally {
+            if (setActor) {
+                JobActor.clear();
+            }
+        }
     }
 
     private ReversalResult postInternal(
@@ -132,7 +144,8 @@ public class ReversalPostingService {
         ReversalRequestBase request,
         Long approverId,
         LocalDate bookingDate,
-        String requestId
+        String requestId,
+        String migratedFrom
     ) {
         LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
         List<? extends LoanAllocationBase> originalAllocations = repos.allocations().findByReceiptId(original.getId());
@@ -234,6 +247,9 @@ public class ReversalPostingService {
         reversalReceipt.setOutstandingAfter(duesAfter.maxCollectible());
         reversalReceipt.setInstalmentDueAfter(duesAfter.instalmentDue());
         reversalReceipt.setChargesDueAfter(duesAfter.chargesDue());
+        if (migratedFrom != null) {
+            reversalReceipt.setMigratedFrom(migratedFrom);
+        }
         LoanReceiptBase savedReversalReceipt = saveReceipt(repos, reversalReceipt);
 
         List<LoanAllocationBase> mirrorAllocations = new ArrayList<>(originalAllocations.size());

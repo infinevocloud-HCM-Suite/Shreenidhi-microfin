@@ -1,18 +1,18 @@
 # T-38 Test Report
 
 Branch: `feature/T-38-receipt-reversal-bounce`
-Date: 2026-12-17
-Logs: `.claude\results\2026-12-17T10-59-58-030Z`
+Date: 2026-12-18
+Logs: `.claude\results\2026-12-18T07-58-20-518Z`
 
 ## Full Suite Results (`node .claude/scripts/run-tests.js`)
 
 | Suite | Result | Detail | Time |
 |---|---|---|---|
-| Backend verify | PASS | 422 tests, 0 failed, 0 errors, 0 skipped | 1117s |
-| Frontend lint | PASS | clean | 7s |
-| Frontend unit | PASS | Tests 45 passed (45) | 5s |
-| Frontend build | PASS | built in 6.13s | 22s |
-| Playwright e2e | PASS | 125 passed, 0 failed | 254s |
+| Backend verify | PASS | 452 tests, 0 failed, 0 errors, 0 skipped | 1294s |
+| Frontend lint | PASS | clean | 9s |
+| Frontend unit | PASS | Tests 45 passed (45) | 6s |
+| Frontend build | PASS | built in 6.55s | 19s |
+| Playwright e2e | PASS | 129 passed, 0 failed | 413s |
 
 ## Harness Check (`node .claude/scripts/check-harness.js --base origin/develop`)
 

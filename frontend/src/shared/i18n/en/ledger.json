@@ -193,7 +193,7 @@
     "cancelAction": "Cancel",
     "pendingBanner": "Reversal pending approval",
     "viewRequests": "View requests",
-    "reversedByLine": "Reversed by {{number}}",
+    "reversedByLine": "Reversed by {{number}} on {{date}}: {{reason}}",
     "reversalOfLine": "Reversal of {{number}}: {{reason}}",
     "detailTitle": "Reversal request details",
     "allocationsToUndo": "Allocations to undo",
