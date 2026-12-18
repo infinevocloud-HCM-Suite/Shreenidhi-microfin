@@ -94,6 +94,9 @@ public class LoanProduct extends AuditedEntity {
     @Column(name = "backdate_limit_days", nullable = false)
     private int backdateLimitDays;
 
+    @Column(name = "foreclosure_rebate_cap_percent", nullable = false, precision = 5, scale = 2)
+    private BigDecimal foreclosureRebateCapPercent = new BigDecimal("100.00");
+
     @Column(name = "max_active_loans_per_person", nullable = false)
     private int maxActiveLoansPerPerson = 1;
 

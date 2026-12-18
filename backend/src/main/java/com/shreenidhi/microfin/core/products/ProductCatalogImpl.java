@@ -47,7 +47,8 @@ public class ProductCatalogImpl implements ProductCatalog {
             p.isSkipSundays(),
             p.isSkipHolidays(),
             p.isAllowRateOverride(),
-            p.isActive()
+            p.isActive(),
+            p.getForeclosureRebateCapPercent()
         );
     }
 

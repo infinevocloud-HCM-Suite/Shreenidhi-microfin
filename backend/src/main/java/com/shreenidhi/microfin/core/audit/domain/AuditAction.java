@@ -13,5 +13,6 @@ public enum AuditAction {
     LOGOUT,
     FILE_VIEW,
     SETTING,
-    PERMISSION
+    PERMISSION,
+    FORECLOSE
 }

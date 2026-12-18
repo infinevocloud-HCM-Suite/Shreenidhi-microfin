@@ -21,6 +21,8 @@ public record StatusPanelResponse(
     BigDecimal outstanding,
     LocalDate closedOn,
     boolean canWriteOff,
+    boolean canRequestForeclosure,
+    Long openForeclosureId,
     List<StatusHistoryRow> history
 ) {
 }
