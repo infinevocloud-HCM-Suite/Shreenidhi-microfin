@@ -12,6 +12,8 @@ import { RolesPage } from '../features/core/roles/RolesPage';
 import { LoanSettingsPage } from '../features/core/settings/LoanSettingsPage';
 import { EmiCalculatorPage } from '../features/ledger/quote/EmiCalculatorPage';
 import { AgentAllocationPage } from '../features/business/agentAllocation/AgentAllocationPage';
+import { CustomerProfilePage } from '../features/business/customers/CustomerProfilePage';
+import { CustomersPage } from '../features/business/customers/CustomersPage';
 import { PenaltiesPage } from '../features/ledger/penalties/PenaltiesPage';
 import { LoanStatusPage } from '../features/ledger/status/LoanStatusPage';
 import { TrialBalancePage } from '../features/ledger/journal/TrialBalancePage';
@@ -43,6 +45,8 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/tools/emi-calculator': <EmiCalculatorPage />,
   '/app/collection/receipt': <RecordReceiptPage />,
   '/app/business/agent-allocation': <AgentAllocationPage />,
+  '/app/business/customers': <CustomersPage />,
+  '/app/business/customers/:id': <CustomerProfilePage />,
   '/app/penalties': <PenaltiesPage />,
   '/app/loans/status': <LoanStatusPage />,
   '/app/receipts/:id': <ReceiptPage />,

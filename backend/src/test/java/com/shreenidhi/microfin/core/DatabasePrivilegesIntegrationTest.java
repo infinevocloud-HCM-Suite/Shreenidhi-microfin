@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.customers.TestCustomers;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -46,6 +47,8 @@ class DatabasePrivilegesIntegrationTest {
             migrateJdbc.update("DELETE FROM " + schema + ".loan_status_history");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        migrateJdbc.update("DELETE FROM sn_business.customer_file");
+        migrateJdbc.update("DELETE FROM sn_business.customer");
         migrateJdbc.update("DELETE FROM sn_core.notification_outbox");
         migrateJdbc.update("DELETE FROM sn_core.stage_event");
         migrateJdbc.update("DELETE FROM sn_core.audit_log");
@@ -104,14 +107,15 @@ class DatabasePrivilegesIntegrationTest {
                 Integer.class, schema);
             assertThat(legacyChargeCols).isZero();
 
+            long borrowerId = schema.equals("sn_business") ? TestCustomers.insert(appJdbc, 1L) : 1L;
             appJdbc.update(
                 "INSERT INTO " + schema + ".loan_account (application_id, loan_number, borrower_id, branch_id, product_id, "
                     + "principal, interest_rate, rate_basis, tenure_months, repayment_frequency, total_interest, total_receivable, "
                     + "instalment_amount, instalment_count, disbursed_on, start_date, end_date, status, status_changed_at, "
                     + "created_at, created_by) "
-                    + "VALUES (?, ?, 1, 1, 1, 10000.00, 2.0000, 'MONTHLY', 12, 'MONTHLY', "
+                    + "VALUES (?, ?, ?, 1, 1, 10000.00, 2.0000, 'MONTHLY', 12, 'MONTHLY', "
                     + "2400.00, 12400.00, 1033.33, 12, '2026-01-01', '2026-02-01', '2027-01-01', 'ACTIVE', ?, ?, 1)",
-                appId, prefix + "/25-26/00301", now, now);
+                appId, prefix + "/25-26/00301", borrowerId, now, now);
             Long loanId = appJdbc.queryForObject(
                 "SELECT id FROM " + schema + ".loan_account WHERE application_id = ?", Long.class, appId);
 
