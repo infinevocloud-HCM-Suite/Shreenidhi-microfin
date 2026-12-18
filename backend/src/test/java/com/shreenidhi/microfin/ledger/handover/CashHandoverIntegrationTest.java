@@ -282,7 +282,7 @@ class CashHandoverIntegrationTest {
     }
 
     @Test // I1
-    void migrationV20SchemaAccountsPermissionsMenuAndAppPrivileges() {
+    void migrationV21SchemaAccountsPermissionsMenuAndAppPrivileges() {
         JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
 
         for (String schema : List.of("sn_business", "sn_group")) {

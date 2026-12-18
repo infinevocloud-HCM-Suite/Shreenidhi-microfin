@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | B. Money (B7) |
 | Loan type | Both (code in `ledger`; one reversal path for `sn_business` and `sn_group`) |
 | Branch | `feature/T-38-receipt-reversal-bounce` (from `develop`) |
@@ -197,7 +197,7 @@ Paths under `src/main/java/sreenidhi/microfinanceSystem/`.
 `UPDATE` it and still cannot `UPDATE` / `DELETE` `loan_receipt`.
 
 ```sql
--- backend/src/main/resources/db/migration/V19__T-38_receipt_reversal_request.sql
+-- backend/src/main/resources/db/migration/V20__T-38_receipt_reversal_request.sql
 -- T-38: receipt reversal requests (maker-checker), reversal / bounce settings, permissions and menu item.
 -- Money rows (reversing receipt, allocations, journal, BOUNCE charge) use existing insert-only tables.
 -- created_by = 1 (system user).
@@ -343,9 +343,9 @@ Package `com.shreenidhi.microfin.ledger.reversal` unless stated.
 | `api.DecisionDto` (record) | `ledger.reversal.api` | New | `@Size(max=500) note` |
 | `api.ReversalRow` (record) | `ledger.reversal.api` | New | `id, kind, status, loanId, loanNumber, branchName, receiptId, receiptNumber, receiptDate, amount, mode, reference ∅, reason, requestedBy, requestedByName, requestedAt, decidedBy ∅, decidedByName ∅, decidedAt ∅, decisionNote ∅, reversalReceiptId ∅, reversalReceiptNumber ∅, bounceCharge ∅, canDecide (bool: caller holds approve in scope and is not the maker, or self-approval is allowed by rule 9), selfApproved (bool), canCancel (bool)` |
 | `api.ReversalDetail` (record) | `ledger.reversal.api` | New | `ReversalRow` fields + `allocations[kind, instalmentSeq ∅, dueDate ∅, chargeType ∅, amount]` of the original (what will be undone) + `bounceChargeIfApproved ∅` |
-| `ReceiptResponse` | `ledger.posting.api` | Changed | add `reversesReceiptId ∅, reversesReceiptNumber ∅, reversalReason ∅, reversedByReceiptId ∅, reversedByReceiptNumber ∅, reversal {canRequest, canReportBounce, pendingRequestId ∅, blockedReason ∅ (one of the rule 4–7 codes), windowEndsOn ∅}` |
+| `ReceiptResponse` | `ledger.posting.api` | Changed | add `reversesReceiptId ∅, reversesReceiptNumber ∅, reversalReason ∅, reversedByReceiptId ∅, reversedByReceiptNumber ∅, reversedByReceiptDate ∅, reversedByReason ∅, reversedByUserId ∅, reversedByUserName ∅` (the reversing receipt's date, reason and approver, for rule 22), `reversal {canRequest, canReportBounce, pendingRequestId ∅, blockedReason ∅ (one of the rule 4–7 codes), windowEndsOn ∅ (correction window), bounceWindowEndsOn ∅ (bounce window)}` |
 | `ReceiptSummary` | `ledger.posting.api` | Changed | add `reversal` (bool: is a reversing row), `status` derived REVERSED as in `ReceiptResponse` |
-| `ReceiptQueryService` | `ledger.posting` | Changed | add `ReceiptResponse byNumber(LoanType, receiptNumber, CurrentUser)` |
+| `ReceiptQueryService` | `ledger.posting` | Changed | add `ReceiptResponse receiptByNumber(LoanType, receiptNumber, CurrentUser)` (named so because `byNumber(LoanType, loanNumber, CurrentUser)` already exists) |
 | `PostingService` | `ledger.posting` | Changed | reference re-use (rule 23): before insert, `ReferenceResolver.resolve(repos, mode, ref)` returns `ref` or `ref/<n>`; `handleReplay` compares the request's reference with the stored one minus a `/<n>` suffix |
 | `ReferenceResolver` | `ledger.posting` | New | loads receipts with the same mode and `reference = :ref or reference like concat(:ref, '/%')`, and which of them are reversed; all reversed → next free suffix; else `REFERENCE_ALREADY_USED` |
 | `LoanReceiptRepository` | `ledger.domain` | Changed | add `List<T> findByModeAndReferenceOrSuffix(mode, ref)` (JPQL) |
@@ -454,7 +454,7 @@ approves on 2026-02-22 (today; window 0 = no limit).
 | | `ReceiptPage.tsx` / `ReceiptCard.tsx` (T-08, changed): REVERSED chip and "Reversed by <no> on <date>: <reason>" line; reversing receipts show "Reversal of <no>" and the negative amount; print stylesheet adds a diagonal **CANCELLED** stamp on a reversed receipt. Buttons **Request reversal** (`reversal.canRequest`) and **Report cheque bounce** (`reversal.canReportBounce`) open `ReversalRequestDialog.tsx` (kind preset, reason 10–500, shows the window end date when a window is set); when blocked, the buttons are hidden and `blockedReason` is shown as a hint; when a request is pending, a "Reversal pending approval" banner links to the reversals page. |
 | Shared pieces | `reversalsApi.ts`, `useReversals.ts`, `ReversalKindChip.tsx`, `ReversalStatusChip.tsx`; i18n keys in namespace `ledger` (`reversal.*`) in every language folder; menu label `menu.receipt-reversals`. |
 | Route + required action | `/app/collection/reversals`, `RequireAction('collection.reversal.view')`, `fallbackLanding: true` in `app/appRoutes.ts` |
-| Menu entry | `sn_core.menu_item` `receipt-reversals` under `collection` (V19), not on the phone bar |
+| Menu entry | `sn_core.menu_item` `receipt-reversals` under `collection` (V20), not on the phone bar |
 | Replaces legacy screens | None (legacy has no reversal screen; `/collections/status` had no caller in `fe-main`) |
 
 ## 10. Edge cases
@@ -526,7 +526,7 @@ as T-08 I1 (business 365-row loan, group 52-row loan, disbursement posted), fixe
 | I14 | `GET /api/receipt-reversals?status=PENDING` | view BRANCH / OWN | only own-branch rows / only own requests; `canDecide` false on own requests |
 | I15 | `GET /api/receipts/by-number?receiptNumber=B001/25-26/00001` | `collection.view` | 200; unknown → 404 |
 | I16 | group loan: CHEQUE receipt, bounce approved | group maker + checker | rows in `sn_group`; business tables unchanged |
-| I17 | V19 seeds + grants | — | 3 permissions (kind, parent, scope_applies), ADMIN holds all three, menu item, 3 settings; `sn_app` can UPDATE `receipt_reversal_request`, still cannot UPDATE/DELETE `loan_receipt` |
+| I17 | V20 seeds + grants | — | 3 permissions (kind, parent, scope_applies), ADMIN holds all three, menu item, 3 settings; `sn_app` can UPDATE `receipt_reversal_request`, still cannot UPDATE/DELETE `loan_receipt` |
 | I18 | `findLatestPostedReceiptDate` after a reversal | — | ignores the reversal row and the reversed original |
 | I19 | CHEQUE `123456` bounced (approved), then `POST /api/loans/{id}/receipts` CHEQUE `123456` | `collection.record` | 201, stored reference `123456/2`; same `requestId` again → 200 replay; another receipt `123456` while `/2` is live → 409 `REFERENCE_ALREADY_USED` |
 
@@ -579,7 +579,7 @@ evidence): fix forward.
 ## 14. Assumptions
 
 1. **Flyway V19**, after T-11's V18 (T-11 is IN-BUILD; it must merge first because this spec changes its
-   `LoanStatusService` / `LoanStatusListener`). If another ticket takes V19 first, renumber at build.
+   `LoanStatusService` / `LoanStatusListener`). If another ticket takes V19 first, renumber at build. _(Built as **V20**: T-33 took V19, merged first in PR #68.)_
 2. **Maker-checker** is what "with approval" means (H6, C8): two actions; the same person may do both only with
    scope ALL on both, and it is recorded (owner, 2026-12-17, question 1).
 3. **Reversal is booked today** (receipt date and journal date = approval date), never back-dated into the

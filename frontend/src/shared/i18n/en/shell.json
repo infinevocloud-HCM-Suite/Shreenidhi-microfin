@@ -12,6 +12,7 @@
     "ledger": "Ledger",
     "record-receipt": "Record receipt",
     "cash-handover": "Cash handover",
+    "receipt-reversals": "Receipt reversals",
     "agent-allocation": "Agent allocation",
     "customers": "Customers",
     "penalties": "Penalties",

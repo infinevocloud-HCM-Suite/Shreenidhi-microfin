@@ -1,4 +1,4 @@
--- backend/src/main/resources/db/migration/V20__T-37_cash_handover.sql
+-- backend/src/main/resources/db/migration/V21__T-37_cash_handover.sql
 -- T-37: cash handover (D-11). Handover snapshot columns, HANDOVER journal entries without a loan,
 -- Cash at branch account, permissions and menu. created_by = 1 (system user).
 

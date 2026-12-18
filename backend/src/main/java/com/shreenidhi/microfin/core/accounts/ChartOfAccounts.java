@@ -31,6 +31,16 @@ public class ChartOfAccounts {
         return view.id();
     }
 
+    public AccountCode codeOf(Long accountId) {
+        Objects.requireNonNull(accountId, "accountId must not be null");
+        for (AccountView view : load().ordered()) {
+            if (accountId.equals(view.id())) {
+                return AccountCode.fromCode(view.code());
+            }
+        }
+        throw new IllegalStateException("Unknown ledger account id: " + accountId);
+    }
+
     public List<AccountView> all() {
         return load().ordered();
     }

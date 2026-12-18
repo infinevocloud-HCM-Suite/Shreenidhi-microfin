@@ -17,6 +17,8 @@ import com.shreenidhi.microfin.core.pipeline.StageEngine;
 import com.shreenidhi.microfin.core.pipeline.StageSubjectPort;
 import com.shreenidhi.microfin.ledger.domain.LoanAccountBase;
 import com.shreenidhi.microfin.ledger.domain.LoanInstallmentBase;
+import com.shreenidhi.microfin.ledger.domain.ReversalRequestBase;
+import com.shreenidhi.microfin.ledger.domain.ReversalStatus;
 import com.shreenidhi.microfin_arch_fixtures.BadControllerRulesFixture;
 import com.shreenidhi.microfin_arch_fixtures.ClassLevelRoleFixture;
 import com.shreenidhi.microfin_arch_fixtures.MissingCatalogEntityFixture;
@@ -209,6 +211,13 @@ class ArchitectureTest {
         .that().resideOutsideOfPackages("..microfin.ledger.posting..", "..microfin.ledger.status..")
         .should().callMethod(LoanAccountBase.class, "setCachedOutstanding", BigDecimal.class)
         .because("loan_account.cached_outstanding is maintained solely by ledger.posting and ledger.status write-off (T-08 U16, T-11)")
+        .allowEmptyShould(true);
+
+    @ArchTest // T-38 U10
+    static final ArchRule reversalRequestStatusOnlyWrittenByReversal = noClasses()
+        .that().resideOutsideOfPackage("..microfin.ledger.reversal..")
+        .should().callMethod(ReversalRequestBase.class, "setStatus", ReversalStatus.class)
+        .because("ReversalRequestBase.status is maintained solely by ledger.reversal (T-38 U10)")
         .allowEmptyShould(true);
 
     @ArchTest // T-10 U15

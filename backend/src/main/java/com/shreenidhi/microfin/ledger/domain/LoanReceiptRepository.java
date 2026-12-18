@@ -27,10 +27,22 @@ public interface LoanReceiptRepository<T extends LoanReceiptBase> extends JpaRep
 
     boolean existsByReversesReceiptId(Long reversesReceiptId);
 
+    Optional<T> findByReversesReceiptId(Long reversesReceiptId);
+
     @Query("select r.reversesReceiptId from #{#entityName} r where r.reversesReceiptId in :receiptIds")
     List<Long> findReversedReceiptIds(@Param("receiptIds") Collection<Long> receiptIds);
 
-    @Query("select max(r.receiptDate) from #{#entityName} r where r.loanId = :loanId and r.status = com.shreenidhi.microfin.ledger.domain.ReceiptStatus.POSTED")
+    @Query("select r from #{#entityName} r where r.mode = :mode"
+        + " and (r.reference = :ref or r.reference like :refPrefixPattern escape '!')")
+    List<T> findByModeAndReferenceOrSuffix(
+        @Param("mode") PaymentMode mode,
+        @Param("ref") String ref,
+        @Param("refPrefixPattern") String refPrefixPattern);
+
+    @Query("select max(r.receiptDate) from #{#entityName} r where r.loanId = :loanId"
+        + " and r.status = com.shreenidhi.microfin.ledger.domain.ReceiptStatus.POSTED"
+        + " and r.reversesReceiptId is null"
+        + " and not exists (select 1 from #{#entityName} rev where rev.reversesReceiptId = r.id)")
     Optional<LocalDate> findLatestPostedReceiptDate(@Param("loanId") Long loanId);
 
     List<T> findByCollectedByAndReceiptDateAndModeOrderByRecordedAtAscIdAsc(

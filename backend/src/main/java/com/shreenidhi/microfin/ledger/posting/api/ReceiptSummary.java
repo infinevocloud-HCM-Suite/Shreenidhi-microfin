@@ -25,6 +25,7 @@ public record ReceiptSummary(
     BigDecimal penaltyApplied,
     BigDecimal feeApplied,
     BigDecimal interestApplied,
-    BigDecimal principalApplied
+    BigDecimal principalApplied,
+    boolean reversal
 ) {
 }

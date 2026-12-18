@@ -106,7 +106,8 @@ class PostingServiceTest {
             mock(BusinessCashHandoverRepository.class),
             mock(BusinessLoanStatusHistoryRepository.class),
             journalEntryRepo,
-            mock(BusinessJournalLineRepository.class)
+            mock(BusinessJournalLineRepository.class),
+            null
         );
         LedgerRepositories ledgerRepositories = mock(LedgerRepositories.class);
         lenient().when(ledgerRepositories.forType(LoanType.BUSINESS)).thenReturn(businessSet);
@@ -141,6 +142,7 @@ class PostingServiceTest {
             new NoBorrowerNamePort(),
             new CompositeLoanOwnership(java.util.List.of()),
             cashLimitGuard,
+            new ReferenceResolver(),
             eventPublisher,
             FIXED_CLOCK
         );
