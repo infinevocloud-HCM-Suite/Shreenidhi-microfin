@@ -49,7 +49,7 @@ import org.testcontainers.utility.DockerImageName;
 @AutoConfigureMockMvc
 @Import(TestSecurityConfig.class)
 @ActiveProfiles("prod")
-class ProdProfileIT {
+class ProdProfileIntegrationTest {
 
     private static final String MIGRATE_PW = "Mig-" + UUID.randomUUID();
     private static final String APP_PW = "App-" + UUID.randomUUID();

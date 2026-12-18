@@ -4,6 +4,9 @@ param location string
 @description('Environment name (e.g. prod)')
 param env string
 
+@description('Container Apps subnet resource id for free Storage Service Endpoint ACL')
+param caeSubnetId string
+
 @description('Standard tags applied to every resource')
 param tags object
 
@@ -21,6 +24,17 @@ resource storageAccount 'Microsoft.Storage/storageAccounts@2023-05-01' = {
     minimumTlsVersion: 'TLS1_2'
     supportsHttpsTrafficOnly: true
     accessTier: 'Hot'
+    publicNetworkAccess: 'Enabled'
+    networkAcls: {
+      bypass: 'AzureServices'
+      defaultAction: 'Deny'
+      virtualNetworkRules: [
+        {
+          id: caeSubnetId
+          action: 'Allow'
+        }
+      ]
+    }
   }
 }
 

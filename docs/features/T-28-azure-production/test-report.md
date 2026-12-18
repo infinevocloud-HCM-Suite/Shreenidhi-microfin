@@ -38,7 +38,7 @@ Cause → change → result:
 ### Suites covered & logs
 - Backend log: `.claude/results/2026-12-08T11-08-20-819Z/be.log`
   - Unit (`U1–U5`): `CorsConfigTest`, `ProdStartupCheckTest`, `RequestIdSpanAttributeTest` (+ `T-00`, `T-07`, `T-03` suites)
-  - Testcontainers MySQL 8.4 (`I1–I4`): `ProdProfileIT` (+ all repo integration & ArchUnit suites)
+  - Testcontainers MySQL 8.4 (`I1–I4`): `ProdProfileIntegrationTest` (+ all repo integration & ArchUnit suites)
 - Frontend & E2E logs: `.claude/results/2026-12-08T11-17-53-182Z/` (`fe-lint.log`, `fe-unit.log`, `fe-build.log`, `e2e.log`)
   - Playwright specs: `frontend/e2e/T-00-shared-pieces.spec.ts` (12 tests) and `frontend/e2e/T-28-static-hosting.spec.ts` (`P1–P3`, including CSP `vite preview` console check)
 - Production manual checks (`M1`–`M9`): Pending real Azure provisioning after merge (`infra/azure/README.md` run log).

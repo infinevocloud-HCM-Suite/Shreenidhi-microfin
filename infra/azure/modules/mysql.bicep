@@ -7,8 +7,33 @@ param env string
 @description('Object id of the HCM admins Entra group')
 param adminGroupObjectId string
 
-@description('User-assigned managed identity resource id attached for Entra admin')
-param appIdentityId string
+@description('Dedicated directory-reader identity resource id (used only if enableEntraAdmin is true; never attached to app container)')
+param mysqlDirIdentityId string = ''
+
+@description('Enable MySQL Microsoft Entra admin (requires Directory Readers on mysqlDirIdentityId)')
+param enableEntraAdmin bool = false
+
+@description('Private Endpoints subnet resource id for pe-mysql-sn-prod')
+param peSubnetId string
+
+@description('Private DNS zone resource id for privatelink.mysql.database.azure.com')
+param mysqlDnsZoneId string
+
+@description('Primary MySQL SKU (Standard_D2ads_v5 in prod; Standard_B2s optional pre-go-live)')
+param mysqlPrimarySku string = 'Standard_D2ads_v5'
+
+@description('Primary MySQL SKU tier (GeneralPurpose or Burstable)')
+@allowed([
+  'GeneralPurpose'
+  'Burstable'
+])
+param mysqlPrimaryTier string = 'GeneralPurpose'
+
+@description('Provision read replica mysql-sn-prod-replica (deferred until T-26 Reports launches)')
+param deployReplica bool = false
+
+@description('Keep publicNetworkAccess Enabled and AllowAzureServices active during initial schema bootstrap only')
+param mysqlPublicAccess bool = true
 
 @description('Log Analytics workspace resource id for diagnostics')
 param logAnalyticsId string
@@ -50,15 +75,19 @@ resource primaryServer 'Microsoft.DBforMySQL/flexibleServers@2023-12-30' = {
   name: primaryName
   location: location
   tags: tags
-  identity: {
-    type: 'UserAssigned'
-    userAssignedIdentities: {
-      '${appIdentityId}': {}
-    }
-  }
+  identity: enableEntraAdmin
+    ? {
+        type: 'UserAssigned'
+        userAssignedIdentities: {
+          '${mysqlDirIdentityId}': {}
+        }
+      }
+    : {
+        type: 'None'
+      }
   sku: {
-    name: 'Standard_D2ads_v5'
-    tier: 'GeneralPurpose'
+    name: mysqlPrimarySku
+    tier: mysqlPrimaryTier
   }
   properties: {
     administratorLogin: 'snadmin'
@@ -83,12 +112,12 @@ resource primaryServer 'Microsoft.DBforMySQL/flexibleServers@2023-12-30' = {
       startMinute: 30
     }
     network: {
-      publicNetworkAccess: 'Enabled'
+      publicNetworkAccess: mysqlPublicAccess ? 'Enabled' : 'Disabled'
     }
   }
 }
 
-resource entraAdmin 'Microsoft.DBforMySQL/flexibleServers/administrators@2023-12-30' = {
+resource entraAdmin 'Microsoft.DBforMySQL/flexibleServers/administrators@2023-12-30' = if (enableEntraAdmin) {
   parent: primaryServer
   name: 'ActiveDirectory'
   properties: {
@@ -96,7 +125,7 @@ resource entraAdmin 'Microsoft.DBforMySQL/flexibleServers/administrators@2023-12
     login: 'hcm-admins'
     sid: adminGroupObjectId
     tenantId: subscription().tenantId
-    identityResourceId: appIdentityId
+    identityResourceId: mysqlDirIdentityId
   }
 }
 
@@ -111,12 +140,49 @@ resource primaryConfigs 'Microsoft.DBforMySQL/flexibleServers/configurations@202
   }
 ]
 
-resource primaryAllowAzure 'Microsoft.DBforMySQL/flexibleServers/firewallRules@2023-12-30' = {
+resource primaryAllowAzure 'Microsoft.DBforMySQL/flexibleServers/firewallRules@2023-12-30' = if (mysqlPublicAccess) {
   parent: primaryServer
   name: 'AllowAzureServices'
   properties: {
     startIpAddress: '0.0.0.0'
     endIpAddress: '0.0.0.0'
+  }
+}
+
+resource primaryPrivateEndpoint 'Microsoft.Network/privateEndpoints@2023-11-01' = {
+  name: 'pe-${primaryName}'
+  location: location
+  tags: tags
+  properties: {
+    subnet: {
+      id: peSubnetId
+    }
+    privateLinkServiceConnections: [
+      {
+        name: 'pe-${primaryName}-connection'
+        properties: {
+          privateLinkServiceId: primaryServer.id
+          groupIds: [
+            'mysqlServer'
+          ]
+        }
+      }
+    ]
+  }
+}
+
+resource primaryDnsZoneGroup 'Microsoft.Network/privateEndpoints/privateDnsZoneGroups@2023-11-01' = {
+  parent: primaryPrivateEndpoint
+  name: 'default'
+  properties: {
+    privateDnsZoneConfigs: [
+      {
+        name: 'mysqlServer-config'
+        properties: {
+          privateDnsZoneId: mysqlDnsZoneId
+        }
+      }
+    ]
   }
 }
 
@@ -149,28 +215,27 @@ resource primaryDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-pr
   }
 }
 
-resource replicaServer 'Microsoft.DBforMySQL/flexibleServers@2023-12-30' = {
+resource replicaServer 'Microsoft.DBforMySQL/flexibleServers@2023-12-30' = if (deployReplica) {
   name: replicaName
   location: location
   tags: tags
   sku: {
-    name: 'Standard_D2ads_v5'
-    tier: 'GeneralPurpose'
+    name: mysqlPrimarySku
+    tier: mysqlPrimaryTier
   }
   properties: {
     createMode: 'Replica'
     sourceServerResourceId: primaryServer.id
     network: {
-      publicNetworkAccess: 'Enabled'
+      publicNetworkAccess: mysqlPublicAccess ? 'Enabled' : 'Disabled'
     }
   }
   dependsOn: [
     primaryConfigs
-    entraAdmin
   ]
 }
 
-resource replicaAllowAzure 'Microsoft.DBforMySQL/flexibleServers/firewallRules@2023-12-30' = {
+resource replicaAllowAzure 'Microsoft.DBforMySQL/flexibleServers/firewallRules@2023-12-30' = if (deployReplica && mysqlPublicAccess) {
   parent: replicaServer
   name: 'AllowAzureServices'
   properties: {
@@ -179,7 +244,44 @@ resource replicaAllowAzure 'Microsoft.DBforMySQL/flexibleServers/firewallRules@2
   }
 }
 
-resource replicaDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
+resource replicaPrivateEndpoint 'Microsoft.Network/privateEndpoints@2023-11-01' = if (deployReplica) {
+  name: 'pe-${replicaName}'
+  location: location
+  tags: tags
+  properties: {
+    subnet: {
+      id: peSubnetId
+    }
+    privateLinkServiceConnections: [
+      {
+        name: 'pe-${replicaName}-connection'
+        properties: {
+          privateLinkServiceId: replicaServer.id
+          groupIds: [
+            'mysqlServer'
+          ]
+        }
+      }
+    ]
+  }
+}
+
+resource replicaDnsZoneGroup 'Microsoft.Network/privateEndpoints/privateDnsZoneGroups@2023-11-01' = if (deployReplica) {
+  parent: replicaPrivateEndpoint
+  name: 'default'
+  properties: {
+    privateDnsZoneConfigs: [
+      {
+        name: 'mysqlServer-config'
+        properties: {
+          privateDnsZoneId: mysqlDnsZoneId
+        }
+      }
+    ]
+  }
+}
+
+resource replicaDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (deployReplica) {
   name: 'diag-${replicaName}'
   scope: replicaServer
   properties: {
@@ -200,6 +302,6 @@ resource replicaDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-pr
 output primaryId string = primaryServer.id
 output primaryName string = primaryServer.name
 output primaryFqdn string = primaryServer.properties.fullyQualifiedDomainName
-output replicaId string = replicaServer.id
-output replicaName string = replicaServer.name
-output replicaFqdn string = replicaServer.properties.fullyQualifiedDomainName
+output replicaId string = deployReplica ? replicaServer!.id : ''
+output replicaName string = deployReplica ? replicaServer!.name : ''
+output replicaFqdn string = deployReplica ? replicaServer!.properties.fullyQualifiedDomainName : ''

@@ -37,8 +37,28 @@ param reportDbHost string
 @description('Comma-separated allowed CORS origins (empty before DNS setup)')
 param corsAllowedOrigins string = ''
 
+@description('Container Apps Environment subnet resource id inside vnet-sn-prod')
+param caeSubnetId string
+
+@description('Enable shared Front Door origin protection (set true when T-51 Front Door attaches)')
+param joinFrontDoor bool = false
+
+@description('Shared Front Door profile GUID (X-Azure-FDID check)')
+param frontDoorId string = ''
+
+@description('AzureFrontDoor.Backend CIDR prefixes for ingress ipSecurityRestrictions')
+param frontDoorBackendPrefixes array = []
+
 @description('Standard tags applied to every resource')
 param tags object
+
+var ipRestrictions = [
+  for (prefix, idx) in (joinFrontDoor ? frontDoorBackendPrefixes : []): {
+    name: 'allow-afd-${idx}'
+    action: 'Allow'
+    ipAddressRange: prefix
+  }
+]
 
 resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2023-09-01' existing = {
   name: logAnalyticsName
@@ -49,6 +69,10 @@ resource containerAppEnv 'Microsoft.App/managedEnvironments@2024-03-01' = {
   location: location
   tags: tags
   properties: {
+    vnetConfiguration: {
+      infrastructureSubnetId: caeSubnetId
+      internal: false
+    }
     appLogsConfiguration: {
       destination: 'log-analytics'
       logAnalyticsConfiguration: {
@@ -120,7 +144,8 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
         targetPort: 8080
         allowInsecure: false
         transport: 'auto'
-        customDomains: empty(apiHost)
+        ipSecurityRestrictions: ipRestrictions
+        customDomains: (empty(apiHost) || joinFrontDoor)
           ? []
           : [
               {
@@ -190,6 +215,7 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'FILE_STORE_DIR', value: '/tmp/files' }
             { name: 'MAIL_PROVIDER', value: 'log' }
             { name: 'CORS_ALLOWED_ORIGINS', value: corsAllowedOrigins }
+            { name: 'FRONT_DOOR_ID', value: joinFrontDoor ? frontDoorId : '' }
             { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsightsConnectionString }
           ]
           probes: probes

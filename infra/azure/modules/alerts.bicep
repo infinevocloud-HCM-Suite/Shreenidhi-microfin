@@ -19,8 +19,14 @@ param containerAppId string
 @description('Primary MySQL resource id')
 param mysqlPrimaryId string
 
-@description('Replica MySQL resource id')
-param mysqlReplicaId string
+@description('Provision replica lag alert only when deployReplica is true')
+param deployReplica bool = false
+
+@description('Replica MySQL resource id (when deployReplica is true)')
+param mysqlReplicaId string = ''
+
+@description('Shared Log Analytics workspace id holding subscription Activity Logs (law-infinevo-shared)')
+param sharedLogAnalyticsId string = ''
 
 @description('API hostname for availability tests, or empty before DNS setup')
 param apiHost string = ''
@@ -289,7 +295,7 @@ resource dbCpuAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
   }
 }
 
-resource dbReplicaLagAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+resource dbReplicaLagAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (deployReplica) {
   name: 'alert-sn-db-replica-lag'
   location: 'Global'
   tags: tags
@@ -346,7 +352,7 @@ resource firewallOpenAlert 'Microsoft.Insights/scheduledQueryRules@2023-03-15-pr
     evaluationFrequency: 'P1D'
     windowSize: 'P2D'
     scopes: [
-      logAnalyticsId
+      empty(sharedLogAnalyticsId) ? logAnalyticsId : sharedLogAnalyticsId
     ]
     criteria: {
       allOf: [
