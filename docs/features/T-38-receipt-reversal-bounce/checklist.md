@@ -29,7 +29,7 @@ Branch: `feature/T-38-receipt-reversal-bounce`
 | R21: Concurrency lock order: `loan_account` (`lockById`) → `receipt_reversal_request` (`lockById`) → `NumberGenerator` (branch → `number_sequence`) | spec.md:128-131 | | | [ ] |
 | R22: Display: `ReceiptResponse` / `ReceiptSummary` reversed status + reversal fields; print shows diagonal `CANCELLED` stamp + reversing receipt no; reversing receipt prints `"Reversal of <orig>"` | spec.md:134-137 | | | [ ] |
 | R23: Reference re-use: `ReferenceResolver` checks `(mode, ref)` and `ref/<n>`; if all holders reversed, store smallest free `ref/<n>` (`n >= 2`), else 409 `REFERENCE_ALREADY_USED`; `> 50` chars → 400 `VALIDATION_FAILED`; idempotent replay treats `ref/<n>` as `ref` | spec.md:140-147 | | | [ ] |
-| **Migration & Permissions (V19)** | | | | |
+| **Migration & Permissions (V20)** | | | | |
 | M1: `sn_business.receipt_reversal_request` & `sn_group.receipt_reversal_request` DDL (`uk_rrr_pending`, indexes, FKs, CHECKs) | spec.md:207-265 | | | [ ] |
 | M2: `sn_core.app_setting` seeds (`receipt.reversal_window_days=0`, `receipt.bounce_window_days=0`, `receipt.bounce_charge=0.00`) | spec.md:267-275 | | | [ ] |
 | M3: `sn_core.permission` (`collection.reversal.view` SCREEN 560, `collection.reversal.request` BUTTON 561, `collection.reversal.approve` BUTTON 562) + `ReversalPermissions` | spec.md:277-287,306-308 | | | [ ] |
@@ -80,7 +80,7 @@ Branch: `feature/T-38-receipt-reversal-bounce`
 | I14: `GET /api/receipt-reversals?status=PENDING` BRANCH/OWN → scoped rows, `canDecide` false on own requests | spec.md:526 | | | [ ] |
 | I15: `GET /api/receipts/by-number?receiptNumber=B001/25-26/00001` → 200; unknown → 404 | spec.md:527 | | | [ ] |
 | I16: Group loan CHEQUE bounce approved → rows in `sn_group`, `sn_business` unchanged | spec.md:528 | | | [ ] |
-| I17: V19 seeds + grants → 3 permissions, ADMIN grants, menu item, 3 settings; `sn_app` can UPDATE `receipt_reversal_request`, cannot UPDATE/DELETE `loan_receipt` | spec.md:529 | | | [ ] |
+| I17: V20 seeds + grants → 3 permissions, ADMIN grants, menu item, 3 settings; `sn_app` can UPDATE `receipt_reversal_request`, cannot UPDATE/DELETE `loan_receipt` | spec.md:529 | | | [ ] |
 | I18: `findLatestPostedReceiptDate` ignores reversal row & reversed original | spec.md:530 | | | [ ] |
 | I19: CHEQUE `123456` bounced, new CHEQUE `123456` → 201 `123456/2`; same `requestId` → 200 replay; another `123456` while `/2` live → 409 `REFERENCE_ALREADY_USED` | spec.md:531 | | | [ ] |
 | **Playwright E2E (`frontend/e2e/T-38-receipt-reversal.spec.ts`)** | | | | |

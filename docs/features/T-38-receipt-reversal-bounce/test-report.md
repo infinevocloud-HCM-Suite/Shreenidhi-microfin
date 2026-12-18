@@ -31,3 +31,13 @@ Logs: `.claude\results\2026-12-18T07-58-20-518Z`
 ## Deliberate Differences from Spec
 
 - `ReceiptQueryService.receiptByNumber(LoanType, String, CurrentUser)`: named `receiptByNumber` instead of `byNumber` because `ReceiptQueryService.byNumber(LoanType, String loanNumber, CurrentUser)` already exists with the same parameter erasure (`LoanLookup` vs `ReceiptResponse`).
+
+## Owner review fixes — 2026-12-18
+
+Migration is **V20** (T-33 took V19, PR #68); the "V19" lines in Fix Loop 1 above refer to the number at that time.
+
+- `ReversalPostingService.replay` re-checks rule 4 under the loan lock (`RECEIPT_IS_REVERSAL`, `RECEIPT_ALREADY_REVERSED`), so a replay never posts a second mirror; unit test `replayRefusesAReversedReceiptOrAReversingReceipt`.
+- I12: the cancel half now asserts no new receipt, allocation, journal or charge rows and one `UPDATE` audit row, as the reject half does.
+- I17: the 3 permissions are checked by kind, parent and `scope_applies`, not only counted; test renamed `groupLoanBounceAndV20SeedsAndGrants`.
+- Spec §6 lists the added `ReceiptResponse` fields (`reversedByReceiptDate`, `reversedByReason`, `reversedByUserId`, `reversedByUserName`, `reversal.bounceWindowEndsOn`) and `receiptByNumber`.
+- `KNOWN_GAPS.md` #38: per-row ownership query on the reversals list for OWN approvers.

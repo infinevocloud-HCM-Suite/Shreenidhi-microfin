@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.ledger.posting;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -11,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.error.ConflictException;
 import com.shreenidhi.microfin.common.security.JobActor;
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.core.audit.AuditEvent;
@@ -449,6 +451,38 @@ class ReversalPostingServiceTest {
         ArgumentCaptor<AuditEvent> auditCap = ArgumentCaptor.forClass(AuditEvent.class);
         verify(auditLogService).record(auditCap.capture());
         assertThat(auditCap.getValue().reason()).isEqualTo("Legacy reversal");
+    }
+
+    @Test
+    void replayRefusesAReversedReceiptOrAReversingReceipt() {
+        BusinessLoanAccount loan = new BusinessLoanAccount();
+        loan.setId(1L);
+        loan.setBranchId(1L);
+        loan.setStatus(LoanStatus.ACTIVE);
+        when(accountRepo.lockById(1L)).thenReturn(Optional.of(loan));
+
+        BusinessLoanReceipt reversed = new BusinessLoanReceipt();
+        reversed.setId(10L);
+        reversed.setLoanId(1L);
+        when(receiptRepo.findById(10L)).thenReturn(Optional.of(reversed));
+        when(receiptRepo.existsByReversesReceiptId(10L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.replay(LoanType.BUSINESS, 10L, today, "Legacy reversal", "LEG-REV-1"))
+            .isInstanceOf(ConflictException.class)
+            .extracting("code").isEqualTo("RECEIPT_ALREADY_REVERSED");
+
+        BusinessLoanReceipt reversing = new BusinessLoanReceipt();
+        reversing.setId(11L);
+        reversing.setLoanId(1L);
+        reversing.setReversesReceiptId(10L);
+        when(receiptRepo.findById(11L)).thenReturn(Optional.of(reversing));
+
+        assertThatThrownBy(() -> service.replay(LoanType.BUSINESS, 11L, today, "Legacy reversal", "LEG-REV-2"))
+            .isInstanceOf(ConflictException.class)
+            .extracting("code").isEqualTo("RECEIPT_IS_REVERSAL");
+
+        verify(receiptRepo, never()).saveAndFlush(any());
+        assertThat(JobActor.get()).isEmpty();
     }
 
     private static BusinessLoanInstallment inst(

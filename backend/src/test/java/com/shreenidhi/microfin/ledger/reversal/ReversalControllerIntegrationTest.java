@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.ledger.reversal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -554,11 +555,24 @@ class ReversalControllerIntegrationTest {
             .andReturn();
         Long req2Id = objectMapper.readTree(r2.getResponse().getContentAsString()).get("id").asLong();
 
+        long cancelAllocsBefore = bizAllocRepo.count();
+        long cancelEntriesBefore = bizEntryRepo.count();
+        long cancelChargesBefore = bizChargeRepo.count();
         mockMvc.perform(post("/api/receipt-reversals/" + req2Id + "/cancel")
                 .with(authentication(auth(makerId, LoanType.BUSINESS, Set.of(branchId), Map.of(
                     ReversalPermissions.COLLECTION_REVERSAL_REQUEST, DataScope.ALL)))))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("CANCELLED"));
+        // §11 I12: cancel, like reject, writes no money rows and one UPDATE audit row.
+        assertThat(bizReceiptRepo.findByLoanIdOrderByReceiptDateAscIdAsc(businessLoanId)).hasSize(1);
+        assertThat(bizAllocRepo.count()).isEqualTo(cancelAllocsBefore);
+        assertThat(bizEntryRepo.count()).isEqualTo(cancelEntriesBefore);
+        assertThat(bizChargeRepo.count()).isEqualTo(cancelChargesBefore);
+        assertThat(auditLogRepository.findAll().stream()
+            .filter(a -> "receipt_reversal_request".equals(a.getTableName())
+                && a.getAction() == AuditAction.UPDATE
+                && req2Id.equals(a.getRowId())))
+            .hasSize(1);
 
         MvcResult r3 = mockMvc.perform(post("/api/receipts/" + rcptId + "/reversal-requests")
                 .with(authentication(auth(makerId, LoanType.BUSINESS, Set.of(branchId), Map.of(
@@ -717,7 +731,7 @@ class ReversalControllerIntegrationTest {
     }
 
     @Test // I16, I17
-    void groupLoanBounceAndV19SeedsAndGrants() throws Exception {
+    void groupLoanBounceAndV20SeedsAndGrants() throws Exception {
         ReceiptResponse grpChq = postGroupReceipt(groupLoanId, "200.00", "CHEQUE", "G-998877", agentId);
         MvcResult reqRes = mockMvc.perform(post("/api/receipts/" + grpChq.id() + "/reversal-requests")
                 .with(authentication(auth(makerId, LoanType.GROUP, Set.of(branchId), Map.of(
@@ -744,6 +758,19 @@ class ReversalControllerIntegrationTest {
                 + "('collection.reversal.view','collection.reversal.request','collection.reversal.approve')",
             Integer.class);
         assertThat(permCount).isEqualTo(3);
+
+        // §11 I17: seed values (kind, parent, scope_applies), not only the count.
+        List<Map<String, Object>> perms = appJdbc.queryForList(
+            "SELECT p.code, p.kind, parent.code AS parent_code, p.scope_applies "
+                + "FROM sn_core.permission p LEFT JOIN sn_core.permission parent ON parent.id = p.parent_id "
+                + "WHERE p.code IN ('collection.reversal.view','collection.reversal.request','collection.reversal.approve') "
+                + "ORDER BY p.code");
+        assertThat(perms).extracting(m -> m.get("code"), m -> m.get("kind"), m -> m.get("parent_code"),
+                m -> m.get("scope_applies"))
+            .containsExactly(
+                tuple("collection.reversal.approve", "BUTTON", "collection.reversal.view", true),
+                tuple("collection.reversal.request", "BUTTON", "collection.reversal.view", true),
+                tuple("collection.reversal.view", "SCREEN", null, true));
 
         Integer adminGrants = appJdbc.queryForObject(
             "SELECT COUNT(*) FROM sn_core.role_permission rp "

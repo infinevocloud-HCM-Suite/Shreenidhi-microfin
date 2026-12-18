@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.ledger.posting;
 
 import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.error.ConflictException;
 import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.common.security.JobActor;
 import com.shreenidhi.microfin.common.security.SystemUser;
@@ -112,6 +113,13 @@ public class ReversalPostingService {
                 .orElseThrow(() -> new IllegalArgumentException("Original receipt not found: " + originalReceiptId));
             LoanAccountBase lockedLoan = repos.accounts().lockById(original.getLoanId())
                 .orElseThrow(() -> new IllegalStateException("Loan not found: " + original.getLoanId()));
+            // Rule 4, re-checked under the loan lock: a replay must never post a second mirror.
+            if (original.getReversesReceiptId() != null) {
+                throw new ConflictException("RECEIPT_IS_REVERSAL", "A reversing receipt cannot be reversed");
+            }
+            if (repos.receipts().existsByReversesReceiptId(original.getId())) {
+                throw new ConflictException("RECEIPT_ALREADY_REVERSED", "Receipt has already been reversed");
+            }
 
             LocalDateTime now = AppTime.now(clock);
             ReversalRequestBase request = newReversalRequest(loanType);
