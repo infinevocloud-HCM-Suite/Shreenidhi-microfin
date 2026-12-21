@@ -411,6 +411,13 @@ test.describe('T-12 Foreclosure settlement and rebate cap', () => {
     await page.getByTestId('foreclosure-submit-request').click();
     await expect(page.getByTestId('foreclosure-open-chip')).toBeVisible();
 
+    // P2: the new request is listed on the Foreclosures page, Open tab
+    await page.goto('/app/collection/foreclosures');
+    await page.getByRole('tab', { name: 'Open' }).click();
+    await expect(page.getByTestId('foreclosure-row-501')).toBeVisible();
+    await page.goto('/app/loans/status?loanId=42');
+    await expect(page.getByTestId('foreclosure-open-chip')).toBeVisible();
+
     await page.getByTestId('foreclosure-open-chip').click();
     await expect(page.getByTestId('foreclosure-detail-drawer')).toBeVisible();
 
@@ -557,6 +564,9 @@ test.describe('T-12 Foreclosure settlement and rebate cap', () => {
     await page.getByRole('button', { name: 'Edit' }).first().click();
     await page.getByTestId('product-rebate-cap-input').fill('50');
     await page.getByRole('button', { name: 'Save' }).click();
+    // P8: saved — the update carried cap 50 and the dialog closed
+    await expect.poll(() => currentCap).toBe(50);
+    await expect(page.getByRole('dialog')).toBeHidden();
 
     await page.goto('/app/loans/status?loanId=42');
     await page.getByTestId('foreclose-button').click();

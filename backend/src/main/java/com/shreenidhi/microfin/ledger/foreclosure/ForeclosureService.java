@@ -95,14 +95,21 @@ public class ForeclosureService {
         LoanType loanType = ForeclosureSupport.requireWorkspace(user);
         LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
 
-        ScopeFilter scope = user.hasAction(ForeclosurePermissions.FORECLOSURE_REQUEST)
-            ? loanScopeGuard.resolveScope(user, ForeclosurePermissions.FORECLOSURE_REQUEST)
-            : loanScopeGuard.resolveScope(user, ForeclosurePermissions.FORECLOSURE_APPROVE);
-
         LoanAccountBase loan = repos.accounts().findById(loanId)
             .orElseThrow(() -> new NotFoundException("Loan", loanId));
         LocalDate today = AppTime.today(clock);
-        loanScopeGuard.assertLoanInScope(scope, loanType, loan, today);
+        // Owner decision 2026-12-21: preview is allowed when the loan is in the request OR the approve scope.
+        boolean inScope = false;
+        for (String action : List.of(
+            ForeclosurePermissions.FORECLOSURE_REQUEST, ForeclosurePermissions.FORECLOSURE_APPROVE)) {
+            if (!inScope && user.hasAction(action)) {
+                ScopeFilter scope = loanScopeGuard.resolveScope(user, action);
+                inScope = loanScopeGuard.isLoanInScope(scope, loanType, loan, today);
+            }
+        }
+        if (!inScope) {
+            throw new NotFoundException("Loan", loanId);
+        }
 
         if (!LoanStatusEvaluator.isOpen(loan.getStatus())) {
             throw ForeclosureException.loanNotOpen(loanId);
@@ -134,12 +141,12 @@ public class ForeclosureService {
         if (!LoanStatusEvaluator.isOpen(loan.getStatus())) {
             throw ForeclosureException.loanNotOpen(loanId);
         }
+        // Rule 3 (NOTHING_OWED, raised by computeFigures) before rule 4 (one open request), per spec §8.
+        ProductTerms terms = productCatalog.termsOf(loan.getProductId());
+        ForeclosureFigures figures = ForeclosureSupport.computeFigures(repos, loan, terms, today, null);
         if (repos.foreclosures().findOpenByLoanId(loanId).isPresent()) {
             throw ForeclosureException.alreadyOpen(loanId);
         }
-
-        ProductTerms terms = productCatalog.termsOf(loan.getProductId());
-        ForeclosureFigures figures = ForeclosureSupport.computeFigures(repos, loan, terms, today, null);
         ForeclosurePreviewResponse preview = ForeclosureSupport.toPreviewResponse(
             loanType, loan, terms, figures, borrowerNamePort, branchReadService);
         if (Money.scale(dto.expectedSettlement()).compareTo(figures.settlementAmount()) != 0) {

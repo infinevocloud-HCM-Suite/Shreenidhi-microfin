@@ -292,9 +292,10 @@ public class ProductService {
         product.setOverdueAfterDays(req.overdueAfterDays());
         product.setNpaAfterDays(req.npaAfterDays());
         product.setBackdateLimitDays(req.backdateLimitDays());
-        product.setForeclosureRebateCapPercent(req.foreclosureRebateCapPercent() == null
-            ? new BigDecimal("100.00")
-            : Money.scale(req.foreclosureRebateCapPercent()));
+        if (req.foreclosureRebateCapPercent() != null) {
+            // Omitted on update keeps the stored cap; a new product keeps the entity default (100.00).
+            product.setForeclosureRebateCapPercent(Money.scale(req.foreclosureRebateCapPercent()));
+        }
         product.setMaxActiveLoansPerPerson(req.maxActiveLoansPerPerson());
         product.setSkipSundays(Boolean.TRUE.equals(req.skipSundays()));
         product.setSkipHolidays(Boolean.TRUE.equals(req.skipHolidays()));

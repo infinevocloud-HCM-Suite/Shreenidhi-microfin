@@ -67,6 +67,7 @@ import com.shreenidhi.microfin.ledger.domain.group.GroupLoanChargeRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanInstallment;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanInstallmentRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanReceiptRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanStatusHistoryRepository;
 import com.shreenidhi.microfin.ledger.journal.JournalService;
 import com.shreenidhi.microfin.ledger.journal.api.TrialBalance;
 import com.shreenidhi.microfin.ledger.penalty.PenaltyService;
@@ -182,6 +183,7 @@ class ForeclosureIntegrationTest {
     @Autowired GroupLoanChargeRepository grpChargeRepo;
     @Autowired GroupLoanReceiptRepository grpReceiptRepo;
     @Autowired GroupForeclosureRepository grpFclRepo;
+    @Autowired GroupLoanStatusHistoryRepository grpHistoryRepo;
 
     private Long branchId;
     private Long otherBranchId;
@@ -319,6 +321,19 @@ class ForeclosureIntegrationTest {
         mockMvc.perform(get("/api/loans/{id}/foreclosure/preview", unassignedLoanId).with(authentication(agentOwn)))
             .andExpect(status().isNotFound());
 
+        // Preview scope = request OR approve (owner decision 2026-12-21): OWN requester with BRANCH approve sees it
+        Authentication ownRequestBranchApprove = auth(agentId, LoanType.BUSINESS, Set.of(branchId), Map.of(
+            ForeclosurePermissions.FORECLOSURE_REQUEST, DataScope.OWN,
+            ForeclosurePermissions.FORECLOSURE_APPROVE, DataScope.BRANCH
+        ));
+        mockMvc.perform(get("/api/loans/{id}/foreclosure/preview", unassignedLoanId)
+                .with(authentication(ownRequestBranchApprove)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.settlementAmount").value(9066.67));
+        mockMvc.perform(get("/api/loans/{id}/foreclosure/preview", otherBranchLoanId)
+                .with(authentication(ownRequestBranchApprove)))
+            .andExpect(status().isNotFound());
+
         // I2: Assigned business loan matches U1 worked example (9066.67, rebate 1733.33)
         mockMvc.perform(get("/api/loans/{id}/foreclosure/preview", businessLoanId).with(authentication(agentOwn)))
             .andExpect(status().isOk())
@@ -339,7 +354,7 @@ class ForeclosureIntegrationTest {
             .andExpect(jsonPath("$.current.settlementAmount").value(9066.67));
 
         // I3: Valid request -> 201 REQUESTED
-        mockMvc.perform(post("/api/loans/{id}/foreclosures", businessLoanId).with(authentication(agentOwn))
+        MvcResult reqRes = mockMvc.perform(post("/api/loans/{id}/foreclosures", businessLoanId).with(authentication(agentOwn))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"expectedSettlement": 9066.67, "remarks": "Borrower closing early"}
@@ -347,7 +362,24 @@ class ForeclosureIntegrationTest {
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.status").value("REQUESTED"))
             .andExpect(jsonPath("$.rebateAmount").value(1733.33))
-            .andExpect(jsonPath("$.settlementAmount").value(9066.67));
+            .andExpect(jsonPath("$.settlementAmount").value(9066.67))
+            .andReturn();
+        long requestedId = objectMapper.readTree(reqRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // I3: snapshot stored on the row (rule 10)
+        BusinessForeclosure stored = bizFclRepo.findById(requestedId).orElseThrow();
+        assertThat(stored.getStatus()).isEqualTo(ForeclosureStatus.REQUESTED);
+        assertThat(stored.getRequestedBy()).isEqualTo(agentId);
+        assertThat(stored.getRequestedOn()).isEqualTo(QUOTE_DATE);
+        assertThat(stored.getRebateComputed()).isEqualByComparingTo("1733.33");
+        assertThat(stored.getRebateAmount()).isEqualByComparingTo("1733.33");
+        assertThat(stored.getSettlementAmount()).isEqualByComparingTo("9066.67");
+        assertThat(stored.isRebateOverridden()).isFalse();
+
+        // Rule 11: INSERT audit on foreclosure
+        assertThat(auditLogRepository.findBySchemaNameAndTableNameAndRowIdOrderByAtAsc(
+                "sn_business", "foreclosure", requestedId))
+            .anySatisfy(a -> assertThat(a.getAction()).isEqualTo(AuditAction.INSERT));
 
         // I3: Second request while open -> 409 FORECLOSURE_ALREADY_OPEN
         mockMvc.perform(post("/api/loans/{id}/foreclosures", businessLoanId).with(authentication(agentOwn))
@@ -365,6 +397,11 @@ class ForeclosureIntegrationTest {
         mockMvc.perform(get("/api/loans/{id}/foreclosure/preview", groupLoanId).with(authentication(grpAuth)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.settlementAmount").value(9066.67));
+
+        // I2 in sn_group: loan in another branch -> 404
+        Long otherBranchGroupLoan = createGroupLoan(4202L, "G002/25-26/00202", otherBranchId);
+        mockMvc.perform(get("/api/loans/{id}/foreclosure/preview", otherBranchGroupLoan).with(authentication(grpAuth)))
+            .andExpect(status().isNotFound());
 
         mockMvc.perform(post("/api/loans/{id}/foreclosures", groupLoanId).with(authentication(grpAuth))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -439,7 +476,10 @@ class ForeclosureIntegrationTest {
             "sn_business", "foreclosure", fcl2);
         assertThat(audits).anySatisfy(a -> {
             assertThat(a.getAction()).isEqualTo(AuditAction.UPDATE);
-            assertThat(a.getAfterJson()).contains("1733.33").contains("1000.0");
+            JsonNode after = objectMapper.readTree(a.getAfterJson());
+            assertThat(after.get("rebateComputed").decimalValue()).isEqualByComparingTo("1733.33");
+            assertThat(after.get("rebateAmount").decimalValue()).isEqualByComparingTo("1000.00");
+            assertThat(after.get("rebateOverridden").asBoolean()).isTrue();
         });
 
         // I6: Self-approval at BRANCH -> 403 FORECLOSURE_SELF_APPROVAL; ADMIN (ALL) -> 200 SELF-APPROVED: ...
@@ -573,6 +613,14 @@ class ForeclosureIntegrationTest {
         assertThat(hist.get(0).getFromStatus()).isEqualTo(LoanStatus.ACTIVE);
         assertThat(hist.get(0).getToStatus()).isEqualTo(LoanStatus.FORECLOSED);
 
+        // Rule 25: FORECLOSE audit on loan_account with figures, receipt and charge ids
+        JsonNode fcloseAudit = lastAuditAfter("sn_business", "loan_account", businessLoanId, AuditAction.FORECLOSE);
+        assertThat(fcloseAudit.get("receiptId").asLong()).isEqualTo(receiptId);
+        assertThat(fcloseAudit.get("rebateChargeId").asLong()).isEqualTo(chargeId);
+        assertThat(fcloseAudit.get("rebateAmount").decimalValue()).isEqualByComparingTo("1733.33");
+        assertThat(fcloseAudit.get("settlementAmount").decimalValue()).isEqualByComparingTo("9066.67");
+        assertThat(fcloseAudit.get("principalOutstanding").decimalValue()).isEqualByComparingTo("9000.00");
+
         List<BusinessLoanInstallment> insts = bizInstRepo.findByLoanIdOrderBySeqNo(businessLoanId);
         // Running inst 4 left with 133.33; insts 5..12 left with 200.00
         assertThat(insts.get(3).getAmountDue().subtract(insts.get(3).getPaidAmount()))
@@ -605,6 +653,9 @@ class ForeclosureIntegrationTest {
             .andExpect(jsonPath("$.receipt.id").value(receiptId));
         assertThat(bizChargeRepo.findByLoanIdOrderByChargedOnAscIdAsc(businessLoanId))
             .filteredOn(c -> c.getChargeType() == ChargeType.REBATE).hasSize(1);
+        assertThat(appJdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_business.loan_receipt WHERE loan_id = ?", Integer.class, businessLoanId))
+            .isEqualTo(1);
 
         // I17: GET receipt shows foreclosure info
         mockMvc.perform(get("/api/receipts/{id}", receiptId).with(authentication(settleAuth)))
@@ -664,14 +715,57 @@ class ForeclosureIntegrationTest {
                     {"expectedSettlement": 9066.67}
                     """))
             .andExpect(status().isOk());
-        mockMvc.perform(post("/api/foreclosures/{id}/settle", grpFclId).with(authentication(grpAuth))
+        MvcResult gSettle = mockMvc.perform(post("/api/foreclosures/{id}/settle", grpFclId).with(authentication(grpAuth))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"requestId": "grp-settle-0001", "amount": 9066.67, "mode": "CASH"}
                     """))
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.foreclosure.status").value("SETTLED"));
-        assertThat(grpAccountRepo.findById(groupLoanId).orElseThrow().getStatus()).isEqualTo(LoanStatus.FORECLOSED);
+            .andExpect(jsonPath("$.foreclosure.status").value("SETTLED"))
+            .andExpect(jsonPath("$.receipt.amount").value(9066.67))
+            .andExpect(jsonPath("$.receipt.outstandingAfter").value(0.0))
+            .andExpect(jsonPath("$.receipt.instalmentDueAfter").value(0.0))
+            .andExpect(jsonPath("$.receipt.chargesDueAfter").value(0.0))
+            .andExpect(jsonPath("$.receipt.foreclosure.rebateAmount").value(1733.33))
+            .andReturn();
+        JsonNode gRoot = objectMapper.readTree(gSettle.getResponse().getContentAsString());
+        long gReceiptId = gRoot.get("receipt").get("id").asLong();
+        long gChargeId = gRoot.get("foreclosure").get("rebateChargeId").asLong();
+
+        var gCharge = grpChargeRepo.findById(gChargeId).orElseThrow();
+        assertThat(gCharge.getChargeType()).isEqualTo(ChargeType.REBATE);
+        assertThat(gCharge.getAmount()).isEqualByComparingTo("-1733.33");
+        assertThat(gCharge.getPeriodKey()).isEqualTo("FCL-" + grpFclId);
+
+        GroupLoanAccount gLoan = grpAccountRepo.findById(groupLoanId).orElseThrow();
+        assertThat(gLoan.getStatus()).isEqualTo(LoanStatus.FORECLOSED);
+        assertThat(gLoan.getClosedOn()).isEqualTo(QUOTE_DATE);
+        assertThat(gLoan.getCachedOutstanding()).isEqualByComparingTo("0.00");
+
+        var gHist = grpHistoryRepo.findByLoanIdOrderByChangedAtDescIdDesc(groupLoanId);
+        assertThat(gHist).hasSize(1);
+        assertThat(gHist.get(0).getFromStatus()).isEqualTo(LoanStatus.ACTIVE);
+        assertThat(gHist.get(0).getToStatus()).isEqualTo(LoanStatus.FORECLOSED);
+
+        List<GroupLoanInstallment> gInsts = grpInstRepo.findByLoanIdOrderBySeqNo(groupLoanId);
+        assertThat(gInsts.get(3).getAmountDue().subtract(gInsts.get(3).getPaidAmount()))
+            .isEqualByComparingTo("133.33");
+        for (int i = 4; i < 12; i++) {
+            assertThat(gInsts.get(i).getAmountDue().subtract(gInsts.get(i).getPaidAmount()))
+                .isEqualByComparingTo("200.00");
+        }
+
+        assertThat(mustBeZeroForLoan).allSatisfy(code ->
+            assertThat(loanAccountNet(LoanType.GROUP, groupLoanId, code)).isEqualByComparingTo("0.00"));
+        assertThat(loanAccountCreditNet(LoanType.GROUP, groupLoanId, AccountCode.INTEREST_INCOME))
+            .isEqualByComparingTo("66.67");
+        TrialBalance gTb = journalService.trialBalance(LoanType.GROUP, QUOTE_DATE);
+        assertThat(gTb.totalDebit()).isEqualByComparingTo(gTb.totalCredit());
+
+        JsonNode gAudit = lastAuditAfter("sn_group", "loan_account", groupLoanId, AuditAction.FORECLOSE);
+        assertThat(gAudit.get("receiptId").asLong()).isEqualTo(gReceiptId);
+        assertThat(gAudit.get("rebateChargeId").asLong()).isEqualTo(gChargeId);
+        assertThat(gAudit.get("rebateAmount").decimalValue()).isEqualByComparingTo("1733.33");
     }
 
     @Test // I9, I10, I11
@@ -696,6 +790,10 @@ class ForeclosureIntegrationTest {
         assertThat(bizChargeRepo.findByLoanIdOrderByChargedOnAscIdAsc(businessLoanId))
             .noneMatch(c -> c.getChargeType() == ChargeType.REBATE);
         assertThat(bizAccountRepo.findById(businessLoanId).orElseThrow().getStatus()).isEqualTo(LoanStatus.FORECLOSED);
+        List<BusinessLoanStatusHistory> zeroHist = bizHistoryRepo.findByLoanIdOrderByChangedAtDescIdDesc(businessLoanId);
+        assertThat(zeroHist).hasSize(1);
+        assertThat(zeroHist.get(0).getToStatus()).isEqualTo(LoanStatus.FORECLOSED);
+        assertThat(zeroHist).noneMatch(h -> h.getToStatus() == LoanStatus.CLOSED);
 
         // I10: Approval expires next day -> re-approve -> settle
         long fclExpire = requestLoan(otherAgentId, unassignedLoanId, "9066.67");
@@ -717,21 +815,121 @@ class ForeclosureIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.approvedOn").value(QUOTE_DATE.plusDays(1).toString()));
 
-        // I11: Normal receipt after approval -> 409 FORECLOSURE_AMOUNT_CHANGED on settle
-        mockMvc.perform(post("/api/loans/{id}/receipts", unassignedLoanId).with(authentication(settleAuth))
+        // I10: settle on the re-approval day -> 201
+        mockMvc.perform(post("/api/foreclosures/{id}/settle", fclExpire).with(authentication(settleAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"requestId": "fcl-exp-000002", "amount": 9073.33, "mode": "CASH"}
+                    """))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.foreclosure.status").value("SETTLED"));
+        assertThat(bizAccountRepo.findById(unassignedLoanId).orElseThrow().getStatus())
+            .isEqualTo(LoanStatus.FORECLOSED);
+
+        // I11: Normal receipt after approval -> 409 FORECLOSURE_AMOUNT_CHANGED on settle (own loan)
+        long midLoan = createExtraLoan(4111L, "B001/25-26/00111");
+        long fclMid = requestLoan(agentId, midLoan, "9073.33");
+        approveBusinessForeclosure(fclMid, managerId, "9073.33", null, null);
+        mockMvc.perform(post("/api/loans/{id}/receipts", midLoan).with(authentication(settleAuth))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"requestId": "mid-rcpt-00001", "amount": 100.00, "mode": "CASH"}
                     """))
             .andExpect(status().isCreated());
 
-        mockMvc.perform(post("/api/foreclosures/{id}/settle", fclExpire).with(authentication(settleAuth))
+        mockMvc.perform(post("/api/foreclosures/{id}/settle", fclMid).with(authentication(settleAuth))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"requestId": "fcl-exp-000002", "amount": 9073.33, "mode": "CASH"}
+                    {"requestId": "fcl-mid-000001", "amount": 9073.33, "mode": "CASH"}
                     """))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("FORECLOSURE_AMOUNT_CHANGED"));
+    }
+
+    @Test // §10 rules 2, 3, 13, 18: LOAN_NOT_OPEN, NOTHING_OWED, NOT_PENDING, approve-time AMOUNT_CHANGED
+    void requestApproveSettleGuardsForClosedLoansNothingOwedAndDecidedRequests() throws Exception {
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        Authentication requester = auth(managerId, LoanType.BUSINESS, Set.of(branchId), Map.of(
+            ForeclosurePermissions.FORECLOSURE_REQUEST, DataScope.BRANCH
+        ));
+        Authentication approver = auth(managerId, LoanType.BUSINESS, Set.of(branchId), Map.of(
+            ForeclosurePermissions.FORECLOSURE_APPROVE, DataScope.BRANCH,
+            ForeclosurePermissions.FORECLOSURE_SETTLE, DataScope.BRANCH
+        ));
+
+        // Rule 3: nothing owed -> 409 NOTHING_OWED (on preview and request)
+        long paidLoan = createExtraLoan(4120L, "B001/25-26/00120");
+        migrateJdbc.update("""
+            UPDATE sn_business.loan_installment SET paid_amount = amount_due, paid_on = ?, status = 'PAID'
+            WHERE loan_id = ?""", QUOTE_DATE, paidLoan);
+        mockMvc.perform(get("/api/loans/{id}/foreclosure/preview", paidLoan).with(authentication(requester)))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("NOTHING_OWED"));
+        mockMvc.perform(post("/api/loans/{id}/foreclosures", paidLoan).with(authentication(requester))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"expectedSettlement": 0.00, "remarks": "Nothing left to pay"}
+                    """))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("NOTHING_OWED"));
+
+        // Rule 13: stale expectedSettlement at approve -> 409 with current figures
+        long fcl = requestLoan(agentId, businessLoanId, "9066.67");
+        mockMvc.perform(post("/api/foreclosures/{id}/approve", fcl).with(authentication(approver))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"expectedSettlement": 9000.00, "note": "stale approval"}
+                    """))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("FORECLOSURE_AMOUNT_CHANGED"))
+            .andExpect(jsonPath("$.current.settlementAmount").value(9066.67));
+
+        // Rule 13: second approval of an APPROVED (same-day) request -> 409 FORECLOSURE_NOT_PENDING
+        approveBusinessForeclosure(fcl, managerId, "9066.67", null, null);
+        mockMvc.perform(post("/api/foreclosures/{id}/approve", fcl)
+                .with(authentication(auth(adminId, LoanType.BUSINESS, Set.of(branchId), Map.of(
+                    ForeclosurePermissions.FORECLOSURE_APPROVE, DataScope.ALL))))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"expectedSettlement": 9066.67, "note": "second approver"}
+                    """))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("FORECLOSURE_NOT_PENDING"));
+
+        // Rule 2 at settle: loan closed after approval -> 409 LOAN_NOT_OPEN
+        migrateJdbc.update("UPDATE sn_business.loan_account SET status = 'CLOSED' WHERE id = ?", businessLoanId);
+        mockMvc.perform(post("/api/foreclosures/{id}/settle", fcl).with(authentication(approver))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"requestId": "closed-settle-01", "amount": 9066.67, "mode": "CASH"}
+                    """))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("LOAN_NOT_OPEN"));
+
+        // Rule 2 at approve: loan closed while REQUESTED -> 409 LOAN_NOT_OPEN
+        long fcl2 = requestLoan(agentId, unassignedLoanId, "9066.67");
+        migrateJdbc.update("UPDATE sn_business.loan_account SET status = 'CLOSED' WHERE id = ?", unassignedLoanId);
+        mockMvc.perform(post("/api/foreclosures/{id}/approve", fcl2).with(authentication(approver))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"expectedSettlement": 9066.67, "note": "approve closed loan"}
+                    """))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("LOAN_NOT_OPEN"));
+
+        // Rule 14: reason over 500 characters -> 400 OVERRIDE_REASON_REQUIRED (not VALIDATION_FAILED)
+        long extra = createExtraLoan(4121L, "B001/25-26/00121");
+        long fcl3 = requestLoan(agentId, extra, "9066.67");
+        mockMvc.perform(post("/api/foreclosures/{id}/approve", fcl3)
+                .with(authentication(auth(managerId, LoanType.BUSINESS, Set.of(branchId), Map.of(
+                    ForeclosurePermissions.FORECLOSURE_APPROVE, DataScope.BRANCH,
+                    ForeclosurePermissions.FORECLOSURE_REBATE_OVERRIDE, DataScope.BRANCH))))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"expectedSettlement": 9800.00, "rebateAmount": 1000.00, "overrideReason": "%s"}
+                    """.formatted("x".repeat(501))))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("OVERRIDE_REASON_REQUIRED"));
     }
 
     @Test // I15
@@ -798,6 +996,16 @@ class ForeclosureIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.totalElements").value(0));
 
+        // Paging: two rows in branch scope, size=1 -> one row per page
+        requestLoan(otherAgentId, unassignedLoanId, "9066.67");
+        mockMvc.perform(get("/api/foreclosures?page=0&size=1").with(authentication(mgrBranch)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(2))
+            .andExpect(jsonPath("$.content.length()").value(1));
+        mockMvc.perform(get("/api/foreclosures?page=1&size=1").with(authentication(mgrBranch)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content.length()").value(1));
+
         mockMvc.perform(get("/api/foreclosures?status=BAD").with(authentication(mgrBranch)))
             .andExpect(status().isBadRequest());
     }
@@ -837,6 +1045,13 @@ class ForeclosureIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
             .andExpect(status().isOk());
+    }
+
+    private JsonNode lastAuditAfter(String schema, String table, Long rowId, AuditAction action) {
+        List<AuditLog> rows = auditLogRepository.findBySchemaNameAndTableNameAndRowIdOrderByAtAsc(schema, table, rowId)
+            .stream().filter(a -> a.getAction() == action).toList();
+        assertThat(rows).as("%s audit on %s.%s #%d", action, schema, table, rowId).isNotEmpty();
+        return objectMapper.readTree(rows.get(rows.size() - 1).getAfterJson());
     }
 
     private BigDecimal loanAccountNet(LoanType type, Long loanId, AccountCode code) {

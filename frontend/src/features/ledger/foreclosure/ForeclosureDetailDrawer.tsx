@@ -133,9 +133,11 @@ export function ForeclosureDetailDrawer({ foreclosureId, onClose, onUpdated }: P
   const trimmedOverride = overrideInput.trim();
   const hasOverride = trimmedOverride !== '';
   const parsedOverride = hasOverride ? Number(trimmedOverride) : null;
+  // Subtract in whole paise so the expectedSettlement sent matches the server's BigDecimal figure.
+  const toPaise = (value: number) => Math.round(value * 100);
   const previewSettlementAfterOverride =
     hasOverride && parsedOverride !== null && Number.isFinite(parsedOverride)
-      ? Math.max(0, activeTotal - parsedOverride)
+      ? Math.max(0, toPaise(activeTotal) - toPaise(parsedOverride)) / 100
       : (effectivePreview?.settlementAmount ?? detail?.settlementAmount ?? 0);
 
   async function handleApprove() {

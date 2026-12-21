@@ -8,7 +8,8 @@ import java.math.BigDecimal;
 public record ForeclosureApproveDto(
     @NotNull BigDecimal expectedSettlement,
     BigDecimal rebateAmount,
-    @Size(max = 500) String overrideReason,
+    // Length (10-500) is checked by the service so a bad reason returns OVERRIDE_REASON_REQUIRED (rule 14).
+    String overrideReason,
     @Size(max = 500) String note
 ) {
 }

@@ -36,6 +36,7 @@ row when fixed.
 | 38 | T-38 review (2026-12-18) | `GET /api/receipt-reversals` with approve scope OWN works out `canDecide` per row through `LoanOwnership.holds` (`ReversalQueryService.toRow`), one ownership query per row of the page (page size caps it) | Fetch ownership for the page's loan ids in one query if the reversals list gets slow for OWN approvers |
 | 39 | T-38 build (2026-12-18) | Reversing the receipt that closed a loan reopens it, but if T-36's nightly `agent-cover-end` job has already ended the loan's agent assignment, it stays ended, so the reopened loan has no agent (OWN-scoped agents cannot see or collect on it) | Re-assign by hand on the Agent allocation screen; a later ticket may restore the last assignment on reopen |
 | 40 | T-38 build (2026-12-18) | A receipt already in an agent's cash handover (`handover_id` set, after T-37) can still be reversed; how the handed-over cash total is corrected is not decided | T-37 decides how a reversal after handover is settled |
+| 41 | T-12 review (2026-12-21) | `ForeclosureService.replay` (legacy foreclosure import) inserts the row as `APPROVED` and then sets it `SETTLED`, while spec T-12 §8 says it is inserted directly as `SETTLED`; it has no test, and `settlementAmount` comes from the command, so `ck_fcl_amounts` rejects any legacy settlement that is not total outstanding − rebate | T-13 aligns replay with the spec (or records the difference), adds a replay test, and decides how legacy settlements that do not satisfy the CHECK are imported |
 
 ## Resolved
 

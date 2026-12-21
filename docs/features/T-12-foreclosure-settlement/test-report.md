@@ -26,3 +26,15 @@ Branch: `feature/T-12-foreclosure-settlement`
   - `DatabasePrivilegesIntegrationTest` (`I19`), `LoanProductsAndSettingsIntegrationTest` (`I20`), `PermissionCatalogueConsistencyTest` (`I21`), `CoreAndLedgerSchemaIntegrationTest` (V21 parity & table counts).
 - **Playwright (`P1–P8`):** `frontend/e2e/T-12-foreclosure.spec.ts` (mocked API responses, following repo Playwright suite pattern).
 - **Manual checks (`M1–M2`):** Pending owner verification against legacy group foreclosure preview and receipt print layout.
+
+## Owner review — 2026-12-21
+
+Review fixes on the branch (one commit, `T-12: review — …`). Docker running.
+
+| Suite | Result | Detail |
+|---|---|---|
+| Backend full verify | PASS | `Tests run: 475, Failures: 0, Errors: 0` (`ForeclosureIntegrationTest` 9/9, re-run alone after the preview-scope change) |
+| Frontend lint / unit / build | PASS | clean; `45 passed`; built |
+| Playwright E2E | PASS | `133 passed, 0 failed` (T-12 spec 4/4) |
+
+Added: FORECLOSE and INSERT audit assertions; full sn_group settle assertions (receipt, withheld instalments, REBATE, history, journal nets); I10 settle after re-approval; new test for `NOTHING_OWED`, `FORECLOSURE_NOT_PENDING`, approve-time `FORECLOSURE_AMOUNT_CHANGED`, `LOAN_NOT_OPEN` on approve and settle, override reason > 500; preview with request OR approve scope; stronger I2/I3/I5/I9/I13/I16, P2, P8.
