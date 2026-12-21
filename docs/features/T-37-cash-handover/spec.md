@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | B. Money (B6) |
 | Loan type | Both (code in `ledger`; one handover path for `sn_business` and `sn_group`) |
 | Branch | `feature/T-37-cash-handover` (from `develop`) |
-| PR | — |
+| PR | #75 (merged 2026-12-21) |
 | Depends on | T-08 (MERGED #50, 2026-12-14); T-32 (MERGED #29: `cash.limit_per_agent` setting); T-11 (MERGED #66: V18); T-33 (MERGED #68: V19); T-38 (MERGED #73: V20); decisions D-11, A1, A2, A4 (DECIDED). **Flyway V21** (T-33 took V19, T-38 took V20) |
 | Approved by / date | Owner, 2026-12-17 (open questions 1-5 answered the same day, suggestions taken) |
 
