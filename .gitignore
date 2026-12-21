@@ -8,6 +8,7 @@
 backend/target/
 *.class
 *.log
+!scripts/ci/fixtures/flyway/*.log
 
 # frontend
 frontend/node_modules/
