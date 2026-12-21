@@ -97,6 +97,10 @@ export interface ReceiptResponse {
   reversedByUserId?: number | null;
   reversedByUserName?: string | null;
   reversal?: ReversalOptions | null;
+  foreclosure?: {
+    foreclosureId: number;
+    rebateAmount: number;
+  } | null;
 }
 
 export interface ReversalOptions {

@@ -54,6 +54,20 @@ class PostingRulesTest {
         assertThat(dr).isEqualByComparingTo(cr);
     }
 
+    @Test // T-12 U9
+    void rebateLinesDebitUnearnedCreditReceivable() {
+        List<JournalLineRequest> lines = PostingRules.rebateLines(new BigDecimal("1733.33"));
+        assertThat(lines).hasSize(2);
+        assertThat(lines.get(0).account()).isEqualTo(AccountCode.UNEARNED_INTEREST);
+        assertThat(lines.get(0).direction()).isEqualTo(Direction.DEBIT);
+        assertThat(lines.get(0).amount()).isEqualByComparingTo("1733.33");
+        assertThat(lines.get(1).account()).isEqualTo(AccountCode.LOAN_RECEIVABLE);
+        assertThat(lines.get(1).direction()).isEqualTo(Direction.CREDIT);
+        assertThat(lines.get(1).amount()).isEqualByComparingTo("1733.33");
+
+        assertThat(PostingRules.rebateLines(BigDecimal.ZERO)).isEmpty();
+    }
+
     private static BusinessJournalLine line(
         Long accountId, Direction dir, String amt, Long agentUserId, String memo
     ) {

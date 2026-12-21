@@ -144,6 +144,8 @@ class CoreAndLedgerSchemaIntegrationTest {
     void cleanNonSeedRows() {
         JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         for (String schema : List.of("sn_business", "sn_group")) {
+            migrateJdbc.update("DELETE FROM " + schema + ".foreclosure");
+            migrateJdbc.update("DELETE FROM " + schema + ".receipt_reversal_request");
             migrateJdbc.update("DELETE FROM " + schema + ".journal_line");
             migrateJdbc.update("DELETE FROM " + schema + ".journal_entry");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_allocation");
@@ -183,10 +185,10 @@ class CoreAndLedgerSchemaIntegrationTest {
             String.class);
         assertThat(installedBy).hasSizeGreaterThanOrEqualTo(2).containsOnly(TestcontainersConfiguration.MIGRATE_USER);
 
-        // 16 T-07 + V1 job_run_log + flyway_schema_history + V4 stage_event + 10 T-32 + 2 T-06 + V12 ledger_account = 32 in sn_core; 9 each in loan schemas + V16 agent_loan_assignment + V19 customer + customer_file (sn_business) + V20 receipt_reversal_request (both).
+        // 16 T-07 + V1 job_run_log + flyway_schema_history + V4 stage_event + 10 T-32 + 2 T-06 + V12 ledger_account = 32 in sn_core; 9 each in loan schemas + V16 agent_loan_assignment + V19 customer + customer_file (sn_business) + V20 receipt_reversal_request (both) + V22 foreclosure (both); V21 T-37 alters only.
         assertThat(tableCount("sn_core")).isEqualTo(32);
-        assertThat(tableCount("sn_business")).isEqualTo(13);
-        assertThat(tableCount("sn_group")).isEqualTo(10);
+        assertThat(tableCount("sn_business")).isEqualTo(14);
+        assertThat(tableCount("sn_group")).isEqualTo(11);
 
         List<String> bizCols = columnSignatures("sn_business");
         List<String> grpCols = columnSignatures("sn_group");

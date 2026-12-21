@@ -137,4 +137,21 @@ public final class PostingRules {
                 AccountCode.PENALTY_INCOME, Direction.CREDIT, scaled, null, "Cheque bounce charge")
         );
     }
+
+    /** Clears unearned interest and loan receivable for a foreclosure rebate (T-12 rule 22). */
+    public static List<JournalLineRequest> rebateLines(BigDecimal rebate) {
+        if (rebate == null) {
+            return List.of();
+        }
+        BigDecimal scaled = Money.scale(rebate);
+        if (scaled.compareTo(BigDecimal.ZERO) <= 0) {
+            return List.of();
+        }
+        return List.of(
+            new JournalLineRequest(
+                AccountCode.UNEARNED_INTEREST, Direction.DEBIT, scaled, null, "Foreclosure interest rebate"),
+            new JournalLineRequest(
+                AccountCode.LOAN_RECEIVABLE, Direction.CREDIT, scaled, null, "Foreclosure interest rebate")
+        );
+    }
 }

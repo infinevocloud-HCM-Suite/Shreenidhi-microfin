@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | B. Money (B8) |
 | Loan type | Both (code in `ledger`; one foreclosure path for `sn_business` and `sn_group`) |
 | Branch | `feature/T-12-foreclosure-settlement` (from `develop`) |

@@ -13,7 +13,11 @@ import com.shreenidhi.microfin.core.products.ProductCatalog.ProductTerms;
 import com.shreenidhi.microfin.ledger.LedgerRepositories;
 import com.shreenidhi.microfin.ledger.LedgerRepositorySet;
 import com.shreenidhi.microfin.ledger.LoanScopeGuard;
+import com.shreenidhi.microfin.ledger.domain.ChargeType;
+import com.shreenidhi.microfin.ledger.domain.ForeclosureBase;
 import com.shreenidhi.microfin.ledger.domain.LoanAccountBase;
+import com.shreenidhi.microfin.ledger.domain.LoanChargeBase;
+import com.shreenidhi.microfin.ledger.domain.LoanStatus;
 import com.shreenidhi.microfin.ledger.domain.LoanStatusHistoryBase;
 import com.shreenidhi.microfin.ledger.posting.BorrowerNamePort;
 import com.shreenidhi.microfin.ledger.posting.Dues;
@@ -57,6 +61,14 @@ public class LoanStatusQueryService {
         Dues dues = PostingSupport.computeCurrentDues(repos, loanId, today);
         int dpd = LoanStatusEvaluator.dpd(dues.instalments(), today);
         BigDecimal outstanding = Money.scale(dues.maxCollectible());
+        if (loan.getStatus() == LoanStatus.FORECLOSED) {
+            BigDecimal totalRebate = repos.charges().findByLoanIdOrderByChargedOnAscIdAsc(loanId).stream()
+                .filter(c -> c.getChargeType() == ChargeType.REBATE)
+                .map(LoanChargeBase::getAmount)
+                .map(BigDecimal::abs)
+                .reduce(Money.scale(BigDecimal.ZERO), BigDecimal::add);
+            outstanding = Money.scale(outstanding.subtract(totalRebate).max(BigDecimal.ZERO));
+        }
 
         boolean canWriteOff = false;
         if (LoanStatusEvaluator.isOpen(loan.getStatus())
@@ -64,6 +76,18 @@ public class LoanStatusQueryService {
             && user.hasAction(LoanStatusPermissions.LOAN_WRITE_OFF)) {
             ScopeFilter writeOffScope = loanScopeGuard.resolveScope(user, LoanStatusPermissions.LOAN_WRITE_OFF);
             canWriteOff = loanScopeGuard.isLoanInScope(writeOffScope, loanType, loan, today);
+        }
+
+        Long openForeclosureId = repos.foreclosures().findOpenByLoanId(loanId)
+            .map(ForeclosureBase::getId)
+            .orElse(null);
+        boolean canRequestForeclosure = false;
+        if (LoanStatusEvaluator.isOpen(loan.getStatus())
+            && outstanding.compareTo(BigDecimal.ZERO) > 0
+            && openForeclosureId == null
+            && user.hasAction("foreclosure.request")) {
+            ScopeFilter fclScope = loanScopeGuard.resolveScope(user, "foreclosure.request");
+            canRequestForeclosure = loanScopeGuard.isLoanInScope(fclScope, loanType, loan, today);
         }
 
         List<? extends LoanStatusHistoryBase> historyEntities =
@@ -100,6 +124,8 @@ public class LoanStatusQueryService {
             outstanding,
             loan.getClosedOn(),
             canWriteOff,
+            canRequestForeclosure,
+            openForeclosureId,
             history
         );
     }

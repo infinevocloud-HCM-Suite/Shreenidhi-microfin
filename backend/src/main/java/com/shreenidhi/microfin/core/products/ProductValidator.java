@@ -172,6 +172,15 @@ public class ProductValidator {
             errors.add(new FieldValidationError(
                 "backdateLimitDays", "INVALID_DAYS", "Back-date limit must be >= 0"));
         }
+        BigDecimal rebateCap = req.foreclosureRebateCapPercent();
+        if (rebateCap != null && (rebateCap.compareTo(BigDecimal.ZERO) < 0
+            || rebateCap.compareTo(HUNDRED) > 0
+            || rebateCap.stripTrailingZeros().scale() > Money.SCALE)) {
+            errors.add(new FieldValidationError(
+                "foreclosureRebateCapPercent",
+                "INVALID_REBATE_CAP",
+                "Foreclosure rebate cap must be between 0 and 100 (up to 2 decimals)"));
+        }
         if (req.maxActiveLoansPerPerson() == null || req.maxActiveLoansPerPerson() < 1) {
             errors.add(new FieldValidationError(
                 "maxActiveLoansPerPerson", "INVALID_LIMIT", "Max active loans per person must be >= 1"));

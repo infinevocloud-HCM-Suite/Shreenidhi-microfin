@@ -4,6 +4,7 @@ import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.core.accounts.ChartOfAccounts;
+import com.shreenidhi.microfin.core.accounts.api.AccountCode;
 import com.shreenidhi.microfin.core.accounts.api.AccountType;
 import com.shreenidhi.microfin.core.accounts.api.AccountView;
 import com.shreenidhi.microfin.ledger.LedgerRepositories;
@@ -228,6 +229,46 @@ public class JournalService {
             null,
             PostingRules.bounceChargeLines(bounceCharge.getAmount())
         ));
+    }
+
+    /** Posts a {@code REBATE} entry clearing unearned interest against loan receivable (T-12 rule 22). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public JournalEntryBase postRebate(LoanType loanType, LoanChargeBase rebateCharge) {
+        BigDecimal rebate = rebateCharge.getAmount().negate();
+        return post(loanType, new JournalEntryRequest(
+            JournalEntryType.REBATE,
+            rebateCharge.getChargedOn(),
+            rebateCharge.getLoanId(),
+            "loan_charge",
+            rebateCharge.getId(),
+            "Foreclosure rebate " + rebateCharge.getPeriodKey(),
+            "FCL-REB-" + rebateCharge.getId(),
+            null,
+            PostingRules.rebateLines(rebate)
+        ));
+    }
+
+    /** Asserts the loan's journal nets for receivable and unearned interest accounts are zero (T-12 §8 step 6). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void assertForeclosureNetsZero(LoanType loanType, Long loanId) {
+        Map<Long, BigDecimal> debits = new HashMap<>();
+        Map<Long, BigDecimal> credits = new HashMap<>();
+        accumulate(ledgerRepositories.forType(loanType).journalEntries().loanTotals(loanId), debits, credits);
+        BigDecimal zero = Money.scale(BigDecimal.ZERO);
+        for (AccountCode code : List.of(
+            AccountCode.LOAN_RECEIVABLE,
+            AccountCode.PENALTY_RECEIVABLE,
+            AccountCode.FEE_RECEIVABLE,
+            AccountCode.UNEARNED_INTEREST
+        )) {
+            Long accountId = chartOfAccounts.idOf(code);
+            BigDecimal net = Money.scale(debits.getOrDefault(accountId, zero)
+                .subtract(credits.getOrDefault(accountId, zero)));
+            if (net.compareTo(zero) != 0) {
+                throw new IllegalStateException(
+                    "Loan " + loanId + " account " + code + " did not net to zero after foreclosure: " + net);
+            }
+        }
     }
 
     @Transactional(readOnly = true)

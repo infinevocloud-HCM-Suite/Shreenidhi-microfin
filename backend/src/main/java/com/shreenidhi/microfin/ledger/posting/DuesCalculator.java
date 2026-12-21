@@ -167,6 +167,110 @@ public final class DuesCalculator {
     }
 
     /**
+     * Plans a foreclosure settlement allocation clearing all charges and leaving each instalment with
+     * {@code withheld_i} on interest (T-12 rule 21).
+     */
+    public static AllocationPlan planSettlement(Dues dues, BigDecimal amount, Map<Long, BigDecimal> withheld) {
+        Objects.requireNonNull(dues, "dues must not be null");
+        Objects.requireNonNull(amount, "amount must not be null");
+        Objects.requireNonNull(withheld, "withheld must not be null");
+
+        BigDecimal zero = Money.scale(BigDecimal.ZERO);
+        BigDecimal remaining = Money.scale(amount);
+        if (remaining.compareTo(zero) <= 0) {
+            throw new IllegalArgumentException("Settlement amount must be positive");
+        }
+
+        BigDecimal totalWithheld = zero;
+        for (BigDecimal w : withheld.values()) {
+            BigDecimal scaledW = w == null ? zero : Money.scale(w);
+            if (scaledW.compareTo(zero) < 0) {
+                throw new IllegalArgumentException("Withheld rebate cannot be negative");
+            }
+            totalWithheld = Money.scale(totalWithheld.add(scaledW));
+        }
+
+        BigDecimal expectedAmount = Money.scale(dues.maxCollectible().subtract(totalWithheld));
+        if (remaining.compareTo(expectedAmount) != 0) {
+            throw new IllegalArgumentException(
+                "Settlement amount " + remaining + " does not match maxCollectible - withheld ("
+                    + expectedAmount + ")");
+        }
+
+        List<PlannedAllocation> allocations = new ArrayList<>();
+        BigDecimal penaltyApplied = zero;
+        BigDecimal feeApplied = zero;
+        BigDecimal interestApplied = zero;
+        BigDecimal principalApplied = zero;
+
+        for (ChargeBalance charge : dues.charges()) {
+            BigDecimal take = remaining.min(Money.scale(charge.balance()));
+            if (take.compareTo(zero) > 0) {
+                AllocationKind kind = (charge.chargeType() == ChargeType.PENALTY
+                    || charge.chargeType() == ChargeType.BOUNCE)
+                    ? AllocationKind.PENALTY
+                    : AllocationKind.FEE;
+                allocations.add(new PlannedAllocation(TargetKind.CHARGE, charge.chargeId(), kind, take));
+                if (kind == AllocationKind.PENALTY) {
+                    penaltyApplied = penaltyApplied.add(take);
+                } else {
+                    feeApplied = feeApplied.add(take);
+                }
+                remaining = remaining.subtract(take);
+            }
+        }
+
+        for (InstalmentBalance inst : dues.instalments()) {
+            BigDecimal interestPaidBefore = inst.paidAmount().min(inst.interestDue());
+            BigDecimal interestLeft = Money.scale(inst.interestDue().subtract(interestPaidBefore).max(zero));
+            BigDecimal withheldInst = Money.scale(withheld.getOrDefault(inst.installmentId(), zero));
+            if (withheldInst.compareTo(interestLeft) > 0) {
+                throw new IllegalArgumentException(
+                    "Withheld rebate " + withheldInst + " exceeds unpaid interest " + interestLeft
+                        + " for instalment " + inst.installmentId());
+            }
+
+            BigDecimal interestCap = Money.scale(interestLeft.subtract(withheldInst));
+            BigDecimal takeInterest = remaining.min(interestCap);
+            if (takeInterest.compareTo(zero) > 0) {
+                allocations.add(new PlannedAllocation(
+                    TargetKind.INSTALMENT, inst.installmentId(), AllocationKind.INTEREST, takeInterest));
+                interestApplied = interestApplied.add(takeInterest);
+                remaining = remaining.subtract(takeInterest);
+            }
+
+            BigDecimal principalLeft = Money.scale(inst.balance().subtract(interestLeft).max(zero));
+            BigDecimal takePrincipal = remaining.min(principalLeft);
+            if (takePrincipal.compareTo(zero) > 0) {
+                allocations.add(new PlannedAllocation(
+                    TargetKind.INSTALMENT, inst.installmentId(), AllocationKind.PRINCIPAL, takePrincipal));
+                principalApplied = principalApplied.add(takePrincipal);
+                remaining = remaining.subtract(takePrincipal);
+            }
+
+            BigDecimal expectedLeft = withheldInst;
+            BigDecimal actualLeft = Money.scale(inst.balance().subtract(takeInterest).subtract(takePrincipal));
+            if (actualLeft.compareTo(expectedLeft) != 0) {
+                throw new IllegalStateException(
+                    "Instalment " + inst.installmentId() + " post-settlement balance " + actualLeft
+                        + " does not equal withheld " + expectedLeft);
+            }
+        }
+
+        if (remaining.compareTo(zero) != 0) {
+            throw new IllegalStateException("Settlement allocation remainder " + remaining);
+        }
+
+        return new AllocationPlan(
+            List.copyOf(allocations),
+            Money.scale(penaltyApplied),
+            Money.scale(feeApplied),
+            Money.scale(interestApplied),
+            Money.scale(principalApplied)
+        );
+    }
+
+    /**
      * Projects post-posting dues from pre-posting {@link Dues} and an {@link AllocationPlan}
      * so receipt snapshots can be persisted before writing allocations or mutating instalments.
      */
