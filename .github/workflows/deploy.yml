@@ -1,0 +1,554 @@
+name: Deploy to production
+
+on:
+  workflow_run:
+    workflows: ["PR checks"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.meta.outputs.sha }}
+      sha7: ${{ steps.meta.outputs.sha7 }}
+      tag: ${{ steps.meta.outputs.tag }}
+      sfx: ${{ steps.meta.outputs.sfx }}
+      versionCode: ${{ steps.meta.outputs.versionCode }}
+      versionName: ${{ steps.meta.outputs.versionName }}
+      liveSha: ${{ steps.meta.outputs.liveSha }}
+      liveSha7: ${{ steps.meta.outputs.liveSha7 }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Validate required repository variables
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          API_HOST: ${{ vars.API_HOST }}
+          WEB_HOST: ${{ vars.WEB_HOST }}
+        run: |
+          for v in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID API_HOST WEB_HOST; do
+            if [ -z "${!v:-}" ]; then
+              echo "::error::Required repository variable $v is unset." >&2
+              exit 1
+            fi
+          done
+
+      - name: Resolve SHA, verify green CI, and check changed paths
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          WR_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            sha="$WR_SHA"
+          else
+            sha="${{ github.sha }}"
+            ok_run=$(gh api "repos/${{ github.repository }}/actions/runs?head_sha=${sha}&status=completed" \
+              --jq '.workflow_runs[] | select(.name == "PR checks" and .conclusion == "success") | .id' | head -n 1)
+            if [ -z "$ok_run" ]; then
+              echo "::error::No successful 'PR checks' run found for commit $sha." >&2
+              exit 1
+            fi
+          fi
+
+          git checkout --detach "$sha"
+          sha7="${sha:0:7}"
+          tag="git-${sha}"
+          sfx="r${RUN_NUMBER}-${sha7}"
+          versionCode=$((1000 + RUN_NUMBER))
+          versionName="1.$(TZ=Asia/Kolkata date +%Y%m%d).${RUN_NUMBER}"
+
+          latest_rel=$(gh release list --repo "${{ github.repository }}" --limit 20 --json tagName \
+            --jq '[.[] | select(.tagName | startswith("release-"))][0].tagName' || true)
+          liveSha=""
+          liveSha7="none"
+          if [ -n "$latest_rel" ] && [ "$latest_rel" != "null" ]; then
+            liveSha=$(gh api "repos/${{ github.repository }}/git/ref/tags/${latest_rel}" --jq '.object.sha' || true)
+            if [ -n "$liveSha" ]; then
+              liveSha7="${liveSha:0:7}"
+              changed=$(git diff --name-only "${liveSha}..${sha}" -- backend/ frontend/ || true)
+              if [ -z "$changed" ]; then
+                echo "::error::No change under backend/ or frontend/ since live release ${liveSha7}." >&2
+                exit 1
+              fi
+            fi
+          fi
+
+          {
+            echo "sha=${sha}"
+            echo "sha7=${sha7}"
+            echo "tag=${tag}"
+            echo "sfx=${sfx}"
+            echo "versionCode=${versionCode}"
+            echo "versionName=${versionName}"
+            echo "liveSha=${liveSha}"
+            echo "liveSha7=${liveSha7}"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and lock backend image once per SHA
+        env:
+          TAG: ${{ needs.gate.outputs.tag }}
+        run: |
+          if az acr manifest show --registry acrsnprod --name "sn-api:${TAG}" >/dev/null 2>&1; then
+            echo "Image sn-api:${TAG} already exists in acrsnprod; skipping build."
+          else
+            az acr build --registry acrsnprod --image "sn-api:${TAG}" --platform linux/amd64 backend/
+            az acr repository update --name acrsnprod --image "sn-api:${TAG}" \
+              --write-enabled false --delete-enabled false
+          fi
+
+      - name: Re-authenticate Azure OIDC after ACR build
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build web bundle
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: https://${{ vars.API_HOST }}/api
+          VITE_CLIENT_KIND: WEB
+          VITE_SHOW_APK_LINK: '1'
+          SN_VERSION: ${{ needs.gate.outputs.sha }}
+          SWA_CONFIG: '1'
+          SWA_API_ORIGIN: https://${{ vars.API_HOST }}
+        run: npm run build:web
+
+      - name: Build Android app bundle and unsigned release APK
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: https://${{ vars.API_HOST }}/api
+          VITE_CLIENT_KIND: APP
+          VITE_APP_VERSION_CODE: ${{ needs.gate.outputs.versionCode }}
+        run: |
+          npm run build:app
+          cd android
+          ./gradlew assembleRelease \
+            -PsnVersionCode="${{ needs.gate.outputs.versionCode }}" \
+            -PsnVersionName="${{ needs.gate.outputs.versionName }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: frontend/dist/
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-unsigned
+          path: frontend/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 30
+
+      - name: Write release summary
+        env:
+          LIVE_SHA: ${{ needs.gate.outputs.liveSha }}
+          LIVE_SHA7: ${{ needs.gate.outputs.liveSha7 }}
+          SHA: ${{ needs.gate.outputs.sha }}
+          SHA7: ${{ needs.gate.outputs.sha7 }}
+          VERSION_CODE: ${{ needs.gate.outputs.versionCode }}
+        run: |
+          {
+            echo "## Release summary: \`${LIVE_SHA7}\` -> \`${SHA7}\`"
+            echo ""
+            echo "- **APK versionCode:** \`${VERSION_CODE}\`"
+            if [ -n "$LIVE_SHA" ]; then
+              echo "- **Commits:**"
+              echo '```'
+              git log --oneline "${LIVE_SHA}..${SHA}"
+              echo '```'
+              echo "- **New migrations:**"
+              migrations=$(git diff --name-only --diff-filter=A "${LIVE_SHA}..${SHA}" -- backend/src/main/resources/db/migration/ || true)
+              if [ -n "$migrations" ]; then
+                echo "$migrations" | sed 's/^/  - /'
+              else
+                echo "  - (none)"
+              fi
+            else
+              echo "- **Initial release** (no previous release tag found)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  migrate:
+    needs: [gate, build]
+    environment: production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Back up MySQL database before Flyway
+        env:
+          SHA7: ${{ needs.gate.outputs.sha7 }}
+        run: |
+          backup_name="pre-${SHA7}-$(TZ=Asia/Kolkata date +%Y%m%d%H%M)"
+          echo "Creating backup: $backup_name"
+          az mysql flexible-server backup create -g rg-sn-prod -n mysql-sn-prod --backup-name "$backup_name"
+
+      - name: Pin Flyway job image and verify
+        env:
+          TAG: ${{ needs.gate.outputs.tag }}
+        run: |
+          expected="acrsnprod.azurecr.io/sn-api:${TAG}"
+          az containerapp job update -g rg-sn-prod -n caj-flyway-prod --image "$expected"
+          actual=$(az containerapp job show -g rg-sn-prod -n caj-flyway-prod \
+            --query "properties.template.containers[0].image" -o tsv)
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::Flyway job image mismatch: expected=${expected}, actual=${actual}" >&2
+            exit 1
+          fi
+
+      - name: Start Flyway job, poll status, collect logs, and check verdict
+        run: |
+          exec_name=$(az containerapp job start -g rg-sn-prod -n caj-flyway-prod --query "name" -o tsv)
+          echo "Started Flyway execution: $exec_name"
+
+          status=""
+          for ((i = 1; i <= 80; i++)); do
+            status=$(az containerapp job execution show -g rg-sn-prod -n caj-flyway-prod \
+              --job-execution-name "$exec_name" --query "properties.status" -o tsv 2>/dev/null || true)
+            echo "Poll ${i}/80: status=${status:-unknown}"
+            if [ "$status" = "Succeeded" ] || [ "$status" = "Failed" ] || [ "$status" = "Degraded" ]; then
+              break
+            fi
+            sleep 15
+          done
+
+          if [ "$status" != "Succeeded" ] && [ "$status" != "Failed" ] && [ "$status" != "Degraded" ]; then
+            echo "::error::Flyway job timed out with status '${status:-unknown}'." >&2
+            exit 1
+          fi
+
+          : > flyway.log
+          for ((j = 1; j <= 6; j++)); do
+            az containerapp job logs show -g rg-sn-prod -n caj-flyway-prod \
+              --execution "$exec_name" --tail 300 > flyway.log 2>/dev/null || true
+            if [ -s flyway.log ]; then
+              break
+            fi
+            sleep 20
+          done
+
+          {
+            echo "### Flyway execution \`${exec_name}\` (${status})"
+            echo '```'
+            cat flyway.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          JOB_STATUS="$status" bash scripts/ci/flyway-verdict.sh flyway.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flyway-log
+          path: flyway.log
+          retention-days: 30
+
+  release:
+    needs: [gate, migrate]
+    runs-on: ubuntu-latest
+    outputs:
+      prev: ${{ steps.rev.outputs.prev }}
+    steps:
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Verify image in ACR and create 0% revision
+        id: rev
+        env:
+          TAG: ${{ needs.gate.outputs.tag }}
+          SFX: ${{ needs.gate.outputs.sfx }}
+          SHA: ${{ needs.gate.outputs.sha }}
+          VERSION_CODE: ${{ needs.gate.outputs.versionCode }}
+        run: |
+          az acr manifest show --registry acrsnprod --name "sn-api:${TAG}" >/dev/null
+
+          prev=$(az containerapp ingress traffic show -g rg-sn-prod -n ca-sn-api-prod \
+            --query "[?weight>0].revisionName | [0]" -o tsv || true)
+          if [ -z "$prev" ]; then
+            prev=$(az containerapp revision list -g rg-sn-prod -n ca-sn-api-prod \
+              --query "sort_by([?properties.active], &properties.createdTime)[-1].name" -o tsv || true)
+          fi
+          if [ -z "$prev" ]; then
+            echo "::error::No rollback target revision found on ca-sn-api-prod." >&2
+            exit 1
+          fi
+
+          az containerapp update -g rg-sn-prod -n ca-sn-api-prod \
+            --image "acrsnprod.azurecr.io/sn-api:${TAG}" \
+            --revision-suffix "$SFX" \
+            --set-env-vars "APP_VERSION=${SHA}" "APP_MIN_VERSION_CODE=${VERSION_CODE}"
+
+          az containerapp ingress traffic set -g rg-sn-prod -n ca-sn-api-prod \
+            --revision-weight "${prev}=100"
+
+          echo "prev=${prev}" >> "$GITHUB_OUTPUT"
+
+  health:
+    needs: [gate, release]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Wait for new revision health and readiness
+        env:
+          SFX: ${{ needs.gate.outputs.sfx }}
+        run: |
+          new_rev="ca-sn-api-prod--${SFX}"
+          if ! bash scripts/ci/wait-revision.sh rg-sn-prod ca-sn-api-prod "$new_rev"; then
+            echo "Deactivating unhealthy revision $new_rev..."
+            az containerapp revision deactivate -g rg-sn-prod -n ca-sn-api-prod --revision "$new_rev" || true
+            exit 1
+          fi
+
+  shift:
+    needs: [gate, release, health]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Shift 100% traffic to new revision
+        env:
+          SFX: ${{ needs.gate.outputs.sfx }}
+          PREV: ${{ needs.release.outputs.prev }}
+        run: |
+          new_rev="ca-sn-api-prod--${SFX}"
+          if ! az containerapp ingress traffic set -g rg-sn-prod -n ca-sn-api-prod \
+            --revision-weight "${new_rev}=100" "${PREV}=0"; then
+            echo "::error::Traffic shift failed; reverting to ${PREV}=100." >&2
+            az containerapp ingress traffic set -g rg-sn-prod -n ca-sn-api-prod \
+              --revision-weight "${PREV}=100" || true
+            exit 1
+          fi
+
+  verify:
+    needs: [gate, release, shift]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Verify live traffic, image, readiness, and deactivate older revisions
+        env:
+          SFX: ${{ needs.gate.outputs.sfx }}
+          PREV: ${{ needs.release.outputs.prev }}
+          TAG: ${{ needs.gate.outputs.tag }}
+          API_HOST: ${{ vars.API_HOST }}
+        run: |
+          new_rev="ca-sn-api-prod--${SFX}"
+          expected_image="acrsnprod.azurecr.io/sn-api:${TAG}"
+
+          rollback_and_fail() {
+            echo "::error::$1 Shifting traffic back to ${PREV}=100." >&2
+            az containerapp ingress traffic set -g rg-sn-prod -n ca-sn-api-prod \
+              --revision-weight "${PREV}=100" || true
+            exit 1
+          }
+
+          live_rev=$(az containerapp ingress traffic show -g rg-sn-prod -n ca-sn-api-prod \
+            --query "[?weight==\`100\`].revisionName | [0]" -o tsv || true)
+          if [ "$live_rev" != "$new_rev" ]; then
+            rollback_and_fail "Expected 100% traffic on ${new_rev}, found '${live_rev}'."
+          fi
+
+          live_image=$(az containerapp revision show -g rg-sn-prod -n ca-sn-api-prod --revision "$new_rev" \
+            --query "properties.template.containers[0].image" -o tsv || true)
+          if [ "$live_image" != "$expected_image" ]; then
+            rollback_and_fail "Revision ${new_rev} image '${live_image}' != '${expected_image}'."
+          fi
+
+          for k in 1 2 3; do
+            if ! curl -fsS "https://${API_HOST}/actuator/health/readiness" >/dev/null; then
+              rollback_and_fail "Public readiness check ${k}/3 failed."
+            fi
+            if [ "$k" -lt 3 ]; then
+              sleep 10
+            fi
+          done
+
+          old_revs=$(az containerapp revision list -g rg-sn-prod -n ca-sn-api-prod \
+            --query "[?properties.active && name != '${new_rev}'].name" -o tsv || true)
+          for r in $old_revs; do
+            echo "Deactivating old revision: $r"
+            az containerapp revision deactivate -g rg-sn-prod -n ca-sn-api-prod --revision "$r" || \
+              echo "::warning::Could not deactivate revision $r"
+          done
+
+  publish:
+    needs: [gate, build, verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk-unsigned
+          path: apk-unsigned
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: flyway-log
+          path: flyway-log
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign APK using Key Vault secrets
+        env:
+          KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS }}
+          CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          ks_b64=$(az keyvault secret show --vault-name kv-sn-prod --name android-keystore --query value -o tsv)
+          ks_pass=$(az keyvault secret show --vault-name kv-sn-prod --name android-keystore-password --query value -o tsv)
+          key_pass=$(az keyvault secret show --vault-name kv-sn-prod --name android-key-password --query value -o tsv)
+
+          echo "::add-mask::${ks_b64}"
+          echo "::add-mask::${ks_pass}"
+          echo "::add-mask::${key_pass}"
+
+          echo "$ks_b64" | base64 -d > "${RUNNER_TEMP}/release.p12"
+          bash scripts/ci/sign-apk.sh \
+            "apk-unsigned/app-release-unsigned.apk" \
+            "dist/downloads/shreenidhi-finance.apk" \
+            "${RUNNER_TEMP}/release.p12" \
+            "$ks_pass" \
+            "$KEY_ALIAS" \
+            "$key_pass" \
+            "$CERT_SHA256"
+
+      - name: Remove temporary keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/release.p12"
+
+      - name: Deploy Static Web App
+        run: |
+          swa_token=$(az staticwebapp secrets list -n swa-sn-web-prod --query "properties.apiKey" -o tsv)
+          echo "::add-mask::${swa_token}"
+          npx --yes @azure/static-web-apps-cli deploy dist \
+            --deployment-token "$swa_token" \
+            --env production
+
+      - name: Smoke test Static Web App and APK download
+        run: bash scripts/ci/smoke.sh "${{ vars.WEB_HOST }}" "${{ needs.gate.outputs.sha }}"
+
+      - name: Create GitHub Release with assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.gate.outputs.sha }}
+          SHA7: ${{ needs.gate.outputs.sha7 }}
+          VERSION_CODE: ${{ needs.gate.outputs.versionCode }}
+        run: |
+          rel_tag="release-$(TZ=Asia/Kolkata date +%Y%m%d-%H%M)-${SHA7}"
+          mkdir -p release-assets
+          (cd dist && zip -r "../release-assets/web-${SHA7}.zip" .)
+          cp dist/downloads/shreenidhi-finance.apk "release-assets/shreenidhi-finance-${VERSION_CODE}.apk"
+          cp flyway-log/flyway.log "release-assets/flyway-${SHA7}.log"
+
+          gh release create "$rel_tag" \
+            "release-assets/web-${SHA7}.zip" \
+            "release-assets/shreenidhi-finance-${VERSION_CODE}.apk" \
+            "release-assets/flyway-${SHA7}.log" \
+            --repo "${{ github.repository }}" \
+            --target "$SHA" \
+            --title "$rel_tag" \
+            --notes "Production release for commit ${SHA} (APK versionCode ${VERSION_CODE})."

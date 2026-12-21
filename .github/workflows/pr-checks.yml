@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [develop, main]
   push:
-    branches: [develop]
+    branches: [develop, main]
 
 permissions:
   contents: read
@@ -86,3 +86,64 @@ jobs:
           fetch-depth: 0
       - name: gitleaks
         run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 detect --source /repo --redact --no-banner
+
+  release-scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Lint workflows (actionlint)
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7
+      - name: Lint shell scripts (shellcheck)
+        run: |
+          shopt -s nullglob
+          scripts=(scripts/ci/*.sh infra/azure/scripts/*.sh)
+          if [ ${#scripts[@]} -gt 0 ]; then
+            shellcheck "${scripts[@]}"
+          fi
+      - name: Test flyway-verdict fixtures (C2)
+        run: |
+          set +e
+          bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/a-applied.log
+          [ $? -eq 0 ] || { echo "Fixture (a) failed"; exit 1; }
+
+          out_b=$(bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/b-no-migration-only.log 2>&1)
+          rc_b=$?
+          [ $rc_b -eq 1 ] && echo "$out_b" | grep -q "no-migrations-found" && echo "$out_b" | grep -q "no-current-version-line" \
+            || { echo "Fixture (b) failed: rc=$rc_b out=$out_b"; exit 1; }
+
+          bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/c-validated-zero.log 2>/dev/null
+          [ $? -eq 1 ] || { echo "Fixture (c) failed"; exit 1; }
+
+          bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/d-empty-schema.log 2>/dev/null
+          [ $? -eq 1 ] || { echo "Fixture (d) failed"; exit 1; }
+
+          out_e=$(bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/e-up-to-date.log 2>&1)
+          rc_e=$?
+          [ $rc_e -eq 0 ] && echo "$out_e" | grep -q "APPLIED NOTHING" \
+            || { echo "Fixture (e) failed: rc=$rc_e out=$out_e"; exit 1; }
+
+          bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/f-failed-with-applied.log 2>/dev/null
+          [ $? -eq 1 ] || { echo "Fixture (f) failed"; exit 1; }
+      - name: Repo hygiene and Flyway confinement checks (C3)
+        run: |
+          bad_keys=$(git ls-files '*.jks' '*.p12' '*.keystore' 'keystore.properties')
+          if [ -n "$bad_keys" ]; then
+            echo "::error::Keystore files must not be committed: $bad_keys" >&2
+            exit 1
+          fi
+          if [ -f frontend/android/app/src/main/AndroidManifest.xml ]; then
+            grep -q 'android:usesCleartextTraffic="false"' frontend/android/app/src/main/AndroidManifest.xml \
+              || { echo "::error::AndroidManifest.xml must set usesCleartextTraffic=\"false\"" >&2; exit 1; }
+          fi
+          if [ -f frontend/capacitor.config.ts ]; then
+            if grep -qi 'cleartext' frontend/capacitor.config.ts; then
+              echo "::error::capacitor.config.ts must not enable cleartext" >&2
+              exit 1
+            fi
+            grep -q "com.ashtsiddhi.shreenidhifinance" frontend/capacitor.config.ts \
+              || { echo "::error::capacitor.config.ts must use legacy appId" >&2; exit 1; }
+          fi
+          if [ -f backend/src/main/resources/application-prod.yml ]; then
+            grep -Eq 'enabled:[[:space:]]*false' backend/src/main/resources/application-prod.yml \
+              || { echo "::error::application-prod.yml must set spring.flyway.enabled: false" >&2; exit 1; }
+          fi
