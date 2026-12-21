@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import PrintIcon from '@mui/icons-material/Print';
-import { Alert, Button, LinearProgress, Stack } from '@mui/material';
+import { Alert, Button, LinearProgress, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router';
 import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
+import { formatDate } from '../../../shared/format';
 import { useCan } from '../../core/auth/useCan';
+import { ReversalRequestDialog } from '../reversals/ReversalRequestDialog';
+import type { ReversalKind } from '../reversals/reversalsApi';
 import { ReceiptCard } from './ReceiptCard';
 import { receiptsApi, type ReceiptResponse } from './receiptsApi';
 import './receiptPrint.css';
@@ -19,13 +22,14 @@ export function ReceiptPage() {
   const [receipt, setReceipt] = useState<ReceiptResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [dialogKind, setDialogKind] = useState<ReversalKind | null>(null);
 
-  useEffect(() => {
+  const loadReceipt = useCallback(() => {
     const receiptId = Number(id);
     if (!id || !Number.isFinite(receiptId)) {
       setLoading(false);
       setError(t('errors:NOT_FOUND'));
-      return;
+      return () => {};
     }
 
     let active = true;
@@ -50,6 +54,12 @@ export function ReceiptPage() {
     };
   }, [id, t]);
 
+  useEffect(() => {
+    return loadReceipt();
+  }, [loadReceipt]);
+
+  const reversal = receipt?.reversal ?? null;
+
   return (
     <Stack spacing={2.5}>
       {loading && <LinearProgress className="no-print" />}
@@ -65,10 +75,25 @@ export function ReceiptPage() {
               {t('ledger:receipt.replayedNotice')}
             </Alert>
           ) : null}
+          {reversal?.pendingRequestId ? (
+            <Alert
+              severity="warning"
+              className="no-print"
+              sx={{ maxWidth: 640, mx: 'auto', width: '100%' }}
+              action={
+                <Button component={RouterLink} to="/app/collection/reversals" size="small" color="inherit">
+                  {t('ledger:reversal.viewRequests')}
+                </Button>
+              }
+            >
+              {t('ledger:reversal.pendingBanner')}
+            </Alert>
+          ) : null}
           <Stack
             direction="row"
             spacing={1.5}
             justifyContent="center"
+            flexWrap="wrap"
             className="no-print"
           >
             <Button
@@ -86,8 +111,56 @@ export function ReceiptPage() {
                 {t('ledger:receipt.recordAnother')}
               </Button>
             ) : null}
+            {reversal?.canRequest ? (
+              <Button
+                variant="outlined"
+                color="warning"
+                onClick={() => setDialogKind('CORRECTION')}
+              >
+                {t('ledger:reversal.requestButton')}
+              </Button>
+            ) : null}
+            {reversal?.canReportBounce ? (
+              <Button
+                variant="outlined"
+                color="error"
+                onClick={() => setDialogKind('CHEQUE_BOUNCE')}
+              >
+                {t('ledger:reversal.reportBounceButton')}
+              </Button>
+            ) : null}
           </Stack>
+          {reversal && !reversal.canRequest && !reversal.canReportBounce && !reversal.pendingRequestId && reversal.blockedReason ? (
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              align="center"
+              className="no-print"
+              data-testid="reversal-blocked-hint"
+            >
+              {t(`ledger:reversal.blocked.${reversal.blockedReason}`, {
+                defaultValue: reversal.blockedReason,
+                date: reversal.windowEndsOn ? formatDate(reversal.windowEndsOn) : '',
+              })}
+            </Typography>
+          ) : null}
           <ReceiptCard receipt={receipt} />
+          {dialogKind ? (
+            <ReversalRequestDialog
+              open
+              receiptId={receipt.id}
+              kind={dialogKind}
+              windowEndsOn={
+                dialogKind === 'CHEQUE_BOUNCE'
+                  ? (reversal?.bounceWindowEndsOn ?? null)
+                  : (reversal?.windowEndsOn ?? null)
+              }
+              onClose={() => setDialogKind(null)}
+              onSubmitted={() => {
+                void loadReceipt();
+              }}
+            />
+          ) : null}
         </>
       ) : null}
     </Stack>

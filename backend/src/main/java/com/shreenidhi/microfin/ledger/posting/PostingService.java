@@ -81,6 +81,7 @@ public class PostingService {
     private final BranchReadService branchReadService;
     private final BorrowerNamePort borrowerNamePort;
     private final LoanOwnership loanOwnership;
+    private final ReferenceResolver referenceResolver;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
@@ -299,7 +300,8 @@ public class PostingService {
             && reqAmount.stripTrailingZeros().scale() <= Money.SCALE
             && reqAmount.compareTo(existing.getAmount()) == 0;
         boolean sameMode = reqMode != null && reqMode.trim().equalsIgnoreCase(existing.getMode().name());
-        boolean sameRef = Objects.equals(normalizedRef, existing.getReference());
+        boolean sameRef = Objects.equals(normalizedRef, existing.getReference())
+            || ReferenceResolver.matchesBaseOrSuffix(existing.getReference(), normalizedRef);
         if (!sameAmount || !sameMode || !sameRef) {
             throw new ConflictException(
                 "REQUEST_ID_REUSED",
@@ -314,6 +316,7 @@ public class PostingService {
             allocations,
             null,
             true,
+            null,
             staffReadService,
             branchReadService,
             borrowerNamePort,
@@ -356,6 +359,7 @@ public class PostingService {
         }
 
         Dues duesAfter = DuesCalculator.projectAfter(duesBefore, plan, receiptDate);
+        String resolvedRef = referenceResolver.resolve(repos, mode, normalizedRef);
         String receiptNumber = numberGenerator.next(NumberKind.RECEIPT, loanType, loan.getBranchId(), receiptDate);
 
         LoanReceiptBase receipt = newReceipt(loanType);
@@ -365,7 +369,7 @@ public class PostingService {
         receipt.setReceiptDate(receiptDate);
         receipt.setAmount(scaledAmount);
         receipt.setMode(mode);
-        receipt.setReference(normalizedRef);
+        receipt.setReference(resolvedRef);
         receipt.setEmiOnly(emiOnly);
         receipt.setCollectedBy(collectedBy);
         receipt.setRecordedBy(recordedBy);
@@ -449,6 +453,7 @@ public class PostingService {
             savedAllocations,
             journalEntry.getId(),
             false,
+            null,
             staffReadService,
             branchReadService,
             borrowerNamePort,

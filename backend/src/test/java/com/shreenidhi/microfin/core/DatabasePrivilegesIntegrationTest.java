@@ -37,6 +37,7 @@ class DatabasePrivilegesIntegrationTest {
     void setup() {
         JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         for (String schema : List.of("sn_business", "sn_group")) {
+            migrateJdbc.update("DELETE FROM " + schema + ".receipt_reversal_request");
             migrateJdbc.update("DELETE FROM " + schema + ".journal_line");
             migrateJdbc.update("DELETE FROM " + schema + ".journal_entry");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_allocation");
@@ -147,6 +148,19 @@ class DatabasePrivilegesIntegrationTest {
             Long receiptId = appJdbc.queryForObject(
                 "SELECT id FROM " + schema + ".loan_receipt WHERE receipt_number = ?", Long.class, receiptNumber);
             assertUpdateAndDeleteDenied(schema + ".loan_receipt", "status = 'REVERSED'", "id = " + receiptId);
+
+            // receipt_reversal_request (T-38, mutable: INSERT and UPDATE allowed for sn_app)
+            appJdbc.update(
+                "INSERT INTO " + schema + ".receipt_reversal_request (loan_id, receipt_id, kind, status, reason, "
+                    + "requested_by, requested_at, created_at, created_by) "
+                    + "VALUES (?, ?, 'CORRECTION', 'PENDING', 'Privilege check reversal', 1, ?, ?, 1)",
+                loanId, receiptId, now, now);
+            Long reversalReqId = appJdbc.queryForObject(
+                "SELECT id FROM " + schema + ".receipt_reversal_request WHERE receipt_id = ?", Long.class, receiptId);
+            assertThat(appJdbc.update(
+                "UPDATE " + schema + ".receipt_reversal_request SET status = 'CANCELLED', updated_at = ?, updated_by = 1 "
+                    + "WHERE id = ?",
+                now, reversalReqId)).isEqualTo(1);
 
             // loan_allocation
             appJdbc.update(

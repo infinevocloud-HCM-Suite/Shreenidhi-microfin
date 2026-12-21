@@ -11,6 +11,7 @@
     "collection": "Collection",
     "ledger": "Ledger",
     "record-receipt": "Record receipt",
+    "receipt-reversals": "Receipt reversals",
     "agent-allocation": "Agent allocation",
     "customers": "Customers",
     "penalties": "Penalties",

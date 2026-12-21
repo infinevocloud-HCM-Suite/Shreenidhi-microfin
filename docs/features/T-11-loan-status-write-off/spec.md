@@ -63,7 +63,8 @@ only through the ledger (`JournalService`, `loan_charge` insert), never by editi
    - else DPD ≥ `overdueAfterDays` → `OVERDUE`;
    - else → `ACTIVE`.
    `CLOSED`, `FORECLOSED` and `WRITTEN_OFF` are final: the evaluator is never called for them and no code in this
-   ticket moves a loan out of them.
+   ticket moves a loan out of them. _(One exception since T-38: approving a receipt reversal reopens a `CLOSED`
+   loan through `LoanStatusService.applyAfterReversal` and clears `closed_on`.)_
 4. **Instalment cache.** In the same loan transaction as rule 3, every instalment with `due_date < D`, balance > 0
    and status `PENDING` or `PARTLY_PAID` becomes `OVERDUE` (`loan_installment` is the mutable cache, A2; T-08 rule 17
    already keeps `OVERDUE` until full payment). Nothing else on the instalment changes.
