@@ -498,9 +498,9 @@ jobs:
           KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS }}
           CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
         run: |
-          ks_b64=$(az keyvault secret show --vault-name kv-sn-prod --name android-keystore --query value -o tsv)
-          ks_pass=$(az keyvault secret show --vault-name kv-sn-prod --name android-keystore-password --query value -o tsv)
-          key_pass=$(az keyvault secret show --vault-name kv-sn-prod --name android-key-password --query value -o tsv)
+          ks_b64=$(az keyvault secret show --vault-name kv-sn-prodd --name android-keystore --query value -o tsv)
+          ks_pass=$(az keyvault secret show --vault-name kv-sn-prodd --name android-keystore-password --query value -o tsv)
+          key_pass=$(az keyvault secret show --vault-name kv-sn-prodd --name android-key-password --query value -o tsv)
 
           echo "::add-mask::${ks_b64}"
           echo "::add-mask::${ks_pass}"
