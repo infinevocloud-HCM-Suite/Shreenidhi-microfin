@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Alert,
   Box,
@@ -21,6 +21,7 @@ import { useSelector } from 'react-redux';
 import type { RootState } from '../../../app/store';
 import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
+import { NotifyContext } from '../../../shared/feedback/feedbackContext';
 import { dayjs, formatMoney, toApiDate } from '../../../shared/format';
 import { useCan } from '../../core/auth/useCan';
 import type { LookupValueDto } from '../../core/settings/api';
@@ -66,6 +67,7 @@ export function RecordReceiptForm({
   collectors: collectorsProp,
 }: RecordReceiptFormProps) {
   const { t } = useTranslation(['ledger', 'errors']);
+  const notify = useContext(NotifyContext);
   const authUser = useSelector((state: RootState) => state.auth.user);
 
   const canEmiOnly = useCan('collection.emi_only');
@@ -233,15 +235,29 @@ export function RecordReceiptForm({
       onSuccess(saved);
     } catch (err) {
       const apiErr = toApiError(err);
-      const message =
-        apiErr.code === 'AMOUNT_EXCEEDS_DUE' || apiErr.code === 'EMI_ONLY_EXCEEDS_DUE'
-          ? apiErr.detail || resolveErrorMessage(apiErr, t)
-          : resolveErrorMessage(apiErr, t);
-      setSubmitError(message);
-      if (apiErr.code === 'AMOUNT_EXCEEDS_DUE' || apiErr.code === 'EMI_ONLY_EXCEEDS_DUE') {
-        amountInputRef.current?.focus();
-      } else if (apiErr.status === 0 || apiErr.status >= 500) {
-        setCanRetry(true);
+      if (apiErr.code === 'CASH_LIMIT_EXCEEDED') {
+        const heldVal = apiErr.properties?.held as number | string | undefined;
+        const limitVal = apiErr.properties?.limit as number | string | undefined;
+        const limitMsg =
+          heldVal !== undefined && limitVal !== undefined
+            ? t('ledger:record.cashLimitReached', {
+                held: formatMoney(heldVal, { paise: 'auto' }),
+                limit: formatMoney(limitVal, { paise: 'auto' }),
+              })
+            : resolveErrorMessage(apiErr, t);
+        notify?.error(limitMsg, { requestId: apiErr.requestId });
+        setSubmitError(limitMsg);
+      } else {
+        const message =
+          apiErr.code === 'AMOUNT_EXCEEDS_DUE' || apiErr.code === 'EMI_ONLY_EXCEEDS_DUE'
+            ? apiErr.detail || resolveErrorMessage(apiErr, t)
+            : resolveErrorMessage(apiErr, t);
+        setSubmitError(message);
+        if (apiErr.code === 'AMOUNT_EXCEEDS_DUE' || apiErr.code === 'EMI_ONLY_EXCEEDS_DUE') {
+          amountInputRef.current?.focus();
+        } else if (apiErr.status === 0 || apiErr.status >= 500) {
+          setCanRetry(true);
+        }
       }
     } finally {
       setSubmitting(false);

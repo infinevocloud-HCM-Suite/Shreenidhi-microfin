@@ -44,4 +44,13 @@ public interface LoanReceiptRepository<T extends LoanReceiptBase> extends JpaRep
         + " and r.reversesReceiptId is null"
         + " and not exists (select 1 from #{#entityName} rev where rev.reversesReceiptId = r.id)")
     Optional<LocalDate> findLatestPostedReceiptDate(@Param("loanId") Long loanId);
+
+    List<T> findByCollectedByAndReceiptDateAndModeOrderByRecordedAtAscIdAsc(
+        Long collectedBy,
+        LocalDate receiptDate,
+        PaymentMode mode);
+
+    Optional<T> findTopByCollectedByAndReceiptDateLessThanEqualOrderByReceiptDateDescIdDesc(
+        Long collectedBy,
+        LocalDate asOf);
 }

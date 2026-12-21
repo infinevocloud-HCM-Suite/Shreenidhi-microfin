@@ -11,6 +11,7 @@
     "collection": "Collection",
     "ledger": "Ledger",
     "record-receipt": "Record receipt",
+    "cash-handover": "Cash handover",
     "receipt-reversals": "Receipt reversals",
     "foreclosures": "Foreclosures",
     "agent-allocation": "Agent allocation",

@@ -61,7 +61,8 @@
     "submit": "Record Receipt",
     "submitting": "Recording...",
     "retry": "Retry",
-    "modesLoadError": "Payment modes could not be loaded. Reload the page or ask an admin to check the payment mode list."
+    "modesLoadError": "Payment modes could not be loaded. Reload the page or ask an admin to check the payment mode list.",
+    "cashLimitReached": "Cash limit reached: you hold {{held}} of {{limit}}. Hand over cash at the branch, or take this payment by UPI / bank transfer."
   },
   "trialBalance": {
     "title": "Trial Balance",

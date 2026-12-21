@@ -23,7 +23,7 @@ Branch: `feature/T-12-foreclosure-settlement`
   - `ForeclosureServiceTest` (`U11`): self-approval guard & `"SELF-APPROVED: "` prefix.
 - **Integration (`I1–I21`):**
   - `ForeclosureIntegrationTest` (`I1–I18`): all 9 endpoint `@PreAuthorize` checks (403 before 400), preview & request in both `sn_business` (OWN scope) and `sn_group`, stale `expectedSettlement` 409 with `current`, duplicate open request 409, BRANCH approval + override bounds & audit log, self-approval BRANCH vs ADMIN, withdraw/reject releasing `uk_fcl_open_loan`, settle end-to-end (B/G) including `REBATE` charge `FCL-<id>`, `FORECLOSED` status & `closed_on`, per-loan receivable/unearned trial balance net 0 & `INTEREST_INCOME` earned credit, `R = 0` settle, next-day expiry & re-approval, mid-approval normal receipt 409, `requestId` replay, post-foreclosure lockouts (receipt, write-off, penalty job), concurrent settle lock, scoped `/api/foreclosures` listing, receipt & status panel fields.
-  - `DatabasePrivilegesIntegrationTest` (`I19`), `LoanProductsAndSettingsIntegrationTest` (`I20`), `PermissionCatalogueConsistencyTest` (`I21`), `CoreAndLedgerSchemaIntegrationTest` (V21 parity & table counts).
+  - `DatabasePrivilegesIntegrationTest` (`I19`), `LoanProductsAndSettingsIntegrationTest` (`I20`), `PermissionCatalogueConsistencyTest` (`I21`), `CoreAndLedgerSchemaIntegrationTest` (V22 parity & table counts; renumbered from V21 at merge, T-37 took V21).
 - **Playwright (`P1–P8`):** `frontend/e2e/T-12-foreclosure.spec.ts` (mocked API responses, following repo Playwright suite pattern).
 - **Manual checks (`M1–M2`):** Pending owner verification against legacy group foreclosure preview and receipt print layout.
 

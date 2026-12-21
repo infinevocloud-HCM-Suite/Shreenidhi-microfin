@@ -98,17 +98,17 @@ CREATE TABLE sn_group.foreclosure (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 INSERT INTO sn_core.permission (code, kind, parent_id, label, loan_type, sort_order, scope_applies, created_at, created_by)
-SELECT 'foreclosure.view', 'SCREEN', NULL, 'Foreclosures: view requests and figures', 'BOTH', 570, 1, @now, 1
+SELECT 'foreclosure.view', 'SCREEN', NULL, 'Foreclosures: view requests and figures', 'BOTH', 580, 1, @now, 1
  WHERE NOT EXISTS (SELECT 1 FROM sn_core.permission WHERE code = 'foreclosure.view');
 
 SET @fcl_view = (SELECT id FROM sn_core.permission WHERE code = 'foreclosure.view');
 
 INSERT INTO sn_core.permission (code, kind, parent_id, label, loan_type, sort_order, scope_applies, created_at, created_by)
 SELECT v.code, 'BUTTON', @fcl_view, v.label, 'BOTH', v.sort_order, 1, @now, 1
-  FROM (SELECT 'foreclosure.request' AS code, 'Preview and ask for foreclosure of a loan' AS label, 571 AS sort_order
-        UNION ALL SELECT 'foreclosure.approve', 'Approve or reject a foreclosure', 572
-        UNION ALL SELECT 'foreclosure.rebate.override', 'Lower the foreclosure rebate (within the product cap, with a reason)', 573
-        UNION ALL SELECT 'foreclosure.settle', 'Record the foreclosure settlement receipt', 574) v
+  FROM (SELECT 'foreclosure.request' AS code, 'Preview and ask for foreclosure of a loan' AS label, 581 AS sort_order
+        UNION ALL SELECT 'foreclosure.approve', 'Approve or reject a foreclosure', 582
+        UNION ALL SELECT 'foreclosure.rebate.override', 'Lower the foreclosure rebate (within the product cap, with a reason)', 583
+        UNION ALL SELECT 'foreclosure.settle', 'Record the foreclosure settlement receipt', 584) v
  WHERE NOT EXISTS (SELECT 1 FROM sn_core.permission p WHERE p.code = v.code);
 
 INSERT INTO sn_core.role_permission (role_id, permission_id, scope, created_at, created_by)
@@ -122,7 +122,7 @@ SELECT r.id, p.id, 'ALL', @now, 1
                     WHERE x.role_id = r.id AND x.permission_id = p.id);
 
 INSERT INTO sn_core.menu_item (item_key, kind, parent_id, label_key, label, path, icon, permission_id, loan_type, sort_order, phone_bar_allowed, created_at, created_by)
-SELECT 'foreclosures', 'ITEM', g.id, 'menu.foreclosures', 'Foreclosures', '/app/collection/foreclosures', 'report', p.id, 'BOTH', 405, 0, @now, 1
+SELECT 'foreclosures', 'ITEM', g.id, 'menu.foreclosures', 'Foreclosures', '/app/collection/foreclosures', 'report', p.id, 'BOTH', 406, 0, @now, 1
   FROM sn_core.menu_item g
   JOIN sn_core.permission p ON p.code = 'foreclosure.view'
  WHERE g.item_key = 'collection'

@@ -11,7 +11,7 @@ public final class ForeclosurePermissions {
         kind = PermissionKind.SCREEN,
         label = "Foreclosures: view requests and figures",
         loanType = RoleLoanType.BOTH,
-        sortOrder = 570,
+        sortOrder = 580,
         scopeApplies = true
     )
     public static final String FORECLOSURE_VIEW = "foreclosure.view";
@@ -21,7 +21,7 @@ public final class ForeclosurePermissions {
         parent = FORECLOSURE_VIEW,
         label = "Preview and ask for foreclosure of a loan",
         loanType = RoleLoanType.BOTH,
-        sortOrder = 571,
+        sortOrder = 581,
         scopeApplies = true
     )
     public static final String FORECLOSURE_REQUEST = "foreclosure.request";
@@ -31,7 +31,7 @@ public final class ForeclosurePermissions {
         parent = FORECLOSURE_VIEW,
         label = "Approve or reject a foreclosure",
         loanType = RoleLoanType.BOTH,
-        sortOrder = 572,
+        sortOrder = 582,
         scopeApplies = true
     )
     public static final String FORECLOSURE_APPROVE = "foreclosure.approve";
@@ -41,7 +41,7 @@ public final class ForeclosurePermissions {
         parent = FORECLOSURE_VIEW,
         label = "Lower the foreclosure rebate (within the product cap, with a reason)",
         loanType = RoleLoanType.BOTH,
-        sortOrder = 573,
+        sortOrder = 583,
         scopeApplies = true
     )
     public static final String FORECLOSURE_REBATE_OVERRIDE = "foreclosure.rebate.override";
@@ -51,7 +51,7 @@ public final class ForeclosurePermissions {
         parent = FORECLOSURE_VIEW,
         label = "Record the foreclosure settlement receipt",
         loanType = RoleLoanType.BOTH,
-        sortOrder = 574,
+        sortOrder = 584,
         scopeApplies = true
     )
     public static final String FORECLOSURE_SETTLE = "foreclosure.settle";

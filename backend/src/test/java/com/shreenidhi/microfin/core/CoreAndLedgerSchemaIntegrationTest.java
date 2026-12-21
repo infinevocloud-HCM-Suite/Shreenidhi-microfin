@@ -185,7 +185,7 @@ class CoreAndLedgerSchemaIntegrationTest {
             String.class);
         assertThat(installedBy).hasSizeGreaterThanOrEqualTo(2).containsOnly(TestcontainersConfiguration.MIGRATE_USER);
 
-        // 16 T-07 + V1 job_run_log + flyway_schema_history + V4 stage_event + 10 T-32 + 2 T-06 + V12 ledger_account = 32 in sn_core; 9 each in loan schemas + V16 agent_loan_assignment + V19 customer + customer_file (sn_business) + V20 receipt_reversal_request (both) + V21 foreclosure (both).
+        // 16 T-07 + V1 job_run_log + flyway_schema_history + V4 stage_event + 10 T-32 + 2 T-06 + V12 ledger_account = 32 in sn_core; 9 each in loan schemas + V16 agent_loan_assignment + V19 customer + customer_file (sn_business) + V20 receipt_reversal_request (both) + V22 foreclosure (both); V21 T-37 alters only.
         assertThat(tableCount("sn_core")).isEqualTo(32);
         assertThat(tableCount("sn_business")).isEqualTo(14);
         assertThat(tableCount("sn_group")).isEqualTo(11);
