@@ -21,6 +21,7 @@ export const APP_ROUTES: readonly AppRouteEntry[] = [
   { path: '/app/settings/loan', requiredAction: 'settings.view', fallbackLanding: true },
   { path: '/app/tools/emi-calculator', requiredAction: 'loan.quote', fallbackLanding: true },
   { path: '/app/collection/receipt', requiredAction: 'collection.record', fallbackLanding: true },
+  { path: '/app/collection/cash-handover', requiredAction: 'cash.handover.view', fallbackLanding: true },
   { path: '/app/collection/reversals', requiredAction: 'collection.reversal.view', fallbackLanding: true },
   { path: '/app/business/agent-allocation', requiredAction: 'agent_assignment.view', fallbackLanding: true },
   { path: '/app/business/customers', requiredAction: 'customer.view', fallbackLanding: false },
