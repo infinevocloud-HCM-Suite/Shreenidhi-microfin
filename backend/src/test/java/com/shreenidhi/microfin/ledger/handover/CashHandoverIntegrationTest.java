@@ -76,6 +76,7 @@ import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAccountRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanInstallment;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanInstallmentRepository;
 import com.shreenidhi.microfin.ledger.handover.api.CutoverResult;
+import com.shreenidhi.microfin.ledger.reversal.ReversalPermissions;
 import com.shreenidhi.microfin.ledger.journal.JournalService;
 import com.shreenidhi.microfin.ledger.journal.api.TrialBalance;
 import com.shreenidhi.microfin.ledger.journal.api.TrialBalanceRow;
@@ -257,9 +258,12 @@ class CashHandoverIntegrationTest {
         jdbc.update("UPDATE sn_core.app_setting SET setting_value = '0.00' WHERE setting_key = 'cash.limit_per_agent'");
         jdbc.update("DELETE FROM sn_business.agent_loan_assignment");
         for (String schema : List.of("sn_business", "sn_group")) {
+            jdbc.update("DELETE FROM " + schema + ".receipt_reversal_request");
             jdbc.update("DELETE FROM " + schema + ".journal_line");
+            jdbc.update("DELETE FROM " + schema + ".journal_entry WHERE reversal_of_entry_id IS NOT NULL");
             jdbc.update("DELETE FROM " + schema + ".journal_entry");
             jdbc.update("DELETE FROM " + schema + ".loan_allocation");
+            jdbc.update("DELETE FROM " + schema + ".loan_receipt WHERE reverses_receipt_id IS NOT NULL");
             jdbc.update("DELETE FROM " + schema + ".loan_receipt");
             jdbc.update("DELETE FROM " + schema + ".cash_handover");
             jdbc.update("DELETE FROM " + schema + ".loan_charge WHERE reverses_charge_id IS NOT NULL");
@@ -675,6 +679,17 @@ class CashHandoverIntegrationTest {
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("HANDOVER_SELF_CONFIRM"));
 
+        // Rule 9 (owner review 2026-12-21): confirm scope OWN -> 403, even for an own branch
+        Authentication ownConfirmer = cashierAuth(cashierOne.getId(), Set.of(branch1.getId()), DataScope.OWN, LoanType.BUSINESS);
+        mockMvc.perform(post("/api/cash-handovers/confirm")
+                .with(authentication(ownConfirmer))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"agentUserId": %d, "branchId": %d, "expectedAmount": 1500.00, "cashHanded": 1500.00}
+                    """.formatted(agentAlpha.getId(), branch1.getId())))
+            .andExpect(status().isForbidden());
+        assertThat(businessHandovers.findByAgentUserIdAndHandoverDate(agentAlpha.getId(), DAY1)).isEmpty();
+
         // I11: branch outside scope -> 403; agent not in branch -> 400 AGENT_INVALID
         mockMvc.perform(post("/api/cash-handovers/confirm")
                 .with(authentication(cashierAuth))
@@ -823,10 +838,39 @@ class CashHandoverIntegrationTest {
         crAgent.setAgentUserId(cashierOne.getId());
         businessJournalLines.saveAndFlush(crAgent);
 
+        // Positive CASH_IN_HAND for a user with no receipt (e.g. a cash disbursement line) -> skipped, not fatal
+        BusinessJournalEntry noReceiptEntry = new BusinessJournalEntry();
+        noReceiptEntry.setEntryDate(cutover);
+        noReceiptEntry.setEntryType(JournalEntryType.CHARGE);
+        noReceiptEntry.setLoanId(bizLoanB1.getId());
+        noReceiptEntry.setSourceTable("loan_receipt");
+        noReceiptEntry.setSourceId(9998L);
+        noReceiptEntry.setDescription("Synthetic positive balance without a receipt");
+        noReceiptEntry.setPostedAt(AppTime.now(mutableClock));
+        noReceiptEntry = businessJournalEntries.saveAndFlush(noReceiptEntry);
+
+        BusinessJournalLine drNoReceipt = new BusinessJournalLine();
+        drNoReceipt.setEntryId(noReceiptEntry.getId());
+        drNoReceipt.setLineNo(1);
+        drNoReceipt.setAccountId(chartOfAccounts.idOf(AccountCode.CASH_IN_HAND));
+        drNoReceipt.setDirection(Direction.DEBIT);
+        drNoReceipt.setAmount(new BigDecimal("300.00"));
+        drNoReceipt.setAgentUserId(agentBeta.getId() + 1000L);
+        businessJournalLines.saveAndFlush(drNoReceipt);
+
+        BusinessJournalLine crNoReceipt = new BusinessJournalLine();
+        crNoReceipt.setEntryId(noReceiptEntry.getId());
+        crNoReceipt.setLineNo(2);
+        crNoReceipt.setAccountId(chartOfAccounts.idOf(AccountCode.CASH_AT_BRANCH));
+        crNoReceipt.setDirection(Direction.CREDIT);
+        crNoReceipt.setAmount(new BigDecimal("300.00"));
+        businessJournalLines.saveAndFlush(crNoReceipt);
+
         CutoverResult first = cashHandoverService.closeMigratedCash(LoanType.BUSINESS, cutover);
         assertThat(first.agents()).isEqualTo(2);
         assertThat(first.total()).isEqualByComparingTo("3700.00");
         assertThat(first.skippedNegative()).isEqualTo(1);
+        assertThat(first.skippedNoReceipt()).isEqualTo(1);
 
         List<BusinessCashHandover> rows = businessHandovers.findAll();
         assertThat(rows).hasSize(2);
@@ -845,6 +889,84 @@ class CashHandoverIntegrationTest {
         CutoverResult second = cashHandoverService.closeMigratedCash(LoanType.BUSINESS, cutover);
         assertThat(second.agents()).isZero();
         assertThat(businessHandovers.findAll()).hasSize(2);
+    }
+
+    @Test // I22: T-38 CASH reversal after handover lowers cash in hand; negative -> NOTHING_TO_HAND_OVER
+    void reversalAfterHandoverLowersCashInHand() throws Exception {
+        Authentication maker = AccessAuthentications.from(
+            new AccessClaims(agentAlpha.getId(), LoanType.BUSINESS, Set.of(branch1.getId()), Map.of(
+                CollectionPermissions.COLLECTION_RECORD, DataScope.BRANCH,
+                CollectionPermissions.COLLECTION_VIEW, DataScope.BRANCH,
+                ReversalPermissions.COLLECTION_REVERSAL_VIEW, DataScope.BRANCH,
+                ReversalPermissions.COLLECTION_REVERSAL_REQUEST, DataScope.BRANCH)),
+            "agent.alpha", "Agent Alpha");
+        Authentication checker = AccessAuthentications.from(
+            new AccessClaims(cashierOne.getId(), LoanType.BUSINESS, Set.of(branch1.getId()), Map.of(
+                CashHandoverPermissions.CASH_HANDOVER_VIEW, DataScope.BRANCH,
+                CashHandoverPermissions.CASH_HANDOVER_CONFIRM, DataScope.BRANCH,
+                ReversalPermissions.COLLECTION_REVERSAL_VIEW, DataScope.BRANCH,
+                ReversalPermissions.COLLECTION_REVERSAL_APPROVE, DataScope.BRANCH)),
+            "cashier.one", "Cashier One");
+
+        String receiptJson = mockMvc.perform(post("/api/loans/{id}/receipts", bizLoanB1.getId())
+                .with(authentication(maker))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"requestId": "%s", "amount": 1000.00, "mode": "CASH", "reference": null}
+                    """.formatted(UUID.randomUUID())))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        long receiptId = objectMapper.readTree(receiptJson).get("id").asLong();
+
+        mockMvc.perform(post("/api/cash-handovers/confirm")
+                .with(authentication(checker))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"agentUserId": %d, "branchId": %d, "expectedAmount": 1000.00, "cashHanded": 1000.00}
+                    """.formatted(agentAlpha.getId(), branch1.getId())))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("CONFIRMED"));
+        assertThat(cashInHand.inSchema(LoanType.BUSINESS, agentAlpha.getId(), DAY1)).isEqualByComparingTo("0.00");
+
+        String requestJson = mockMvc.perform(post("/api/receipts/{id}/reversal-requests", receiptId)
+                .with(authentication(maker))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"kind": "CORRECTION", "reason": "Recorded against the wrong loan"}
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        long requestId = objectMapper.readTree(requestJson).get("id").asLong();
+
+        mockMvc.perform(post("/api/receipt-reversals/{id}/approve", requestId)
+                .with(authentication(checker))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"note": "Checked with the branch"}
+                    """))
+            .andExpect(status().isOk());
+
+        // The reversal credits the agent's CASH_IN_HAND by the receipt amount: 0.00 - 1000.00
+        assertThat(cashInHand.inSchema(LoanType.BUSINESS, agentAlpha.getId(), DAY1)).isEqualByComparingTo("-1000.00");
+        TrialBalance tb = journalService.trialBalance(LoanType.BUSINESS, DAY1);
+        assertThat(tb.totalDebit()).isEqualByComparingTo(tb.totalCredit());
+
+        // Next day: the negative figure is shown and blocks a confirmation
+        mutableClock.setInstant(DAY2_INSTANT);
+        mockMvc.perform(get("/api/cash-handovers/today")
+                .with(authentication(checker))
+                .param("branchId", branch1.getId().toString()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.agentUserId == %d)].expected".formatted(agentAlpha.getId())).value(-1000.00));
+        mockMvc.perform(post("/api/cash-handovers/confirm")
+                .with(authentication(checker))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"agentUserId": %d, "branchId": %d, "expectedAmount": -1000.00, "cashHanded": 0.00}
+                    """.formatted(agentAlpha.getId(), branch1.getId())))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("NOTHING_TO_HAND_OVER"));
+        assertThat(businessHandovers.findByAgentUserIdAndHandoverDate(agentAlpha.getId(), DAY2)).isEmpty();
     }
 
     @Test // I17, I18, I19, I21: scopes, group workspace isolation, and 403 per endpoint

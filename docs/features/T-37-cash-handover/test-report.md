@@ -80,3 +80,24 @@ declare, or declare + confirm) failed at commit. New tests I20d, I20e.
 
 \* The same 8 `core` classes lose the Testcontainers MySQL connection in every full run (seen on `16d4cdd`, `170050a`,
 `f789322`) and pass alone: an environment / test-order issue, not T-37 (KNOWN_GAPS candidate).
+
+## 2026-12-21 — Owner review (`/review 75`), fixes in the session, V21 on top of T-33 V19 + T-38 V20
+
+Fixed in this pass (SMALL items from the reviewer agent; no LARGE items):
+1. `CashHandoverService.confirm`: confirm scope `OWN` → 403 (spec rule 9 is ALL / BRANCH only); `CashHandoverQueryService.today` `canConfirm` true only for ALL or BRANCH-with-branch.
+2. `closeMigratedCash`: an agent with cash in hand but no receipt to take the branch from is skipped and counted (`CutoverResult.skippedNoReceipt`) instead of aborting the whole cut-over; the per-agent negative-balance warning removed (counts-only log, spec section 8).
+3. New I22 `reversalAfterHandoverLowersCashInHand` (spec section 11, after T-38): CASH receipt → CONFIRMED → T-38 reversal approved → cash in hand −1 000.00, trial balance balanced; next day Today shows expected −1 000.00 and confirm → 409 `NOTHING_TO_HAND_OVER`.
+4. I8–I11 adds OWN-scope confirm → 403; I16 adds the no-receipt skip (`skippedNoReceipt = 1`). Test cleanup deletes `receipt_reversal_request`, reversing receipts and reversal entries first.
+5. `client.test.ts`: `properties` keeps non-standard problem fields (`held`, `limit`, `amount`); absent when none.
+6. Stale references: `CashHandoverPermissions` "seeded in V21"; `checklist.md` migration path `V21__T-37_cash_handover.sql`.
+
+| Suite | Result | Detail | Time |
+|---|---|---|---|
+| Harness check (`node .claude/scripts/check-harness.js`) | PASS | 0 findings | <1s |
+| Backend verify (`mvnw -B verify`, Testcontainers MySQL 8.4, V1–V21) | PASS | 470 tests, 0 failures, 0 errors, 0 skipped | 895s |
+| Frontend lint | PASS | 0 errors | 7s |
+| Frontend unit | PASS | 46 passed | 13s |
+| Frontend build | PASS | Vite production bundle built | 23s |
+| Playwright E2E | PASS | 134 passed, 0 failed (incl. T-37 P1–P8) | 714s |
+
+Logs: `.claude/results/2026-12-21T09-59-46-918Z/`. Accepted as is: Playwright P1/P7 use mocked APIs (repo convention); the Today list's per-load journal aggregation goes to KNOWN_GAPS at docs-sync.

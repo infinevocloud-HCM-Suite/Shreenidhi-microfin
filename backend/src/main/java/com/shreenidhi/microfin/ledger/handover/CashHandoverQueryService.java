@@ -165,7 +165,7 @@ public class CashHandoverQueryService {
         Map<Long, String> branchNames = branchReadService.namesOf(branchIdsToResolve);
         BigDecimal limit = Money.scale(appSettings.getDecimal(CashLimitGuard.SETTING_KEY));
         boolean canConfirmBranch = user.scopeOf(CashHandoverPermissions.CASH_HANDOVER_CONFIRM)
-            .map(s -> s == DataScope.ALL || user.branchIds().contains(branchId))
+            .map(s -> s == DataScope.ALL || (s == DataScope.BRANCH && user.branchIds().contains(branchId)))
             .orElse(false);
 
         BigDecimal zero = Money.scale(BigDecimal.ZERO);

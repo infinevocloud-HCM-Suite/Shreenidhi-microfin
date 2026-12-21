@@ -4,7 +4,7 @@ import com.shreenidhi.microfin.common.security.PermissionDef;
 import com.shreenidhi.microfin.common.security.PermissionKind;
 import com.shreenidhi.microfin.common.security.RoleLoanType;
 
-/** Permission action codes for daily cash handovers (T-37, seeded in V19). */
+/** Permission action codes for daily cash handovers (T-37, seeded in V21). */
 public final class CashHandoverPermissions {
 
     @PermissionDef(

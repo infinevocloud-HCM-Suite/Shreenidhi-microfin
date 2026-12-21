@@ -117,6 +117,10 @@ public class CashHandoverService {
         }
 
         ScopeFilter scope = CashHandoverSupport.resolveScope(user, CashHandoverPermissions.CASH_HANDOVER_CONFIRM);
+        if (scope.isOwn()) {
+            // Spec rule 9: confirm is scoped ALL or BRANCH only; OWN cannot confirm anyone's cash.
+            throw new ForbiddenException("Access denied: confirming a handover needs scope ALL or BRANCH");
+        }
         scope.assertBranch(request.branchId());
 
         if (request.agentUserId().equals(user.userId())) {
@@ -207,6 +211,7 @@ public class CashHandoverService {
             List<AgentBalance> balances = cashInHand.byAgent(loanType, cutoverDate);
             int agents = 0;
             int skippedNegative = 0;
+            int skippedNoReceipt = 0;
             BigDecimal total = Money.scale(BigDecimal.ZERO);
 
             List<Long> agentIds = balances.stream().map(AgentBalance::getAgentUserId).toList();
@@ -216,8 +221,6 @@ public class CashHandoverService {
                 Long agentId = ab.getAgentUserId();
                 BigDecimal balance = ab.getBalance() == null ? Money.scale(BigDecimal.ZERO) : Money.scale(ab.getBalance());
                 if (balance.compareTo(BigDecimal.ZERO) < 0) {
-                    log.warn("Skipping negative cash balance at migration cutover loanType={} agentId={} balance={}",
-                        loanType, agentId, balance.toPlainString());
                     skippedNegative++;
                     continue;
                 }
@@ -228,7 +231,12 @@ public class CashHandoverService {
                     continue;
                 }
 
-                Long branchId = resolveLatestReceiptBranchId(repos, agentId, cutoverDate);
+                Optional<Long> branchOpt = resolveLatestReceiptBranchId(repos, agentId, cutoverDate);
+                if (branchOpt.isEmpty()) {
+                    skippedNoReceipt++;
+                    continue;
+                }
+                Long branchId = branchOpt.get();
                 CashHandoverBase row = newHandover(loanType);
                 row.setAgentUserId(agentId);
                 row.setBranchId(branchId);
@@ -253,9 +261,10 @@ public class CashHandoverService {
                 total = Money.scale(total.add(balance));
             }
 
-            log.info("Migration cutover cash handover finished loanType={} cutoverDate={} agents={} total={} skippedNegative={}",
-                loanType, cutoverDate, agents, total.toPlainString(), skippedNegative);
-            return new CutoverResult(agents, total, skippedNegative);
+            log.info("Migration cutover cash handover finished loanType={} cutoverDate={} agents={} total={} skippedNegative={}"
+                    + " skippedNoReceipt={}",
+                loanType, cutoverDate, agents, total.toPlainString(), skippedNegative, skippedNoReceipt);
+            return new CutoverResult(agents, total, skippedNegative, skippedNoReceipt);
         } finally {
             if (setActor) {
                 JobActor.clear();
@@ -263,16 +272,17 @@ public class CashHandoverService {
         }
     }
 
-    private Long resolveLatestReceiptBranchId(LedgerRepositorySet repos, Long agentId, LocalDate cutoverDate) {
+    /** Branch of the agent's latest receipt on or before the cut-over; empty when the agent has no receipt. */
+    private Optional<Long> resolveLatestReceiptBranchId(LedgerRepositorySet repos, Long agentId, LocalDate cutoverDate) {
         Optional<? extends LoanReceiptBase> latestReceipt = repos.receipts()
             .findTopByCollectedByAndReceiptDateLessThanEqualOrderByReceiptDateDescIdDesc(agentId, cutoverDate);
         if (latestReceipt.isEmpty()) {
-            throw new IllegalStateException("No receipt found to resolve branch for agent " + agentId);
+            return Optional.empty();
         }
         Long loanId = latestReceipt.get().getLoanId();
-        return repos.accounts().findById(loanId)
+        return Optional.of(repos.accounts().findById(loanId)
             .map(LoanAccountBase::getBranchId)
-            .orElseThrow(() -> new IllegalStateException("Loan not found for receipt loanId " + loanId));
+            .orElseThrow(() -> new IllegalStateException("Loan not found for receipt loanId " + loanId)));
     }
 
     /**

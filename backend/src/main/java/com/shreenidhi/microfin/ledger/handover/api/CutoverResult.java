@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 public record CutoverResult(
     int agents,
     BigDecimal total,
-    int skippedNegative
+    int skippedNegative,
+    int skippedNoReceipt
 ) {
 }
