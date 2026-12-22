@@ -26,6 +26,7 @@ resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
         operator: 'GreaterThan'
         threshold: 80
         thresholdType: 'Actual'
+        contactEmails: []
         contactGroups: [
           actionGroupId
         ]
@@ -35,6 +36,7 @@ resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
         operator: 'GreaterThan'
         threshold: 100
         thresholdType: 'Actual'
+        contactEmails: []
         contactGroups: [
           actionGroupId
         ]
@@ -44,6 +46,7 @@ resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
         operator: 'GreaterThan'
         threshold: 100
         thresholdType: 'Forecasted'
+        contactEmails: []
         contactGroups: [
           actionGroupId
         ]
