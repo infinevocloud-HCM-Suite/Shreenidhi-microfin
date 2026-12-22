@@ -38,6 +38,7 @@ public record ProductResponse(
     List<RangeDto> ranges,
     List<DocumentDto> documents,
     LocalDateTime updatedAt,
-    String updatedByName
+    String updatedByName,
+    BigDecimal foreclosureRebateCapPercent
 ) {
 }

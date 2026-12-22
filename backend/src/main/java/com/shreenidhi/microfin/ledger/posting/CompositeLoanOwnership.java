@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 
 /**
@@ -29,5 +30,14 @@ public class CompositeLoanOwnership implements LoanOwnership {
         }
         LoanTypeOwnership delegate = delegates.get(loanType);
         return delegate != null && delegate.holds(loanId, userId, on);
+    }
+
+    @Override
+    public Set<Long> heldLoanIds(LoanType loanType, Long userId, LocalDate on) {
+        if (loanType == null || userId == null || on == null) {
+            return Set.of();
+        }
+        LoanTypeOwnership delegate = delegates.get(loanType);
+        return delegate == null ? Set.of() : delegate.heldLoanIds(userId, on);
     }
 }

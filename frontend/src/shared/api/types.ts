@@ -94,6 +94,7 @@ export interface ApiError {
   detail: string;
   errors?: ApiFieldError[];
   requestId?: string;
+  properties?: Record<string, unknown>;
 }
 
 export interface PageResponse<T> {

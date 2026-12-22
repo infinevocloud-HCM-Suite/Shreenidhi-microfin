@@ -30,6 +30,8 @@ export interface StatusPanelResponse {
   outstanding: number;
   closedOn: string | null;
   canWriteOff: boolean;
+  canRequestForeclosure: boolean;
+  openForeclosureId: number | null;
   history: StatusHistoryRow[];
 }
 

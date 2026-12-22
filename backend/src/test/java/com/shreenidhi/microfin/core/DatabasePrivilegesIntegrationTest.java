@@ -37,6 +37,7 @@ class DatabasePrivilegesIntegrationTest {
     void setup() {
         JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         for (String schema : List.of("sn_business", "sn_group")) {
+            migrateJdbc.update("DELETE FROM " + schema + ".foreclosure");
             migrateJdbc.update("DELETE FROM " + schema + ".receipt_reversal_request");
             migrateJdbc.update("DELETE FROM " + schema + ".journal_line");
             migrateJdbc.update("DELETE FROM " + schema + ".journal_entry");
@@ -161,6 +162,22 @@ class DatabasePrivilegesIntegrationTest {
                 "UPDATE " + schema + ".receipt_reversal_request SET status = 'CANCELLED', updated_at = ?, updated_by = 1 "
                     + "WHERE id = ?",
                 now, reversalReqId)).isEqualTo(1);
+
+            // foreclosure (T-12, mutable: INSERT and UPDATE allowed for sn_app; I19)
+            appJdbc.update(
+                "INSERT INTO " + schema + ".foreclosure (loan_id, status, requested_on, requested_by, requested_at, "
+                    + "quote_date, principal_outstanding, interest_unpaid, unearned_interest, rebate_computed, "
+                    + "rebate_amount, penalty_outstanding, fee_outstanding, total_outstanding, settlement_amount, "
+                    + "created_at, created_by) "
+                    + "VALUES (?, 'REQUESTED', '2026-01-20', 1, ?, '2026-01-20', 1000.00, 100.00, 100.00, 100.00, "
+                    + "100.00, 0.00, 0.00, 1100.00, 1000.00, ?, 1)",
+                loanId, now, now);
+            Long fclId = appJdbc.queryForObject(
+                "SELECT id FROM " + schema + ".foreclosure WHERE loan_id = ?", Long.class, loanId);
+            assertThat(appJdbc.update(
+                "UPDATE " + schema + ".foreclosure SET status = 'REJECTED', decision_note = 'Privilege check', "
+                    + "updated_at = ?, updated_by = 1 WHERE id = ?",
+                now, fclId)).isEqualTo(1);
 
             // loan_allocation
             appJdbc.update(

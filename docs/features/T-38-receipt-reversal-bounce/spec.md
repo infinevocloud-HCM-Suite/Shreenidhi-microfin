@@ -486,7 +486,7 @@ approves on 2026-02-22 (today; window 0 = no limit).
 - `receipt.bounce_charge` = 0: bounce reverses the receipt only; `bounce_charge_id` NULL.
 - Group loan: same flow in `sn_group`; group CHEQUE receipts exist since T-08.
 - Receipt with `handover_id` set (after T-37): allowed; T-37 decides how a reversal after handover is settled
-  (KNOWN_GAPS note).
+  (KNOWN_GAPS note). _(T-37: `handover_id` is never set; the reversal credits the agent's cash in hand, see T-37 spec rule 1 and I22)_
 
 ## 11. Tests
 

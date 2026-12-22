@@ -8,5 +8,6 @@ public enum JournalEntryType {
     WAIVER,
     REBATE,
     REVERSAL,
-    WRITE_OFF
+    WRITE_OFF,
+    HANDOVER
 }

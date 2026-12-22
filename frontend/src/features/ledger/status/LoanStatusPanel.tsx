@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   CardContent,
+  Chip,
   CircularProgress,
   Stack,
   Table,
@@ -18,6 +19,8 @@ import {
   useTheme,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { Link as RouterLink } from 'react-router';
+import { ForeclosureRequestDialog } from '../foreclosure/ForeclosureRequestDialog';
 import { LoanStatusChip } from './LoanStatusChip';
 import { useLoanStatus } from './useLoanStatus';
 import { WriteOffDialog } from './WriteOffDialog';
@@ -36,6 +39,7 @@ export function LoanStatusPanel({ loanId }: LoanStatusPanelProps) {
   const isPhone = useMediaQuery(theme.breakpoints.down('sm'));
   const { data, loading, error, reload } = useLoanStatus(loanId);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [forecloseOpen, setForecloseOpen] = useState(false);
 
   if (loanId === null) {
     return (
@@ -93,15 +97,38 @@ export function LoanStatusPanel({ loanId }: LoanStatusPanelProps) {
                 </Typography>
               </Stack>
 
-              {data.canWriteOff && (
-                <Button
-                  variant="contained"
-                  color="error"
-                  onClick={() => setDialogOpen(true)}
-                >
-                  {t('ledger:writeOff.button')}
-                </Button>
-              )}
+              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                {data.openForeclosureId !== null && (
+                  <Chip
+                    component={RouterLink}
+                    to={`/app/collection/foreclosures?id=${data.openForeclosureId}`}
+                    clickable
+                    color="warning"
+                    variant="outlined"
+                    label={t('ledger:foreclosure.openChip')}
+                    data-testid="foreclosure-open-chip"
+                  />
+                )}
+                {data.canRequestForeclosure && (
+                  <Button
+                    variant="outlined"
+                    color="warning"
+                    onClick={() => setForecloseOpen(true)}
+                    data-testid="foreclose-button"
+                  >
+                    {t('ledger:foreclosure.button')}
+                  </Button>
+                )}
+                {data.canWriteOff && (
+                  <Button
+                    variant="contained"
+                    color="error"
+                    onClick={() => setDialogOpen(true)}
+                  >
+                    {t('ledger:writeOff.button')}
+                  </Button>
+                )}
+              </Stack>
             </Stack>
 
             <Stack
@@ -194,6 +221,16 @@ export function LoanStatusPanel({ loanId }: LoanStatusPanelProps) {
         onClose={() => setDialogOpen(false)}
         onSuccess={() => {
           setDialogOpen(false);
+          void reload();
+        }}
+      />
+
+      <ForeclosureRequestDialog
+        open={forecloseOpen}
+        loanId={data.loanId}
+        onClose={() => setForecloseOpen(false)}
+        onSuccess={() => {
+          setForecloseOpen(false);
           void reload();
         }}
       />
