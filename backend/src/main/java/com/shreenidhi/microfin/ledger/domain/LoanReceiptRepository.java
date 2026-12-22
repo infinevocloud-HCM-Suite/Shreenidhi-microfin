@@ -8,13 +8,15 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.NoRepositoryBean;
 import org.springframework.data.repository.query.Param;
 
 /** Shared repository contract for {@code loan_receipt} across both loan schemas. */
 @NoRepositoryBean
-public interface LoanReceiptRepository<T extends LoanReceiptBase> extends JpaRepository<T, Long> {
+public interface LoanReceiptRepository<T extends LoanReceiptBase>
+    extends JpaRepository<T, Long>, JpaSpecificationExecutor<T> {
 
     Optional<T> findByRequestId(String requestId);
 
@@ -69,4 +71,11 @@ public interface LoanReceiptRepository<T extends LoanReceiptBase> extends JpaRep
     Optional<T> findTopByCollectedByAndReceiptDateLessThanEqualOrderByReceiptDateDescIdDesc(
         Long collectedBy,
         LocalDate asOf);
+
+    List<T> findByLoanIdInAndStatusAndReceiptDate(
+        Collection<Long> loanIds,
+        ReceiptStatus status,
+        LocalDate receiptDate);
+
+    List<T> findAllByIdIn(Collection<Long> ids);
 }
