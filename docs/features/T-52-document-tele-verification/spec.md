@@ -2,14 +2,14 @@
 
 | Field | Value |
 |---|---|
-| Status | DRAFT (created 2026-12-22 from the `T-34` split after owner review) |
+| Status | APPROVED |
 | Phase | C. Business loans (C2) — `docs/order-of-work.md` (split out of `T-34`, owner 2026-12-22, decision D4) |
 | Loan type | Business |
 | Branch | `feature/T-52-document-tele-verification` (from `develop`) |
 | PR | #… |
 | Depends on | `T-34` (application, guarantors, files, `BusinessStageSubjectPort`; must be MERGED), `T-47` (MERGED #28), `T-33` (MERGED #68), `T-32` (MERGED #29); decisions D4, D5 (owner 2026-12-22, **DECIDED**); open question `F5` (**decided by the owner 2026-12-22**, §15) |
 | Size | **L (6 days)** |
-| Approved by / date | |
+| Approved by / date | Owner, 2026-12-22 |
 
 ## 1. Requirement
 
@@ -464,3 +464,7 @@ All decided by the owner on 2026-12-22.
    reject / send-back only through the stage's own endpoints, which enforce the preconditions; tested per stage (I17).
 3. **Split (D4).** *Decided by the owner 2026-12-22:* document and tele-verification are this ticket, depending on
    `T-34`; their forms are `T-19`'s.
+
+**Confirmed by the owner 2026-12-22 at approval** (choices made in the revision):
+- A call may be logged for a subject already VERIFIED; the latest valid call decides the status.
+- The generic reject / send-back block is done with `StageSubjectPort.allowsGenericCommands` and `CommandOrigin` overloads on the T-47 `StageEngine` (core change).
