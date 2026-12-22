@@ -151,12 +151,14 @@ test('M8-M12: T-46 full copy of locations, roles/grants, merged staff, business 
   assert.match(out1, /01-restore: PASS/);
   assert.match(out1, /02-preflight: PASS/);
   assert.match(out1, /03-masters: PASS/);
+  assert.match(out1, /04-loans-replay: PASS/);
   assert.match(out1, /05-compare: PASS/);
 
-  // PII boundary check: stdout must never echo synthetic phone digits or Aadhaar digits
+  // PII boundary check: stdout must never echo synthetic phone digits, Aadhaar digits, or guarantor/staff names
   assert.doesNotMatch(out1, /999900001111/);
   assert.doesNotMatch(out1, /9876543210/);
   assert.doesNotMatch(out1, /staff1@example\.test/);
+  assert.doesNotMatch(out1, /888877776666/);
 
   const pool = createPool(cfg);
   try {
@@ -241,6 +243,84 @@ test('M8-M12: T-46 full copy of locations, roles/grants, merged staff, business 
     assert.equal(Number(userCountAfter[0].cnt), Number(usersBefore[0].cnt));
     const [mappedDistinctUsers] = await pool.query(`SELECT COUNT(DISTINCT target_id) AS cnt FROM sn_legacy.migration_id_map WHERE entity_kind = 'USER'`);
     assert.equal(Number(mappedDistinctUsers[0].cnt), 2);
+
+    // M13 checks: business loan 1 schedule rebuilt via ScheduleGenerator & receipt replayed via PostingService.replay
+    const [loan1] = await pool.query(
+      `SELECT id, principal, total_interest, total_receivable, instalment_count, cached_outstanding, status
+         FROM sn_business.loan_account WHERE migrated_from = '1'`
+    );
+    const [app1Diffs] = await pool.query(
+      `SELECT entity_kind, figure, difference FROM sn_legacy.migration_diff WHERE legacy_key = 'APP-1'`
+    );
+    assert.equal(loan1.length, 1, `APP-1 not migrated; diffs=${JSON.stringify(app1Diffs)}`);
+    assert.equal(Number(loan1[0].principal), 10000);
+    assert.equal(Number(loan1[0].total_interest), 600);
+    assert.equal(Number(loan1[0].total_receivable), 10600);
+    assert.equal(Number(loan1[0].instalment_count), 90);
+    assert.equal(Number(loan1[0].cached_outstanding), 10450);
+    assert.equal(loan1[0].status, 'ACTIVE');
+
+    const [instRows1] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_business.loan_installment WHERE loan_id = ?`, [loan1[0].id]);
+    assert.equal(Number(instRows1[0].cnt), 90);
+
+    // Stage tables populated for loan 1
+    const [guarantors1] = await pool.query(
+      `SELECT g.seq_no FROM sn_business.guarantor g JOIN sn_business.loan_application la ON la.id = g.application_id WHERE la.migrated_from = '1'`
+    );
+    assert.equal(guarantors1.length, 1);
+    const [disb1] = await pool.query(`SELECT disbursed_amount, mode FROM sn_business.disbursement WHERE loan_id = ?`, [loan1[0].id]);
+    assert.equal(Number(disb1[0].disbursed_amount), 10000);
+    assert.equal(disb1[0].mode, 'BANK_TRANSFER');
+
+    // M14 checks: penalty + waiver split cleanly, receipt allocated penalty first (100) then instalment (150)
+    const [alloc1] = await pool.query(
+      `SELECT a.kind, SUM(a.amount) AS total
+         FROM sn_business.loan_allocation a
+         JOIN sn_business.loan_receipt r ON r.id = a.receipt_id
+        WHERE r.loan_id = ?
+        GROUP BY a.kind`,
+      [loan1[0].id]
+    );
+    const allocMap = new Map(alloc1.map((x) => [x.kind, Number(x.total)]));
+    assert.equal(allocMap.get('PENALTY'), 100);
+    assert.equal((allocMap.get('PRINCIPAL') || 0) + (allocMap.get('INTEREST') || 0) + (allocMap.get('ADVANCE') || 0), 150);
+
+    const [journalBalance] = await pool.query(
+      `SELECT COALESCE(SUM(CASE WHEN l.direction = 'DEBIT' THEN l.amount ELSE 0 END), 0) AS dr,
+              COALESCE(SUM(CASE WHEN l.direction = 'CREDIT' THEN l.amount ELSE 0 END), 0) AS cr
+         FROM sn_business.journal_line l`
+    );
+    assert.equal(Number(journalBalance[0].dr), Number(journalBalance[0].cr));
+    assert.ok(Number(journalBalance[0].dr) > 0);
+
+    // M15 checks: overpay loan 5 rolled back cleanly and quarantined
+    const [loan5] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_business.loan_account WHERE migrated_from = '5'`);
+    assert.equal(Number(loan5[0].cnt), 0);
+    const [loan5Diff] = await pool.query(
+      `SELECT entity_kind, figure, status FROM sn_legacy.migration_diff WHERE legacy_key = 'APP-5' AND entity_kind = 'LOAN_REPLAY_CONFLICT'`
+    );
+    assert.equal(loan5Diff.length, 1);
+    assert.equal(loan5Diff[0].figure, 'AMOUNT_EXCEEDS_DUE');
+
+    // M16 checks: fully paid loan 4 auto-closed + history written; idempotent rerun adds 0 duplicate receipts/loans
+    const [loan4] = await pool.query(
+      `SELECT id, status, cached_outstanding FROM sn_business.loan_account WHERE migrated_from = '4'`
+    );
+    assert.equal(loan4.length, 1);
+    assert.equal(loan4[0].status, 'CLOSED');
+    assert.equal(Number(loan4[0].cached_outstanding), 0);
+    const [hist4] = await pool.query(`SELECT to_status FROM sn_business.loan_status_history WHERE loan_id = ?`, [loan4[0].id]);
+    assert.equal(hist4[0].to_status, 'CLOSED');
+
+    const [receiptsBefore] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_business.loan_receipt`);
+    execFileSync(process.execPath, [migrateJs, '--step', '04-loans-replay', '--mode', 'full'], { encoding: 'utf8' });
+    const [receiptsAfter] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_business.loan_receipt`);
+    assert.equal(Number(receiptsAfter[0].cnt), Number(receiptsBefore[0].cnt));
+
+    // M17 check: 05-compare reports 2 clean reconciled loans (loan 1 & loan 4; loan 5 quarantined) and preserves Decision-9
+    const outCmp = execFileSync(process.execPath, [migrateJs, '--step', '05-compare', '--mode', 'full'], { encoding: 'utf8' });
+    assert.match(outCmp, /"businessLoansReconciled":2/);
+    assert.match(outCmp, /"businessLoanDiffs":0/);
   } finally {
     if (fs.existsSync(decFile)) fs.unlinkSync(decFile);
     await pool.end();

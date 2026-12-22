@@ -13,8 +13,8 @@ Working days count Monday to Saturday.
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 26 |
-| APPROVED | 7 |
+| NOT-STARTED | 25 |
+| APPROVED | 8 |
 | IN-BUILD | 2 |
 | MERGED | 10 |
 | ABANDONED | 7 |
@@ -27,7 +27,7 @@ Progress: 68 of 354 estimated days merged (19%).
 | A. Foundation | 12 | 10 | 2 | 76 |
 | B. Money | 8 | 0 | 3 | 58 |
 | C. Business loans | 8 | 0 | 0 | 104 |
-| D. Migration and Azure | 6 | 0 | 4 | 54 |
+| D. Migration and Azure | 6 | 0 | 5 | 54 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
 | F. Group loans | 6 | 0 | 0 | 40 |
 | G. Later | 4 | 0 | 0 | 18 |
@@ -68,7 +68,7 @@ Progress: 68 of 354 estimated days merged (19%).
 | T-26 | Reports, Report Schedules, download log, branded exports, mail via outbox | Both | Medium | C. Business loans | XL | 18 | T-08, T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-45 | Migration tooling: /migrate skill, migration-runner agent, scripts, comparison report, trial sample (owner's session, local) | Both | High | D. Migration and Azure | L | 8 | T-07 | APPROVED |  |  | 2026-12-21 |  |  |  |  |  |  | new; replaces nightly rebuild; spec [T-45](features/T-45-migration-tooling/spec.md) drafted 2026-12-18, approved 2026-12-21 |
 | T-46 | Copy masters and people: branches, users, roles, customers | Both | High | D. Migration and Azure | M | 4 | T-45, T-33 | APPROVED |  |  | 2026-12-21 |  |  |  |  |  |  | spec [T-46](features/T-46-copy-masters-people/spec.md) approved 2026-12-21; building locally on feature/T-45-migration-tooling |
-| T-13 | Copy business loans; replay through posting; loan-by-loan comparison | Business | High | D. Migration and Azure | L | 8 | T-46, T-36; decision 9 | NOT-STARTED |  |  |  |  |  |  |  |  |  | smaller: no nightly job |
+| T-13 | Copy business loans; replay through posting; loan-by-loan comparison | Business | High | D. Migration and Azure | L | 8 | T-46, T-36; decision 9 | APPROVED |  |  | 2026-12-21 |  |  |  |  |  |  | spec [T-13](features/T-13-business-loan-migration/spec.md) approved 2026-12-21; building locally on feature/T-45-migration-tooling |
 | T-28 | Azure for the new app, production only; Docker; Bicep; monitoring; temporary test environment | Both | Medium | D. Migration and Azure | XL | 18 | T-00; decisions 7, N1, E1, Q8-Q10, O5, A3, A5, A6 | APPROVED | Mohit |  | 2026-12-07 |  |  |  |  |  |  | new app only; spec [T-28](features/T-28-azure-production/spec.md) draft 2026-12-07; trial env moved to T-31a; developer Mohit (owner 2026-12-09); gitleaks fingerprints for rbac.bicep GUIDs added to .gitleaksignore (KNOWN_GAPS 8) |
 | T-29 | Customer files in private storage; copy legacy files | Both | Medium | D. Migration and Azure | L | 8 | T-28, T-33 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-30 | Release pipeline with approval, backup, rollback; Flyway tests | Both | Medium | D. Migration and Azure | L | 8 | T-28 | APPROVED |  |  | 2026-12-07 |  |  |  |  |  |  | spec [T-30](features/T-30-release-pipeline/spec.md) drafted and approved 2026-12-07 against the approved T-28 spec; HCM deploy model (Flyway job, traffic shift); Capacitor APK with new key and automatic minimum version; open questions 1-5 answered 2026-12-07 |

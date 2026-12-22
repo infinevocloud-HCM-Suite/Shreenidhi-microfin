@@ -170,8 +170,76 @@ CREATE TABLE `loan_applications` (
   `customer_id` bigint NOT NULL,
   `branch_id` bigint NOT NULL,
   `loan_amount` double NOT NULL,
+  `existing_loan_amount` double DEFAULT NULL,
+  `loan_purpose` varchar(255) DEFAULT NULL,
+  `business_address` varchar(255) DEFAULT NULL,
   `current_stage` varchar(255) NOT NULL,
   `stage_status` varchar(255) NOT NULL,
+  `submission_date` date NOT NULL DEFAULT '2026-01-01',
+  `rejection_reason` text,
+  `interest_basis` varchar(10) DEFAULT NULL,
+  `interest_rate` decimal(9,4) DEFAULT NULL,
+  `tenure_months` int DEFAULT NULL,
+  `rate_set_by` varchar(50) DEFAULT NULL,
+  `created_by_user_id` varchar(50) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `guarantors` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `aadhar` varchar(255) DEFAULT NULL,
+  `business` varchar(255) DEFAULT NULL,
+  `name` varchar(255) DEFAULT NULL,
+  `phone` varchar(255) DEFAULT NULL,
+  `relation` varchar(255) DEFAULT NULL,
+  `loan_application_id` bigint DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `televerification_records` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `loan_application_id` bigint NOT NULL,
+  `applicant_overall_status` varchar(255) DEFAULT NULL,
+  `applicant_overall_remarks` text,
+  `guarantor1_overall_status` varchar(255) DEFAULT NULL,
+  `guarantor1_overall_remarks` text,
+  `guarantor2_overall_status` varchar(255) DEFAULT NULL,
+  `guarantor2_overall_remarks` text,
+  `verification_date` date DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `shop_verification_records` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `loan_application_id` bigint NOT NULL,
+  `address_verified` bit(1) DEFAULT NULL,
+  `shop_address_verified` bit(1) DEFAULT NULL,
+  `business_activity_verified` bit(1) DEFAULT NULL,
+  `shop_existence_verified` bit(1) DEFAULT NULL,
+  `overall_status` varchar(255) DEFAULT NULL,
+  `remarks` text,
+  `verification_date` date DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `processing_fee_records` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `loan_application_id` bigint NOT NULL,
+  `amount_paid` double NOT NULL,
+  `fee_percent` decimal(5,2) DEFAULT NULL,
+  `calculated_fee` decimal(12,2) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `disbursement_records` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `agent_id` bigint DEFAULT NULL,
+  `disbursed_amount` double NOT NULL,
+  `disbursement_date` date NOT NULL,
+  `loan_application_id` bigint NOT NULL,
+  `payment_method` varchar(255) DEFAULT NULL,
+  `transaction_reference` varchar(255) DEFAULT NULL,
+  `collection_agent_user_id` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -179,14 +247,34 @@ CREATE TABLE `loan_schedule` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `loan_application_id` bigint NOT NULL,
   `interest_rate` double NOT NULL,
+  `interest_rate_input` decimal(9,4) DEFAULT NULL,
+  `interest_basis` varchar(10) DEFAULT NULL,
   `disbursed_amount` decimal(38,2) NOT NULL,
+  `disbursed_date` date NOT NULL DEFAULT '2026-01-01',
+  `interest_amount` decimal(38,2) NOT NULL DEFAULT 0.00,
+  `total_amount` decimal(38,2) NOT NULL DEFAULT 0.00,
+  `total_paid_amount` decimal(38,2) NOT NULL DEFAULT 0.00,
+  `total_outstanding_amount` decimal(38,2) NOT NULL DEFAULT 0.00,
+  `penalty_amount` decimal(38,2) NOT NULL DEFAULT 0.00,
+  `tenure` int NOT NULL DEFAULT 3,
+  `status` varchar(30) NOT NULL DEFAULT 'ACTIVE',
+  `loan_start_date` date NOT NULL DEFAULT '2026-01-02',
+  `loan_end_date` date NOT NULL DEFAULT '2026-04-01',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE `loan_transaction` (
   `id` bigint NOT NULL AUTO_INCREMENT,
+  `create_date` datetime(6) DEFAULT NULL,
+  `update_date` datetime(6) DEFAULT NULL,
   `loan_application_id` bigint NOT NULL,
   `paid_amount` decimal(38,2) NOT NULL,
+  `transaction_type` varchar(40) NOT NULL DEFAULT 'PAYMENT_ADDED',
+  `payment_method` varchar(30) DEFAULT 'CASH',
+  `reference_number` varchar(50) DEFAULT NULL,
+  `collected_by_user_id` varchar(50) DEFAULT NULL,
+  `allocated_agent_user_id` varchar(255) DEFAULT NULL,
+  `emi_only` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -199,8 +287,15 @@ CREATE TABLE `payment_collection` (
 
 CREATE TABLE `penalty` (
   `id` bigint NOT NULL AUTO_INCREMENT,
+  `create_date` datetime(6) DEFAULT NULL,
+  `update_date` datetime(6) DEFAULT NULL,
+  `update_by` bigint DEFAULT NULL,
   `loan_application_id` bigint NOT NULL,
   `penalty_amount` decimal(38,2) NOT NULL,
+  `paid_amount` decimal(38,2) DEFAULT 0.00,
+  `penalty_period` varchar(7) DEFAULT NULL,
+  `status` varchar(20) NOT NULL DEFAULT 'ADDED',
+  `reason` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -209,6 +304,13 @@ CREATE TABLE `agent_customer_assignments` (
   `agent_user_id` varchar(255) NOT NULL,
   `loan_application_id` bigint NOT NULL,
   `loan_amount` double DEFAULT NULL,
+  `allocation_type` varchar(10) NOT NULL DEFAULT 'PERMANENT',
+  `valid_from` date NOT NULL DEFAULT '2026-01-01',
+  `valid_to` date DEFAULT NULL,
+  `ended_at` datetime DEFAULT NULL,
+  `assigned_by` varchar(50) DEFAULT '10003',
+  `ended_by` varchar(50) DEFAULT NULL,
+  `end_reason` varchar(50) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -354,10 +456,48 @@ INSERT INTO `user_branch_mapping` (`id`, `user_id`, `branch_id`, `created_by`) V
   (2, '10002', 4, '1'),
   (3, '10003', 1, '1');
 
-INSERT INTO `loan_applications` (`id`, `customer_id`, `branch_id`, `loan_amount`, `current_stage`, `stage_status`) VALUES
-  (1, 1, 1, 50000.0, 'DISBURSED', 'DONE'),
-  (2, 2, 1, 25000.0, 'APPLY', 'PENDING'),
-  (3, 3, 1, 30000.0, 'APPLY', 'PENDING');
+INSERT INTO `loan_applications` (`id`, `customer_id`, `branch_id`, `loan_amount`, `current_stage`, `stage_status`, `submission_date`, `interest_basis`, `interest_rate`, `tenure_months`, `loan_purpose`, `business_address`) VALUES
+  (1, 1, 1, 10000.0, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3, 'Shop expansion', '10 Synthetic Road'),
+  (2, 2, 1, 25000.0, 'APPLY', 'PENDING', '2026-01-05', 'MONTHLY', 2.0000, 3, 'Inventory', '20 Synthetic Road'),
+  (3, 3, 1, 30000.0, 'APPLY', 'PENDING', '2026-01-06', 'MONTHLY', 2.0000, 3, 'Equipment', '30 Synthetic Road'),
+  (4, 1, 1, 10000.0, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3, 'Closed loan test', '10 Synthetic Road'),
+  (5, 1, 1, 10000.0, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3, 'Overpay quarantine test', '10 Synthetic Road');
+
+INSERT INTO `guarantors` (`id`, `aadhar`, `business`, `name`, `phone`, `relation`, `loan_application_id`) VALUES
+  (1, '888877776666', 'Grocery', 'Synthetic Guarantor One', '9876511111', 'BROTHER', 1),
+  (2, 'bad-aadhaar', 'Shop', 'Bad Guarantor Ignored', 'bad', 'FRIEND', 1);
+
+INSERT INTO `televerification_records` (`id`, `loan_application_id`, `applicant_overall_status`, `applicant_overall_remarks`, `verification_date`) VALUES
+  (1, 1, 'VERIFIED', 'Synthetic tele call ok', '2026-01-01');
+
+INSERT INTO `shop_verification_records` (`id`, `loan_application_id`, `shop_address_verified`, `business_activity_verified`, `shop_existence_verified`, `overall_status`, `remarks`, `verification_date`) VALUES
+  (1, 1, b'1', b'1', b'1', 'APPROVED', 'Synthetic shop check ok', '2026-01-01');
+
+INSERT INTO `processing_fee_records` (`id`, `loan_application_id`, `amount_paid`, `fee_percent`, `calculated_fee`) VALUES
+  (1, 1, 450.0, 4.50, 450.00);
+
+INSERT INTO `disbursement_records` (`id`, `agent_id`, `disbursed_amount`, `disbursement_date`, `loan_application_id`, `payment_method`, `transaction_reference`, `collection_agent_user_id`) VALUES
+  (1, 1, 10000.0, '2026-01-01', 1, 'BANK_TRANSFER', 'DISB-SYN-001', '10001'),
+  (2, 1, 10000.0, '2026-01-01', 4, 'CASH', NULL, '10001'),
+  (3, 1, 10000.0, '2026-01-01', 5, 'CASH', NULL, '10001');
+
+INSERT INTO `loan_schedule` (`id`, `loan_application_id`, `interest_rate`, `interest_rate_input`, `interest_basis`, `disbursed_amount`, `disbursed_date`, `interest_amount`, `total_amount`, `total_paid_amount`, `total_outstanding_amount`, `penalty_amount`, `tenure`, `status`, `loan_start_date`, `loan_end_date`) VALUES
+  (1, 1, 24.0, 2.0000, 'MONTHLY', 10000.00, '2026-01-01', 600.00, 10600.00, 250.00, 10450.00, 100.00, 3, 'ACTIVE', '2026-01-02', '2026-04-01'),
+  (2, 4, 24.0, 2.0000, 'MONTHLY', 10000.00, '2026-01-01', 600.00, 10600.00, 10600.00, 0.00, 0.00, 3, 'CLOSED', '2026-01-02', '2026-04-01'),
+  (3, 5, 24.0, 2.0000, 'MONTHLY', 10000.00, '2026-01-01', 600.00, 10600.00, 12000.00, 0.00, 0.00, 3, 'ACTIVE', '2026-01-02', '2026-04-01');
+
+INSERT INTO `penalty` (`id`, `create_date`, `update_date`, `update_by`, `loan_application_id`, `penalty_amount`, `paid_amount`, `penalty_period`, `status`, `reason`) VALUES
+  (1, '2026-02-01 10:00:00', NULL, NULL, 1, 100.00, 100.00, '2026-02', 'PENALTY_PAID', 'Late instalment'),
+  (2, '2026-02-02 10:00:00', '2026-02-03 10:00:00', 3, 1, 50.00, 0.00, '2026-03', 'PENALTY_WAIVED', 'Waived synthetic test');
+
+INSERT INTO `loan_transaction` (`id`, `create_date`, `loan_application_id`, `paid_amount`, `transaction_type`, `payment_method`, `reference_number`, `collected_by_user_id`, `emi_only`) VALUES
+  (1, '2026-02-05 11:00:00', 1, 250.00, 'PAYMENT_ADDED', 'CASH', NULL, '10001', 0),
+  (2, '2026-02-10 12:00:00', 4, 10600.00, 'PAYMENT_ADDED', 'UPI', 'UTR-CLEAN-401', '10001', 0),
+  (3, '2026-02-10 13:00:00', 5, 12000.00, 'PAYMENT_ADDED', 'CASH', NULL, '10001', 0);
+
+INSERT INTO `agent_customer_assignments` (`id`, `agent_user_id`, `loan_application_id`, `loan_amount`, `allocation_type`, `valid_from`, `assigned_by`) VALUES
+  (1, '10001', 1, 10000.0, 'PERMANENT', '2026-01-01', '10003'),
+  (2, '10001', 4, 10000.0, 'PERMANENT', '2026-01-01', '10003');
 
 INSERT INTO `customer` (`id`, `aadhaar_number`, `name`, `gender`, `marital_status`, `dob`, `phone`, `email`, `pan_number`, `address`, `district`, `state`, `pincode`, `business_name`, `business_type`, `needs_review`, `source_application_id`) VALUES
   (1, '999900001111', 'Synthetic Customer One', 'FEMALE', 'MARRIED', '1990-05-10', '+91 9876500001', 'cust1@example.test', 'ABCDE1234F', '10 Synthetic Road', 'Bengaluru', 'Test State Alpha', '560001', 'Alpha Mart', 'RETAIL', 0, 1),

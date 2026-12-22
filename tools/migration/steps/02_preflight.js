@@ -93,6 +93,24 @@ async function run({ pool, opts }) {
         : 0,
       customerNeedsReview: legacyTables.has('customer')
         ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.customer WHERE COALESCE(needs_review, 0) = 1`)
+        : 0,
+      businessAppsCount: legacyTables.has('loan_applications')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.loan_applications`)
+        : 0,
+      businessLoansDisbursed: legacyTables.has('loan_schedule')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.loan_schedule`)
+        : 0,
+      businessTxnsCount: legacyTables.has('loan_transaction')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.loan_transaction WHERE transaction_type = 'PAYMENT_ADDED'`)
+        : 0,
+      businessPaymentReversals: legacyTables.has('loan_transaction')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.loan_transaction WHERE transaction_type = 'PAYMENT_REVERSAL'`)
+        : 0,
+      businessPenaltiesCount: legacyTables.has('penalty')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.penalty`)
+        : 0,
+      businessGuarantorsCount: legacyTables.has('guarantors')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.guarantors`)
         : 0
     };
 

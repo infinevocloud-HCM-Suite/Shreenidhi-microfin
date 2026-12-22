@@ -4,6 +4,7 @@ import com.shreenidhi.microfin.common.security.token.AccessTokenCodec;
 import com.shreenidhi.microfin.common.security.token.AccessTokenFilter;
 import com.shreenidhi.microfin.common.security.token.SessionGuard;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -21,6 +22,7 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
  */
 @Configuration
 @EnableMethodSecurity
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class SecurityConfig {
 
     @Bean

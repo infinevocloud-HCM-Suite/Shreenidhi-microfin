@@ -64,9 +64,10 @@ Run via **`migration-runner`** (`node tools/migration/migrate.js ...`). Stop on 
 3. **`03-trial-masters` (`T-45`, `--mode trial`) / `03-masters` (`T-46`, `--mode full`):**
    - `T-45` (`--mode trial`): Overwrite `BL-STD`/`GL-STD`, `loan_product_range`, `penalty_rule`, and `app_setting` (`golive.*`) from `sn_legacy.loan_settings` / `loan_amount_range*`; write 1 `sn_core.audit_log` row (`action = 'SETTING'`, `user_id = 1`, snapshot includes `penalty_job_start_month`); copy up to `--sample-limit` (default `5`) `states` → `region` → `branch`.
    - `T-46` (`--mode full`): Copy all `states` → `region` → `branch` (respecting `BRANCH_REGION` decisions or `R000` `'Unassigned'`), `roles` → `role_permission` (crosswalk checked against `permission` and `T-05` fit, `ADMIN` preserved), merged `user_login` (`password_hash = '!'`, `must_reset_password = 1`) + `users` + `user_role` + `user_branch`, and `sn_business.customer` (deriving `branch_id` from `loan_applications`, quarantining dirty/duplicate keys into `migration_diff`), recording non-PII mappings in `sn_legacy.migration_id_map`.
-4. **`04-loans` (placeholder in T-45; implemented in T-13 / T-14):**
-   - `T-45`: Logs `SKIPPED (implemented in T-13/T-14)` and exits `0`.
-   - `T-13` / `T-14`: Create `loan_account`, rebuild `loan_installment` via `ScheduleGenerator` (`T-09`), replay receipts chronologically via `PostingService.replay` (`T-08`), migrate open penalties/charges (`loan_charge`) and agent links.
+4. **`04-loans-replay` (`T-13` active for business in `--mode full`; `T-14` group loans pending):**
+   - `--mode trial`: Logs `SKIPPED` cleanly (`T-45`).
+   - `--mode full`: Invokes the offline `@Profile("migration")` Java runner (`BusinessLoanMigrationRunner`, zero web endpoints) using `ScheduleService.write` (`T-09`), `JournalService.postDisbursement`, and `PostingService.replay` (`T-08`), quarantining invalid loans per-loan into `sn_legacy.migration_diff`.
+   - `T-14` (future): Replays `sn_group` members, centres, and group loans.
 5. **`05-compare`:**
    - Compare `sn_legacy` settings, counts, and (in `T-13`/`T-14`) loan-by-loan figures against `sn_core`/`sn_business`/`sn_group`.
    - Write discrepancies to `sn_legacy.migration_diff`; auto-resolve rows matching `sn_legacy.migration_decision`.

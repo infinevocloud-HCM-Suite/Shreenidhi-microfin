@@ -15,7 +15,7 @@ async function compareLocationsAndSettings(pool, runId, opts, bump) {
       [productCode]
     );
     if (!prods.length) {
-      bump(await recordDiff(pool, runId, ls.loan_type.toUpperCase(), 'PRODUCT', productCode, 'exists', '1', '0'));
+      bump((await recordDiff(pool, runId, ls.loan_type.toUpperCase(), 'PRODUCT', productCode, 'exists', '1', '0')).status);
       continue;
     }
     const np = prods[0];
@@ -28,7 +28,7 @@ async function compareLocationsAndSettings(pool, runId, opts, bump) {
     ];
     for (const [fig, lv, nv] of checks) {
       if (lv !== nv) {
-        bump(await recordDiff(pool, runId, ls.loan_type.toUpperCase(), 'PRODUCT', productCode, fig, lv, nv));
+        bump((await recordDiff(pool, runId, ls.loan_type.toUpperCase(), 'PRODUCT', productCode, fig, lv, nv)).status);
       }
     }
   }
@@ -98,6 +98,121 @@ async function compareFullMastersAndPeople(pool, runId, bump) {
   };
 }
 
+async function compareBusinessLoans(pool, runId, bump) {
+  const [legacyScheds] = await pool.query(
+    `SELECT ls.loan_application_id, ls.disbursed_amount, ls.total_amount,
+            ls.total_paid_amount, ls.total_outstanding_amount, ls.penalty_amount, ls.status
+       FROM sn_legacy.loan_schedule ls
+      ORDER BY ls.loan_application_id`
+  );
+  if (!legacyScheds.length) {
+    return { businessLoansChecked: 0, businessLoansReconciled: 0, businessLoanDiffs: 0 };
+  }
+
+  const [newAccounts] = await pool.query(
+    `SELECT id, migrated_from, principal, total_receivable, cached_outstanding, status
+       FROM sn_business.loan_account
+      WHERE migrated_from IS NOT NULL`
+  );
+  const newByAppId = new Map(newAccounts.map((a) => [String(a.migrated_from), a]));
+
+  const [receiptAggs] = await pool.query(
+    `SELECT loan_id, COALESCE(SUM(CASE WHEN status = 'POSTED' THEN amount ELSE 0 END), 0) AS paid_sum
+       FROM sn_business.loan_receipt
+      GROUP BY loan_id`
+  );
+  const paidByLoanId = new Map(receiptAggs.map((r) => [Number(r.loan_id), Number(r.paid_sum)]));
+
+  const [chargeAggs] = await pool.query(
+    `SELECT loan_id, COALESCE(SUM(CASE WHEN charge_type IN ('PENALTY', 'WAIVER') THEN amount ELSE 0 END), 0) AS net_penalty
+       FROM sn_business.loan_charge
+      GROUP BY loan_id`
+  );
+  const penaltyByLoanId = new Map(chargeAggs.map((c) => [Number(c.loan_id), Number(c.net_penalty)]));
+
+  const [legacyTxnAggs] = await pool.query(
+    `SELECT loan_application_id,
+            COALESCE(SUM(CASE WHEN transaction_type = 'PAYMENT_ADDED' THEN paid_amount ELSE 0 END), 0) AS txn_paid
+       FROM sn_legacy.loan_transaction
+      GROUP BY loan_application_id`
+  );
+  const legacyTxnByApp = new Map(legacyTxnAggs.map((t) => [Number(t.loan_application_id), Number(t.txn_paid)]));
+
+  const [legacyPenAggs] = await pool.query(
+    `SELECT loan_application_id,
+            COALESCE(SUM(CASE WHEN UPPER(COALESCE(status, '')) NOT LIKE '%WAIVED%' THEN penalty_amount ELSE COALESCE(paid_amount, 0) END), 0) AS active_pen
+       FROM sn_legacy.penalty
+      GROUP BY loan_application_id`
+  );
+  const legacyPenByApp = new Map(legacyPenAggs.map((p) => [Number(p.loan_application_id), Number(p.active_pen)]));
+
+  const [quarantinedRows] = await pool.query(
+    `SELECT DISTINCT legacy_key
+       FROM sn_legacy.migration_diff
+      WHERE run_id = (SELECT COALESCE(MAX(id), 0) FROM sn_legacy.migration_run WHERE step_name = '04-loans-replay')
+        AND entity_kind IN ('LOAN_PREREQ_MISSING', 'LOAN_REPLAY_CONFLICT')`
+  );
+  const quarantinedKeys = new Set(quarantinedRows.map((r) => r.legacy_key));
+
+  let loansChecked = legacyScheds.length;
+  let loansReconciled = 0;
+  let loanDiffs = 0;
+
+  for (const ls of legacyScheds) {
+    const appId = Number(ls.loan_application_id);
+    const legacyKey = `APP-${appId}`;
+    const na = newByAppId.get(String(appId));
+
+    if (!na) {
+      if (!quarantinedKeys.has(legacyKey)) {
+        const st = (await recordDiff(pool, runId, 'BUSINESS', 'LOAN_RECONCILE', legacyKey, 'present', '1', '0')).status;
+        bump(st);
+        loanDiffs++;
+      }
+      continue;
+    }
+
+    const loanId = Number(na.id);
+    const legacyPrincipal = Number(ls.disbursed_amount);
+    const newPrincipal = Number(na.principal);
+    const legacyTotal = Number(ls.total_amount);
+    const newTotal = Number(na.total_receivable);
+    const legacyPaid = legacyTxnByApp.has(appId) ? legacyTxnByApp.get(appId) : Number(ls.total_paid_amount);
+    const newPaid = paidByLoanId.get(loanId) || 0;
+    const legacyOutstanding = Number(ls.total_outstanding_amount);
+    const newOutstanding = na.cached_outstanding != null
+      ? Number(na.cached_outstanding)
+      : Number((newTotal + Math.max(0, newPen) - newPaid).toFixed(2));
+    const legacyPen = legacyPenByApp.get(appId) || 0;
+    const newPen = penaltyByLoanId.get(loanId) || 0;
+
+    const pairs = [
+      ['principal', legacyPrincipal, newPrincipal],
+      ['total_receivable', legacyTotal, newTotal],
+      ['total_paid', legacyPaid, newPaid],
+      ['outstanding', legacyOutstanding, newOutstanding],
+      ['penalty_net', legacyPen, newPen]
+    ];
+
+    let thisLoanClean = true;
+    for (const [fig, lv, nv] of pairs) {
+      if (Math.abs(lv - nv) > 0.01) {
+        const st = (await recordDiff(pool, runId, 'BUSINESS', 'LOAN_RECONCILE', legacyKey, fig, lv.toFixed(2), nv.toFixed(2))).status;
+        bump(st);
+        loanDiffs++;
+        thisLoanClean = false;
+      }
+    }
+    if (thisLoanClean) loansReconciled++;
+  }
+
+  return {
+    businessLoansChecked: loansChecked,
+    businessLoansReconciled: loansReconciled,
+    businessLoanDiffs: loanDiffs
+  };
+}
+
 async function run({ pool, opts }) {
   const runId = await startRun(pool, '05-compare', opts.mode);
   try {
@@ -110,22 +225,27 @@ async function run({ pool, opts }) {
 
     const locCounts = await compareLocationsAndSettings(pool, runId, opts, bump);
     const fullCounts = opts.mode === 'full' ? await compareFullMastersAndPeople(pool, runId, bump) : {};
+    const loanCounts = opts.mode === 'full' ? await compareBusinessLoans(pool, runId, bump) : {};
 
-    const masterStepName = opts.mode === 'full' ? '03-masters' : '03-trial-masters';
+    const stepNames = opts.mode === 'full'
+      ? `('03-masters', '04-loans-replay')`
+      : `('03-trial-masters')`;
     const [priorOpen] = await pool.query(
       `SELECT COUNT(*) AS cnt
          FROM sn_legacy.migration_diff
         WHERE status = 'OPEN'
-          AND run_id = (SELECT COALESCE(MAX(id), 0) FROM sn_legacy.migration_run WHERE step_name = ?)`,
-      [masterStepName]
+          AND run_id IN (
+            SELECT MAX(id) FROM sn_legacy.migration_run WHERE step_name IN ${stepNames} GROUP BY step_name
+          )`
     );
 
     const counts = {
       ...locCounts,
       ...fullCounts,
+      ...loanCounts,
       openDiffsInCompare: openDiffs,
       resolvedDiffsInCompare: resolvedDiffs,
-      priorMasterConflictsOpen: Number(priorOpen[0].cnt)
+      priorStepConflictsOpen: Number(priorOpen[0].cnt)
     };
     await finishRun(pool, runId, 'SUCCESS', counts);
     return { runId, status: 'PASS', counts };

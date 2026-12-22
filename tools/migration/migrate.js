@@ -6,7 +6,7 @@ const STEPS = {
   '02-preflight': require('./steps/02_preflight'),
   '03-trial-masters': require('./steps/03_trial_masters'),
   '03-masters': require('./steps/03_masters'),
-  '04-loans-replay': require('./steps/04_loans_placeholder'),
+  '04-loans-replay': require('./steps/04_loans_replay'),
   '05-compare': require('./steps/05_compare')
 };
 
