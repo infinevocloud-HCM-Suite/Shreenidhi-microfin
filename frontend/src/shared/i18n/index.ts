@@ -13,6 +13,7 @@ import quoteEn from './en/quote.json';
 import locationsEn from './en/locations.json';
 import ledgerEn from './en/ledger.json';
 import agentAllocationEn from './en/agentAllocation.json';
+import handoverEn from './en/handover.json';
 import customersEn from './en/customers.json';
 import sharedEn from './en/shared.json';
 
@@ -43,7 +44,7 @@ export async function initI18n(): Promise<typeof i18n> {
     lng: initialLang,
     fallbackLng: 'en',
     defaultNS: 'common',
-    ns: ['common', 'shell', 'errors', 'validation', 'auth', 'account', 'settings', 'roles', 'users', 'quote', 'locations', 'ledger', 'agentAllocation', 'customers', 'shared'],
+    ns: ['common', 'shell', 'errors', 'validation', 'auth', 'account', 'settings', 'roles', 'users', 'quote', 'locations', 'ledger', 'agentAllocation', 'handover', 'customers', 'shared'],
     resources: {
       en: {
         common: commonEn,
@@ -59,6 +60,7 @@ export async function initI18n(): Promise<typeof i18n> {
         locations: locationsEn,
         ledger: ledgerEn,
         agentAllocation: agentAllocationEn,
+        handover: handoverEn,
         customers: customersEn,
         shared: sharedEn,
       },

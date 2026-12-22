@@ -140,6 +140,7 @@ class LoanProductsAndSettingsIntegrationTest {
             .containsExactly("ADDRESS_PROOF_TYPE", "BUSINESS_TYPE", "FILE_TYPE", "OCCUPATION", "PAYMENT_MODE", "RELATION");
         assertThat(jdbcTemplate.queryForList("SELECT setting_key FROM sn_core.app_setting ORDER BY setting_key", String.class))
             .containsExactly("cash.limit_per_agent", "golive.business_date", "golive.group_date",
+                "receipt.bounce_charge", "receipt.bounce_window_days", "receipt.reversal_window_days",
                 "session.idle_minutes_app", "session.idle_minutes_office", "session.max_active", "session.max_hours");
     }
 
@@ -604,6 +605,69 @@ class LoanProductsAndSettingsIntegrationTest {
         mockMvc.perform(req)
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test // T-12 I20
+    void foreclosureRebateCapPercentRoundTripsAndRejectsAbove100() throws Exception {
+        String valid = productPayloadWithCap("T12-CAP50", "50.00");
+        MvcResult created = mockMvc.perform(post("/api/settings/products")
+                .with(authUser(1, LoanType.BUSINESS, "settings.product.edit"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(valid))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.foreclosureRebateCapPercent").value(50.0))
+            .andReturn();
+        long id = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(get("/api/settings/products/{id}", id)
+                .with(authUser(1, LoanType.BUSINESS, "settings.view")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.foreclosureRebateCapPercent").value(50.0));
+
+        mockMvc.perform(post("/api/settings/products")
+                .with(authUser(1, LoanType.BUSINESS, "settings.product.edit"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(productPayloadWithCap("T12-CAP101", "101")))
+            .andExpect(status().isBadRequest());
+    }
+
+    private static String productPayloadWithCap(String code, String cap) {
+        return """
+            {
+              "code": "%s",
+              "name": "Cap Test Product",
+              "interestRate": 1.5,
+              "rateBasis": "MONTHLY",
+              "interestMethod": "FLAT",
+              "allowedFrequencies": ["DAILY"],
+              "minAmount": 1,
+              "maxAmount": 200000,
+              "processingFeePercent": 5.0,
+              "graceDays": 0,
+              "overdueAfterDays": 1,
+              "npaAfterDays": 90,
+              "backdateLimitDays": 0,
+              "foreclosureRebateCapPercent": %s,
+              "maxActiveLoansPerPerson": 1,
+              "skipSundays": false,
+              "skipHolidays": false,
+              "allowRateOverride": true,
+              "effectiveFrom": "2026-04-01",
+              "isDefault": false,
+              "active": true,
+              "penalty": {
+                "ruleType": "MONTHLY_FLAT",
+                "amount": 500,
+                "graceDays": 0,
+                "stopAtEndDate": false,
+                "slabs": []
+              },
+              "ranges": [
+                {"minAmount": 1, "maxAmount": 200000, "tenuresMonths": [12]}
+              ],
+              "documents": []
+            }
+            """.formatted(code, cap);
     }
 
     private static final List<String> ALL_ACTIONS = List.of(

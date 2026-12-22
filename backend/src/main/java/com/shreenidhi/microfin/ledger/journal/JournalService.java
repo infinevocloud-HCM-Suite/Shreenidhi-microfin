@@ -4,10 +4,12 @@ import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.core.accounts.ChartOfAccounts;
+import com.shreenidhi.microfin.core.accounts.api.AccountCode;
 import com.shreenidhi.microfin.core.accounts.api.AccountType;
 import com.shreenidhi.microfin.core.accounts.api.AccountView;
 import com.shreenidhi.microfin.ledger.LedgerRepositories;
 import com.shreenidhi.microfin.ledger.LedgerRepositorySet;
+import com.shreenidhi.microfin.ledger.domain.CashHandoverBase;
 import com.shreenidhi.microfin.ledger.domain.Direction;
 import com.shreenidhi.microfin.ledger.domain.JournalEntryBase;
 import com.shreenidhi.microfin.ledger.domain.JournalEntryRepository;
@@ -15,6 +17,7 @@ import com.shreenidhi.microfin.ledger.domain.JournalEntryRepository.AccountDirec
 import com.shreenidhi.microfin.ledger.domain.JournalEntryType;
 import com.shreenidhi.microfin.ledger.domain.JournalLineBase;
 import com.shreenidhi.microfin.ledger.domain.JournalLineRepository;
+import com.shreenidhi.microfin.ledger.domain.LoanChargeBase;
 import com.shreenidhi.microfin.ledger.domain.LoanReceiptBase;
 import com.shreenidhi.microfin.ledger.domain.PaymentMode;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalEntry;
@@ -53,6 +56,9 @@ public class JournalService {
     public JournalEntryBase post(LoanType loanType, JournalEntryRequest request) {
         Objects.requireNonNull(loanType, "loanType must not be null");
         Objects.requireNonNull(request, "request must not be null");
+        if (request.loanId() == null && request.entryType() != JournalEntryType.HANDOVER) {
+            throw new IllegalStateException("loanId is required for journal entry type " + request.entryType());
+        }
 
         List<JournalLineRequest> nonZeroLines = new ArrayList<>();
         BigDecimal debitTotal = BigDecimal.ZERO;
@@ -160,6 +166,109 @@ public class JournalService {
             null,
             PostingRules.disbursementLines(principal, totalInterest, mode)
         ));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public JournalEntryBase postHandover(
+        LoanType loanType,
+        CashHandoverBase handover,
+        String description
+    ) {
+        Objects.requireNonNull(handover, "handover must not be null");
+        String safeDesc = description == null ? null : (description.length() > 200 ? description.substring(0, 200) : description);
+        return post(loanType, new JournalEntryRequest(
+            JournalEntryType.HANDOVER,
+            handover.getHandoverDate(),
+            null,
+            "cash_handover",
+            handover.getId(),
+            safeDesc,
+            null,
+            null,
+            PostingRules.handoverLines(handover.getCashHanded(), handover.getAgentUserId())
+        ));
+    }
+
+    /** Posts a {@code REVERSAL} entry mirroring the original receipt's entry (T-38 rule 16). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public JournalEntryBase postReversal(
+        LoanType loanType,
+        Long originalEntryId,
+        LoanReceiptBase reversalReceipt
+    ) {
+        LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
+        List<? extends JournalLineBase> originalLines =
+            repos.journalLines().findByEntryIdOrderByLineNoAsc(originalEntryId);
+        if (originalLines.isEmpty()) {
+            throw new IllegalStateException("Original journal entry has no lines: " + originalEntryId);
+        }
+        return post(loanType, new JournalEntryRequest(
+            JournalEntryType.REVERSAL,
+            reversalReceipt.getReceiptDate(),
+            reversalReceipt.getLoanId(),
+            "loan_receipt",
+            reversalReceipt.getId(),
+            "Reversal of receipt " + reversalReceipt.getReceiptNumber(),
+            reversalReceipt.getRequestId(),
+            originalEntryId,
+            PostingRules.reversalLines(originalLines, chartOfAccounts::codeOf)
+        ));
+    }
+
+    /** Posts a {@code CHARGE} entry for a cheque bounce penalty (T-38 rule 18). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public JournalEntryBase postBounceCharge(LoanType loanType, LoanChargeBase bounceCharge) {
+        return post(loanType, new JournalEntryRequest(
+            JournalEntryType.CHARGE,
+            bounceCharge.getChargedOn(),
+            bounceCharge.getLoanId(),
+            "loan_charge",
+            bounceCharge.getId(),
+            "Bounce charge " + bounceCharge.getPeriodKey(),
+            "CHG-" + bounceCharge.getId(),
+            null,
+            PostingRules.bounceChargeLines(bounceCharge.getAmount())
+        ));
+    }
+
+    /** Posts a {@code REBATE} entry clearing unearned interest against loan receivable (T-12 rule 22). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public JournalEntryBase postRebate(LoanType loanType, LoanChargeBase rebateCharge) {
+        BigDecimal rebate = rebateCharge.getAmount().negate();
+        return post(loanType, new JournalEntryRequest(
+            JournalEntryType.REBATE,
+            rebateCharge.getChargedOn(),
+            rebateCharge.getLoanId(),
+            "loan_charge",
+            rebateCharge.getId(),
+            "Foreclosure rebate " + rebateCharge.getPeriodKey(),
+            "FCL-REB-" + rebateCharge.getId(),
+            null,
+            PostingRules.rebateLines(rebate)
+        ));
+    }
+
+    /** Asserts the loan's journal nets for receivable and unearned interest accounts are zero (T-12 §8 step 6). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void assertForeclosureNetsZero(LoanType loanType, Long loanId) {
+        Map<Long, BigDecimal> debits = new HashMap<>();
+        Map<Long, BigDecimal> credits = new HashMap<>();
+        accumulate(ledgerRepositories.forType(loanType).journalEntries().loanTotals(loanId), debits, credits);
+        BigDecimal zero = Money.scale(BigDecimal.ZERO);
+        for (AccountCode code : List.of(
+            AccountCode.LOAN_RECEIVABLE,
+            AccountCode.PENALTY_RECEIVABLE,
+            AccountCode.FEE_RECEIVABLE,
+            AccountCode.UNEARNED_INTEREST
+        )) {
+            Long accountId = chartOfAccounts.idOf(code);
+            BigDecimal net = Money.scale(debits.getOrDefault(accountId, zero)
+                .subtract(credits.getOrDefault(accountId, zero)));
+            if (net.compareTo(zero) != 0) {
+                throw new IllegalStateException(
+                    "Loan " + loanId + " account " + code + " did not net to zero after foreclosure: " + net);
+            }
+        }
     }
 
     @Transactional(readOnly = true)

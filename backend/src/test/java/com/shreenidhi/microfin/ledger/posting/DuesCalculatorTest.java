@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.ledger.posting;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shreenidhi.microfin.ledger.domain.AllocationKind;
 import com.shreenidhi.microfin.ledger.domain.ChargeType;
@@ -11,6 +12,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 
@@ -201,6 +203,40 @@ class DuesCalculatorTest {
         assertThat(plan.allocations()).hasSize(6);
         assertThat(plan.allocations().get(4).amount()).isEqualByComparingTo("49.32");
         assertThat(plan.allocations().get(5).amount()).isEqualByComparingTo("112.33");
+    }
+
+    @Test // T-12 U8
+    void planSettlementClearsChargesAndWithholdsRebatePerInstalment() {
+        LocalDate asOf = LocalDate.of(2026, 2, 10);
+        List<BusinessLoanInstallment> rows = List.of(
+            inst(1L, 1, LocalDate.of(2026, 2, 20), "1000.00", "200.00", "1200.00", "0.00", InstallmentStatus.PENDING),
+            inst(2L, 2, LocalDate.of(2026, 3, 20), "1000.00", "200.00", "1200.00", "0.00", InstallmentStatus.PENDING)
+        );
+        List<ChargeBalance> charges = List.of(
+            new ChargeBalance(10L, ChargeType.PENALTY, LocalDate.of(2026, 2, 1), new BigDecimal("100.00"), BigDecimal.ZERO, new BigDecimal("100.00")),
+            new ChargeBalance(11L, ChargeType.OTHER_FEE, LocalDate.of(2026, 2, 2), new BigDecimal("50.00"), BigDecimal.ZERO, new BigDecimal("50.00"))
+        );
+        Dues dues = DuesCalculator.compute(rows, charges, asOf);
+        Map<Long, BigDecimal> withheld = Map.of(
+            1L, new BigDecimal("50.00"),
+            2L, new BigDecimal("200.00")
+        );
+        BigDecimal settlementAmount = new BigDecimal("2300.00"); // 2550 - 250
+
+        AllocationPlan plan = DuesCalculator.planSettlement(dues, settlementAmount, withheld);
+        assertThat(plan.penaltyApplied()).isEqualByComparingTo("100.00");
+        assertThat(plan.feeApplied()).isEqualByComparingTo("50.00");
+        assertThat(plan.interestApplied()).isEqualByComparingTo("150.00");
+        assertThat(plan.principalApplied()).isEqualByComparingTo("2000.00");
+
+        Dues after = DuesCalculator.projectAfter(dues, plan, asOf);
+        assertThat(after.chargesDue()).isEqualByComparingTo("0.00");
+        assertThat(after.instalments()).hasSize(2);
+        assertThat(after.instalments().get(0).balance()).isEqualByComparingTo("50.00");
+        assertThat(after.instalments().get(1).balance()).isEqualByComparingTo("200.00");
+
+        assertThatThrownBy(() -> DuesCalculator.planSettlement(dues, new BigDecimal("2299.00"), withheld))
+            .isInstanceOf(IllegalArgumentException.class);
     }
 
     private static BusinessLoanInstallment inst(

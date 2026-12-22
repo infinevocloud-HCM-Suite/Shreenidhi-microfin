@@ -15,8 +15,13 @@ export function ReceiptCard({ receipt }: ReceiptCardProps) {
       variant="outlined"
       data-testid="receipt-card"
       className="receipt-print-sheet"
-      sx={{ maxWidth: 640, mx: 'auto' }}
+      sx={{ maxWidth: 640, mx: 'auto', position: 'relative' }}
     >
+      {receipt.status === 'REVERSED' ? (
+        <Box className="receipt-cancelled-stamp" data-testid="receipt-cancelled-stamp">
+          CANCELLED
+        </Box>
+      ) : null}
       <CardContent>
         <Stack spacing={2}>
           <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={2}>
@@ -42,6 +47,39 @@ export function ReceiptCard({ receipt }: ReceiptCardProps) {
           </Stack>
 
           <Divider />
+
+          {receipt.status === 'REVERSED' && receipt.reversedByReceiptNumber ? (
+            <Typography variant="body2" color="error" fontWeight={600} data-testid="reversed-by-line">
+              {t('reversal.reversedByLine', {
+                number: receipt.reversedByReceiptNumber,
+                date: receipt.reversedByReceiptDate ? formatDate(receipt.reversedByReceiptDate) : '',
+                reason: receipt.reversedByReason ?? '',
+              })}
+            </Typography>
+          ) : null}
+          {receipt.reversesReceiptId && receipt.reversesReceiptNumber ? (
+            <Typography variant="body2" color="text.secondary" fontWeight={600} data-testid="reversal-of-line">
+              {t('reversal.reversalOfLine', {
+                number: receipt.reversesReceiptNumber,
+                reason: receipt.reversalReason ?? '',
+              })}
+            </Typography>
+          ) : null}
+          {receipt.foreclosure ? (
+            <Box
+              sx={{ p: 1.25, bgcolor: 'success.50', border: '1px solid', borderColor: 'success.main', borderRadius: 1 }}
+              data-testid="receipt-foreclosure-line"
+            >
+              <Typography variant="body2" fontWeight={600} color="success.dark">
+                {t('foreclosure.receiptSettlementLine', {
+                  rebate: formatMoney(receipt.foreclosure.rebateAmount, { paise: 'always' }),
+                })}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {t('foreclosure.receiptLoanClosedLine')}
+              </Typography>
+            </Box>
+          ) : null}
 
           <Grid container spacing={1.5}>
             <Grid size={{ xs: 6 }}>

@@ -139,6 +139,17 @@ public class ReceiptController {
         return receiptQueryService.list(user.loanType(), loanId, PageRequest.of(page, size), user);
     }
 
+    @GetMapping("/receipts/by-number")
+    @PreAuthorize("hasAuthority('" + CollectionPermissions.COLLECTION_VIEW + "')")
+    public ReceiptResponse findReceiptByNumber(@RequestParam(required = false) String receiptNumber) {
+        if (receiptNumber == null || receiptNumber.isBlank()) {
+            throw new FieldValidationException(List.of(
+                new FieldValidationError("receiptNumber", "REQUIRED", "receiptNumber is required")));
+        }
+        CurrentUser user = CurrentUsers.require();
+        return receiptQueryService.receiptByNumber(user.loanType(), receiptNumber, user);
+    }
+
     @GetMapping("/receipts/{id}")
     @PreAuthorize("hasAuthority('" + CollectionPermissions.COLLECTION_VIEW + "')")
     public ReceiptResponse getReceipt(@PathVariable Long id) {

@@ -62,7 +62,7 @@ class PenaltyQueryServiceTest {
         chargeRepo = mock(BusinessLoanChargeRepository.class);
 
         LedgerRepositorySet repos = new LedgerRepositorySet(
-            accountRepo, instRepo, chargeRepo, null, null, null, null, null, null);
+            accountRepo, instRepo, chargeRepo, null, null, null, null, null, null, null);
         when(penaltyRepositories.forType(LoanType.BUSINESS)).thenReturn(repos);
 
         Clock clock = Clock.fixed(Instant.parse("2026-03-01T05:00:00Z"), ZoneId.of("Asia/Kolkata"));

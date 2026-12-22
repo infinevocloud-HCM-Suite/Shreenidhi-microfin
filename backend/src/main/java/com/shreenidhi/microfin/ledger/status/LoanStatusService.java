@@ -118,9 +118,47 @@ public class LoanStatusService {
         );
     }
 
+    /**
+     * Evaluates an already-locked loan after a receipt reversal in the caller's transaction (T-38 rule 19).
+     * Reopens {@code CLOSED} loans and allows open loans to worsen.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void applyAfterReversal(
+        LoanType loanType,
+        Long loanId,
+        Long userId,
+        String reopenReason,
+        String reason
+    ) {
+        LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
+        LoanAccountBase loan = repos.accounts().findById(loanId).orElse(null);
+        if (loan == null) {
+            return;
+        }
+        if (loan.getStatus() == LoanStatus.FORECLOSED || loan.getStatus() == LoanStatus.WRITTEN_OFF) {
+            throw new IllegalStateException(
+                "Cannot apply reversal status on " + loan.getStatus() + " loan " + loanId);
+        }
+
+        LocalDate today = AppTime.today(clock);
+        Dues dues = PostingSupport.computeCurrentDues(repos, loanId, today);
+        int dpd = LoanStatusEvaluator.dpd(dues.instalments(), today);
+        StatusTerms terms = StatusTerms.of(productCatalog.termsOf(loan.getProductId()));
+        LoanStatus current = loan.getStatus() == LoanStatus.CLOSED ? LoanStatus.ACTIVE : loan.getStatus();
+        LoanStatus target = LoanStatusEvaluator.evaluate(current, dpd, dues.maxCollectible(), terms);
+        if (target == loan.getStatus()) {
+            return;
+        }
+
+        String historyReason = loan.getStatus() == LoanStatus.CLOSED
+            ? reopenReason
+            : reason + "; DPD " + dpd;
+        changeStatus(loanType, repos, loan, target, null, userId, historyReason, dpd);
+    }
+
     /** Persists a status transition on a locked loan, writes history, and publishes {@link LoanStatusChanged}. */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    void changeStatus(
+    public void changeStatus(
         LoanType loanType,
         LedgerRepositorySet repos,
         LoanAccountBase loan,
@@ -136,8 +174,12 @@ public class LoanStatusService {
 
         loan.setStatus(target);
         loan.setStatusChangedAt(now);
-        if (target == LoanStatus.CLOSED || target == LoanStatus.WRITTEN_OFF) {
+        if (target == LoanStatus.CLOSED
+            || target == LoanStatus.FORECLOSED
+            || target == LoanStatus.WRITTEN_OFF) {
             loan.setClosedOn(closedOn);
+        } else if (from == LoanStatus.CLOSED) {
+            loan.setClosedOn(null);
         }
         ((LoanAccountRepository) repos.accounts()).save(loan);
 

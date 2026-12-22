@@ -15,8 +15,12 @@ import com.shreenidhi.microfin.common.security.PublicEndpoints;
 import com.shreenidhi.microfin.core.pipeline.StageChange;
 import com.shreenidhi.microfin.core.pipeline.StageEngine;
 import com.shreenidhi.microfin.core.pipeline.StageSubjectPort;
+import com.shreenidhi.microfin.ledger.domain.ForeclosureBase;
+import com.shreenidhi.microfin.ledger.domain.ForeclosureStatus;
 import com.shreenidhi.microfin.ledger.domain.LoanAccountBase;
 import com.shreenidhi.microfin.ledger.domain.LoanInstallmentBase;
+import com.shreenidhi.microfin.ledger.domain.ReversalRequestBase;
+import com.shreenidhi.microfin.ledger.domain.ReversalStatus;
 import com.shreenidhi.microfin_arch_fixtures.BadControllerRulesFixture;
 import com.shreenidhi.microfin_arch_fixtures.ClassLevelRoleFixture;
 import com.shreenidhi.microfin_arch_fixtures.MissingCatalogEntityFixture;
@@ -211,6 +215,20 @@ class ArchitectureTest {
         .because("loan_account.cached_outstanding is maintained solely by ledger.posting and ledger.status write-off (T-08 U16, T-11)")
         .allowEmptyShould(true);
 
+    @ArchTest // T-38 U10
+    static final ArchRule reversalRequestStatusOnlyWrittenByReversal = noClasses()
+        .that().resideOutsideOfPackage("..microfin.ledger.reversal..")
+        .should().callMethod(ReversalRequestBase.class, "setStatus", ReversalStatus.class)
+        .because("ReversalRequestBase.status is maintained solely by ledger.reversal (T-38 U10)")
+        .allowEmptyShould(true);
+
+    @ArchTest // T-12
+    static final ArchRule foreclosureStatusOnlyWrittenByForeclosure = noClasses()
+        .that().resideOutsideOfPackage("..microfin.ledger.foreclosure..")
+        .should().callMethod(ForeclosureBase.class, "setStatus", ForeclosureStatus.class)
+        .because("ForeclosureBase.status is maintained solely by ledger.foreclosure (T-12)")
+        .allowEmptyShould(true);
+
     @ArchTest // T-10 U15
     static final ArchRule penaltyDoesNotUseCoreDomainOrLoanTypes = noClasses()
         .that().resideInAPackage("..microfin.ledger.penalty..")
@@ -224,12 +242,16 @@ class ArchitectureTest {
         .because("penalty module accesses products/staff through services only and never touches concrete loan modules (T-10 U15)")
         .allowEmptyShould(true);
 
-    @ArchTest // T-10 U15, T-11 rule 16
+    @ArchTest // T-10 U15, T-11 rule 16, T-12 rule 22
     static final ArchRule onlyPenaltyOrPostingSetsChargeType = noClasses()
-        .that().resideOutsideOfPackages("..microfin.ledger.penalty..", "..microfin.ledger.posting..", "..microfin.ledger.status..")
+        .that().resideOutsideOfPackages(
+            "..microfin.ledger.penalty..",
+            "..microfin.ledger.posting..",
+            "..microfin.ledger.status..",
+            "..microfin.ledger.foreclosure..")
         .should().callMethod(com.shreenidhi.microfin.ledger.domain.LoanChargeBase.class, "setChargeType",
             com.shreenidhi.microfin.ledger.domain.ChargeType.class)
-        .because("only ledger.penalty, ledger.posting, and ledger.status may create loan_charge rows (T-10 U15, T-11)")
+        .because("only ledger.penalty, ledger.posting, ledger.status, and ledger.foreclosure may create loan_charge rows")
         .allowEmptyShould(true);
 
     @Test

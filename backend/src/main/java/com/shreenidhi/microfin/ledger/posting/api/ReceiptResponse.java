@@ -38,8 +38,26 @@ public record ReceiptResponse(
     BigDecimal instalmentDueAfter,
     BigDecimal chargesDueAfter,
     Long journalEntryId,
-    boolean replayed
+    boolean replayed,
+    Long reversesReceiptId,
+    String reversesReceiptNumber,
+    String reversalReason,
+    Long reversedByReceiptId,
+    String reversedByReceiptNumber,
+    LocalDate reversedByReceiptDate,
+    String reversedByReason,
+    Long reversedByUserId,
+    String reversedByUserName,
+    ReversalOptions reversal,
+    ForeclosureInfo foreclosure
 ) {
+
+    /** Foreclosure metadata attached when this receipt is a foreclosure settlement (T-12 §6). */
+    public record ForeclosureInfo(
+        Long foreclosureId,
+        BigDecimal rebateAmount
+    ) {
+    }
 
     /** Single allocation line on a posted receipt. */
     public record AllocationItem(
@@ -48,6 +66,17 @@ public record ReceiptResponse(
         LocalDate dueDate,
         ChargeType chargeType,
         BigDecimal amount
+    ) {
+    }
+
+    /** Reversal action availability and blocking reason for the current user (T-38 §6). */
+    public record ReversalOptions(
+        boolean canRequest,
+        boolean canReportBounce,
+        Long pendingRequestId,
+        String blockedReason,
+        LocalDate windowEndsOn,
+        LocalDate bounceWindowEndsOn
     ) {
     }
 }

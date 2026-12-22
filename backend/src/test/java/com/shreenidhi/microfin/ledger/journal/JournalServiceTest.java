@@ -68,7 +68,8 @@ class JournalServiceTest {
             mock(BusinessCashHandoverRepository.class),
             mock(BusinessLoanStatusHistoryRepository.class),
             entryRepo,
-            lineRepo
+            lineRepo,
+            null
         );
         LedgerRepositories ledgerRepositories = mock(LedgerRepositories.class);
         lenient().when(ledgerRepositories.forType(LoanType.BUSINESS)).thenReturn(businessSet);
@@ -188,6 +189,59 @@ class JournalServiceTest {
         assertThat(lines.get(2).getAccountId()).isEqualTo(6L); // UNEARNED_INTEREST
         assertThat(lines.get(2).getDirection()).isEqualTo(Direction.CREDIT);
         assertThat(lines.get(2).getAmount()).isEqualByComparingTo("18000.00");
+    }
+
+    @Test // T-37 U3
+    void handoverLinesBalancedAndAttributed() {
+        List<JournalLineRequest> lines = PostingRules.handoverLines(new BigDecimal("3000.00"), 7L);
+        assertThat(lines).hasSize(2);
+        assertThat(lines.get(0).account()).isEqualTo(AccountCode.CASH_AT_BRANCH);
+        assertThat(lines.get(0).direction()).isEqualTo(Direction.DEBIT);
+        assertThat(lines.get(0).amount()).isEqualByComparingTo("3000.00");
+        assertThat(lines.get(0).agentUserId()).isNull();
+
+        assertThat(lines.get(1).account()).isEqualTo(AccountCode.CASH_IN_HAND);
+        assertThat(lines.get(1).direction()).isEqualTo(Direction.CREDIT);
+        assertThat(lines.get(1).amount()).isEqualByComparingTo("3000.00");
+        assertThat(lines.get(1).agentUserId()).isEqualTo(7L);
+
+        assertThat(PostingRules.handoverLines(BigDecimal.ZERO, 7L)).isEmpty();
+    }
+
+    @Test // T-37 U4
+    void loanIdRequiredExceptForHandover() {
+        JournalEntryRequest receiptWithoutLoan = new JournalEntryRequest(
+            JournalEntryType.RECEIPT,
+            LocalDate.of(2026, 2, 20),
+            null,
+            "loan_receipt",
+            1L,
+            "Missing loan",
+            null,
+            null,
+            List.of(
+                new JournalLineRequest(AccountCode.CASH_IN_HAND, Direction.DEBIT, new BigDecimal("100.00"), 7L, null),
+                new JournalLineRequest(AccountCode.LOAN_RECEIVABLE, Direction.CREDIT, new BigDecimal("100.00"), null, null)
+            )
+        );
+        assertThatThrownBy(() -> journalService.post(LoanType.BUSINESS, receiptWithoutLoan))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("loanId is required");
+
+        JournalEntryRequest handoverWithoutLoan = new JournalEntryRequest(
+            JournalEntryType.HANDOVER,
+            LocalDate.of(2026, 2, 20),
+            null,
+            "cash_handover",
+            5L,
+            "Cash handover Agent 20-02-2026 branch B901",
+            null,
+            null,
+            PostingRules.handoverLines(new BigDecimal("3000.00"), 7L)
+        );
+        BusinessJournalEntry saved = (BusinessJournalEntry) journalService.post(LoanType.BUSINESS, handoverWithoutLoan);
+        assertThat(saved.getLoanId()).isNull();
+        assertThat(saved.getEntryType()).isEqualTo(JournalEntryType.HANDOVER);
     }
 
     private static BigDecimal sum(List<BusinessJournalLine> lines, Direction dir) {

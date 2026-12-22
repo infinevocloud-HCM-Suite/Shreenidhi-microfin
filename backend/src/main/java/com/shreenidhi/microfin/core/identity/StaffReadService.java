@@ -72,6 +72,19 @@ public class StaffReadService {
     }
 
     @Transactional(readOnly = true)
+    public List<StaffRef> activeHoldersInBranch(LoanType loanType, String permissionCode, Long branchId) {
+        if (loanType == null || branchId == null || permissionCode == null || permissionCode.isBlank()) {
+            return List.of();
+        }
+        RoleLoanType workspaceType = loanType == LoanType.BUSINESS ? RoleLoanType.BUSINESS : RoleLoanType.GROUP;
+        return userRepository.findActiveHoldersInBranchForWorkspace(
+                permissionCode, branchId, List.of(RoleLoanType.BOTH, workspaceType), SystemUser.ID)
+            .stream()
+            .map(u -> new StaffRef(u.getId(), formatDisplayName(u)))
+            .toList();
+    }
+
+    @Transactional(readOnly = true)
     public Map<Long, String> displayNames(Collection<Long> userIds) {
         if (userIds == null || userIds.isEmpty()) {
             return Collections.emptyMap();

@@ -94,6 +94,35 @@ describe('apiClient interceptors and error mapping', () => {
     expect(networkErr.code).toBe('NETWORK');
   });
 
+  it('keeps non-standard problem fields in properties (T-37 currentExpected, held, limit)', () => {
+    const conflict = toApiError({
+      message: 'Request failed with status code 409',
+      response: {
+        status: 409,
+        data: {
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          detail: 'Agent holds 4500.00; limit 5000.00; this receipt 800.00',
+          code: 'CASH_LIMIT_EXCEEDED',
+          instance: '/api/loans/1/receipts',
+          requestId: 'req-2',
+          held: 4500.0,
+          limit: 5000.0,
+          amount: 800.0,
+        },
+      },
+    });
+    expect(conflict.code).toBe('CASH_LIMIT_EXCEEDED');
+    expect(conflict.properties).toEqual({ held: 4500.0, limit: 5000.0, amount: 800.0 });
+
+    const plain = toApiError({
+      message: 'Request failed with status code 404',
+      response: { status: 404, data: { title: 'Not Found', status: 404, code: 'NOT_FOUND' } },
+    });
+    expect(plain.properties).toBeUndefined();
+  });
+
   it('clears session and redirects on 401 outside auth endpoints, and shows snackbar on 403', async () => {
     const testStore = createAppStore(makeAuthState());
     const onUnauthorized = vi.fn();

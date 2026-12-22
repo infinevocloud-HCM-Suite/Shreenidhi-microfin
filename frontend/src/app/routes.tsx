@@ -19,6 +19,9 @@ import { LoanStatusPage } from '../features/ledger/status/LoanStatusPage';
 import { TrialBalancePage } from '../features/ledger/journal/TrialBalancePage';
 import { ReceiptPage } from '../features/ledger/receipts/ReceiptPage';
 import { RecordReceiptPage } from '../features/ledger/receipts/RecordReceiptPage';
+import { CashHandoverPage } from '../features/ledger/handover/CashHandoverPage';
+import { ForeclosuresPage } from '../features/ledger/foreclosure/ForeclosuresPage';
+import { ReversalsPage } from '../features/ledger/reversals/ReversalsPage';
 import { UserFormPage } from '../features/core/users/UserFormPage';
 import { UsersPage } from '../features/core/users/UsersPage';
 import { NotFoundPage } from '../shared/pages/NotFoundPage';
@@ -44,6 +47,9 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/settings/loan': <LoanSettingsPage />,
   '/app/tools/emi-calculator': <EmiCalculatorPage />,
   '/app/collection/receipt': <RecordReceiptPage />,
+  '/app/collection/cash-handover': <CashHandoverPage />,
+  '/app/collection/reversals': <ReversalsPage />,
+  '/app/collection/foreclosures': <ForeclosuresPage />,
   '/app/business/agent-allocation': <AgentAllocationPage />,
   '/app/business/customers': <CustomersPage />,
   '/app/business/customers/:id': <CustomerProfilePage />,
