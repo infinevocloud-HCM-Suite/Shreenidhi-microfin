@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.business.customers;
 
 import com.shreenidhi.microfin.business.customers.api.CustomerFileResponse;
+import com.shreenidhi.microfin.business.customers.api.CustomerFileSummary;
 import com.shreenidhi.microfin.business.customers.domain.Customer;
 import com.shreenidhi.microfin.business.customers.domain.CustomerFile;
 import com.shreenidhi.microfin.business.customers.domain.CustomerFileRepository;
@@ -54,8 +55,20 @@ public class CustomerFileService {
     public CustomerFileResponse upload(Long customerId, String fileType, MultipartFile file) {
         Customer customer = customerService.loadInViewScope(customerId);
         customerService.assertActionScope(CustomerPermissions.EDIT, customer);
+        return uploadInternal(customerId, fileType, file);
+    }
 
+    /** Uploads an applicant KYC file from a business loan application after stage-action verification (T-34 rule 16). */
+    @Transactional
+    public CustomerFileResponse uploadForApplication(Long customerId, String fileType, MultipartFile file) {
+        return uploadInternal(customerId, fileType, file);
+    }
+
+    private CustomerFileResponse uploadInternal(Long customerId, String fileType, MultipartFile file) {
         String normalizedType = fileType == null ? "" : fileType.trim().toUpperCase(Locale.ROOT);
+        if ("BUSINESS_PROOF_FILE".equals(normalizedType)) {
+            normalizedType = "OTHER";
+        }
         if (!ALLOWED_FILE_TYPES.contains(normalizedType)
                 || !lookupService.exists("FILE_TYPE", normalizedType)) {
             throw new RuleViolationException("FILE_TYPE_NOT_ALLOWED_HERE",
@@ -99,6 +112,16 @@ public class CustomerFileService {
     }
 
     @Transactional(readOnly = true)
+    List<CustomerFileSummary> listActiveSummaries(Long customerId) {
+        List<CustomerFile> files = fileRepository.findByCustomerIdAndActiveTrueOrderByUploadedAtDescIdDesc(customerId);
+        return toResponses(files).stream()
+            .map(f -> new CustomerFileSummary(
+                f.id(), f.fileType(), f.fileTypeLabel(), f.fileName(), f.contentType(),
+                f.sizeBytes(), f.uploadedAt(), f.uploadedByName()))
+            .toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<CustomerFileResponse> list(Long customerId, boolean includeRemoved) {
         customerService.loadInViewScope(customerId);
         boolean canSeeRemoved = includeRemoved && CurrentUsers.find()
@@ -113,15 +136,23 @@ public class CustomerFileService {
     @Transactional
     public FileViewLink link(Long customerId, Long fileId) {
         customerService.loadInViewScope(customerId);
+        boolean canViewRemoved = CurrentUsers.find()
+            .map(u -> u.hasAction(CustomerPermissions.EDIT))
+            .orElse(false);
+        return linkInternal(customerId, fileId, canViewRemoved);
+    }
+
+    /** Issues a file view link for an application's customer KYC without requiring {@code customer.view} (T-34 rule 17). */
+    @Transactional
+    public FileViewLink linkForApplication(Long customerId, Long fileId) {
+        return linkInternal(customerId, fileId, false);
+    }
+
+    private FileViewLink linkInternal(Long customerId, Long fileId, boolean canViewRemoved) {
         CustomerFile file = fileRepository.findByIdAndCustomerId(fileId, customerId)
             .orElseThrow(() -> new NotFoundException("CustomerFile", fileId));
-        if (!file.isActive()) {
-            boolean canViewRemoved = CurrentUsers.find()
-                .map(u -> u.hasAction(CustomerPermissions.EDIT))
-                .orElse(false);
-            if (!canViewRemoved) {
-                throw new NotFoundException("CustomerFile", fileId);
-            }
+        if (!file.isActive() && !canViewRemoved) {
+            throw new NotFoundException("CustomerFile", fileId);
         }
         return fileLinks.issue(new FileRef(
             "sn_business",
