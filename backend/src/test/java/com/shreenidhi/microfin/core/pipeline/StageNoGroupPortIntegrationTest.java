@@ -15,9 +15,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
@@ -27,17 +25,9 @@ import org.springframework.test.web.servlet.MockMvc;
 /** Verifies 404 when no {@link StageSubjectPort} is registered for the caller's workspace (spec §11 I16). */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, StageNoGroupPortIntegrationTest.BusinessOnlyPortConfig.class})
+@Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
 class StageNoGroupPortIntegrationTest {
-
-    @TestConfiguration
-    static class BusinessOnlyPortConfig {
-        @Bean
-        InMemoryStageSubjectPort businessOnlyStagePort() {
-            return new InMemoryStageSubjectPort(LoanType.BUSINESS, "sn_business", "loan_application");
-        }
-    }
 
     @Autowired
     MockMvc mockMvc;

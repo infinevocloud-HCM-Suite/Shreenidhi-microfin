@@ -3,9 +3,9 @@ package com.shreenidhi.microfin.business.applications;
 import com.shreenidhi.microfin.business.applications.api.GuarantorInput;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.error.FieldValidationError;
+import com.shreenidhi.microfin.common.error.FieldValidationException;
 import com.shreenidhi.microfin.common.error.NotFoundException;
 import com.shreenidhi.microfin.common.error.RuleViolationException;
-import com.shreenidhi.microfin.common.error.ValidationFailedException;
 import com.shreenidhi.microfin.common.identity.IdentityRules;
 import com.shreenidhi.microfin.core.products.ProductCatalog;
 import com.shreenidhi.microfin.core.products.ProductCatalog.ProductTerms;
@@ -122,7 +122,7 @@ public final class BusinessApplicationValidator {
                 "yearsInBusiness", "OUT_OF_RANGE", "Years in business must be between 0 and 99"));
         }
         if (!errors.isEmpty()) {
-            throw new ValidationFailedException(errors);
+            throw new FieldValidationException(errors);
         }
         if (!termsAccepted) {
             throw new RuleViolationException("TERMS_NOT_ACCEPTED", "Terms and conditions must be accepted");
@@ -136,7 +136,7 @@ public final class BusinessApplicationValidator {
     ) {
         if (inputs == null || inputs.isEmpty() || inputs.size() > 2) {
             if (!errors.isEmpty()) {
-                throw new ValidationFailedException(errors);
+                throw new FieldValidationException(errors);
             }
             throw new RuleViolationException(
                 "GUARANTOR_COUNT_INVALID",
@@ -189,7 +189,7 @@ public final class BusinessApplicationValidator {
         }
 
         if (!errors.isEmpty()) {
-            throw new ValidationFailedException(errors);
+            throw new FieldValidationException(errors);
         }
 
         for (NormalizedGuarantor g : normalized) {

@@ -461,7 +461,7 @@ class CoreAndLedgerSchemaIntegrationTest {
             "SELECT CONCAT(table_name, '.', column_name, ':', column_type, ':', is_nullable, ':', "
                 + "COALESCE(column_default, '<null>')) "
                 + "FROM information_schema.columns "
-                + "WHERE table_schema = ? AND table_name NOT IN ('agent_loan_assignment', 'customer', 'customer_file', 'loan_application', 'guarantor', 'guarantor_lock', 'application_file') AND index_name <> 'fk_loan_account_application' "  // business-only tables (T-36, T-33, T-34)
+                + "WHERE table_schema = ? AND table_name NOT IN ('agent_loan_assignment', 'customer', 'customer_file', 'loan_application', 'guarantor', 'guarantor_lock', 'application_file') "  // business-only tables (T-36, T-33, T-34)
                 + "ORDER BY table_name, ordinal_position",
             (rs, i) -> rs.getString(1),
             schema);

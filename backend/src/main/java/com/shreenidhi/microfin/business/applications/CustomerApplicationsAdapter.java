@@ -62,7 +62,7 @@ public class CustomerApplicationsAdapter implements CustomerApplicationsPort {
                 g.getSeqNo(),
                 g.getStatus(),
                 g.getCurrentStage(),
-                g.getAppliedOn() == null ? null : g.getAppliedOn().toLocalDate()
+                g.getAppliedOn()
             ))
             .toList();
     }

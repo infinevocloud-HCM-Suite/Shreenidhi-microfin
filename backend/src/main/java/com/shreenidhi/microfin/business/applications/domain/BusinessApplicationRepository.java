@@ -19,6 +19,12 @@ public interface BusinessApplicationRepository
     @Query("SELECT a FROM BusinessApplication a WHERE a.id = :id")
     Optional<BusinessApplication> findByIdForUpdate(@Param("id") Long id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a.id FROM BusinessApplication a WHERE a.customerId = :customerId AND a.status IN :statuses")
+    List<Long> findOpenIdsByCustomerIdForUpdate(
+        @Param("customerId") Long customerId,
+        @Param("statuses") Collection<ApplicationStatus> statuses);
+
     boolean existsByCustomerIdAndStatusIn(Long customerId, Collection<ApplicationStatus> statuses);
 
     long countByCustomerIdAndStatusInAndIdNot(

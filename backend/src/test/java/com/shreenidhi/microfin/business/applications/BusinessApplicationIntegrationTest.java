@@ -92,6 +92,7 @@ class BusinessApplicationIntegrationTest {
         }
     }
 
+    private static final java.util.concurrent.atomic.AtomicLong CUST_SEQ = new java.util.concurrent.atomic.AtomicLong(1);
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 22);
     private static final String CUST_AADHAAR = "999988887779";
     private static final String G1_AADHAAR = "999988887780";
@@ -213,7 +214,7 @@ class BusinessApplicationIntegrationTest {
 
         // Verify stage_event seq 1 START and audit_log INSERT
         Integer startEvents = appJdbc.queryForObject(
-            "SELECT COUNT(*) FROM sn_core.stage_event WHERE loan_type = 'BUSINESS' AND application_id = ? AND seq = 1 AND event_kind = 'START'",
+            "SELECT COUNT(*) FROM sn_core.stage_event WHERE loan_type = 'BUSINESS' AND application_id = ? AND seq = 1 AND kind = 'START'",
             Integer.class, appId);
         assertThat(startEvents).isEqualTo(1);
         Integer auditInserts = appJdbc.queryForObject(
@@ -298,8 +299,8 @@ class BusinessApplicationIntegrationTest {
         // Migrated without phone -> 400 CUSTOMER_KYC_INCOMPLETE
         JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         migrateJdbc.update(
-            "INSERT INTO sn_business.customer (customer_number, name, aadhaar_number, branch_id, status, needs_review, created_at, created_by) "
-                + "VALUES ('B01/26-27/99901', 'No Phone', ?, ?, 'ACTIVE', 0, NOW(3), 1)",
+            "INSERT INTO sn_business.customer (customer_number, name, aadhaar_number, branch_id, status, needs_review, migrated_from, created_at, created_by) "
+                + "VALUES ('B01/26-27/99901', 'No Phone', ?, ?, 'ACTIVE', 0, 'LEG-99901', NOW(3), 1)",
             "777788889999", branch1.getId());
         Long noPhoneId = migrateJdbc.queryForObject(
             "SELECT id FROM sn_business.customer WHERE customer_number = 'B01/26-27/99901'", Long.class);
@@ -333,6 +334,7 @@ class BusinessApplicationIntegrationTest {
         loan.setStartDate(LocalDate.of(2026, 6, 2));
         loan.setEndDate(LocalDate.of(2027, 5, 27));
         loan.setStatus(LoanStatus.ACTIVE);
+        loan.setStatusChangedAt(java.time.LocalDateTime.of(2026, 6, 1, 9, 0));
         loanAccountRepository.saveAndFlush(loan);
 
         mockMvc.perform(post("/api/business/applications")
@@ -488,7 +490,7 @@ class BusinessApplicationIntegrationTest {
                 sentBackVersion,
                 blStdId,
                 guarantorJson("G1 Updated", "9876543213", G1_AADHAAR, "PQRST5678L"),
-                guarantorJson("G2 Replaced", "9876543216", "555566667777", null));
+                guarantorJson("G2 Replaced", "9876543216", "666677778888", null));
 
         // Stale version -> 409
         mockMvc.perform(put("/api/business/applications/{id}", app1Id)
@@ -527,7 +529,7 @@ class BusinessApplicationIntegrationTest {
         mockMvc.perform(get("/api/business/applications/{id}", app1Id)
                 .with(authentication(noOverride)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.guarantors[0].aadhaarNumber").value("XXXX-XXXX-7780"));
+            .andExpect(jsonPath("$.guarantors[0].aadhaarNumber").value("•••• •••• 7780"));
 
         Authentication fullIdAuth = auth(staff1.getId(), Set.of(branch1.getId()), Map.of(
             PipelinePermissions.PIPELINE_APPLICATION_VIEW, DataScope.BRANCH,
@@ -571,9 +573,12 @@ class BusinessApplicationIntegrationTest {
         mockMvc.perform(get("/api/business/applications").with(authentication(unprivileged))).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/business/applications/1").with(authentication(unprivileged))).andExpect(status().isForbidden());
         mockMvc.perform(post("/api/business/applications").with(authentication(unprivileged))
-            .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
+            .contentType(MediaType.APPLICATION_JSON).content(createPayload(1L, 1L, 1L, null, null,
+                List.of(guarantorJson("G1", "9876543211", G1_AADHAAR, null))))).andExpect(status().isForbidden());
         mockMvc.perform(put("/api/business/applications/1").with(authentication(unprivileged))
-            .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
+            .contentType(MediaType.APPLICATION_JSON).content("""
+                {"version":0,"productId":1,"requestedAmount":50000,"tenureMonths":12,"termsAccepted":true,"guarantors":[%s]}
+                """.formatted(guarantorJson("G1", "9876543211", G1_AADHAAR, null)))).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/business/applications/1/files/1/link").with(authentication(unprivileged)))
             .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/business/applications/1/files/1/remove").with(authentication(unprivileged))
@@ -633,7 +638,7 @@ class BusinessApplicationIntegrationTest {
         CustomerStatus status
     ) {
         Customer c = new Customer();
-        c.setCustomerNumber("B01/26-27/C" + System.nanoTime() % 100000);
+        c.setCustomerNumber("B01/26-27/C" + CUST_SEQ.getAndIncrement());
         c.setBranchId(branchId);
         c.setName("Customer " + aadhaar.substring(8));
         c.setGender(Gender.MALE);
@@ -647,6 +652,9 @@ class BusinessApplicationIntegrationTest {
         c.setStateId(state.getId());
         c.setPincode("560001");
         c.setStatus(status);
+        if (status != CustomerStatus.ACTIVE) {
+            c.setStatusReason("Test status reason");
+        }
         return customerRepository.saveAndFlush(c);
     }
 

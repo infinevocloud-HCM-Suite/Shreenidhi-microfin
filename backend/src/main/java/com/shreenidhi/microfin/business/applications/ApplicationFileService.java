@@ -8,6 +8,8 @@ import com.shreenidhi.microfin.business.applications.domain.BusinessApplication;
 import com.shreenidhi.microfin.business.applications.domain.GuarantorRepository;
 import com.shreenidhi.microfin.business.customers.CustomerFileService;
 import com.shreenidhi.microfin.business.customers.api.CustomerFileResponse;
+import com.shreenidhi.microfin.common.error.FieldValidationError;
+import com.shreenidhi.microfin.common.error.FieldValidationException;
 import com.shreenidhi.microfin.common.error.ForbiddenException;
 import com.shreenidhi.microfin.common.error.NotFoundException;
 import com.shreenidhi.microfin.common.error.RuleViolationException;
@@ -69,6 +71,9 @@ public class ApplicationFileService {
         Long guarantorId,
         MultipartFile file
     ) {
+        if (appliesTo == null) {
+            throw new RuleViolationException("FILE_TYPE_NOT_ALLOWED_HERE", "appliesTo is required");
+        }
         BusinessApplication app = applicationReadService.lock(applicationId);
         assertStageGate(app, appliesTo);
 
@@ -157,6 +162,10 @@ public class ApplicationFileService {
         }
 
         String reason = rawReason == null ? "" : rawReason.trim();
+        if (reason.length() < 5 || reason.length() > 200) {
+            throw new FieldValidationException(List.of(
+                new FieldValidationError("reason", "REASON_LENGTH", "Reason must be between 5 and 200 characters")));
+        }
         file.setActive(false);
         file.setRemovedAt(AppTime.now(clock));
         file.setRemovedBy(CurrentUsers.require().userId());

@@ -23,13 +23,13 @@ public record BusinessApplicationUpdateRequest(
     RateBasis rateBasis,
     @Size(max = 200) String loanPurpose,
     @Size(max = 500) String shopAddress,
-    boolean hasExistingLoan,
+    Boolean hasExistingLoan,
     BigDecimal existingLoanAmount,
     @Size(max = 150) String existingLoanProvider,
     LocalDate existingLoanEndDate,
     @DecimalMin("0") BigDecimal monthlyIncome,
     @Min(0) @Max(99) Integer yearsInBusiness,
-    boolean termsAccepted,
+    Boolean termsAccepted,
     @Size(max = 500) String remarks,
     @Valid List<GuarantorInput> guarantors
 ) {

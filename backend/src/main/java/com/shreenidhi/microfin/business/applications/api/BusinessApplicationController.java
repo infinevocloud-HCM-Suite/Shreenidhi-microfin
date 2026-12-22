@@ -88,7 +88,7 @@ public class BusinessApplicationController {
     @PostMapping
     @PreAuthorize("hasAuthority('" + PipelinePermissions.PIPELINE_APPLY_ACT + "')")
     public ResponseEntity<BusinessApplicationDetail> create(
-        @Valid @RequestBody BusinessApplicationCreateRequest req
+        @RequestBody BusinessApplicationCreateRequest req
     ) {
         return ResponseEntity.status(HttpStatus.CREATED).body(applicationService.create(req));
     }
@@ -97,21 +97,21 @@ public class BusinessApplicationController {
     @PreAuthorize("hasAuthority('" + PipelinePermissions.PIPELINE_APPLY_ACT + "')")
     public BusinessApplicationDetail update(
         @PathVariable Long id,
-        @Valid @RequestBody BusinessApplicationUpdateRequest req
+        @RequestBody BusinessApplicationUpdateRequest req
     ) {
         return applicationService.update(id, req);
     }
 
-    @PostMapping(path = "/{id}/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping("/{id}/files")
     @PreAuthorize("hasAnyAuthority('" + PipelinePermissions.PIPELINE_APPLY_ACT + "', '"
         + PipelinePermissions.PIPELINE_DOCUMENTS_ACT + "', '"
         + PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT + "')")
     public ResponseEntity<ApplicationFileView> uploadFile(
         @PathVariable Long id,
-        @RequestParam DocumentAppliesTo appliesTo,
-        @RequestParam String fileType,
+        @RequestParam(required = false) DocumentAppliesTo appliesTo,
+        @RequestParam(required = false) String fileType,
         @RequestParam(required = false) Long guarantorId,
-        @RequestParam("file") MultipartFile file
+        @RequestParam(value = "file", required = false) MultipartFile file
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(fileService.upload(id, appliesTo, fileType, guarantorId, file));

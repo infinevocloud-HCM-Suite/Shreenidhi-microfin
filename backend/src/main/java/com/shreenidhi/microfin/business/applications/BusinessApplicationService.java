@@ -17,6 +17,7 @@ import com.shreenidhi.microfin.business.customers.domain.CustomerStatus;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.error.ConflictException;
 import com.shreenidhi.microfin.common.error.FieldValidationError;
+import com.shreenidhi.microfin.common.error.FieldValidationException;
 import com.shreenidhi.microfin.common.error.ForbiddenException;
 import com.shreenidhi.microfin.common.error.NotFoundException;
 import com.shreenidhi.microfin.common.error.RuleViolationException;
@@ -88,10 +89,12 @@ public class BusinessApplicationService {
     private final StageEngine stageEngine;
     private final AuditLogService auditLogService;
     private final BusinessApplicationQueryService queryService;
+    private final jakarta.validation.Validator validator;
     private final Clock clock;
 
     @Transactional
     public BusinessApplicationDetail create(BusinessApplicationCreateRequest req) {
+        validateBean(req);
         CurrentUser user = CurrentUsers.require();
         LocalDate today = AppTime.today(clock);
         LocalDateTime now = AppTime.now(clock);
@@ -105,9 +108,11 @@ public class BusinessApplicationService {
         }
         List<NormalizedGuarantor> guarantors = BusinessApplicationValidator.validateGuarantors(
             req.guarantors(), lookupService, errors);
+        boolean hasExistingLoan = Boolean.TRUE.equals(req.hasExistingLoan());
+        boolean termsAccepted = Boolean.TRUE.equals(req.termsAccepted());
         BusinessApplicationValidator.validateExtraFields(
-            req.termsAccepted(),
-            req.hasExistingLoan(),
+            termsAccepted,
+            hasExistingLoan,
             req.existingLoanAmount(),
             req.monthlyIncome(),
             req.yearsInBusiness(),
@@ -132,7 +137,7 @@ public class BusinessApplicationService {
 
         // 3. Check post-lock rules: customer eligibility, one-in-progress, max active loans, guarantor rules
         checkCustomerEligible(customer);
-        if (applicationRepository.existsByCustomerIdAndStatusIn(customer.id(), OPEN_APPLICATION_STATUSES)) {
+        if (!applicationRepository.findOpenIdsByCustomerIdForUpdate(customer.id(), OPEN_APPLICATION_STATUSES).isEmpty()) {
             throw new ConflictException(
                 "APPLICATION_IN_PROGRESS", "Customer already has an application in progress");
         }
@@ -160,11 +165,11 @@ public class BusinessApplicationService {
                 : null);
         app.setTenureMonths(req.tenureMonths());
         app.setLoanPurpose(BusinessApplicationValidator.trimToNull(req.loanPurpose()));
-        app.setHasExistingLoan(req.hasExistingLoan());
-        app.setExistingLoanAmount(req.hasExistingLoan() ? Money.scale(req.existingLoanAmount()) : null);
+        app.setHasExistingLoan(hasExistingLoan);
+        app.setExistingLoanAmount(hasExistingLoan ? Money.scale(req.existingLoanAmount()) : null);
         app.setExistingLoanProvider(
-            req.hasExistingLoan() ? BusinessApplicationValidator.trimToNull(req.existingLoanProvider()) : null);
-        app.setExistingLoanEndDate(req.hasExistingLoan() ? req.existingLoanEndDate() : null);
+            hasExistingLoan ? BusinessApplicationValidator.trimToNull(req.existingLoanProvider()) : null);
+        app.setExistingLoanEndDate(hasExistingLoan ? req.existingLoanEndDate() : null);
         app.setShopAddress(BusinessApplicationValidator.trimToNull(req.shopAddress()));
         app.setYearsInBusiness(req.yearsInBusiness());
         app.setMonthlyIncome(req.monthlyIncome() == null ? null : Money.scale(req.monthlyIncome()));
@@ -201,6 +206,7 @@ public class BusinessApplicationService {
 
     @Transactional
     public BusinessApplicationDetail update(Long id, BusinessApplicationUpdateRequest req) {
+        validateBean(req);
         CurrentUser user = CurrentUsers.require();
         LocalDate today = AppTime.today(clock);
         LocalDateTime now = AppTime.now(clock);
@@ -209,9 +215,11 @@ public class BusinessApplicationService {
         List<FieldValidationError> errors = new ArrayList<>();
         List<NormalizedGuarantor> guarantors = BusinessApplicationValidator.validateGuarantors(
             req.guarantors(), lookupService, errors);
+        boolean hasExistingLoan = Boolean.TRUE.equals(req.hasExistingLoan());
+        boolean termsAccepted = Boolean.TRUE.equals(req.termsAccepted());
         BusinessApplicationValidator.validateExtraFields(
-            req.termsAccepted(),
-            req.hasExistingLoan(),
+            termsAccepted,
+            hasExistingLoan,
             req.existingLoanAmount(),
             req.monthlyIncome(),
             req.yearsInBusiness(),
@@ -284,11 +292,11 @@ public class BusinessApplicationService {
         app.setRateOverriddenBy(nextOverriddenBy);
         app.setTenureMonths(req.tenureMonths());
         app.setLoanPurpose(BusinessApplicationValidator.trimToNull(req.loanPurpose()));
-        app.setHasExistingLoan(req.hasExistingLoan());
-        app.setExistingLoanAmount(req.hasExistingLoan() ? Money.scale(req.existingLoanAmount()) : null);
+        app.setHasExistingLoan(hasExistingLoan);
+        app.setExistingLoanAmount(hasExistingLoan ? Money.scale(req.existingLoanAmount()) : null);
         app.setExistingLoanProvider(
-            req.hasExistingLoan() ? BusinessApplicationValidator.trimToNull(req.existingLoanProvider()) : null);
-        app.setExistingLoanEndDate(req.hasExistingLoan() ? req.existingLoanEndDate() : null);
+            hasExistingLoan ? BusinessApplicationValidator.trimToNull(req.existingLoanProvider()) : null);
+        app.setExistingLoanEndDate(hasExistingLoan ? req.existingLoanEndDate() : null);
         app.setShopAddress(BusinessApplicationValidator.trimToNull(req.shopAddress()));
         app.setYearsInBusiness(req.yearsInBusiness());
         app.setMonthlyIncome(req.monthlyIncome() == null ? null : Money.scale(req.monthlyIncome()));
@@ -370,7 +378,8 @@ public class BusinessApplicationService {
                 throw new RuleViolationException(
                     "GUARANTOR_BLACKLISTED", "A blacklisted customer cannot stand as guarantor");
             }
-            long activeCount = guarantorRepository.countActiveGuarantees(g.aadhaarNumber(), excludeAppId);
+            long activeCount = guarantorRepository
+                .findActiveGuaranteeIdsForUpdate(g.aadhaarNumber(), excludeAppId).size();
             if (activeCount >= ApplicationRules.MAX_ACTIVE_GUARANTEES) {
                 throw new RuleViolationException(
                     "GUARANTOR_LIMIT_REACHED",
@@ -453,5 +462,18 @@ public class BusinessApplicationService {
         entity.setAddress(g.address());
         entity.setActive(true);
         guarantorRepository.save(entity);
+    }
+
+    private <T> void validateBean(T req) {
+        var violations = validator.validate(req);
+        if (!violations.isEmpty()) {
+            List<FieldValidationError> errors = violations.stream()
+                .map(v -> new FieldValidationError(
+                    v.getPropertyPath().toString(),
+                    "INVALID",
+                    v.getMessage()))
+                .toList();
+            throw new FieldValidationException(errors);
+        }
     }
 }

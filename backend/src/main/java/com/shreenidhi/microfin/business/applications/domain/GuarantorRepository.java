@@ -15,7 +15,7 @@ public interface GuarantorRepository extends JpaRepository<Guarantor, Long> {
 
     @Query(
         value = """
-            SELECT COUNT(*)
+            SELECT g.id
             FROM sn_business.guarantor g
             JOIN sn_business.loan_application a ON a.id = g.application_id
             LEFT JOIN sn_business.loan_account la ON la.application_id = a.id
@@ -26,10 +26,11 @@ public interface GuarantorRepository extends JpaRepository<Guarantor, Long> {
                   a.status IN ('IN_PROGRESS', 'APPROVED')
                   OR (a.status = 'DISBURSED' AND la.status IN ('ACTIVE', 'OVERDUE', 'NPA'))
               )
+            FOR UPDATE OF g, a
             """,
         nativeQuery = true
     )
-    long countActiveGuarantees(
+    List<Long> findActiveGuaranteeIdsForUpdate(
         @Param("aadhaar") String aadhaar,
         @Param("excludeAppId") Long excludeAppId);
 
@@ -64,6 +65,6 @@ public interface GuarantorRepository extends JpaRepository<Guarantor, Long> {
         int getSeqNo();
         String getStatus();
         String getCurrentStage();
-        java.sql.Date getAppliedOn();
+        java.time.LocalDate getAppliedOn();
     }
 }

@@ -134,7 +134,7 @@ class BusinessApplicationConcurrencyIntegrationTest {
         var reqSame = new BusinessApplicationCreateRequest(
             custA.getId(), branch.getId(), blStdId, new BigDecimal("50000"), 12, null, null, null,
             null, null, false, null, null, null, null, null, true,
-            List.of(new GuarantorInput("G", "9876543219", SHARED_G_AADHAAR, null, "SPOUSE", null, null, null)));
+            List.of(new GuarantorInput("Guarantor One", "9876543219", SHARED_G_AADHAAR, null, "SPOUSE", null, null, null)));
 
         List<String> sameResults = runConcurrently(
             () -> tryCreate(reqSame),
@@ -146,11 +146,11 @@ class BusinessApplicationConcurrencyIntegrationTest {
         var reqB = new BusinessApplicationCreateRequest(
             custB.getId(), branch.getId(), blStdId, new BigDecimal("50000"), 12, null, null, null,
             null, null, false, null, null, null, null, null, true,
-            List.of(new GuarantorInput("G", "9876543219", SHARED_G_AADHAAR, null, "SPOUSE", null, null, null)));
+            List.of(new GuarantorInput("Guarantor One", "9876543219", SHARED_G_AADHAAR, null, "SPOUSE", null, null, null)));
         var reqC = new BusinessApplicationCreateRequest(
             custC.getId(), branch.getId(), blStdId, new BigDecimal("50000"), 12, null, null, null,
             null, null, false, null, null, null, null, null, true,
-            List.of(new GuarantorInput("G", "9876543219", SHARED_G_AADHAAR, null, "SPOUSE", null, null, null)));
+            List.of(new GuarantorInput("Guarantor One", "9876543219", SHARED_G_AADHAAR, null, "SPOUSE", null, null, null)));
 
         List<String> sharedResults = runConcurrently(
             () -> tryCreate(reqB),
