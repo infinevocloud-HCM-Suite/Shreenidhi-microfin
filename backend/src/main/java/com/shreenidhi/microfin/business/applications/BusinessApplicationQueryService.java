@@ -225,7 +225,7 @@ public class BusinessApplicationQueryService {
             app.getCustomerId(),
             customer == null ? "" : customer.name(),
             customer == null ? "" : customer.phone(),
-            customer == null ? "" : customer.aadhaarMasked(),
+            customer == null ? "" : customer.aadhaarNumber(),
             app.getBranchId(),
             branchName,
             app.getProductId(),
@@ -307,7 +307,7 @@ public class BusinessApplicationQueryService {
 
     private Map<String, String> lookupLabels(String type) {
         Map<String, String> map = new HashMap<>();
-        lookupService.listActive(type).forEach(v -> map.put(v.code(), v.label()));
+        lookupService.values(type, false).forEach(v -> map.put(v.code(), v.label()));
         return map;
     }
 

@@ -255,7 +255,7 @@ public class ApplicationFileService {
         boolean allowed = switch (appliesTo) {
             case GUARANTOR -> GUARANTOR_FILE_TYPES.contains(normalizedType);
             case SHOP -> SHOP_FILE_TYPES.contains(normalizedType);
-            case APPLICANT -> false;
+            default -> false;
         };
         if (!allowed || !lookupService.exists("FILE_TYPE", normalizedType)) {
             throw new RuleViolationException(
@@ -265,7 +265,7 @@ public class ApplicationFileService {
 
     private ApplicationFileView toView(ApplicationFile f) {
         Map<String, String> labels = new HashMap<>();
-        lookupService.listActive("FILE_TYPE").forEach(v -> labels.put(v.code(), v.label()));
+        lookupService.values("FILE_TYPE", false).forEach(v -> labels.put(v.code(), v.label()));
         Map<Long, String> names = staffReadService.displayNames(List.of(f.getCreatedBy()));
         return queryService.toAppFileView(f, labels, names);
     }
