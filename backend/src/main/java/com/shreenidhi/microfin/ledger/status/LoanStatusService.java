@@ -158,7 +158,7 @@ public class LoanStatusService {
 
     /** Persists a status transition on a locked loan, writes history, and publishes {@link LoanStatusChanged}. */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    void changeStatus(
+    public void changeStatus(
         LoanType loanType,
         LedgerRepositorySet repos,
         LoanAccountBase loan,
@@ -174,7 +174,9 @@ public class LoanStatusService {
 
         loan.setStatus(target);
         loan.setStatusChangedAt(now);
-        if (target == LoanStatus.CLOSED || target == LoanStatus.WRITTEN_OFF) {
+        if (target == LoanStatus.CLOSED
+            || target == LoanStatus.FORECLOSED
+            || target == LoanStatus.WRITTEN_OFF) {
             loan.setClosedOn(closedOn);
         } else if (from == LoanStatus.CLOSED) {
             loan.setClosedOn(null);

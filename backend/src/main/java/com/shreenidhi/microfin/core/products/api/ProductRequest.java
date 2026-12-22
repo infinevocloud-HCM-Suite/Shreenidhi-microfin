@@ -1,6 +1,8 @@
 package com.shreenidhi.microfin.core.products.api;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -39,6 +41,41 @@ public record ProductRequest(
     Long version,
     @NotNull @Valid PenaltyRuleDto penalty,
     @Valid List<RangeDto> ranges,
-    @Valid List<DocumentDto> documents
+    @Valid List<DocumentDto> documents,
+    @DecimalMin("0") @DecimalMax("100") BigDecimal foreclosureRebateCapPercent
 ) {
+    public ProductRequest(
+        String code,
+        String name,
+        String description,
+        BigDecimal interestRate,
+        RateBasis rateBasis,
+        InterestMethod interestMethod,
+        Set<RepaymentFrequency> allowedFrequencies,
+        BigDecimal minAmount,
+        BigDecimal maxAmount,
+        BigDecimal processingFeePercent,
+        BigDecimal feeGstPercent,
+        Integer graceDays,
+        Integer overdueAfterDays,
+        Integer npaAfterDays,
+        Integer backdateLimitDays,
+        Integer maxActiveLoansPerPerson,
+        Boolean skipSundays,
+        Boolean skipHolidays,
+        Boolean allowRateOverride,
+        LocalDate effectiveFrom,
+        Boolean isDefault,
+        Boolean active,
+        Long version,
+        PenaltyRuleDto penalty,
+        List<RangeDto> ranges,
+        List<DocumentDto> documents
+    ) {
+        this(
+            code, name, description, interestRate, rateBasis, interestMethod, allowedFrequencies,
+            minAmount, maxAmount, processingFeePercent, feeGstPercent, graceDays, overdueAfterDays,
+            npaAfterDays, backdateLimitDays, maxActiveLoansPerPerson, skipSundays, skipHolidays,
+            allowRateOverride, effectiveFrom, isDefault, active, version, penalty, ranges, documents, null);
+    }
 }

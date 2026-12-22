@@ -163,6 +163,9 @@ export function ProductFormDialog({
   const [backdateLimitDays, setBackdateLimitDays] = useState(() =>
     String(product?.backdateLimitDays ?? 0),
   );
+  const [foreclosureRebateCapPercent, setForeclosureRebateCapPercent] = useState(() =>
+    product ? toDecimalInput(product.foreclosureRebateCapPercent) : '100',
+  );
   const [maxActiveLoans, setMaxActiveLoans] = useState(() =>
     String(product?.maxActiveLoansPerPerson ?? 1),
   );
@@ -333,6 +336,7 @@ export function ProductFormDialog({
         overdueAfterDays: Number(overdueAfterDays),
         npaAfterDays: Number(npaAfterDays),
         backdateLimitDays: Number(backdateLimitDays),
+        foreclosureRebateCapPercent: foreclosureRebateCapPercent.trim() || '100',
         maxActiveLoansPerPerson: Number(maxActiveLoans),
         skipSundays,
         skipHolidays,
@@ -624,6 +628,16 @@ export function ProductFormDialog({
                   value={backdateLimitDays}
                   disabled={readOnly}
                   onChange={(e) => setBackdateLimitDays(e.target.value)}
+                />
+              </Grid>
+              <Grid size={{ xs: 6, sm: 2.4 }}>
+                <TextField
+                  fullWidth
+                  label={t('settings:products.foreclosureRebateCapPercent')}
+                  value={foreclosureRebateCapPercent}
+                  disabled={readOnly}
+                  onChange={(e) => setForeclosureRebateCapPercent(e.target.value)}
+                  inputProps={{ 'data-testid': 'product-rebate-cap-input' }}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 2.4 }}>

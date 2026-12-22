@@ -32,7 +32,7 @@ public abstract class JournalEntryBase extends AuditedEntity {
     @Column(name = "entry_type", nullable = false, length = 20)
     private JournalEntryType entryType;
 
-    @Column(name = "loan_id", nullable = false)
+    @Column(name = "loan_id")
     private Long loanId;
 
     @Column(name = "source_table", nullable = false, length = 40)

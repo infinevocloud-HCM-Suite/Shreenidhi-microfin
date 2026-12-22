@@ -48,8 +48,16 @@ public record ReceiptResponse(
     String reversedByReason,
     Long reversedByUserId,
     String reversedByUserName,
-    ReversalOptions reversal
+    ReversalOptions reversal,
+    ForeclosureInfo foreclosure
 ) {
+
+    /** Foreclosure metadata attached when this receipt is a foreclosure settlement (T-12 §6). */
+    public record ForeclosureInfo(
+        Long foreclosureId,
+        BigDecimal rebateAmount
+    ) {
+    }
 
     /** Single allocation line on a posted receipt. */
     public record AllocationItem(

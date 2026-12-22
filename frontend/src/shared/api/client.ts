@@ -94,7 +94,27 @@ function toApiErrorFromBody(
       }));
   }
 
-  return { status, code, title, detail, errors, requestId };
+  const STANDARD_PROBLEM_KEYS = new Set([
+    'status',
+    'type',
+    'title',
+    'detail',
+    'code',
+    'instance',
+    'errors',
+    'requestId',
+  ]);
+  let properties: Record<string, unknown> | undefined;
+  if (body) {
+    for (const [k, v] of Object.entries(body)) {
+      if (!STANDARD_PROBLEM_KEYS.has(k) && v !== undefined) {
+        if (!properties) properties = {};
+        properties[k] = v;
+      }
+    }
+  }
+
+  return { status, code, title, detail, errors, requestId, properties };
 }
 
 export function toApiError(error: unknown): ApiError {

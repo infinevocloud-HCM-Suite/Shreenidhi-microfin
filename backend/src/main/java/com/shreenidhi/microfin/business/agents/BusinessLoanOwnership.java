@@ -4,6 +4,8 @@ import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignmentReposit
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.ledger.posting.LoanTypeOwnership;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,5 +29,14 @@ public class BusinessLoanOwnership implements LoanTypeOwnership {
             return false;
         }
         return assignmentRepository.existsCovering(loanId, userId, on);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<Long> heldLoanIds(Long userId, LocalDate on) {
+        if (userId == null || on == null) {
+            return Set.of();
+        }
+        return new HashSet<>(assignmentRepository.findCoveringLoanIds(userId, on));
     }
 }

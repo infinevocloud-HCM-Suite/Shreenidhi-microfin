@@ -19,6 +19,9 @@ public class LoanStatusListener {
 
     @EventListener
     public void onReceiptPosted(ReceiptPosted event) {
+        if (event.settlement()) {
+            return;
+        }
         loanStatusService.applyAfterMoney(
             event.loanType(),
             event.loanId(),
