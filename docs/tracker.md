@@ -14,8 +14,7 @@ Working days count Monday to Saturday.
 | Status | Tickets |
 | --- | --- |
 | NOT-STARTED | 21 |
-| SPEC-DRAFT | 1 |
-| APPROVED | 3 |
+| APPROVED | 4 |
 | MERGED | 21 |
 | ABANDONED | 7 |
 | **Total** | **53** |
@@ -63,7 +62,7 @@ Progress: 142 of 362 estimated days merged (39%).
 | T-35 | Business fee, shop verification, disbursement creating the loan account | Business | High | C. Business loans | L | 8 | T-34, T-09, T-08, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-19 | Loan Pipeline screen with a tab per stage | Both | Medium | C. Business loans | XL | 18 | T-47, T-34, T-35, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-20 | Collection screen with scope, receipts, penalty list; phone layout | Both | Medium | C. Business loans | XL | 18 | T-08, T-10, T-36, T-06 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
-| T-21 | Loan Accounts list and loan statement (per-instalment rows, Excel, PDF); shared exporter in reports | Both | Medium | C. Business loans | XL | 12 | T-08, T-10, T-11, T-12, T-25, T-33, T-36, T-38 | SPEC-DRAFT |  |  |  |  |  |  |  |  |  | spec [T-21](features/T-21-loan-accounts-statement/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; resized L to XL; Flyway V24; builds the shared pieces T-20 uses and the reports exporter T-26 extends |
+| T-21 | Loan Accounts list and loan statement (per-instalment rows, Excel, PDF); shared exporter in reports | Both | Medium | C. Business loans | XL | 12 | T-08, T-10, T-11, T-12, T-25, T-33, T-36, T-38 | APPROVED |  |  | 2026-12-22 |  |  |  |  |  |  | spec [T-21](features/T-21-loan-accounts-statement/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; resized L to XL; Flyway V24; builds the shared pieces T-20 uses and the reports exporter T-26 extends |
 | T-22 | Dashboard | Both | Low | C. Business loans | L | 8 | T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-26 | Reports, Report Schedules, download log, branded exports, mail via outbox | Both | Medium | C. Business loans | XL | 18 | T-08, T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-45 | Migration tooling: /migrate skill, migration-runner agent, scripts, comparison report, trial sample (owner's session, local) | Both | High | D. Migration and Azure | L | 8 | T-07 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; replaces nightly rebuild |

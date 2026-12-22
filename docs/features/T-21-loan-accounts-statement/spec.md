@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | DRAFT |
+| Status | APPROVED |
 | Revision | Draft by Biren; revised 2026-12-22 after owner review (owner answers in §15, shared code for `T-20` in §6.1, shared exporter in §6.2) |
 | Phase | C. Business loans |
 | Loan type | Both (`BUSINESS`, `GROUP`) |
@@ -11,7 +11,7 @@
 | PR | — |
 | Depends on | `T-08` (#50), `T-10` (#56), `T-11` (#66), `T-12` (#77), `T-25` (#61), `T-33` (#68), `T-36` (#59), `T-38` (#73) (all MERGED) · decisions: `D-01`–`D-03`, `D-06`, `D-12`, `A1`, `A2`, `A3` (temporary exception decided, §15 Q8), `A6`, `Q8a` (all DECIDED) |
 | Blocks | `T-20` (uses the shared pieces in §6.1, cited "from T-21"), `T-26` (extends the `reports.export` exporter in §6.2) |
-| Approved by / date | |
+| Approved by / date | Owner, 2026-12-22 |
 
 ## 1. Requirement
 
@@ -469,3 +469,7 @@ All decided; none open.
    **Decided by the owner 2026-12-22:** `T-21` builds it (§6.1, frozen names); `T-20` depends on `T-21`.
 10. **Size (was Assumption 7):** `L` (8 d) was tight; resize or split PDF out?
     **Decided by the owner 2026-12-22:** resized to **XL (~12 days)**; PDF stays in `T-21`.
+
+**Confirmed by the owner 2026-12-22 at approval** (choices made in the revision):
+- No agent filter on the list (legacy `appliedBy` / `centerId`): Differs D6.
+- Customer name search is a full scan capped at 500 ids; a FULLTEXT index is a later follow-up.
