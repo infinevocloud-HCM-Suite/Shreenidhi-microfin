@@ -20,6 +20,7 @@ import { LoanStatementPage } from '../features/ledger/accounts/LoanStatementPage
 import { LoanStatusPage } from '../features/ledger/status/LoanStatusPage';
 import { TrialBalancePage } from '../features/ledger/journal/TrialBalancePage';
 import { ReceiptPage } from '../features/ledger/receipts/ReceiptPage';
+import { CollectionPage } from '../features/ledger/collection/CollectionPage';
 import { RecordReceiptPage } from '../features/ledger/receipts/RecordReceiptPage';
 import { CashHandoverPage } from '../features/ledger/handover/CashHandoverPage';
 import { ForeclosuresPage } from '../features/ledger/foreclosure/ForeclosuresPage';
@@ -48,6 +49,7 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/locations': <LocationsPage />,
   '/app/settings/loan': <LoanSettingsPage />,
   '/app/tools/emi-calculator': <EmiCalculatorPage />,
+  '/app/collection': <CollectionPage />,
   '/app/collection/receipt': <RecordReceiptPage />,
   '/app/collection/cash-handover': <CashHandoverPage />,
   '/app/collection/reversals': <ReversalsPage />,
