@@ -17,6 +17,8 @@
 		<java.version>21</java.version>
 		<archunit.version>1.5.1</archunit.version>
 		<thumbnailator.version>0.4.20</thumbnailator.version>
+		<poi.version>5.5.1</poi.version>
+		<openpdf.version>2.2.2</openpdf.version>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- empty default so @{argLine} in surefire resolves even when no agent sets it -->
 		<argLine></argLine>
@@ -66,6 +68,16 @@
 			<groupId>net.coobird</groupId>
 			<artifactId>thumbnailator</artifactId>
 			<version>${thumbnailator.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.poi</groupId>
+			<artifactId>poi-ooxml</artifactId>
+			<version>${poi.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>com.github.librepdf</groupId>
+			<artifactId>openpdf</artifactId>
+			<version>${openpdf.version}</version>
 		</dependency>
 
 		<dependency>
