@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED (PR #77, 2026-12-21) |
 | Phase | B. Money (B8) |
 | Loan type | Both (code in `ledger`; one foreclosure path for `sn_business` and `sn_group`) |
 | Branch | `feature/T-12-foreclosure-settlement` (from `develop`) |
@@ -305,17 +305,17 @@ CREATE TABLE sn_group.foreclosure (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 INSERT INTO sn_core.permission (code, kind, parent_id, label, loan_type, sort_order, scope_applies, created_at, created_by)
-SELECT 'foreclosure.view', 'SCREEN', NULL, 'Foreclosures: view requests and figures', 'BOTH', 570, 1, @now, 1
+SELECT 'foreclosure.view', 'SCREEN', NULL, 'Foreclosures: view requests and figures', 'BOTH', 580, 1, @now, 1
  WHERE NOT EXISTS (SELECT 1 FROM sn_core.permission WHERE code = 'foreclosure.view');
 
 SET @fcl_view = (SELECT id FROM sn_core.permission WHERE code = 'foreclosure.view');
 
 INSERT INTO sn_core.permission (code, kind, parent_id, label, loan_type, sort_order, scope_applies, created_at, created_by)
 SELECT v.code, 'BUTTON', @fcl_view, v.label, 'BOTH', v.sort_order, 1, @now, 1
-  FROM (SELECT 'foreclosure.request' AS code, 'Preview and ask for foreclosure of a loan' AS label, 571 AS sort_order
-        UNION ALL SELECT 'foreclosure.approve', 'Approve or reject a foreclosure', 572
-        UNION ALL SELECT 'foreclosure.rebate.override', 'Lower the foreclosure rebate (within the product cap, with a reason)', 573
-        UNION ALL SELECT 'foreclosure.settle', 'Record the foreclosure settlement receipt', 574) v
+  FROM (SELECT 'foreclosure.request' AS code, 'Preview and ask for foreclosure of a loan' AS label, 581 AS sort_order
+        UNION ALL SELECT 'foreclosure.approve', 'Approve or reject a foreclosure', 582
+        UNION ALL SELECT 'foreclosure.rebate.override', 'Lower the foreclosure rebate (within the product cap, with a reason)', 583
+        UNION ALL SELECT 'foreclosure.settle', 'Record the foreclosure settlement receipt', 584) v
  WHERE NOT EXISTS (SELECT 1 FROM sn_core.permission p WHERE p.code = v.code);
 
 INSERT INTO sn_core.role_permission (role_id, permission_id, scope, created_at, created_by)
@@ -329,7 +329,7 @@ SELECT r.id, p.id, 'ALL', @now, 1
                     WHERE x.role_id = r.id AND x.permission_id = p.id);
 
 INSERT INTO sn_core.menu_item (item_key, kind, parent_id, label_key, label, path, icon, permission_id, loan_type, sort_order, phone_bar_allowed, created_at, created_by)
-SELECT 'foreclosures', 'ITEM', g.id, 'menu.foreclosures', 'Foreclosures', '/app/collection/foreclosures', 'report', p.id, 'BOTH', 405, 0, @now, 1
+SELECT 'foreclosures', 'ITEM', g.id, 'menu.foreclosures', 'Foreclosures', '/app/collection/foreclosures', 'report', p.id, 'BOTH', 406, 0, @now, 1
   FROM sn_core.menu_item g
   JOIN sn_core.permission p ON p.code = 'foreclosure.view'
  WHERE g.item_key = 'collection'
@@ -381,7 +381,7 @@ Package `com.shreenidhi.microfin.ledger.foreclosure` unless stated.
 | `ReceiptResponse` | `ledger.posting.api` | Changed | add `foreclosure` ∅ `{foreclosureId, rebateAmount}` when the receipt is a settlement (via `findByReceiptId`) |
 | API records | `ledger.foreclosure.api` | New | `ForeclosurePreviewResponse` (figures + loan number, borrower, branch, product, cap %), `ForeclosureRequestDto {expectedSettlement, remarks}`, `ForeclosureApproveDto {expectedSettlement, rebateAmount ∅, overrideReason ∅, note ∅}`, `ForeclosureRejectDto {note}`, `ForeclosureSettleDto {requestId, amount, mode, reference ∅}`, `ForeclosureResponse` (row + names + `canApprove`, `canSettle`, `canWithdraw`, `expired`), `ForeclosureRow` (list) , `SettlementResponse {foreclosure, receipt: ReceiptResponse}` |
 
-The `business` and `group` packages are not touched (they never import each other; everything lives in `ledger`).
+The `group` package is not touched and `business` and `group` never import each other; everything lives in `ledger`. _(corrected 2026-12-21: `business.agents` gained two additive methods for the OWN-scope list filter, `BusinessLoanOwnership.heldLoanIds` and `AgentLoanAssignmentRepository.findCoveringLoanIds`, behind the `ledger.posting.LoanOwnership` port; verified in BusinessLoanOwnership.java:34)_
 
 ## 7. Endpoints
 
@@ -424,7 +424,7 @@ lock first), then `lockById` foreclosure; scope; rule 12 self-rule; rule 13 stat
 1. Validate body shape (400). `lockById` loan, `lockById` foreclosure; scope for `foreclosure.settle`.
 2. `requestId` replay: if a receipt with `(loan_id, request_id)` exists and the row is `SETTLED` with that
    `receipt_id` → return the stored `SettlementResponse` (200). Same `requestId` with another amount / mode → T-08
-   `REQUEST_ID_CONFLICT`.
+   `REQUEST_ID_REUSED` _(corrected 2026-12-21: the existing T-08 code; verified in ForeclosureService.java)_.
 3. Rule 18 (status, same day), rule 2, recompute figures with `R = rebate_amount`, rule 20 checks.
 4. `postingService.postSettlement(loanType, loan, cmd, figures.withheldByInstalment(), R, user.userId())`: inside,
    `executePost` with `planSettlement`; it asserts every charge is cleared and each instalment's remaining balance
@@ -450,7 +450,7 @@ lock first), then `lockById` foreclosure; scope; rule 12 self-rule; rule 13 stat
 | Receipt page (T-08) | `ReceiptCard.tsx`: when `foreclosure` is present, a line "Foreclosure settlement · rebate ₹x" and "Loan closed (foreclosed)" |
 | Loan Settings → product form (T-32) | `frontend/src/features/core/settings/ProductFormDialog.tsx`: field "Foreclosure rebate cap (%)", 0–100, default 100 |
 | Route + required action | `/app/collection/foreclosures` → `foreclosure.view` (`appRoutes.ts`, `routes.tsx`); dialog behind `foreclosure.request` |
-| Menu entry | `foreclosures` under `collection`, sort 405 (migration) |
+| Menu entry | `foreclosures` under `collection`, sort 406 (migration) _(corrected 2026-12-21: 405 is T-37's cash handover; verified in V22__T-12_foreclosure.sql)_ |
 | i18n | `frontend/src/shared/i18n/en/ledger.json` (`foreclosure.*`), `settings.json` (cap field), menu key `menu.foreclosures` |
 | Replaces legacy screens | `fe-gl .../MemberLoanForeclosure/LoanForeclosureModal .jsx` and its buttons in `ViewFullLoanDetailsModal.jsx:415`, `ViewLoanCollectionDetailsModal.jsx:299` |
 
@@ -566,12 +566,12 @@ Data impact: settled foreclosures leave insert-only receipts, REBATE charges and
 correct books and must stay. Undoing a settled foreclosure is a new feature (a reversing entry), not a rollback.
 
 ## 13. Docs to update (docs-sync)
-- [ ] `docs/base/database.md`: `foreclosure` row (both schemas, replaces the `sn_group` draft), `loan_product` cap column, REBATE writer on `loan_charge`, `closed_on` for FORECLOSED
-- [ ] `docs/base/api.md`: section 7 endpoints
-- [ ] `docs/base/screens.md`: Foreclosures page, dialog, Loan status button, product field
-- [ ] `docs/base/features.md`: H10 → T-12 built; H11 → T-12 (both loan types)
-- [ ] `docs/architecture.md`: section 6 "Foreclosure" row (request → approve → settlement receipt + REBATE; FORECLOSED); `foreclosure` in the `ledger` tables list (both schemas) instead of `sn_group` only
-- [ ] `docs/KNOWN_GAPS.md`: T-11 status panel shows `maxCollectible` as outstanding for WRITTEN_OFF loans (seen while designing; not changed here)
+- [x] `docs/base/database.md`: `foreclosure` row (both schemas, replaces the `sn_group` draft), `loan_product` cap column, REBATE writer on `loan_charge`, `closed_on` for FORECLOSED
+- [x] `docs/base/api.md`: section 7 endpoints
+- [x] `docs/base/screens.md`: Foreclosures page, dialog, Loan status button, product field
+- [x] `docs/base/features.md`: H10 → T-12 built; H11 → T-12 (both loan types)
+- [x] `docs/architecture.md`: section 6 "Foreclosure" row (request → approve → settlement receipt + REBATE; FORECLOSED); `foreclosure` in the `ledger` tables list (both schemas) instead of `sn_group` only
+- [x] `docs/KNOWN_GAPS.md`: T-11 status panel shows `maxCollectible` as outstanding for WRITTEN_OFF loans (seen while designing; not changed here)
 
 ## 14. Assumptions
 
@@ -602,3 +602,14 @@ All answered by the owner on 2026-12-18 (suggestions taken):
 | 3 | Part-period interest (F3) | **Pro rata by calendar days elapsed** in the running instalment period (rule 6) |
 | 4 | Rebate cap and override | **Per-product percentage** (`foreclosure_rebate_cap_percent`, 0-100, default 100); the override may only **lower** the rebate, never above the cap or into principal (rule 14) |
 | 5 | Who settles | **Separate `foreclosure.settle` action** (scoped); `collected_by` = the caller (rule 19) |
+
+## 16. Review and merge notes (2026-12-21)
+
+- Flyway **V22** (V19–V21 went to T-33, T-38, T-37). Permission sort orders 580–584 and menu sort 406, because T-37 took 570–572 and 405.
+- Preview scope (owner decision 2026-12-21): the loan must be in the caller's `foreclosure.request` **or** `foreclosure.approve` scope (§8).
+- `request` checks rule 3 (`NOTHING_OWED`) before rule 4 (`FORECLOSURE_ALREADY_OPEN`).
+- An override reason over 500 characters returns `OVERRIDE_REASON_REQUIRED` (rule 14), not `VALIDATION_FAILED`.
+- A product update that omits `foreclosureRebateCapPercent` keeps the stored cap.
+- `replay` (§8) inserts `APPROVED` and then sets `SETTLED`, and has no test: KNOWN_GAPS 46, for T-13.
+- A CASH settlement is not checked against T-37's `cash.limit_per_agent`: KNOWN_GAPS 47.
+- The T-11 status panel for WRITTEN_OFF loans (§13): KNOWN_GAPS 48.

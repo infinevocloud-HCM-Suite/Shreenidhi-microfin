@@ -80,9 +80,9 @@ Package `com.shreenidhi.microfin`. An ArchUnit test fails the build when a bound
 |---|---|---|---|
 | `common` | none | Security set-up, `CurrentUser`, error handling, `Money`, audit columns, file and mail interfaces, job lock | nothing else |
 | `core` | `sn_core` | Login, users, roles, permissions, states / regions / branches, loan settings and **loan products**, holidays and financial years, lookup lists, number sequences, stage list, audit log, job log | `common` |
-| `ledger` | both loan schemas | The five money tables, posting service, schedule generator and interest calculator (`ledger.schedule`; holidays through `CollectionCalendar`) _(T-09)_, penalty rules (`ledger.penalty`: job, planner, list, waiver) _(T-10)_, status rules, write-off, **cash handover** | `common`, `core` |
+| `ledger` | both loan schemas | The five money tables, posting service, schedule generator and interest calculator (`ledger.schedule`; holidays through `CollectionCalendar`) _(T-09)_, penalty rules (`ledger.penalty`: job, planner, list, waiver) _(T-10)_, status rules, write-off, **cash handover** (`ledger.handover`: cash in hand from the `CASH_IN_HAND` journal sub-ledger, declaration, branch confirmation posting a HANDOVER entry, shortfall list, `CashLimitGuard` on CASH receipts, `closeMigratedCash` for T-13 / T-14) _(T-37)_, **foreclosure** (`ledger.foreclosure`: preview, maker-checker approval, settlement receipt via `PostingService.postSettlement`, REBATE charge, FORECLOSED; both schemas) _(T-12)_ | `common`, `core` |
 | `business` | `sn_business` | Customers, guarantors, applications, stage records (documents, tele-verification, fee, shop verification, disbursement), agent allocation (per loan) | `common`, `core`, `ledger` |
-| `group` | `sn_group` | Members, nominees, centres, member loans, stage records, foreclosure approval | `common`, `core`, `ledger` |
+| `group` | `sn_group` | Members, nominees, centres, member loans, stage records (foreclosure moved to `ledger.foreclosure` for both loan types _(T-12)_) | `common`, `core`, `ledger` |
 | `reports` | reads all three | Dashboard figures, reports, exports, report schedules | all, read-only |
 
 Inside each module: `api` (controllers, request / response records) → `service` (rules, transactions) →
@@ -116,8 +116,8 @@ One MySQL server, three schemas, Flyway for all three (history table in `sn_core
 | Schema | Holds |
 |---|---|
 | `sn_core` | One login per person, users, roles, permission catalogue, role → permission with scope, user → branch; states, regions, branches; loan settings, **loan products** and amount ranges; holidays, financial years, number sequences; lookup lists (business types, proof types, relations, payment modes); stage list and `stage_event` history _(T-47)_ ; audit log, job log; report schedules and download log |
-| `sn_business` | Customer (one per Aadhaar), guarantors, files; loan application; stage records; agent → **loan** assignment with dates and history; **the five money tables**; cash handover |
-| `sn_group` | Members, nominees, files; centres, centre → agent history, centre members, centre size requests; member loan (application and terms); stage records; foreclosure approval; **the five money tables**; cash handover |
+| `sn_business` | Customer (one per Aadhaar), guarantors, files; loan application; stage records; agent → **loan** assignment with dates and history; **the five money tables**; cash handover; foreclosure _(T-12)_ |
+| `sn_group` | Members, nominees, files; centres, centre → agent history, centre members, centre size requests; member loan (application and terms); stage records; foreclosure _(T-12)_; **the five money tables**; cash handover |
 
 Business customers and group members stay **separate** (decided 2026-12-03): the two loan types have no common
 person record. Decision 4 (one login across loan types) is about staff only.
@@ -161,9 +161,9 @@ charges → set the loan status → write the audit log.
 | Status job | Nightly: marks OVERDUE and NPA after the number of days set on the product. Auto-CLOSED when the balance reaches zero (decision 6) |
 | Write-off | **Admin only, with a comment.** A loan with money still owed can be closed only this way: the shortfall becomes a write-off charge and the status WRITTEN_OFF. No other close is possible with a balance |
 | Back-dated receipts | Agents record today only. Office staff may back-date up to the number of days set on the product, with a permission; never a future date |
-| Cash handover | Each agent's cash receipts for a day are handed to the branch and confirmed there; the totals must match and a cash-in-hand limit is set in Loan Settings. The table ships with the ledger; the screen may follow later |
+| Cash handover | Each agent's cash receipts for a day are handed to the branch and confirmed there; the totals must match and a cash-in-hand limit is set in Loan Settings. Built: the agent's cash in hand is the `CASH_IN_HAND` journal balance (receipts in, reversals and handovers out); a second person at the branch counts and confirms (CONFIRMED or SHORT with remarks), which posts a HANDOVER entry to `1030 Cash at branch`; a shortfall carries into the next day; CASH receipts over `cash.limit_per_agent` (both workspaces) are refused _(T-37)_ |
 | Numbers | Readable loan and receipt numbers, `<branch>/<financial year>/<sequence>`, generated by the server from `sn_core` sequences; the pattern is a setting. Display only, never a key |
-| Foreclosure | A normal receipt through the posting service, plus a rebate charge if approved |
+| Foreclosure | A normal receipt through the posting service, plus a rebate charge if approved. Built for both loan types _(T-12)_: request (maker) → approve (checker, valid the same day; default rebate = cap M = unearned interest × product cap %, override only lower with `foreclosure.rebate.override` and a reason) → settle: `PostingService.postSettlement` clears principal, earned interest, penalties and fees and leaves each instalment at its withheld interest; `ledger.foreclosure` then writes the REBATE charge (−R) and its journal entry (Dr unearned interest, Cr loan receivable), the only charge writer outside `ledger.posting` (allowed in `ArchitectureTest`); loan → FORECLOSED with `closed_on`. Legacy import entry point `replay` is not final (KNOWN_GAPS 46) |
 | Early payment | An allocation to a future instalment, which then becomes PAID |
 | Corrections | A wrong receipt is reversed by a new reversing entry, never edited or deleted: maker asks (correction or cheque bounce, with reason), checker approves; the posting service writes a mirror receipt and allocations, a REVERSAL journal entry and, for a bounce, a BOUNCE charge; a closed loan reopens. Self-approval only with both actions at scope ALL; optional time windows in settings. Cheques post immediately and a bounce is a reversal plus charge (no clearance status) _(T-38)_ |
 | Two users, one loan | The posting service locks the loan account row while it works, so two receipts cannot be applied at once (**Proposed**) |
@@ -403,7 +403,7 @@ can change without code.**
 | # | Decision | Blocks |
 |---|---|---|
 | 1 | Penalty policy | **Decided:** configurable per product; the default products carry each loan type's current rule |
-| 2 | Foreclosure rebate | **Decided:** server computes; override with permission within a cap; approval by branch manager or admin |
+| 2 | Foreclosure rebate | **Decided:** server computes; override with permission within a cap; approval by branch manager or admin. Built _(T-12)_ |
 | 3 | Business daily collection days | **Decided:** every calendar day, as legacy |
 | 4 | One person across business and group | **Decided:** staff get one login; customers and members are never linked |
 | 5 | How roles combine for staff in both loan types | **Decided:** a role has a loan type; a user holds any mix |

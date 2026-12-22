@@ -48,6 +48,18 @@ public interface AgentLoanAssignmentRepository extends JpaRepository<AgentLoanAs
         @Param("onDate") LocalDate onDate);
 
     @Query("""
+        SELECT DISTINCT a.loanId
+          FROM AgentLoanAssignment a
+         WHERE a.agentUserId = :userId
+           AND a.startDate <= :onDate
+           AND (a.endDate IS NULL OR a.endDate >= :onDate)
+           AND (a.plannedEndDate IS NULL OR a.plannedEndDate >= :onDate)
+        """)
+    List<Long> findCoveringLoanIds(
+        @Param("userId") Long userId,
+        @Param("onDate") LocalDate onDate);
+
+    @Query("""
         SELECT a.id FROM AgentLoanAssignment a
          WHERE a.kind = com.shreenidhi.microfin.business.agents.domain.AssignmentKind.TEMPORARY
            AND a.endedAt IS NULL

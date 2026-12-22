@@ -2,6 +2,7 @@ package com.shreenidhi.microfin.ledger;
 
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessCashHandoverRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessForeclosureRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalEntryRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalLineRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccountRepository;
@@ -12,6 +13,7 @@ import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceiptReposit
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanStatusHistoryRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessReversalRequestRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupCashHandoverRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupForeclosureRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupJournalEntryRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupJournalLineRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAccountRepository;
@@ -42,6 +44,7 @@ public class LedgerRepositories {
         BusinessJournalEntryRepository businessJournalEntries,
         BusinessJournalLineRepository businessJournalLines,
         BusinessReversalRequestRepository businessReversalRequests,
+        BusinessForeclosureRepository businessForeclosures,
         GroupLoanAccountRepository groupAccounts,
         GroupLoanInstallmentRepository groupInstallments,
         GroupLoanChargeRepository groupCharges,
@@ -51,7 +54,8 @@ public class LedgerRepositories {
         GroupLoanStatusHistoryRepository groupStatusHistory,
         GroupJournalEntryRepository groupJournalEntries,
         GroupJournalLineRepository groupJournalLines,
-        GroupReversalRequestRepository groupReversalRequests) {
+        GroupReversalRequestRepository groupReversalRequests,
+        GroupForeclosureRepository groupForeclosures) {
         this.business = new LedgerRepositorySet(
             businessAccounts,
             businessInstallments,
@@ -62,7 +66,8 @@ public class LedgerRepositories {
             businessStatusHistory,
             businessJournalEntries,
             businessJournalLines,
-            businessReversalRequests);
+            businessReversalRequests,
+            businessForeclosures);
         this.group = new LedgerRepositorySet(
             groupAccounts,
             groupInstallments,
@@ -73,7 +78,8 @@ public class LedgerRepositories {
             groupStatusHistory,
             groupJournalEntries,
             groupJournalLines,
-            groupReversalRequests);
+            groupReversalRequests,
+            groupForeclosures);
     }
 
     /** Returns the repository bundle bound to the schema for {@code loanType}. */
