@@ -96,7 +96,7 @@ public class LoanAccountExportService {
                     totals[2] = totals[2].add(row.penaltyOutstanding());
                     totals[3] = totals[3].add(row.totalOutstanding());
                     totals[4] = totals[4].add(row.totalCollected());
-                    sink.accept(new ExportRow(0, List.of(
+                    sink.accept(new ExportRow(0, Arrays.asList(
                         str(row.loanNumber()),
                         str(row.borrowerName()),
                         str(row.branchName()),
@@ -209,7 +209,7 @@ public class LoanAccountExportService {
             new ExportColumn("Status", ColumnKind.TEXT, 14));
         return new ExportSheet("Schedule", cols, sink -> {
             for (ScheduleRow row : statement.schedule()) {
-                sink.accept(new ExportRow(0, List.of(
+                sink.accept(new ExportRow(0, Arrays.asList(
                     Integer.toString(row.seqNo()),
                     row.dueDate(),
                     "Instalment",
@@ -218,17 +218,17 @@ public class LoanAccountExportService {
                     row.balance(),
                     row.derivedStatus())));
                 for (ScheduleAllocation alloc : row.allocations()) {
-                    sink.accept(new ExportRow(1, List.of(
+                    sink.accept(new ExportRow(1, Arrays.asList(
                         alloc.receiptNumber(),
                         alloc.receiptDate(),
                         alloc.kind().name(),
-                        "",
+                        null,
                         alloc.amount(),
-                        "",
+                        null,
                         alloc.receiptReversed() ? "REVERSED" : "POSTED")));
                 }
                 for (ChargeRow ch : row.charges()) {
-                    sink.accept(new ExportRow(1, List.of(
+                    sink.accept(new ExportRow(1, Arrays.asList(
                         "Charge #" + ch.chargeId(),
                         ch.chargedOn(),
                         ch.chargeType().name(),
@@ -242,10 +242,10 @@ public class LoanAccountExportService {
                 .filter(c -> c.installmentId() == null)
                 .toList();
             if (!loanLevel.isEmpty()) {
-                sink.accept(new ExportRow(0, List.of(
-                    "Loan-level charges & adjustments", "", "", "", "", "", "")));
+                sink.accept(new ExportRow(0, Arrays.asList(
+                    "Loan-level charges & adjustments", null, "", null, null, null, "")));
                 for (ChargeRow ch : loanLevel) {
-                    sink.accept(new ExportRow(1, List.of(
+                    sink.accept(new ExportRow(1, Arrays.asList(
                         "Charge #" + ch.chargeId(),
                         ch.chargedOn(),
                         ch.chargeType().name(),
@@ -308,7 +308,7 @@ public class LoanAccountExportService {
             new ExportColumn("Reason", ColumnKind.TEXT, 22));
         return new ExportSheet("Charges", cols, sink -> {
             for (ChargeRow ch : charges) {
-                sink.accept(new ExportRow(0, List.of(
+                sink.accept(new ExportRow(0, Arrays.asList(
                     ch.chargeType().name(),
                     ch.chargedOn(),
                     ch.installmentSeqNo() != null ? "#" + ch.installmentSeqNo() : "Loan-level",
@@ -330,7 +330,7 @@ public class LoanAccountExportService {
             new ExportColumn("Reason", ColumnKind.TEXT, 28));
         return new ExportSheet("Status history", cols, sink -> {
             for (StatusHistoryRow h : history) {
-                sink.accept(new ExportRow(0, List.of(
+                sink.accept(new ExportRow(0, Arrays.asList(
                     h.changedAt(),
                     h.fromStatus() != null ? h.fromStatus().name() : "—",
                     h.toStatus().name(),

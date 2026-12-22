@@ -183,6 +183,7 @@ class LoanAccountsIntegrationTest {
         writtenOffLoan = seedWrittenOffLoan(custNormal);
         foreclosedLoan = seedForeclosedLoan(custForeclosed);
         closedLoanB2 = seedClosedLoanB2(custClosed);
+        jdbc.update("ALTER TABLE sn_group.loan_account AUTO_INCREMENT = 500");
         grpLoan = seedGroupLoan();
 
         // Ownership: agent1 holds activeLoan (b1), writtenOffLoan (b1), and closedLoanB2 (b2!).
@@ -289,7 +290,8 @@ class LoanAccountsIntegrationTest {
             .andExpect(jsonPath("$.content[0].notYetDueAmount").value(1000.00))
             .andExpect(jsonPath("$.content[0].instalmentOutstanding").value(2000.00))
             .andExpect(jsonPath("$.content[0].penaltyOutstanding").value(50.00))
-            .andExpect(jsonPath("$.content[0].totalOutstanding").value(2050.00))
+            .andExpect(jsonPath("$.content[0].bounceOutstanding").value(250.00))
+            .andExpect(jsonPath("$.content[0].totalOutstanding").value(2300.00))
             .andExpect(jsonPath("$.content[0].totalCollected").value(1000.00));
         mockMvc.perform(get("/api/loans").param("q", "Formula").with(authentication(allBiz)))
             .andExpect(status().isOk())
@@ -379,7 +381,8 @@ class LoanAccountsIntegrationTest {
             .andExpect(jsonPath("$.summary.notYetDueAmount").value(1000.00))
             .andExpect(jsonPath("$.summary.instalmentOutstanding").value(2000.00))
             .andExpect(jsonPath("$.summary.penaltyOutstanding").value(50.00))
-            .andExpect(jsonPath("$.summary.totalOutstanding").value(2050.00))
+            .andExpect(jsonPath("$.summary.bounceOutstanding").value(250.00))
+            .andExpect(jsonPath("$.summary.totalOutstanding").value(2300.00))
             .andExpect(jsonPath("$.schedule[0].allocations.length()").value(3)) // RCP-1 + RCP-2 + REV-2
             .andExpect(jsonPath("$.schedule[0].charges.length()").value(1))
             .andExpect(jsonPath("$.charges.length()").value(2))
@@ -444,7 +447,7 @@ class LoanAccountsIntegrationTest {
             assertThat(totalsRow.getCell(9).getNumericCellValue()).isEqualTo(12000.00d);
             assertThat(totalsRow.getCell(10).getNumericCellValue()).isEqualTo(1000.00d);
             assertThat(totalsRow.getCell(11).getNumericCellValue()).isEqualTo(50.00d);
-            assertThat(totalsRow.getCell(12).getNumericCellValue()).isEqualTo(2050.00d);
+            assertThat(totalsRow.getCell(12).getNumericCellValue()).isEqualTo(2300.00d);
             assertThat(totalsRow.getCell(13).getNumericCellValue()).isEqualTo(2800.00d);
         }
 
@@ -786,12 +789,12 @@ class LoanAccountsIntegrationTest {
         jdbc.update(con -> {
             PreparedStatement ps = con.prepareStatement(
                 "INSERT INTO sn_core.loan_product "
-                    + "(loan_type, code, name, interest_rate, rate_basis, interest_method, min_amount, max_amount, "
+                    + "(loan_type, code, name, interest_rate, rate_basis, interest_method, allowed_frequencies, min_amount, max_amount, "
                     + "processing_fee_percent, fee_gst_percent, grace_days, overdue_after_days, npa_after_days, "
                     + "backdate_limit_days, foreclosure_rebate_cap_percent, max_active_loans_per_person, "
                     + "skip_sundays, skip_holidays, allow_rate_override, effective_from, is_default, active, "
                     + "created_at, created_by) "
-                    + "VALUES ('BUSINESS', 'T21-OLD', 'Legacy Inactive Business', 1.5000, 'MONTHLY', 'FLAT', "
+                    + "VALUES ('BUSINESS', 'T21-OLD', 'Legacy Inactive Business', 1.5000, 'MONTHLY', 'FLAT', 'MONTHLY', "
                     + "1000.00, 50000.00, 0.00, 0.00, 0, 1, 90, 0, 100.00, 1, 0, 0, 0, '2025-01-01', 0, 0, ?, 1)",
                 Statement.RETURN_GENERATED_KEYS);
             ps.setTimestamp(1, Timestamp.from(Instant.parse("2026-01-01T00:00:00Z")));
