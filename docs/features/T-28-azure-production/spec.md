@@ -194,8 +194,8 @@ The two roles on `crinfinevo` and the one on `law-infinevo-shared` are in anothe
 
 | Alert | Signal | Condition | Severity |
 |---|---|---|---|
-| `alert-sn-api-down` | Standard availability test from 3 locations on `https://<apiHost>/actuator/health/readiness` | 2 locations fail for 5 min | 0 |
-| `alert-sn-web-down` | Standard availability test on `https://<webHost>/` | 2 locations fail for 5 min | 1 |
+| `alert-sn-api-down` | Standard availability test from 3 locations on `https://<apiHost>/actuator/health/readiness` (`SSLCheck: true`, `SSLCertRemainingLifetimeCheck: 7`) | 2 locations fail for 5 min (or TLS cert ≤ 7 days) | 0 |
+| `alert-sn-web-down` | Standard availability test on `https://<webHost>/` (`SSLCheck: true`, `SSLCertRemainingLifetimeCheck: 7`) | 2 locations fail for 5 min (or TLS cert ≤ 7 days) | 1 |
 | `alert-sn-api-errors` | App Insights failed requests (5xx) | > 10 in 5 min | 1 |
 | `alert-sn-api-slow` | App Insights server response time | average > 2 s over 15 min | 2 |
 | `alert-sn-api-restarts` | Container App `RestartCount` | > 3 in 15 min | 1 |

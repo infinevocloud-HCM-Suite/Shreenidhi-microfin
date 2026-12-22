@@ -17,6 +17,7 @@ import com.shreenidhi.microfin.common.security.WithCurrentUser;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -25,6 +26,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -55,6 +57,13 @@ class ProdProfileIntegrationTest {
     private static final String APP_PW = "App-" + UUID.randomUUID();
     private static final String REPORT_PW = "Rep-" + UUID.randomUUID();
     private static final String TEST_SIGNING_KEY = UUID.randomUUID() + "-" + UUID.randomUUID();
+    private static final String TEST_JWT_SECRET = generateJwtSecret();
+
+    private static String generateJwtSecret() {
+        byte[] bytes = new byte[48];
+        new SecureRandom().nextBytes(bytes);
+        return Base64.getEncoder().encodeToString(bytes);
+    }
 
     @Container
     static final MySQLContainer MYSQL = new MySQLContainer(DockerImageName.parse("mysql:8.4"))
@@ -86,6 +95,7 @@ class ProdProfileIntegrationTest {
         registry.add("FLYWAY_PASSWORD", () -> MIGRATE_PW);
         registry.add("CORS_ALLOWED_ORIGINS", () -> "https://app.example.test");
         registry.add("FILE_STORE_SIGNING_KEY", () -> TEST_SIGNING_KEY);
+        registry.add("APP_JWT_SECRET", () -> TEST_JWT_SECRET);
     }
 
     private static synchronized void ensureDbUsersInitialized() {
