@@ -9,26 +9,27 @@ Status values: NOT-STARTED · SPEC-DRAFT · APPROVED · IN-BUILD · PR-OPEN · M
 Working days count Monday to Saturday.
 
 <!-- summary:start -->
-## Summary _(generated 2026-12-21)_
+## Summary _(generated 2026-12-22)_
 
 | Status | Tickets |
 | --- | --- |
 | NOT-STARTED | 22 |
-| APPROVED | 4 |
-| MERGED | 20 |
+| SPEC-DRAFT | 1 |
+| APPROVED | 3 |
+| MERGED | 21 |
 | ABANDONED | 7 |
-| **Total** | **53** |
+| **Total** | **54** |
 
-Progress: 142 of 358 estimated days merged (40%).
+Progress: 142 of 364 estimated days merged (39%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
 | A. Foundation | 12 | 12 | 0 | 76 |
-| B. Money | 8 | 7 | 1 | 58 |
-| C. Business loans | 8 | 1 | 0 | 104 |
+| B. Money | 8 | 8 | 0 | 58 |
+| C. Business loans | 8 | 1 | 1 | 102 |
 | D. Migration and Azure | 7 | 0 | 3 | 58 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
-| F. Group loans | 6 | 0 | 0 | 40 |
+| F. Group loans | 7 | 0 | 0 | 48 |
 | G. Later | 4 | 0 | 0 | 18 |
 | Dropped | 7 | 0 | 0 | 0 |
 <!-- summary:end -->
@@ -61,7 +62,7 @@ Progress: 142 of 358 estimated days merged (40%).
 | T-34 | Business application, guarantors, documents, tele-verification: rules and stage forms | Business | High | C. Business loans | XL | 18 | T-33, T-47 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-35 | Business fee, shop verification, disbursement creating the loan account | Business | High | C. Business loans | L | 8 | T-34, T-09, T-08, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-19 | Loan Pipeline screen with a tab per stage | Both | Medium | C. Business loans | XL | 18 | T-47, T-34, T-35, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
-| T-20 | Collection screen with scope, receipts, penalty list; phone layout | Both | Medium | C. Business loans | XL | 18 | T-08, T-10, T-36, T-06 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-20 | Collection screen with scope, receipts, penalty list; phone layout | Both | Medium | C. Business loans | XL | 16 | T-08, T-10, T-11, T-21, T-25, T-33, T-36, T-37, T-38, T-06 | SPEC-DRAFT |  |  |  |  |  |  |  |  |  | spec [T-20](features/T-20-collection-screen/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; Flyway V25; build after T-21 (shared pieces); B5 centre sheet moved to T-53, period due lists to T-26 |
 | T-21 | Loan Accounts list and loan statement | Both | Medium | C. Business loans | L | 8 | T-08, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-22 | Dashboard | Both | Low | C. Business loans | L | 8 | T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-26 | Reports, Report Schedules, download log, branded exports, mail via outbox | Both | Medium | C. Business loans | XL | 18 | T-08, T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
@@ -74,6 +75,7 @@ Progress: 142 of 358 estimated days merged (40%).
 | T-31a | Business switch: trial, legacy read-only, final copy, checks, users move | Business | High | E. Business go-live | M | 4 | C and D complete; N4-N7 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
 | T-41 | Members and nominees: rules, validation, files, screens | Group | High | F. Group loans | L | 8 | T-33, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-42 | Centres: meeting day, agent history, members, leader, size requests | Group | High | F. Group loans | L | 8 | T-41, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-53 | Group centre collection sheet (B5): bulk collection per centre | Group | Medium | F. Group loans | L | 8 | T-42, T-20 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new (owner 2026-12-22, moved out of T-20) |
 | T-43 | Group application, documents, tele-verification with attempts | Group | High | F. Group loans | L | 8 | T-42, T-47 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-44 | Group fee and disbursement on meeting day; schedule by frequency | Group | High | F. Group loans | M | 4 | T-43, T-09, T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-14 | Copy group loans and members; comparison | Group | High | F. Group loans | L | 8 | T-45, T-42, T-44; decision 9 | NOT-STARTED |  |  |  |  |  |  |  |  |  | smaller: no nightly job |
@@ -104,7 +106,7 @@ Bugs found in a ticket after its PR was merged (UAT, another ticket, production)
 | --- | --- | --- | --- | --- | --- | --- |
 
 <!-- perf:start -->
-## Developer performance _(generated 2026-12-21)_
+## Developer performance _(generated 2026-12-22)_
 
 Counts only merged tickets for delivery figures. Actual days = working days from Build start to Merged, minus blocked
 days. On-estimate = estimated ÷ actual (100% = as estimated, above 100% = faster). Blocked days are shown separately and
@@ -113,7 +115,7 @@ are not counted against the developer. Read the figures with the ticket mix in m
 | Developer | In progress | Merged | Est. days delivered | Actual days | On-estimate | Avg fix loops | Avg review rounds | Defects after merge | Blocked days |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Aishwariya | 0 | 3 | 16 | 7 | 229% | 0.3 | 1.3 | 0 | 0 |
-| Biren | 0 | 4 | 20 | 10 | 200% | 0.3 | 1.5 | 0 | 0 |
+| Biren | 0 | 5 | 24 | 13 | 185% | 0.2 | 1.4 | 0 | 0 |
 | Krushna Sonalkar | 0 | 1 | 4 | 2 | 200% | 1.0 | 2.0 | 0 | 0 |
 | Mohit | 1 | 0 | 0 | - | - | - | - | 0 | 0 |
 | Sarthak | 0 | 8 | 66 | 13 | 508% | 0.4 | 1.5 | 0 | 0 |
