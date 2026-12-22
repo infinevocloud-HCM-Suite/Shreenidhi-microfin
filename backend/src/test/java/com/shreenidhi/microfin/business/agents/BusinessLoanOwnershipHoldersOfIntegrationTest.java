@@ -302,6 +302,7 @@ class BusinessLoanOwnershipHoldersOfIntegrationTest {
         jdbc.update("DELETE FROM sn_business.customer_file");
         jdbc.update("DELETE FROM sn_business.customer");
         jdbc.update("DELETE FROM sn_core.audit_log");
+        jdbc.update("DELETE FROM sn_core.number_sequence");
         jdbc.update("DELETE FROM sn_core.user_branch");
         jdbc.update("DELETE FROM sn_core.user_role WHERE user_id > 1");
         jdbc.update("DELETE rp FROM sn_core.role_permission rp JOIN sn_core.roles r ON rp.role_id = r.id WHERE r.code LIKE 'T21_%'");

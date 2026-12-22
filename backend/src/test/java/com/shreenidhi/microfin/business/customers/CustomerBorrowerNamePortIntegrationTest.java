@@ -135,8 +135,26 @@ class CustomerBorrowerNamePortIntegrationTest {
 
     private void cleanAll() {
         jdbc.update("DELETE FROM sn_business.agent_loan_assignment");
+        for (String schema : List.of("sn_business", "sn_group")) {
+            jdbc.update("DELETE FROM " + schema + ".foreclosure");
+            jdbc.update("DELETE FROM " + schema + ".receipt_reversal_request");
+            jdbc.update("DELETE FROM " + schema + ".journal_line");
+            jdbc.update("DELETE FROM " + schema + ".journal_entry WHERE reversal_of_entry_id IS NOT NULL");
+            jdbc.update("DELETE FROM " + schema + ".journal_entry");
+            jdbc.update("DELETE FROM " + schema + ".loan_allocation");
+            jdbc.update("DELETE FROM " + schema + ".loan_receipt WHERE reverses_receipt_id IS NOT NULL");
+            jdbc.update("DELETE FROM " + schema + ".loan_receipt");
+            jdbc.update("DELETE FROM " + schema + ".cash_handover");
+            jdbc.update("DELETE FROM " + schema + ".loan_charge WHERE reverses_charge_id IS NOT NULL");
+            jdbc.update("DELETE FROM " + schema + ".loan_charge");
+            jdbc.update("DELETE FROM " + schema + ".loan_installment");
+            jdbc.update("DELETE FROM " + schema + ".loan_status_history");
+            jdbc.update("DELETE FROM " + schema + ".loan_account");
+        }
         jdbc.update("DELETE FROM sn_business.customer_file");
         jdbc.update("DELETE FROM sn_business.customer");
+        jdbc.update("DELETE FROM sn_core.audit_log");
+        jdbc.update("DELETE FROM sn_core.number_sequence");
         jdbc.update("DELETE FROM sn_core.user_branch");
         jdbc.update("DELETE FROM sn_core.branch");
         jdbc.update("DELETE FROM sn_core.region");

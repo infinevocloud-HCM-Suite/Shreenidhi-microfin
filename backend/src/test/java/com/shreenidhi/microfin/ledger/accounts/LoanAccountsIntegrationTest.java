@@ -815,6 +815,7 @@ class LoanAccountsIntegrationTest {
         jdbc.update("DELETE FROM sn_business.customer_file");
         jdbc.update("DELETE FROM sn_business.customer");
         jdbc.update("DELETE FROM sn_core.audit_log");
+        jdbc.update("DELETE FROM sn_core.number_sequence");
         jdbc.update("DELETE FROM sn_core.loan_product WHERE code LIKE 'T21-%'");
         jdbc.update("DELETE FROM sn_core.user_branch");
         jdbc.update("DELETE FROM sn_core.user_role WHERE user_id > 1");
