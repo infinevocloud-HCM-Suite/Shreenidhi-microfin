@@ -56,14 +56,14 @@ Run via **`migration-runner`** (`node tools/migration/migrate.js ...`). Stop on 
 1. **`01-restore` (`--dump <path>`):**
    - Back up `sn_legacy.migration_decision` (non-PII Decision-9 keys + reasons) to `tools/migration/work/decisions.json`.
    - Recreate `sn_legacy` (`utf8mb4_0900_ai_ci`) and stream `<path>` with `FOREIGN_KEY_CHECKS=0` (required for `members` ↔ `nominees`).
-   - Apply `tools/migration/sql/00_staging_tables.sql` (`migration_run`, `migration_diff`, `migration_decision`) and restore `decisions.json`.
+   - Apply `tools/migration/sql/00_staging_tables.sql` (`migration_run`, `migration_diff`, `migration_decision`, `migration_id_map`) and restore `decisions.json`.
 2. **`02-preflight`:**
    - Verify target `sn_core.flyway_schema_history` baseline and `BL-STD`/`GL-STD` seed presence.
-   - Run hygiene & orphan checks across physical FKs and unconstrained `VARCHAR`/ID tables; output counts and non-PII keys only.
+   - Run hygiene & orphan checks across physical FKs, unconstrained `VARCHAR`/ID tables, `users` duplicates, and `customer` hygiene; output counts and non-PII keys only.
    - **Gate:** If blocking duplicates or unmapped orphans exist in `full` mode, stop and list them for owner cleanup before copying.
-3. **`03-trial-masters` (T-45) / `03-masters` (T-46):**
+3. **`03-trial-masters` (`T-45`, `--mode trial`) / `03-masters` (`T-46`, `--mode full`):**
    - `T-45` (`--mode trial`): Overwrite `BL-STD`/`GL-STD`, `loan_product_range`, `penalty_rule`, and `app_setting` (`golive.*`) from `sn_legacy.loan_settings` / `loan_amount_range*`; write 1 `sn_core.audit_log` row (`action = 'SETTING'`, `user_id = 1`, snapshot includes `penalty_job_start_month`); copy up to `--sample-limit` (default `5`) `states` → `region` → `branch`.
-   - `T-46` (`--mode full`): Copy all `states` → `region` → `branch`, `roles` → `role_permission`, merged `user_login` + `users` + `user_role` + `user_branch`, and `customer`.
+   - `T-46` (`--mode full`): Copy all `states` → `region` → `branch` (respecting `BRANCH_REGION` decisions or `R000` `'Unassigned'`), `roles` → `role_permission` (crosswalk checked against `permission` and `T-05` fit, `ADMIN` preserved), merged `user_login` (`password_hash = '!'`, `must_reset_password = 1`) + `users` + `user_role` + `user_branch`, and `sn_business.customer` (deriving `branch_id` from `loan_applications`, quarantining dirty/duplicate keys into `migration_diff`), recording non-PII mappings in `sn_legacy.migration_id_map`.
 4. **`04-loans` (placeholder in T-45; implemented in T-13 / T-14):**
    - `T-45`: Logs `SKIPPED (implemented in T-13/T-14)` and exits `0`.
    - `T-13` / `T-14`: Create `loan_account`, rebuild `loan_installment` via `ScheduleGenerator` (`T-09`), replay receipts chronologically via `PostingService.replay` (`T-08`), migrate open penalties/charges (`loan_charge`) and agent links.

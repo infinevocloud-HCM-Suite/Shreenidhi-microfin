@@ -75,6 +75,24 @@ async function run({ pool, opts }) {
         : 0,
       groupCollectionReceiptRows: legacyTables.has('loan_collection_receipt')
         ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.loan_collection_receipt`)
+        : 0,
+      customerCount: legacyTables.has('customer')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.customer`)
+        : 0,
+      customerMissingAadhaar: legacyTables.has('customer')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.customer WHERE aadhaar_number IS NULL OR REPLACE(REPLACE(TRIM(aadhaar_number), ' ', ''), '-', '') NOT REGEXP '^[0-9]{12}$'`)
+        : 0,
+      customerDuplicateAadhaar: legacyTables.has('customer')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM (SELECT REPLACE(REPLACE(TRIM(aadhaar_number), ' ', ''), '-', '') AS a FROM sn_legacy.customer WHERE aadhaar_number IS NOT NULL AND TRIM(aadhaar_number) <> '' GROUP BY a HAVING COUNT(*) > 1) x`)
+        : 0,
+      customerDuplicatePhones: legacyTables.has('customer')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM (SELECT RIGHT(REGEXP_REPLACE(phone, '[^0-9]', ''), 10) AS p FROM sn_legacy.customer WHERE phone IS NOT NULL AND TRIM(phone) <> '' GROUP BY p HAVING COUNT(*) > 1) x`)
+        : 0,
+      customerMissingBranchLink: (legacyTables.has('customer') && legacyTables.has('loan_applications'))
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.customer c LEFT JOIN sn_legacy.loan_applications sa ON sa.id = c.source_application_id WHERE (sa.branch_id IS NULL) AND NOT EXISTS (SELECT 1 FROM sn_legacy.loan_applications la WHERE la.customer_id = c.id AND la.branch_id IS NOT NULL)`)
+        : 0,
+      customerNeedsReview: legacyTables.has('customer')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.customer WHERE COALESCE(needs_review, 0) = 1`)
         : 0
     };
 

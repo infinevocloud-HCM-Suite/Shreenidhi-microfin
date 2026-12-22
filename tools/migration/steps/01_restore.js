@@ -97,7 +97,7 @@ async function run({ pool, cfg, opts }) {
       `SELECT COUNT(*) AS cnt
          FROM information_schema.tables
         WHERE table_schema = 'sn_legacy'
-          AND table_name NOT IN ('migration_run', 'migration_diff', 'migration_decision')`
+          AND table_name NOT IN ('migration_run', 'migration_diff', 'migration_decision', 'migration_id_map')`
     );
     const counts = {
       legacyTablesLoaded: Number(tblRows[0].cnt),

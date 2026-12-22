@@ -5,19 +5,31 @@ const STEPS = {
   '01-restore': require('./steps/01_restore'),
   '02-preflight': require('./steps/02_preflight'),
   '03-trial-masters': require('./steps/03_trial_masters'),
+  '03-masters': require('./steps/03_masters'),
   '04-loans-replay': require('./steps/04_loans_placeholder'),
   '05-compare': require('./steps/05_compare')
 };
 
-const ALL_ORDER = ['01-restore', '02-preflight', '03-trial-masters', '04-loans-replay', '05-compare'];
+function resolveSteps(opts) {
+  if (opts.step === 'all') {
+    return [
+      '01-restore',
+      '02-preflight',
+      opts.mode === 'full' ? '03-masters' : '03-trial-masters',
+      '04-loans-replay',
+      '05-compare'
+    ];
+  }
+  return [opts.step];
+}
 
 function printHelp() {
   console.log(`Usage: node tools/migration/migrate.js [options]
-  --step <all|01-restore|02-preflight|03-trial-masters|04-loans-replay|05-compare>
+  --step <all|01-restore|02-preflight|03-trial-masters|03-masters|04-loans-replay|05-compare>
   --mode <trial|full>             (default: trial)
   --target <local|prod>           (default: local)
   --dump <path/to/dump.sql>       (required for 01-restore / all)
-  --sample-limit <N>              (default: 5)
+  --sample-limit <N>              (default: 5; trial mode only)
   --confirm-backup <backup-id>    (required when --target prod)
 `);
 }
@@ -38,10 +50,10 @@ async function main() {
     process.exit(err.exitCode || 2);
   }
 
-  const stepsToRun = opts.step === 'all' ? ALL_ORDER : [opts.step];
+  const stepsToRun = resolveSteps(opts);
   for (const s of stepsToRun) {
     if (!STEPS[s]) {
-      console.error(`[GUARD FAILED] Unknown step '${s}'. Valid: ${ALL_ORDER.join(', ')}, all`);
+      console.error(`[GUARD FAILED] Unknown step '${s}'. Valid: ${Object.keys(STEPS).join(', ')}, all`);
       process.exit(2);
     }
   }
@@ -56,14 +68,18 @@ async function main() {
       console.log(`- ${name}: ${res.status} (runId=${res.runId}) ${JSON.stringify(res.counts)}`);
     }
 
-    const [openDiffs] = await pool.query(
-      `SELECT d.loan_type, d.entity_kind, d.legacy_key, d.figure, d.legacy_value, d.new_value, d.difference
-         FROM sn_legacy.migration_diff d
-        WHERE d.status = 'OPEN'
-          AND d.run_id IN (SELECT id FROM sn_legacy.migration_run WHERE started_at >= DATE_SUB(NOW(3), INTERVAL 1 HOUR))
-        ORDER BY d.id
-        LIMIT 100`
-    ).catch(() => [[]]);
+    const runIds = summary.map((s) => Number(s.runId)).filter((id) => Number.isInteger(id) && id > 0);
+    const [openDiffs] = runIds.length
+      ? await pool.query(
+          `SELECT d.loan_type, d.entity_kind, d.legacy_key, d.figure, d.legacy_value, d.new_value, d.difference
+             FROM sn_legacy.migration_diff d
+            WHERE d.status = 'OPEN'
+              AND d.run_id IN (${runIds.map(() => '?').join(',')})
+            ORDER BY d.id
+            LIMIT 100`,
+          runIds
+        ).catch(() => [[]])
+      : [[]];
 
     if (openDiffs.length) {
       console.log(`\nOpen diffs (${openDiffs.length}):`);

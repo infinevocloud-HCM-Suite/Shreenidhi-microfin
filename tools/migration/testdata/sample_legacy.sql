@@ -148,7 +148,20 @@ CREATE TABLE `customer` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `aadhaar_number` varchar(12) DEFAULT NULL,
   `name` varchar(255) DEFAULT NULL,
+  `gender` varchar(20) DEFAULT NULL,
+  `marital_status` varchar(30) DEFAULT NULL,
+  `dob` date DEFAULT NULL,
   `phone` varchar(15) DEFAULT NULL,
+  `email` varchar(255) DEFAULT NULL,
+  `pan_number` varchar(10) DEFAULT NULL,
+  `address` varchar(500) DEFAULT NULL,
+  `district` varchar(100) DEFAULT NULL,
+  `state` varchar(100) DEFAULT NULL,
+  `pincode` varchar(10) DEFAULT NULL,
+  `business_name` varchar(255) DEFAULT NULL,
+  `business_type` varchar(100) DEFAULT NULL,
+  `needs_review` tinyint(1) NOT NULL DEFAULT '0',
+  `source_application_id` bigint DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -297,3 +310,56 @@ INSERT INTO `members` (`id`, `member_id`, `monthly_income`, `nominee_id`) VALUES
 INSERT INTO `nominees` (`id`, `nominee_id`, `member_id`) VALUES
   (1, 'N001', 1);
 UPDATE `members` SET `nominee_id` = 1 WHERE `id` = 1;
+
+-- Synthetic RBAC, users, applications, and customers for T-46 full masters & people tests (zero real PII)
+INSERT INTO `roles` (`id`, `loan_type`, `role_description`, `role_name`) VALUES
+  (1, 'both', 'System admin', 'ADMIN'),
+  (2, 'business', 'Business field agent', 'Field Agent'),
+  (3, 'group', 'Group field agent', 'Group Agent'),
+  (4, 'business', 'Branch operations manager', 'Branch Manager');
+
+INSERT INTO `actions` (`id`, `action_description`, `action_name`, `loan_type`) VALUES
+  (1, 'Dashboard', 'dashboard', 'business'),
+  (2, 'Collections', 'collections', 'business'),
+  (3, 'Loan Settings', 'loan-settings', 'business'),
+  (4, 'Group Collections', 'member-loan-collection', 'group'),
+  (5, 'Future Unmapped', 'future-unmapped-screen', 'business'),
+  (6, 'Locations Screen', 'state-management', 'both');
+
+INSERT INTO `role_action_mapping` (`id`, `action_id`, `loan_type`, `role_id`) VALUES
+  (1, 1, 'business', 2),
+  (2, 2, 'business', 2),
+  (3, 5, 'business', 2),
+  (4, 4, 'group', 3),
+  (5, 3, 'business', 4),
+  (6, 6, 'business', 4),
+  (7, 2, 'business', 4);
+
+INSERT INTO `users` (`id`, `email`, `first_name`, `last_name`, `loan_type`, `password`, `phone_no`, `user_id`, `username`) VALUES
+  (1, 'staff1@example.test', 'Asha', 'Synthetic', 'business', 'legacy-bcrypt-ignored', '+91 9876543210', '10001', 'asha.bl'),
+  (2, 'STAFF1@example.test', 'Asha', 'Synthetic', 'group', 'legacy-bcrypt-ignored', '9876543210', '10002', 'asha.gl'),
+  (3, 'mgr@example.test', 'Babu', 'Manager', 'business', 'legacy-bcrypt-ignored', '9876543211', '10003', 'babu.mgr'),
+  (4, 'clash@example.test', 'Clash', 'One', 'business', 'legacy-bcrypt-ignored', '9876543212', '10004', 'clash.one'),
+  (5, 'clash@example.test', 'Clash', 'Two', 'group', 'legacy-bcrypt-ignored', '9876543299', '10005', 'clash.two');
+
+INSERT INTO `user_role_mapping` (`id`, `loan_type`, `role_id`, `user_id`) VALUES
+  (1, 'business', 2, '10001'),
+  (2, 'group', 3, '10002'),
+  (3, 'business', 4, '10003'),
+  (4, 'business', 2, '10004'),
+  (5, 'group', 3, '10005');
+
+INSERT INTO `user_branch_mapping` (`id`, `user_id`, `branch_id`, `created_by`) VALUES
+  (1, '10001', 1, '1'),
+  (2, '10002', 4, '1'),
+  (3, '10003', 1, '1');
+
+INSERT INTO `loan_applications` (`id`, `customer_id`, `branch_id`, `loan_amount`, `current_stage`, `stage_status`) VALUES
+  (1, 1, 1, 50000.0, 'DISBURSED', 'DONE'),
+  (2, 2, 1, 25000.0, 'APPLY', 'PENDING'),
+  (3, 3, 1, 30000.0, 'APPLY', 'PENDING');
+
+INSERT INTO `customer` (`id`, `aadhaar_number`, `name`, `gender`, `marital_status`, `dob`, `phone`, `email`, `pan_number`, `address`, `district`, `state`, `pincode`, `business_name`, `business_type`, `needs_review`, `source_application_id`) VALUES
+  (1, '999900001111', 'Synthetic Customer One', 'FEMALE', 'MARRIED', '1990-05-10', '+91 9876500001', 'cust1@example.test', 'ABCDE1234F', '10 Synthetic Road', 'Bengaluru', 'Test State Alpha', '560001', 'Alpha Mart', 'RETAIL', 0, 1),
+  (2, '999900002222', 'Synthetic Dup Phone', 'MALE', 'SINGLE', '1992-01-15', '9876500001', NULL, NULL, '20 Synthetic Road', 'Bengaluru', 'Test State Alpha', '560002', 'Dup Store', 'RETAIL', 1, 2),
+  (3, NULL, 'Synthetic Missing Aadhaar', 'FEMALE', 'MARRIED', '1988-08-20', '9876500003', NULL, NULL, '30 Synthetic Road', 'Bengaluru', 'Test State Alpha', '560003', 'No Aadhaar Shop', 'RETAIL', 1, 3);

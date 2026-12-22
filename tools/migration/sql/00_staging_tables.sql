@@ -46,3 +46,17 @@ CREATE TABLE IF NOT EXISTS sn_legacy.migration_decision (
     PRIMARY KEY (id),
     UNIQUE KEY uk_migration_decision (loan_type, entity_kind, legacy_key, figure)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS sn_legacy.migration_id_map (
+    id            BIGINT      NOT NULL AUTO_INCREMENT,
+    entity_kind   VARCHAR(30) NOT NULL,
+    legacy_id     BIGINT      NOT NULL,
+    legacy_code   VARCHAR(64) NULL,
+    target_schema VARCHAR(30) NOT NULL,
+    target_table  VARCHAR(64) NOT NULL,
+    target_id     BIGINT      NOT NULL,
+    updated_at    DATETIME(3) NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_migration_id_map (entity_kind, legacy_id),
+    KEY ix_migration_id_map_target (target_schema, target_table, target_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
