@@ -14,19 +14,19 @@ Working days count Monday to Saturday.
 | Status | Tickets |
 | --- | --- |
 | NOT-STARTED | 21 |
-| SPEC-DRAFT | 1 |
+| SPEC-DRAFT | 2 |
 | APPROVED | 3 |
 | MERGED | 21 |
 | ABANDONED | 7 |
-| **Total** | **53** |
+| **Total** | **54** |
 
-Progress: 142 of 358 estimated days merged (40%).
+Progress: 142 of 354 estimated days merged (40%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
 | A. Foundation | 12 | 12 | 0 | 76 |
 | B. Money | 8 | 8 | 0 | 58 |
-| C. Business loans | 8 | 1 | 1 | 104 |
+| C. Business loans | 9 | 1 | 2 | 100 |
 | D. Migration and Azure | 7 | 0 | 3 | 58 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
 | F. Group loans | 6 | 0 | 0 | 40 |
@@ -59,9 +59,10 @@ Progress: 142 of 358 estimated days merged (40%).
 | T-38 | Receipt reversal with approval and window; cheque bounce | Both | Medium | B. Money | M | 4 | T-08 | MERGED | Krushna Sonalkar | S Banerjee (owner) | 2026-12-17 | 2026-12-17 | #73 | 2026-12-18 | 2026-12-18 | 1 | 2 | new; spec [T-38](features/T-38-receipt-reversal-bounce/spec.md) drafted and approved 2026-12-17 (owner's word, T-11 still IN-BUILD); Flyway V20 (after T-33's V19); deliver only after T-11 merges (changes its status service/listener); open questions 1-6 answered by the owner 2026-12-17 (self-approve at scope ALL, no window by default, auto-suffix reused references, global bounce charge, legacy reversals in T-13, no notifications) |
 | T-12 | Foreclosure for both loan types: preview, approval, settlement receipt, rebate charge | Both | High | B. Money | M | 4 | T-08; decision 2 | MERGED | Biren | S Banerjee (owner) | 2026-12-18 | 2026-12-18 | #77 | 2026-12-21 | 2026-12-21 | 0 | 1 | now both loan types; spec [T-12](features/T-12-foreclosure-settlement/spec.md) drafted and approved 2026-12-18; open questions 1-5 answered by the owner 2026-12-18 (suggestions taken: T-10 waiver first, same-day approval, pro-rata running period, per-product cap lower-only, separate foreclosure.settle); built by Biren (git BirenGit) on a side branch; owner review 2026-12-21: 1 LARGE (replay, logged as KNOWN_GAPS 46 for T-13), SMALL fixed in the session (audit and sn_group settle assertions, I10 settle, guard-rule tests, rule order, override reason code, cap kept on product update, paise math, P2/P8); owner decision: preview in request or approve scope; merged with develop after T-37: Flyway V22, permission sort 580–584, menu 406; full suite green with Docker (backend 492, Playwright 138); merged 2026-12-21 (PR #77); adds KNOWN_GAPS 46-48 |
 | T-33 | Business customer master and profile; files; Customers screen | Business | High | C. Business loans | L | 8 | T-07, T-25, T-32 | MERGED | Sarthak | S Banerjee (owner) | 2026-12-17 | 2026-12-17 | #68 | 2026-12-17 | 2026-12-18 | 0 | 2 | new; spec [T-33](features/T-33-business-customer-master/spec.md) drafted and approved 2026-12-17 (owner answers: email optional, PAN unique, full ID view ADMIN only, blacklisted cannot guarantee); assigned to Sarthak 2026-12-17; Flyway V19 (V18 is T-11); adds FK `loan_account.borrower_id` → customer, so 11 ledger/agent integration tests gain a customer row |
-| T-34 | Business application, guarantors, documents, tele-verification: rules and stage forms | Business | High | C. Business loans | XL | 18 | T-33, T-47 | SPEC-DRAFT |  |  |  |  |  |  |  |  |  | new; spec [T-34](features/T-34-business-application/spec.md) drafted 2026-12-21, revised after review 2026-12-22; Flyway V23; open questions 1-8 (proposed split T-34a / T-34b + stage forms to T-19) |
+| T-34 | Business application, guarantors, application files; customer profile applications and guarantees | Business | High | C. Business loans | L | 8 | T-33, T-47, T-09 | SPEC-DRAFT |  |  |  |  |  |  |  |  |  | split per owner 2026-12-22: document and tele-verification moved to T-52, stage forms to T-19; spec [T-34](features/T-34-business-application/spec.md) revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; Flyway V23; shared RateResolver changes the T-09 quote (explicit 403/400) |
+| T-52 | Business document verification and tele-verification (rules, attempts, stage-only reject/send-back) | Business | High | C. Business loans | L | 6 | T-34, T-47, T-33 | SPEC-DRAFT |  |  |  |  |  |  |  |  |  | new (split from T-34, owner 2026-12-22); spec [T-52](features/T-52-document-tele-verification/spec.md) drafted 2026-12-22; Flyway V26; no screen (forms in T-19) |
 | T-35 | Business fee, shop verification, disbursement creating the loan account | Business | High | C. Business loans | L | 8 | T-34, T-09, T-08, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
-| T-19 | Loan Pipeline screen with a tab per stage | Both | Medium | C. Business loans | XL | 18 | T-47, T-34, T-35, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-19 | Loan Pipeline screen with a tab per stage | Both | Medium | C. Business loans | XL | 18 | T-47, T-34, T-52, T-35, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  | gains the four business stage forms (apply, documents, tele-verification, shop) from T-34/T-52, owner 2026-12-22; re-check estimate at /design |
 | T-20 | Collection screen with scope, receipts, penalty list; phone layout | Both | Medium | C. Business loans | XL | 18 | T-08, T-10, T-36, T-06 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-21 | Loan Accounts list and loan statement | Both | Medium | C. Business loans | L | 8 | T-08, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-22 | Dashboard | Both | Low | C. Business loans | L | 8 | T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
