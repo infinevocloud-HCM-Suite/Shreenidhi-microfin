@@ -623,12 +623,12 @@ public class CollectionQueryService {
             }
             for (ChargeBalance cb : charges) {
                 BigDecimal bal = Money.scale(cb.balance());
-                if (cb.charge().getChargeType() == ChargeType.PENALTY) {
+                if (cb.chargeType() == ChargeType.PENALTY) {
                     penaltyDue = Money.scale(penaltyDue.add(bal));
-                } else if (cb.charge().getChargeType() == ChargeType.BOUNCE) {
+                } else if (cb.chargeType() == ChargeType.BOUNCE) {
                     bounceDue = Money.scale(bounceDue.add(bal));
-                } else if (cb.charge().getChargeType() == ChargeType.PROCESSING_FEE
-                    || cb.charge().getChargeType() == ChargeType.OTHER_FEE) {
+                } else if (cb.chargeType() == ChargeType.PROCESSING_FEE
+                    || cb.chargeType() == ChargeType.OTHER_FEE) {
                     feeDue = Money.scale(feeDue.add(bal));
                 }
             }
