@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import SearchIcon from '@mui/icons-material/Search';
 import {
   Alert,
@@ -13,7 +13,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
 import { formatDate, formatMoney } from '../../../shared/format';
@@ -24,8 +24,10 @@ import { useDues } from './useDues';
 export function RecordReceiptPage() {
   const { t } = useTranslation(['ledger', 'errors']);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialLoanNumber = searchParams.get('loanNumber')?.trim() ?? '';
 
-  const [loanNumberInput, setLoanNumberInput] = useState('');
+  const [loanNumberInput, setLoanNumberInput] = useState(initialLoanNumber);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [loan, setLoan] = useState<LoanLookup | null>(null);
@@ -35,6 +37,28 @@ export function RecordReceiptPage() {
     asOf?: string;
     emiOnly: boolean;
   }>({ emiOnly: false });
+
+  const runLoanLookup = useCallback(async (trimmed: string) => {
+    if (!trimmed) return;
+    setSearching(true);
+    setSearchError(null);
+    try {
+      const found = await receiptsApi.findLoanByNumber(trimmed);
+      setLoan(found);
+      setPreviewParams({ emiOnly: false });
+    } catch (err) {
+      setLoan(null);
+      setSearchError(resolveErrorMessage(toApiError(err), t));
+    } finally {
+      setSearching(false);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    if (initialLoanNumber) {
+      void runLoanLookup(initialLoanNumber);
+    }
+  }, [initialLoanNumber, runLoanLookup]);
 
   const handlePreviewChange = useCallback(
     (next: { amount?: number; asOf?: string; emiOnly: boolean }) => {
@@ -61,20 +85,7 @@ export function RecordReceiptPage() {
 
   const handleSearch = async (e: FormEvent) => {
     e.preventDefault();
-    const trimmed = loanNumberInput.trim();
-    if (!trimmed) return;
-    setSearching(true);
-    setSearchError(null);
-    try {
-      const found = await receiptsApi.findLoanByNumber(trimmed);
-      setLoan(found);
-      setPreviewParams({ emiOnly: false });
-    } catch (err) {
-      setLoan(null);
-      setSearchError(resolveErrorMessage(toApiError(err), t));
-    } finally {
-      setSearching(false);
-    }
+    await runLoanLookup(loanNumberInput.trim());
   };
 
   return (

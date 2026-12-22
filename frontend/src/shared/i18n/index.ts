@@ -15,6 +15,7 @@ import ledgerEn from './en/ledger.json';
 import agentAllocationEn from './en/agentAllocation.json';
 import handoverEn from './en/handover.json';
 import customersEn from './en/customers.json';
+import loansEn from './en/loans.json';
 import sharedEn from './en/shared.json';
 
 export const LANG_STORAGE_KEY = 'sn.lang';
@@ -44,27 +45,28 @@ export async function initI18n(): Promise<typeof i18n> {
     lng: initialLang,
     fallbackLng: 'en',
     defaultNS: 'common',
-    ns: ['common', 'shell', 'errors', 'validation', 'auth', 'account', 'settings', 'roles', 'users', 'quote', 'locations', 'ledger', 'agentAllocation', 'handover', 'customers', 'shared'],
-    resources: {
-      en: {
-        common: commonEn,
-        shell: shellEn,
-        errors: errorsEn,
-        validation: validationEn,
-        auth: authEn,
-        account: accountEn,
-        settings: settingsEn,
-        roles: rolesEn,
-        users: usersEn,
-        quote: quoteEn,
-        locations: locationsEn,
-        ledger: ledgerEn,
-        agentAllocation: agentAllocationEn,
-        handover: handoverEn,
-        customers: customersEn,
-        shared: sharedEn,
+      ns: ['common', 'shell', 'errors', 'validation', 'auth', 'account', 'settings', 'roles', 'users', 'quote', 'locations', 'ledger', 'agentAllocation', 'handover', 'customers', 'loans', 'shared'],
+      resources: {
+        en: {
+          common: commonEn,
+          shell: shellEn,
+          errors: errorsEn,
+          validation: validationEn,
+          auth: authEn,
+          account: accountEn,
+          settings: settingsEn,
+          roles: rolesEn,
+          users: usersEn,
+          quote: quoteEn,
+          locations: locationsEn,
+          ledger: ledgerEn,
+          agentAllocation: agentAllocationEn,
+          handover: handoverEn,
+          customers: customersEn,
+          loans: loansEn,
+          shared: sharedEn,
+        },
       },
-    },
     interpolation: {
       escapeValue: false,
     },

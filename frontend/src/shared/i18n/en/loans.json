@@ -1,0 +1,202 @@
+{
+  "list": {
+    "title": "Loan Accounts",
+    "subtitle": "Disbursed loan portfolio with live balances and statement drill-down",
+    "searchHint": "Search by loan number, customer name, phone (3+ digits), or customer number (up to 500 newest borrowers).",
+    "sortLabel": "Sort by",
+    "exportExcel": "Export Excel",
+    "exportPdf": "Export PDF",
+    "exporting": "Exporting...",
+    "empty": "No loan accounts match the selected filters.",
+    "columns": {
+      "loanNumber": "Loan no.",
+      "borrower": "Borrower",
+      "branch": "Branch",
+      "product": "Product",
+      "agent": "Agent",
+      "disbursedOn": "Disbursed",
+      "endDate": "End date",
+      "closedOn": "Closed",
+      "status": "Status",
+      "dpd": "DPD",
+      "principal": "Principal",
+      "overdue": "Overdue",
+      "notYetDue": "Not yet due",
+      "penaltyOutstanding": "Penalty outst.",
+      "chargesOutstanding": "Charges outst.",
+      "totalOutstanding": "Total outst.",
+      "totalCollected": "Collected"
+    },
+    "filters": {
+      "q": "Search",
+      "branchId": "Branch",
+      "statuses": "Status",
+      "productId": "Product",
+      "disbursedRange": "Disbursed date",
+      "disbursedFrom": "Disbursed from",
+      "disbursedTo": "Disbursed to",
+      "closedRange": "Closed date",
+      "closedFrom": "Closed from",
+      "closedTo": "Closed to",
+      "inactiveSuffix": " (Inactive)"
+    },
+    "sorts": {
+      "disbursedOnDesc": "Disbursed date (newest)",
+      "disbursedOnAsc": "Disbursed date (oldest)",
+      "loanNumberAsc": "Loan number (A–Z)",
+      "loanNumberDesc": "Loan number (Z–A)",
+      "principalDesc": "Principal (high–low)",
+      "principalAsc": "Principal (low–high)",
+      "endDateAsc": "End date (soonest)",
+      "endDateDesc": "End date (latest)",
+      "closedOnDesc": "Closed date (newest)",
+      "closedOnAsc": "Closed date (oldest)"
+    }
+  },
+  "statement": {
+    "backToList": "Back to Loan Accounts",
+    "title": "Loan Statement",
+    "pastTenure": "Past tenure",
+    "closedOnLabel": "Closed on {{date}}",
+    "dpdValue": "{{count}} DPD",
+    "actions": {
+      "collect": "Collect",
+      "penalties": "Penalties",
+      "loanStatus": "Loan Status",
+      "exportExcel": "Export Excel",
+      "exportPdf": "Export PDF"
+    },
+    "badges": {
+      "rebated": "Rebated: {{amount}}",
+      "writtenOff": "Written off: {{amount}}",
+      "settlement": "Settlement (Rebate {{amount}})",
+      "reversed": "Reversed"
+    },
+    "kpi": {
+      "principalTitle": "Principal & Receivable",
+      "totalInterest": "Interest: {{amount}}",
+      "totalReceivable": "Receivable: {{amount}}",
+      "collectedTitle": "Total Collected",
+      "instalmentPaid": "Instalments paid: {{amount}}",
+      "totalDueTitle": "Total Due (Instalments)",
+      "overdue": "Overdue",
+      "notYetDue": "Not yet due",
+      "dueToday": "Due today: {{amount}}",
+      "chargesTitle": "Penalties & Charges",
+      "penalty": "Penalty: {{amount}}",
+      "bounce": "Bounce: {{amount}}",
+      "fee": "Fees: {{amount}}",
+      "outstandingTitle": "Total Outstanding",
+      "disbursed": "Disbursed {{date}}"
+    },
+    "terms": {
+      "branch": "Branch",
+      "product": "Product",
+      "borrower": "Borrower",
+      "agent": "Agent",
+      "rate": "Interest rate",
+      "tenure": "Tenure",
+      "instalment": "Instalment",
+      "window": "Loan window"
+    },
+    "tabs": {
+      "schedule": "Schedule",
+      "receipts": "Receipts",
+      "charges": "Charges & Adjustments",
+      "statusHistory": "Status History"
+    },
+    "schedule": {
+      "seq": "#",
+      "dueDate": "Due date",
+      "principal": "Principal",
+      "interest": "Interest",
+      "amountDue": "Amount due",
+      "paid": "Paid",
+      "balance": "Balance",
+      "status": "Status",
+      "paidOn": "Paid on",
+      "expand": "Show allocations and charges",
+      "collapse": "Hide allocations and charges",
+      "allocationsHeading": "Allocations",
+      "noAllocations": "No receipt allocations for this instalment.",
+      "linkedChargesHeading": "Linked charges",
+      "noLinkedCharges": "No charges linked to this instalment.",
+      "loanLevelHeading": "Loan-level charges & adjustments",
+      "noLoanLevelCharges": "No loan-level charges or adjustments.",
+      "receiptNo": "Receipt",
+      "receiptDate": "Date",
+      "kind": "Kind",
+      "amount": "Amount"
+    },
+    "receipts": {
+      "empty": "No receipts recorded for this loan.",
+      "receiptNumber": "Receipt no.",
+      "date": "Date",
+      "mode": "Mode",
+      "amount": "Amount",
+      "status": "Status",
+      "collectedBy": "Collected by",
+      "outstandingAfter": "Outstanding after (at posting)",
+      "details": "Notes",
+      "reverses": "Reverses {{num}}",
+      "reversedBy": "Reversed by {{num}}"
+    },
+    "charges": {
+      "empty": "No charges or adjustments recorded.",
+      "type": "Type",
+      "chargedOn": "Date",
+      "scope": "Instalment",
+      "loanLevel": "Loan-level",
+      "instalmentSeq": "Instalment #{{seq}}",
+      "amount": "Amount",
+      "paid": "Paid",
+      "balance": "Balance",
+      "status": "Status",
+      "reason": "Reason",
+      "approvedBy": "Approved by"
+    },
+    "history": {
+      "empty": "No status transitions recorded.",
+      "changedAt": "Changed at",
+      "fromStatus": "From",
+      "toStatus": "To",
+      "changedBy": "Changed by",
+      "reason": "Reason"
+    }
+  },
+  "status": {
+    "ACTIVE": "Active",
+    "OVERDUE": "Overdue",
+    "NPA": "NPA",
+    "CLOSED": "Closed",
+    "FORECLOSED": "Foreclosed",
+    "WRITTEN_OFF": "Written off",
+    "PAID": "Paid",
+    "PARTLY_PAID": "Partly paid",
+    "DUE": "Due today",
+    "PENDING": "Pending",
+    "REBATED": "Rebated",
+    "CREDIT": "Credit",
+    "WAIVED": "Waived",
+    "UNPAID": "Unpaid"
+  },
+  "chargeType": {
+    "PENALTY": "Penalty",
+    "BOUNCE": "Cheque Bounce",
+    "PROCESSING_FEE": "Processing Fee",
+    "OTHER_FEE": "Other Fee",
+    "WAIVER": "Waiver",
+    "REBATE": "Rebate",
+    "WRITE_OFF": "Write-off"
+  },
+  "allocationKind": {
+    "PRINCIPAL": "Principal",
+    "INTEREST": "Interest",
+    "PENALTY": "Penalty",
+    "FEE": "Fee"
+  },
+  "errors": {
+    "EXPORT_LIMIT_EXCEEDED": "More than 5,000 loans match your filters. Please narrow your filters before exporting."
+  }
+}
+
