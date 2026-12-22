@@ -26,5 +26,5 @@
 | Endpoints: 7 `/api/business/applications` routes + `T-33` profile + `T-09` quote | spec.md:451-470 | BusinessApplicationController.java:37-136 | BusinessApplicationIntegrationTest.java:526-542 | [x] |
 | Screen: `CustomerProfilePage` Applications tab (`pipeline.application.view`) | spec.md:505-516 | CustomerProfilePage.tsx:175,292-380 | T-34-customer-profile-applications.spec.ts:151-198 | [x] |
 | Unit tests U1–U5 | spec.md:546-553 | RateResolver.java, BusinessApplicationValidator.java | RateResolverTest.java, ScheduleServiceTest.java, BusinessApplicationTermsTest.java, GuarantorValidatorTest.java, ProductCatalogEffectiveFromTest.java | [x] |
-| Integration tests I1–I19 | spec.md:556-578 | BusinessApplicationService.java, ApplicationFileService.java | BusinessApplicationIntegrationTest.java, BusinessApplicationConcurrencyIntegrationTest.java, ApplicationFileIntegrationTest.java | [ ] |
+| Integration tests I1–I19 | spec.md:556-578 | BusinessApplicationService.java, ApplicationFileService.java | BusinessApplicationIntegrationTest.java, BusinessApplicationConcurrencyIntegrationTest.java, ApplicationFileIntegrationTest.java | [x] |
 | Frontend unit & Playwright tests P1–P2 | spec.md:580-586 | CustomerProfilePage.tsx, customersApi.ts | applicationsTab.test.ts, T-34-customer-profile-applications.spec.ts | [x] |
