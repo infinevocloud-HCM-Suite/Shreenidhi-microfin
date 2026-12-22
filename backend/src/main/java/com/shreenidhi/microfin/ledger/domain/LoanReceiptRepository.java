@@ -1,5 +1,6 @@
 package com.shreenidhi.microfin.ledger.domain;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -23,7 +24,22 @@ public interface LoanReceiptRepository<T extends LoanReceiptBase> extends JpaRep
 
     List<T> findByLoanIdOrderByReceiptDateAscIdAsc(Long loanId);
 
+    List<T> findByLoanIdOrderByReceiptDateDescIdDesc(Long loanId);
+
     Page<T> findByLoanId(Long loanId, Pageable pageable);
+
+    @Query("select r.loanId as loanId, coalesce(sum(r.amount), 0) as total from #{#entityName} r"
+        + " where r.loanId in :loanIds"
+        + " and r.status = com.shreenidhi.microfin.ledger.domain.ReceiptStatus.POSTED"
+        + " group by r.loanId")
+    List<LoanReceiptTotal> sumPostedAmountByLoanIdIn(@Param("loanIds") Collection<Long> loanIds);
+
+    /** Projected total posted receipt amount per loan. */
+    interface LoanReceiptTotal {
+        Long getLoanId();
+
+        BigDecimal getTotal();
+    }
 
     boolean existsByReversesReceiptId(Long reversesReceiptId);
 

@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** Port resolving borrower display names without importing {@code business} or {@code group} modules. */
 public interface BorrowerNamePort {
@@ -22,5 +23,19 @@ public interface BorrowerNamePort {
             }
         }
         return result;
+    }
+
+    /** Lightweight borrower summary returned in batch by {@link #detailsOf}. */
+    record BorrowerSummary(Long id, String customerNumber, String name, String phone) {
+    }
+
+    /** Batch, one query; ids with no borrower are absent from the map. Null/empty input -&gt; Map.of(), no query. */
+    default Map<Long, BorrowerSummary> detailsOf(LoanType loanType, Collection<Long> borrowerIds) {
+        return Map.of();
+    }
+
+    /** Borrower ids matching a search text; at most 500 ids; blank or unsupported loan type -&gt; Set.of(). */
+    default Set<Long> matchingIds(LoanType loanType, String q) {
+        return Set.of();
     }
 }
