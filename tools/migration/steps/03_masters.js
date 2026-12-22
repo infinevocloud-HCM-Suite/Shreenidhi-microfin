@@ -578,8 +578,12 @@ async function copyBusinessCustomers(conn, pool, runId, branchIdMap) {
     const pan = normalizePan(c.pan_number);
     const pincode = normalizePincode(c.pincode);
     const email = normalizeEmail(c.email);
-    const gender = cleanText(c.gender, 20);
-    const maritalStatus = cleanText(c.marital_status, 30);
+    const rawGender = cleanText(c.gender, 20);
+    const genderUpper = rawGender ? rawGender.toUpperCase() : null;
+    const gender = genderUpper && ['MALE', 'FEMALE', 'OTHER'].includes(genderUpper) ? genderUpper : null;
+    const rawMarital = cleanText(c.marital_status, 30);
+    const maritalUpper = rawMarital ? rawMarital.toUpperCase() : null;
+    const maritalStatus = maritalUpper && ['SINGLE', 'MARRIED', 'DIVORCED', 'WIDOWED'].includes(maritalUpper) ? maritalUpper : null;
     const district = cleanText(c.district, 80);
     const businessName = cleanText(c.business_name, 150);
     const businessType = cleanText(c.business_type, 40);

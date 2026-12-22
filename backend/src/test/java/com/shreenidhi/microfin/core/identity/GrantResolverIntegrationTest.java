@@ -124,6 +124,7 @@ class GrantResolverIntegrationTest {
         List<String> businessOrBothCodes = permissionRepository.findAll().stream()
             .filter(p -> p.getLoanType() == RoleLoanType.BUSINESS || p.getLoanType() == RoleLoanType.BOTH)
             .map(Permission::getCode)
+            .filter(code -> !"agent_assignment.hold".equals(code)) // ADMIN is not a field agent (T-36 spec section 5)
             .toList();
         assertThat(businessOrBothCodes).contains("home.view", "permission.view");
         assertThat(adminGrants.grants()).containsOnlyKeys(businessOrBothCodes);

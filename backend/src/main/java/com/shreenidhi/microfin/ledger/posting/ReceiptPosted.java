@@ -22,6 +22,30 @@ public record ReceiptPosted(
     Long collectedBy,
     Long recordedBy,
     int backdatedDays,
-    String backdateReason
+    String backdateReason,
+    boolean settlement
 ) {
+    public ReceiptPosted(
+        LoanType loanType,
+        Long loanId,
+        Long receiptId,
+        String receiptNumber,
+        LocalDate receiptDate,
+        BigDecimal amount,
+        PaymentMode mode,
+        BigDecimal penaltyApplied,
+        BigDecimal feeApplied,
+        BigDecimal interestApplied,
+        BigDecimal principalApplied,
+        BigDecimal outstandingAfter,
+        Long collectedBy,
+        Long recordedBy,
+        int backdatedDays,
+        String backdateReason
+    ) {
+        this(
+            loanType, loanId, receiptId, receiptNumber, receiptDate, amount, mode,
+            penaltyApplied, feeApplied, interestApplied, principalApplied, outstandingAfter,
+            collectedBy, recordedBy, backdatedDays, backdateReason, false);
+    }
 }

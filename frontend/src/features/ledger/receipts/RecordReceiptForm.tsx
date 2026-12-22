@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Alert,
   Box,
@@ -21,6 +21,7 @@ import { useSelector } from 'react-redux';
 import type { RootState } from '../../../app/store';
 import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
+import { NotifyContext } from '../../../shared/feedback/feedbackContext';
 import { dayjs, formatMoney, toApiDate } from '../../../shared/format';
 import { useCan } from '../../core/auth/useCan';
 import type { LookupValueDto } from '../../core/settings/api';
@@ -66,6 +67,7 @@ export function RecordReceiptForm({
   collectors: collectorsProp,
 }: RecordReceiptFormProps) {
   const { t } = useTranslation(['ledger', 'errors']);
+  const notify = useContext(NotifyContext);
   const authUser = useSelector((state: RootState) => state.auth.user);
 
   const canEmiOnly = useCan('collection.emi_only');
@@ -76,6 +78,7 @@ export function RecordReceiptForm({
   const todayStr = useMemo(() => toApiDate(dayjs()) ?? '', []);
 
   const [modes, setModes] = useState<LookupValueDto[]>([]);
+  const [modesError, setModesError] = useState(false);
   const [amountInput, setAmountInput] = useState('');
   const [mode, setMode] = useState('CASH');
   const [reference, setReference] = useState('');
@@ -97,20 +100,18 @@ export function RecordReceiptForm({
     receiptsApi
       .listPaymentModes()
       .then((list) => {
-        if (!active || !list.length) return;
+        if (!active) return;
+        if (!list.length) {
+          setModesError(true);
+          return;
+        }
         setModes(list);
         if (!list.some((item) => item.code === mode)) {
           setMode(list[0].code);
         }
       })
       .catch(() => {
-        if (!active) return;
-        setModes([
-          { id: 1, code: 'CASH', label: 'Cash', sortOrder: 1, active: true, version: 0 },
-          { id: 2, code: 'UPI', label: 'UPI', sortOrder: 2, active: true, version: 0 },
-          { id: 3, code: 'BANK_TRANSFER', label: 'Bank transfer', sortOrder: 3, active: true, version: 0 },
-          { id: 4, code: 'CHEQUE', label: 'Cheque', sortOrder: 4, active: true, version: 0 },
-        ]);
+        if (active) setModesError(true);
       });
     return () => {
       active = false;
@@ -167,14 +168,7 @@ export function RecordReceiptForm({
   }, [parsedAmount, receiptDate, emiOnly, canBackdate, canEmiOnly, onPreviewChange]);
 
   const isBackdated = Boolean(canBackdate && receiptDate && todayStr && receiptDate < todayStr);
-  const modeOptions = modes.length
-    ? modes
-    : [
-        { id: 1, code: 'CASH', label: 'Cash', sortOrder: 1, active: true, version: 0 },
-        { id: 2, code: 'UPI', label: 'UPI', sortOrder: 2, active: true, version: 0 },
-        { id: 3, code: 'BANK_TRANSFER', label: 'Bank transfer', sortOrder: 3, active: true, version: 0 },
-        { id: 4, code: 'CHEQUE', label: 'Cheque', sortOrder: 4, active: true, version: 0 },
-      ];
+  const modeOptions = modes;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -225,7 +219,7 @@ export function RecordReceiptForm({
 
     const body: PostReceiptRequest = {
       requestId,
-      amount: parsedAmount,
+      amount: amountInput.trim(),
       mode,
       reference: trimmedRef || null,
       emiOnly: effectiveEmiOnly,
@@ -241,15 +235,29 @@ export function RecordReceiptForm({
       onSuccess(saved);
     } catch (err) {
       const apiErr = toApiError(err);
-      const message =
-        apiErr.code === 'AMOUNT_EXCEEDS_DUE' || apiErr.code === 'EMI_ONLY_EXCEEDS_DUE'
-          ? apiErr.detail || resolveErrorMessage(apiErr, t)
-          : resolveErrorMessage(apiErr, t);
-      setSubmitError(message);
-      if (apiErr.code === 'AMOUNT_EXCEEDS_DUE' || apiErr.code === 'EMI_ONLY_EXCEEDS_DUE') {
-        amountInputRef.current?.focus();
-      } else if (apiErr.status === 0 || apiErr.status >= 500) {
-        setCanRetry(true);
+      if (apiErr.code === 'CASH_LIMIT_EXCEEDED') {
+        const heldVal = apiErr.properties?.held as number | string | undefined;
+        const limitVal = apiErr.properties?.limit as number | string | undefined;
+        const limitMsg =
+          heldVal !== undefined && limitVal !== undefined
+            ? t('ledger:record.cashLimitReached', {
+                held: formatMoney(heldVal, { paise: 'auto' }),
+                limit: formatMoney(limitVal, { paise: 'auto' }),
+              })
+            : resolveErrorMessage(apiErr, t);
+        notify?.error(limitMsg, { requestId: apiErr.requestId });
+        setSubmitError(limitMsg);
+      } else {
+        const message =
+          apiErr.code === 'AMOUNT_EXCEEDS_DUE' || apiErr.code === 'EMI_ONLY_EXCEEDS_DUE'
+            ? apiErr.detail || resolveErrorMessage(apiErr, t)
+            : resolveErrorMessage(apiErr, t);
+        setSubmitError(message);
+        if (apiErr.code === 'AMOUNT_EXCEEDS_DUE' || apiErr.code === 'EMI_ONLY_EXCEEDS_DUE') {
+          amountInputRef.current?.focus();
+        } else if (apiErr.status === 0 || apiErr.status >= 500) {
+          setCanRetry(true);
+        }
       }
     } finally {
       setSubmitting(false);
@@ -260,6 +268,12 @@ export function RecordReceiptForm({
     <Card variant="outlined">
       <CardContent>
         <Stack component="form" spacing={2.5} onSubmit={handleSubmit} noValidate>
+          {modesError ? (
+            <Alert severity="error" data-testid="receipt-modes-error">
+              {t('ledger:record.modesLoadError')}
+            </Alert>
+          ) : null}
+
           {submitError ? (
             <Alert severity="error" data-testid="receipt-submit-error">
               {submitError}
@@ -419,7 +433,7 @@ export function RecordReceiptForm({
             type="submit"
             variant="contained"
             size="large"
-            disabled={submitting || duesLoading}
+            disabled={submitting || duesLoading || modesError || !modes.length}
             fullWidth
             data-testid="submit-receipt-btn"
           >

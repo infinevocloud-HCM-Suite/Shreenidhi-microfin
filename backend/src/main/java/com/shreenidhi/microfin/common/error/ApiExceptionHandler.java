@@ -32,6 +32,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
@@ -55,7 +56,10 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<ProblemDetail> handleApiException(ApiException ex, HttpServletRequest request) {
         log.debug("API exception code={} status={} message={}", ex.getCode(), ex.getStatus().value(), ex.getMessage());
         List<FieldValidationError> errors = ex.getErrors().isEmpty() ? null : ex.getErrors();
-        return respond(ex.getStatus(), ex.getCode(), ex.getMessage(), ProblemDetails.pathOf(request), errors);
+        ProblemDetail pd = ProblemDetails.build(
+            ex.getStatus(), ex.getCode(), ex.getMessage(), ProblemDetails.pathOf(request), errors);
+        ex.getProperties().forEach(pd::setProperty);
+        return ResponseEntity.status(ex.getStatus()).contentType(ProblemDetails.PROBLEM_JSON).body(pd);
     }
 
     @ExceptionHandler(AuthenticationException.class)
@@ -262,6 +266,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         WebRequest request
     ) {
         return respondObject(HttpStatus.NOT_FOUND, "NOT_FOUND", "Resource not found", request, null);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMaxUploadSizeExceededException(
+        MaxUploadSizeExceededException ex,
+        HttpHeaders headers,
+        HttpStatusCode status,
+        WebRequest request
+    ) {
+        log.debug("Upload exceeded Spring multipart limit: {}", ex.getMessage());
+        return respondObject(HttpStatus.CONTENT_TOO_LARGE, "FILE_TOO_LARGE",
+            "Uploaded file exceeds size limit", request, null);
     }
 
     @Override

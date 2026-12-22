@@ -1,8 +1,9 @@
--- backend/src/main/resources/db/migration/V13__T-45_remaining_target_tables.sql
+-- backend/src/main/resources/db/migration/V23__T-45_remaining_target_tables.sql
 -- Local side-branch target schema completion for migration testing:
--- creates the remaining 27 target tables from docs/base/database.md across sn_core (2),
--- sn_business (12), and sn_group (13). FKs on loan_account.(application_id, borrower_id)
--- remain deferred to T-33/T-34/T-41/T-42 so existing ledger tests stay green.
+-- creates the remaining 23 target tables from docs/base/database.md across sn_core (2),
+-- sn_business (9), and sn_group (12). Tables already created by develop migrations
+-- (V16 agent_loan_assignment, V19 customer/customer_file, V22 foreclosure) are excluded.
+-- FKs on loan_account.(application_id, borrower_id) remain deferred to T-34/T-41/T-42.
 
 -- ===================================================================== sn_core: reporting (2)
 CREATE TABLE sn_core.report_schedule (
@@ -39,52 +40,7 @@ CREATE TABLE sn_core.report_download_log (
     KEY ix_report_download_user_at (user_id, at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- ===================================================================== sn_business: customers, pipeline, agents (12)
-CREATE TABLE sn_business.customer (
-    id              BIGINT       NOT NULL AUTO_INCREMENT,
-    customer_number VARCHAR(30)  NOT NULL,
-    aadhaar_number  CHAR(12)     NOT NULL,
-    pan_number      CHAR(10)     NULL,
-    name            VARCHAR(120) NOT NULL,
-    gender          VARCHAR(20)  NULL,
-    date_of_birth   DATE         NULL,
-    marital_status  VARCHAR(30)  NULL,
-    phone           VARCHAR(10)  NOT NULL,
-    email           VARCHAR(120) NULL,
-    address         VARCHAR(500) NOT NULL,
-    district        VARCHAR(80)  NULL,
-    state_id        BIGINT       NULL,                        -- sn_core.state (no cross-schema FK)
-    pincode         CHAR(6)      NULL,
-    business_name   VARCHAR(150) NULL,
-    business_type   VARCHAR(40)  NULL,
-    branch_id       BIGINT       NOT NULL,                    -- sn_core.branch (no cross-schema FK)
-    status          VARCHAR(30)  NOT NULL DEFAULT 'ACTIVE',   -- ACTIVE, INACTIVE, BLACKLISTED
-    migrated_from   VARCHAR(50)  NULL,
-    created_at DATETIME(3) NOT NULL, created_by BIGINT NOT NULL, updated_at DATETIME(3) NULL, updated_by BIGINT NULL,
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_customer_number (customer_number),
-    UNIQUE KEY uk_customer_aadhaar (aadhaar_number),
-    UNIQUE KEY uk_customer_phone (phone),
-    KEY ix_customer_pan (pan_number),
-    KEY ix_customer_branch (branch_id),
-    KEY ix_customer_migrated (migrated_from)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
-CREATE TABLE sn_business.customer_file (
-    id           BIGINT       NOT NULL AUTO_INCREMENT,
-    customer_id  BIGINT       NOT NULL,
-    file_type    VARCHAR(40)  NOT NULL,
-    storage_key  VARCHAR(255) NOT NULL,
-    file_name    VARCHAR(255) NOT NULL,
-    content_type VARCHAR(100) NOT NULL,
-    size_bytes   INT          NOT NULL,
-    uploaded_at  DATETIME(3)  NOT NULL,
-    created_at DATETIME(3) NOT NULL, created_by BIGINT NOT NULL, updated_at DATETIME(3) NULL, updated_by BIGINT NULL,
-    PRIMARY KEY (id),
-    KEY ix_customer_file_customer (customer_id),
-    CONSTRAINT fk_biz_customer_file_customer FOREIGN KEY (customer_id) REFERENCES sn_business.customer (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
+-- ===================================================================== sn_business: pipeline (9)
 CREATE TABLE sn_business.loan_application (
     id                   BIGINT        NOT NULL AUTO_INCREMENT,
     application_number   VARCHAR(30)   NOT NULL,
@@ -255,25 +211,7 @@ CREATE TABLE sn_business.disbursement (
     CONSTRAINT fk_biz_disb_proof FOREIGN KEY (proof_file_id) REFERENCES sn_business.application_file (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-CREATE TABLE sn_business.agent_loan_assignment (
-    id            BIGINT       NOT NULL AUTO_INCREMENT,
-    loan_id       BIGINT       NOT NULL,
-    agent_user_id BIGINT       NOT NULL,
-    kind          VARCHAR(30)  NOT NULL,                      -- PERMANENT, TEMPORARY
-    start_date    DATE         NOT NULL,
-    end_date      DATE         NULL,
-    reason        VARCHAR(500) NULL,
-    assigned_by   BIGINT       NOT NULL,
-    ended_by      BIGINT       NULL,
-    end_reason    VARCHAR(500) NULL,
-    created_at DATETIME(3) NOT NULL, created_by BIGINT NOT NULL, updated_at DATETIME(3) NULL, updated_by BIGINT NULL,
-    PRIMARY KEY (id),
-    KEY ix_biz_ala_loan (loan_id),
-    KEY ix_biz_ala_agent_dates (agent_user_id, start_date, end_date),
-    CONSTRAINT fk_biz_ala_loan FOREIGN KEY (loan_id) REFERENCES sn_business.loan_account (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
--- ===================================================================== sn_group: members, centres, pipeline, foreclosure (13)
+-- ===================================================================== sn_group: members, centres, pipeline (12)
 CREATE TABLE sn_group.member (
     id             BIGINT        NOT NULL AUTO_INCREMENT,
     member_number  VARCHAR(30)   NOT NULL,
@@ -497,28 +435,5 @@ CREATE TABLE sn_group.disbursement (
     CONSTRAINT fk_grp_disb_app FOREIGN KEY (application_id) REFERENCES sn_group.member_loan_application (id),
     CONSTRAINT fk_grp_disb_loan FOREIGN KEY (loan_id) REFERENCES sn_group.loan_account (id),
     CONSTRAINT fk_grp_disb_proof FOREIGN KEY (proof_file_id) REFERENCES sn_group.loan_document (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
-CREATE TABLE sn_group.foreclosure (
-    id                     BIGINT        NOT NULL AUTO_INCREMENT,
-    loan_id                BIGINT        NOT NULL,
-    requested_on           DATE          NOT NULL,
-    outstanding_at_request DECIMAL(15,2) NOT NULL DEFAULT 0,
-    penalty_at_request     DECIMAL(15,2) NOT NULL DEFAULT 0,
-    rebate_amount          DECIMAL(15,2) NOT NULL DEFAULT 0,
-    waiver_amount          DECIMAL(15,2) NOT NULL DEFAULT 0,
-    settlement_amount      DECIMAL(15,2) NOT NULL DEFAULT 0,
-    approved_by            BIGINT        NULL,
-    approved_at            DATETIME(3)   NULL,
-    status                 VARCHAR(30)   NOT NULL,            -- REQUESTED, APPROVED, SETTLED, REJECTED
-    receipt_id             BIGINT        NULL,
-    rebate_charge_id       BIGINT        NULL,
-    remarks                VARCHAR(500)  NULL,
-    created_at DATETIME(3) NOT NULL, created_by BIGINT NOT NULL, updated_at DATETIME(3) NULL, updated_by BIGINT NULL,
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_grp_foreclosure_loan (loan_id),
-    CONSTRAINT fk_grp_foreclosure_loan FOREIGN KEY (loan_id) REFERENCES sn_group.loan_account (id),
-    CONSTRAINT fk_grp_foreclosure_receipt FOREIGN KEY (receipt_id) REFERENCES sn_group.loan_receipt (id),
-    CONSTRAINT fk_grp_foreclosure_rebate FOREIGN KEY (rebate_charge_id) REFERENCES sn_group.loan_charge (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 

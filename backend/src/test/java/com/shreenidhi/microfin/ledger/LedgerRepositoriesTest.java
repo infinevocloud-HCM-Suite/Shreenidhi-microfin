@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessCashHandoverRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessForeclosureRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalEntryRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalLineRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccountRepository;
@@ -13,7 +14,9 @@ import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanChargeReposito
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanInstallmentRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceiptRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanStatusHistoryRepository;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessReversalRequestRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupCashHandoverRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupForeclosureRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupJournalEntryRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupJournalLineRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAccountRepository;
@@ -22,6 +25,7 @@ import com.shreenidhi.microfin.ledger.domain.group.GroupLoanChargeRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanInstallmentRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanReceiptRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanStatusHistoryRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupReversalRequestRepository;
 import org.junit.jupiter.api.Test;
 
 class LedgerRepositoriesTest {
@@ -37,6 +41,8 @@ class LedgerRepositoriesTest {
         BusinessLoanStatusHistoryRepository bizHistory = mock(BusinessLoanStatusHistoryRepository.class);
         BusinessJournalEntryRepository bizJournalEntries = mock(BusinessJournalEntryRepository.class);
         BusinessJournalLineRepository bizJournalLines = mock(BusinessJournalLineRepository.class);
+        BusinessReversalRequestRepository bizReversalRequests = mock(BusinessReversalRequestRepository.class);
+        BusinessForeclosureRepository bizForeclosures = mock(BusinessForeclosureRepository.class);
 
         GroupLoanAccountRepository grpAccounts = mock(GroupLoanAccountRepository.class);
         GroupLoanInstallmentRepository grpInstallments = mock(GroupLoanInstallmentRepository.class);
@@ -47,12 +53,14 @@ class LedgerRepositoriesTest {
         GroupLoanStatusHistoryRepository grpHistory = mock(GroupLoanStatusHistoryRepository.class);
         GroupJournalEntryRepository grpJournalEntries = mock(GroupJournalEntryRepository.class);
         GroupJournalLineRepository grpJournalLines = mock(GroupJournalLineRepository.class);
+        GroupReversalRequestRepository grpReversalRequests = mock(GroupReversalRequestRepository.class);
+        GroupForeclosureRepository grpForeclosures = mock(GroupForeclosureRepository.class);
 
         LedgerRepositories lookup = new LedgerRepositories(
             bizAccounts, bizInstallments, bizCharges, bizReceipts, bizAllocations, bizHandovers, bizHistory,
-            bizJournalEntries, bizJournalLines,
+            bizJournalEntries, bizJournalLines, bizReversalRequests, bizForeclosures,
             grpAccounts, grpInstallments, grpCharges, grpReceipts, grpAllocations, grpHandovers, grpHistory,
-            grpJournalEntries, grpJournalLines);
+            grpJournalEntries, grpJournalLines, grpReversalRequests, grpForeclosures);
 
         LedgerRepositorySet businessSet = lookup.forType(LoanType.BUSINESS);
         LedgerRepositorySet groupSet = lookup.forType(LoanType.GROUP);
@@ -67,6 +75,7 @@ class LedgerRepositoriesTest {
         assertThat(businessSet.statusHistory()).isSameAs(bizHistory);
         assertThat(businessSet.journalEntries()).isSameAs(bizJournalEntries);
         assertThat(businessSet.journalLines()).isSameAs(bizJournalLines);
+        assertThat(businessSet.foreclosures()).isSameAs(bizForeclosures);
 
         assertThat(groupSet.accounts()).isSameAs(grpAccounts);
         assertThat(groupSet.installments()).isSameAs(grpInstallments);
@@ -77,5 +86,6 @@ class LedgerRepositoriesTest {
         assertThat(groupSet.statusHistory()).isSameAs(grpHistory);
         assertThat(groupSet.journalEntries()).isSameAs(grpJournalEntries);
         assertThat(groupSet.journalLines()).isSameAs(grpJournalLines);
+        assertThat(groupSet.foreclosures()).isSameAs(grpForeclosures);
     }
 }

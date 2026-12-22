@@ -17,12 +17,24 @@ export const APP_ROUTES: readonly AppRouteEntry[] = [
   { path: '/app/roles/new', requiredAction: 'role.edit' },
   { path: '/app/roles/:id', requiredAction: 'role.view' },
   { path: '/app/roles/:id/edit', requiredAction: 'role.edit' },
+  { path: '/app/locations', requiredAction: 'location.view', fallbackLanding: true },
   { path: '/app/settings/loan', requiredAction: 'settings.view', fallbackLanding: true },
   { path: '/app/tools/emi-calculator', requiredAction: 'loan.quote', fallbackLanding: true },
   { path: '/app/collection/receipt', requiredAction: 'collection.record', fallbackLanding: true },
+  { path: '/app/collection/cash-handover', requiredAction: 'cash.handover.view', fallbackLanding: true },
+  { path: '/app/collection/reversals', requiredAction: 'collection.reversal.view', fallbackLanding: true },
+  { path: '/app/collection/foreclosures', requiredAction: 'foreclosure.view', fallbackLanding: true },
+  { path: '/app/business/agent-allocation', requiredAction: 'agent_assignment.view', fallbackLanding: true },
+  { path: '/app/business/customers', requiredAction: 'customer.view', fallbackLanding: false },
+  { path: '/app/business/customers/:id', requiredAction: 'customer.view' },
+  { path: '/app/penalties', requiredAction: 'penalty.view', fallbackLanding: true },
+  { path: '/app/loans/status', requiredAction: 'loan.status.view', fallbackLanding: true },
   { path: '/app/receipts/:id', requiredAction: 'collection.view' },
   { path: '/app/ledger/trial-balance', requiredAction: 'ledger.trial_balance.view', fallbackLanding: true },
   { path: '/app/account', requiredAction: 'account.view' },
+  ...(import.meta.env.DEV || import.meta.env.VITE_E2E === '1'
+    ? [{ path: '/app/dev/shared-kit', requiredAction: 'home.view' }]
+    : []),
 ];
 
 export function matchRoute(pathname: string): AppRouteEntry | null {

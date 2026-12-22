@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.ledger.posting;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -9,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
@@ -56,6 +58,7 @@ import com.shreenidhi.microfin.core.products.domain.LoanProductRepository;
 import com.shreenidhi.microfin.ledger.domain.InstallmentStatus;
 import com.shreenidhi.microfin.ledger.domain.LoanStatus;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalEntryRepository;
+import com.shreenidhi.microfin.ledger.domain.Direction;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalLine;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessJournalLineRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccount;
@@ -217,6 +220,8 @@ class ReceiptControllerIntegrationTest {
             jdbc.update("DELETE FROM " + schema + ".loan_status_history");
             jdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        jdbc.update("DELETE FROM sn_business.customer_file");
+        jdbc.update("DELETE FROM sn_business.customer");
         jdbc.update("DELETE FROM sn_core.audit_log");
         jdbc.update("DELETE FROM sn_core.number_sequence");
         jdbc.update("DELETE ps FROM sn_core.penalty_slab ps JOIN sn_core.penalty_rule pr ON ps.penalty_rule_id = pr.id JOIN sn_core.loan_product p ON pr.product_id = p.id WHERE p.code LIKE 'T08-%'");
@@ -272,20 +277,42 @@ class ReceiptControllerIntegrationTest {
 
         List<BusinessJournalLine> jLines = businessJournalLines.findByEntryIdOrderByLineNoAsc(journalEntryId);
         assertThat(jLines).hasSize(5);
+        assertThat(jLines).extracting(BusinessJournalLine::getAccountId, BusinessJournalLine::getDirection,
+                l -> l.getAmount().setScale(2), BusinessJournalLine::getAgentUserId)
+            .containsExactly(
+                tuple(chartOfAccounts.idOf(AccountCode.CASH_IN_HAND), Direction.DEBIT, new BigDecimal("1000.00"),
+                    collector1.getId()),
+                tuple(chartOfAccounts.idOf(AccountCode.LOAN_RECEIVABLE), Direction.CREDIT, new BigDecimal("950.00"),
+                    null),
+                tuple(chartOfAccounts.idOf(AccountCode.PENALTY_RECEIVABLE), Direction.CREDIT, new BigDecimal("50.00"),
+                    null),
+                tuple(chartOfAccounts.idOf(AccountCode.UNEARNED_INTEREST), Direction.DEBIT, new BigDecimal("147.96"),
+                    null),
+                tuple(chartOfAccounts.idOf(AccountCode.INTEREST_INCOME), Direction.CREDIT, new BigDecimal("147.96"),
+                    null));
 
         List<AuditLog> audits = auditLogRepository.findBySchemaNameAndTableNameAndRowIdOrderByAtAsc(
             "sn_business", "loan_receipt", receiptId);
         assertThat(audits).hasSize(1);
         assertThat(audits.getFirst().getAction()).isEqualTo(AuditAction.POST);
 
+        // Rule 19: cached_outstanding checked against the instalment rows read back (penalty fully paid -> 0 charges)
+        BigDecimal unpaidFromRows = businessInstallments.findByLoanIdOrderBySeqNo(bizLoan1.getId()).stream()
+            .map(i -> i.getAmountDue().subtract(i.getPaidAmount()))
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
         BusinessLoanAccount refreshedLoan = businessAccounts.findById(bizLoan1.getId()).orElseThrow();
-        assertThat(refreshedLoan.getCachedOutstanding()).isEqualByComparingTo(
-            created.get("outstandingAfter").decimalValue());
+        assertThat(refreshedLoan.getCachedOutstanding()).isEqualByComparingTo(unpaidFromRows);
+        assertThat(created.get("outstandingAfter").decimalValue()).isEqualByComparingTo(unpaidFromRows);
+        assertThat(created.get("chargesDueAfter").decimalValue()).isEqualByComparingTo("0.00");
 
         // I2: Replay same requestId -> 200 OK, row counts unchanged
         long receiptCountBefore = businessReceipts.count();
         long allocCountBefore = businessAllocations.count();
         long journalCountBefore = businessJournalEntries.count();
+        long journalLineCountBefore = businessJournalLines.count();
+        long auditCountBefore = auditLogRepository.count();
+        List<BigDecimal> paidBefore = businessInstallments.findByLoanIdOrderBySeqNo(bizLoan1.getId()).stream()
+            .map(i -> i.getPaidAmount().setScale(2)).toList();
 
         mockMvc.perform(post("/api/loans/{id}/receipts", bizLoan1.getId())
                 .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
@@ -299,6 +326,40 @@ class ReceiptControllerIntegrationTest {
         assertThat(businessReceipts.count()).isEqualTo(receiptCountBefore);
         assertThat(businessAllocations.count()).isEqualTo(allocCountBefore);
         assertThat(businessJournalEntries.count()).isEqualTo(journalCountBefore);
+        assertThat(businessJournalLines.count()).isEqualTo(journalLineCountBefore);
+        assertThat(auditLogRepository.count()).isEqualTo(auditCountBefore);
+        assertThat(businessInstallments.findByLoanIdOrderBySeqNo(bizLoan1.getId()).stream()
+            .map(i -> i.getPaidAmount().setScale(2)).toList()).isEqualTo(paidBefore);
+
+        // Second receipt reduces current balances further, but old receipt GET + replay retain original snapshots
+        String secondBody = """
+            {"requestId": "req-t08-second-02", "amount": 200.00, "mode": "CASH"}
+            """;
+        mockMvc.perform(post("/api/loans/{id}/receipts", bizLoan1.getId())
+                .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
+                    Map.of(CollectionPermissions.COLLECTION_RECORD, DataScope.ALL))))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(secondBody))
+            .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/receipts/{id}", receiptId)
+                .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
+                    Map.of(CollectionPermissions.COLLECTION_VIEW, DataScope.ALL)))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.outstandingAfter").value(created.get("outstandingAfter").doubleValue()))
+            .andExpect(jsonPath("$.instalmentDueAfter").value(created.get("instalmentDueAfter").doubleValue()))
+            .andExpect(jsonPath("$.chargesDueAfter").value(created.get("chargesDueAfter").doubleValue()));
+
+        mockMvc.perform(post("/api/loans/{id}/receipts", bizLoan1.getId())
+                .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
+                    Map.of(CollectionPermissions.COLLECTION_RECORD, DataScope.ALL))))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.replayed").value(true))
+            .andExpect(jsonPath("$.outstandingAfter").value(created.get("outstandingAfter").doubleValue()))
+            .andExpect(jsonPath("$.instalmentDueAfter").value(created.get("instalmentDueAfter").doubleValue()))
+            .andExpect(jsonPath("$.chargesDueAfter").value(created.get("chargesDueAfter").doubleValue()));
     }
 
     @Test // I3, I4, I19
@@ -408,8 +469,8 @@ class ReceiptControllerIntegrationTest {
     @Test // I6, I7, I8
     void duplicateReferenceEmiOnlyAndCollectedByOther() throws Exception {
         // I6: duplicate UPI reference across two loans -> 409 REFERENCE_ALREADY_USED
-        mockMvc.perform(post("/api/loans/{id}/receipts", bizLoan1.getId())
-                .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
+        mockMvc.perform(post("/api/loans/{id}/receipts", bizLoan2.getId())
+                .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch2.getId()),
                     Map.of(CollectionPermissions.COLLECTION_RECORD, DataScope.ALL))))
             .contentType(MediaType.APPLICATION_JSON)
             .content("""
@@ -417,8 +478,8 @@ class ReceiptControllerIntegrationTest {
                 """))
             .andExpect(status().isCreated());
 
-        mockMvc.perform(post("/api/loans/{id}/receipts", bizLoan2.getId())
-                .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch2.getId()),
+        mockMvc.perform(post("/api/loans/{id}/receipts", bizLoan1.getId())
+                .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
                     Map.of(CollectionPermissions.COLLECTION_RECORD, DataScope.ALL))))
             .contentType(MediaType.APPLICATION_JSON)
             .content("""
@@ -520,11 +581,36 @@ class ReceiptControllerIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.content.length()").value(1));
 
-        // Other branch -> 404
+        // Other branch -> 404 (must match unknown receipt 404 without leaking loanId)
         mockMvc.perform(get("/api/receipts/{id}", receipt2Id).with(authentication(branch1Viewer)))
-            .andExpect(status().isNotFound());
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.detail").value("Receipt not found: " + receipt2Id));
         // Missing permission -> 403
         mockMvc.perform(get("/api/receipts/{id}", receipt1Id)
+                .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
+                    Map.of("home.view", DataScope.ALL)))))
+            .andExpect(status().isForbidden());
+
+        // I10 (list): other branch's loan -> 404; missing collection.view -> 403
+        mockMvc.perform(get("/api/loans/{id}/receipts", bizLoan2.getId()).with(authentication(branch1Viewer)))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/loans/{id}/receipts", bizLoan1.getId())
+                .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
+                    Map.of("home.view", DataScope.ALL)))))
+            .andExpect(status().isForbidden());
+
+        // Dues preview: missing collection.record -> 403; BRANCH scope on another branch's loan -> 404
+        mockMvc.perform(get("/api/loans/{id}/dues", bizLoan1.getId())
+                .with(authentication(branch1Viewer)))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/loans/{id}/dues", bizLoan2.getId())
+                .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
+                    Map.of(CollectionPermissions.COLLECTION_RECORD, DataScope.BRANCH)))))
+            .andExpect(status().isNotFound());
+
+        // Loan lookup without collection.view -> 403
+        mockMvc.perform(get("/api/loans/by-number")
+                .param("loanNumber", bizLoan1.getLoanNumber())
                 .with(authentication(auth(collector1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
                     Map.of("home.view", DataScope.ALL)))))
             .andExpect(status().isForbidden());
@@ -538,16 +624,24 @@ class ReceiptControllerIntegrationTest {
             .andExpect(jsonPath("$.loanNumber").value(bizLoan1.getLoanNumber()))
             .andExpect(jsonPath("$.productName").value("Business loan (standard)"));
 
+        // Out-of-scope loan by number -> 404 with loanNumber, matching unknown 404 (no internal id leak)
+        mockMvc.perform(get("/api/loans/by-number")
+                .param("loanNumber", bizLoan2.getLoanNumber())
+                .with(authentication(branch1Viewer)))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.detail").value("Loan not found: " + bizLoan2.getLoanNumber()));
+
         mockMvc.perform(get("/api/loans/by-number")
                 .param("loanNumber", "B001/25-26/99999")
                 .with(authentication(branch1Viewer)))
-            .andExpect(status().isNotFound());
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.detail").value("Loan not found: B001/25-26/99999"));
     }
 
     @Test // I17
     void v12SeedsLedgerAccountsPermissionsAdminGrantsAndMenuItems() {
-        assertThat(chartOfAccounts.all()).hasSize(11);
-        assertThat(appJdbc.queryForObject("SELECT COUNT(*) FROM sn_core.ledger_account", Integer.class)).isEqualTo(11);
+        assertThat(chartOfAccounts.all()).hasSize(12);
+        assertThat(appJdbc.queryForObject("SELECT COUNT(*) FROM sn_core.ledger_account", Integer.class)).isEqualTo(12);
 
         Permission view = permissionRepository.findByCode(CollectionPermissions.COLLECTION_VIEW).orElseThrow();
         Permission record = permissionRepository.findByCode(CollectionPermissions.COLLECTION_RECORD).orElseThrow();
@@ -558,6 +652,12 @@ class ReceiptControllerIntegrationTest {
 
         assertThat(view.getKind()).isEqualTo(PermissionKind.SCREEN);
         assertThat(view.isScopeApplies()).isTrue();
+        assertThat(view.getParentId()).isNull();
+        assertThat(record.getParentId()).isNull();
+        assertThat(tb.getParentId()).isNull();
+        assertThat(emiOnly.isScopeApplies()).isFalse();
+        assertThat(backdate.isScopeApplies()).isFalse();
+        assertThat(forOther.isScopeApplies()).isFalse();
         assertThat(record.getKind()).isEqualTo(PermissionKind.SCREEN);
         assertThat(record.isScopeApplies()).isTrue();
         assertThat(emiOnly.getKind()).isEqualTo(PermissionKind.BUTTON);
@@ -579,6 +679,12 @@ class ReceiptControllerIntegrationTest {
 
         List<MenuItemRow> menuRows = menuItemRepository.findAllWithPermissionCode();
         assertThat(menuRows).extracting(MenuItemRow::getKey).contains("record-receipt", "trial-balance");
+        assertThat(appJdbc.queryForObject(
+            "SELECT phone_bar_allowed FROM sn_core.menu_item WHERE item_key = 'record-receipt'", Integer.class))
+            .isEqualTo(1);
+        assertThat(appJdbc.queryForObject(
+            "SELECT phone_bar_allowed FROM sn_core.menu_item WHERE item_key = 'trial-balance'", Integer.class))
+            .isEqualTo(0);
     }
 
     @Test // I18
@@ -662,7 +768,8 @@ class ReceiptControllerIntegrationTest {
         BusinessLoanAccount account = new BusinessLoanAccount();
         account.setApplicationId(appId);
         account.setLoanNumber(loanNumber);
-        account.setBorrowerId(501L);
+        account.setBorrowerId(TestCustomers.insert(
+            TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer), branchId));
         account.setBranchId(branchId);
         account.setProductId(productId);
         account.setPrincipal(new BigDecimal("100000.00"));
@@ -726,7 +833,8 @@ class ReceiptControllerIntegrationTest {
         BusinessLoanAccount account = new BusinessLoanAccount();
         account.setApplicationId(appId);
         account.setLoanNumber(loanNumber);
-        account.setBorrowerId(502L);
+        account.setBorrowerId(TestCustomers.insert(
+            TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer), branchId));
         account.setBranchId(branchId);
         account.setProductId(productId);
         account.setPrincipal(new BigDecimal("10000.00"));
@@ -759,7 +867,7 @@ class ReceiptControllerIntegrationTest {
             12,
             com.shreenidhi.microfin.ledger.domain.RepaymentFrequency.WEEKLY,
             DISBURSED_ON,
-            null,
+            LocalDate.of(2026, 1, 22),
             false,
             false,
             d -> false

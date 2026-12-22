@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | A. Foundation (A11) — `docs/order-of-work.md` |
 | Loan type | Both (`common`, `core`, frontend `shared`) |
 | Branch | `feature/T-25-shared-ui-files` (from `develop`) |
-| PR | — |
+| PR | #61 (merged 2026-12-16) |
 | Depends on | T-00 (spec APPROVED and on `main`; code not yet built — Assumption 1). Uses the approved specs of T-07 (`AuditLogService`, `FILE_VIEW`), T-03 (catalogue, `DataScopes`), T-01 (`ImplicitGrants`, `AccountPermissions`), T-23 (`branch` table, `BranchRepository`). Open question D2 (file types and sizes) answered by the owner 2026-12-07 (section 15) |
 | Approved by / date | Owner, 2026-12-07 (approved before T-00, T-07, T-03, T-01 and T-23 are built; build waits for them. D2 and open questions 1-5 answered by the owner 2026-12-07, section 15) |
 
@@ -73,6 +73,10 @@ Not in this ticket:
    6. still too big → `422 IMAGE_NOT_COMPRESSIBLE` ("retake the photo"; legacy message kept in meaning,
       `imageCompressor.js:76`).
    The output carries **no metadata** (no EXIF, no GPS). Stored content type is `image/jpeg`, extension `.jpg`.
+   **Memory guard** (owner review 2026-12-16): an image whose longest side is over 2000 px is decoded straight to
+   2000 px (subsampled read), never at full size; and at most `max-concurrent-image-compressions` images (default
+   **2**, env `FILE_MAX_CONCURRENT_IMAGE_COMPRESSIONS`) are decoded at once. An upload that waits more than
+   `compression-wait-seconds` (30) for a slot → `503 UPLOAD_BUSY` ("try again in a moment").
 4. **PDFs** are stored as received, after the type and size check. A PDF that declares encryption (`/Encrypt` in the
    trailer) is accepted; it is not opened or parsed further.
 5. **File name**: the original name is kept only as metadata returned to the caller (never in the key, T-00 rule 8):
@@ -89,11 +93,14 @@ Not in this ticket:
 9. **Links are issued by the feature, one per opening.** A feature endpoint (guarded by its own action, e.g. T-33's
    customer view) calls `FileLinks.issue(FileRef)`. That writes one `sn_core.audit_log` row with action
    `FILE_VIEW` (schema, table and row id of the feature's file row; T-07 rule, open question L5 "yes") in the same
-   transaction, and returns `FileViewLink(url, fileName, contentType, expiresAt)` from `FileStore.viewLink(key, ttl)`.
-   TTL = `app.files.view-ttl`, default **5 minutes**.
+   transaction, and returns `FileViewLink(url, fileName, contentType, expiresAt)` from
+   `FileStore.viewLink(key, ttl, userId)` for the acting user (`CurrentUser`). TTL = `app.files.view-ttl`, default
+   **5 minutes**.
 10. **Serving the link**: `GET /api/files/view?key=…&exp=…&sig=…` needs a logged-in `FULL` user (action
-    `account.file.view`, implicit, rule 14) **and** a valid signature that is not expired. Signature check uses a
-    constant-time compare. Bad or missing signature → `403 FILE_LINK_INVALID`; expired → `403 FILE_LINK_EXPIRED`;
+    `account.file.view`, implicit, rule 14) **and** a valid signature that is not expired. The signature is
+    HMAC-SHA256 over `key:exp:userId`, so a link opens only for the user it was issued to (owner review
+    2026-12-16); it is checked against the opener's `CurrentUser` id with a constant-time compare. Bad or missing
+    signature, or a link issued to another user → `403 FILE_LINK_INVALID`; expired → `403 FILE_LINK_EXPIRED`;
     key not found → `404 NOT_FOUND`; key whose extension is not `.jpg`, `.png` or `.pdf` → `404 NOT_FOUND`.
 11. **Response headers**: `Content-Type` from the extension (`image/jpeg`, `image/png`, `application/pdf`),
     `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`,
@@ -104,11 +111,15 @@ Not in this ticket:
 
 **My branches**
 
-13. `GET /api/me/branches?permission=<code>` returns the branches the caller may filter on **for that permission**
-    (T-03 rule 11): scope `ALL` → every **active** branch whose `loan_type` is the workspace or `BOTH`; scope
-    `BRANCH` or `OWN` → the active branches in `CurrentUser.branchIds`. Caller without the code → `403 FORBIDDEN`.
-    Without `permission` → the branches in `CurrentUser.branchIds`. Sorted by name, then code. No paging (a few
-    hundred rows at most).
+13. `GET /api/me/branches?permission=<code>` returns `{scope, branches}`: the branches the caller may filter on
+    **for that permission** (T-03 rule 11), and the scope that list came from (the filter bar needs it for rule
+    15). Scope `ALL` → every **active** branch whose `loan_type` is the workspace or `BOTH`; scope `BRANCH` or `OWN`
+    → the active branches in `CurrentUser.branchIds`. A code that is **not branch-scoped** (`scope_applies = 0`,
+    which includes every implicit `account.*` code) is treated as `BRANCH`: the caller's own branches, never every
+    branch (owner review 2026-12-16; matters once branch-restricted roles exist, T-36). "Active" means the branch,
+    its region and its state are all active, on both paths. Caller without the code → `403 FORBIDDEN`. Without
+    `permission` → the caller's own branches, scope `BRANCH`. Sorted by name, then code. No paging (a few hundred
+    rows at most).
 14. **Two implicit account codes** (T-01 rule 9 pattern): `account.branches` and `account.file.view`, both `API`,
     parent `account.view`, granted by the token stage `FULL` only (not `PWD`, not `WS`: no workspace, so no
     branches and no files). Added to `AccountPermissions.IMPLICIT_FULL` and `ImplicitGrants.forStage(FULL)`, and to
@@ -118,7 +129,9 @@ Not in this ticket:
 
 15. **Filter bar** (`FilterBar`): a list of typed fields — `search` (debounced 400 ms, min 2 characters or empty),
     `select` (static options, single or multi), `branch` (options from `GET /api/me/branches?permission=<the list's
-    view code>`, hidden when the user has exactly one branch and the scope is not `ALL`), `dateRange` (from/to,
+    view code>` through RTK Query, cached per code until the user, workspace, branches or actions change; hidden
+    when the list is empty, or when it has exactly one branch and the scope is not `ALL`; a load error shows
+    `notify.apiError`), `dateRange` (from/to,
     `dd-MM-yyyy` via T-00 formatter; from ≤ to, else field error; max span optional per field), `custom` (render
     prop, for e.g. group centres later).
     - Values live in the **URL query string** (`useFilterParams`), so back/forward, reload and shared links keep
@@ -211,12 +224,11 @@ Backend paths under `be-main/src/main/java/sreenidhi/microfinanceSystem/`, front
 
 No new tables or columns. File metadata tables belong to the feature tickets (section 1).
 
-Version: T-00 = V1, T-07 = V2, T-32 = V3, T-03 = V4, T-01 = V5, T-04 = V6, T-05 = V7, T-24 = V8, T-06 = V9,
-T-23 = V10 (all approved, none built). This ticket is **V11**. Renumber at build time if the order changes
-(Assumption 2).
+Version as built: **V17** (`develop` holds V1–V16; T-10 took V15 and T-36 took V16 while this ticket was in
+build, Assumption 2). `sort_order` is **805/806**, because T-06 took 804 for `account.menu.view`.
 
 ```sql
--- backend/src/main/resources/db/migration/V11__T-25_account_branches_file_view.sql
+-- backend/src/main/resources/db/migration/V17__T-25_account_branches_file_view.sql
 -- T-25: two implicit account codes (my branches, open a signed file link), granted to ADMIN as T-03 requires.
 -- created_by = 1 (system user, T-07).
 
@@ -224,8 +236,8 @@ SET @now = CURRENT_TIMESTAMP(3);
 SET @account = (SELECT id FROM sn_core.permission WHERE code = 'account.view');
 
 INSERT INTO sn_core.permission (code, kind, parent_id, label, loan_type, sort_order, scope_applies, created_at, created_by) VALUES
- ('account.branches',  'API', @account, 'List my branches (filters)',  'BOTH', 804, 0, @now, 1),
- ('account.file.view', 'API', @account, 'Open a signed document link', 'BOTH', 805, 0, @now, 1);
+ ('account.branches',  'API', @account, 'List my branches (filters)',  'BOTH', 805, 0, @now, 1),
+ ('account.file.view', 'API', @account, 'Open a signed document link', 'BOTH', 806, 0, @now, 1);
 
 INSERT INTO sn_core.role_permission (role_id, permission_id, scope, created_at, created_by)
 SELECT r.id, p.id, 'ALL', @now, 1 FROM sn_core.roles r JOIN sn_core.permission p
@@ -244,11 +256,11 @@ Backend, package root `com.shreenidhi.microfin`.
 
 | Class | Package | New/Changed | Fields |
 |---|---|---|---|
-| `FileUploadProperties` | `common.files` | New | `@ConfigurationProperties("app.files.upload")`: `maxImageInputBytes` (15 MB), `maxImageStoredBytes` (1 MB), `maxPdfBytes` (10 MB), `maxImagePixels` (50 000 000), `maxImageSidePx` (2000), `fallbackImageSidePx` (1400) |
+| `FileUploadProperties` | `common.files` | New | `@ConfigurationProperties("app.files.upload")`: `maxImageInputBytes` (15 MB), `maxImageStoredBytes` (1 MB), `maxPdfBytes` (10 MB), `maxImagePixels` (50 000 000), `maxImageSidePx` (2000), `fallbackImageSidePx` (1400), `maxConcurrentImageCompressions` (2), `compressionWaitSeconds` (30) |
 | `FileStoreProperties` | `common.files` | Changed (T-00) | + `viewTtl` (`Duration`, default `PT5M`) |
 | `DetectedType` | `common.files` | New | enum `JPEG("image/jpeg", "jpg")`, `PNG("image/png", "png")`, `PDF("application/pdf", "pdf")` |
 | `FileTypeSniffer` | `common.files` | New | `Optional<DetectedType> sniff(byte[] head)` (first 16 bytes; rule 1) |
-| `ImageCompressor` | `common.files` | New | `CompressedImage compress(InputStream in, long size)` (rule 3); `record CompressedImage(byte[] jpeg, int width, int height, float quality)` |
+| `ImageCompressor` | `common.files` | New | `CompressedImage compress(InputStream in, long size)` (rule 3); `record CompressedImage(byte[] jpeg, int width, int height, BigDecimal quality)` (`BigDecimal`: `ArchitectureTest` forbids floating-point fields); a fair `Semaphore` bounds parallel compressions (rule 3) |
 | `FileNames` | `common.files` | New | `static String clean(String original, DetectedType type)` (rule 5) |
 | `FileUploadService` | `common.files` | New | `UploadedFile store(FileCategory category, MultipartFile file)` (rules 1–8) |
 | `UploadedFile` | `common.files` | New | `record(StoredFile stored, String fileName, String contentType, long sizeBytes, long originalSizeBytes, boolean compressed)` |
@@ -256,15 +268,20 @@ Backend, package root `com.shreenidhi.microfin`.
 | `FileViewLink` | `core.files` | New | `record(String url, String fileName, String contentType, OffsetDateTime expiresAt)` |
 | `FileLinks` | `core.files` | New | `@Transactional FileViewLink issue(FileRef ref)` (rule 9) |
 | `FileViewController` | `core.files.api` | New | section 7 |
-| `LinkSignature` | `common.files` | New (extracted from T-00 `LocalFileStore`) | `String sign(String key, long exp)`, `boolean verify(String key, long exp, String sig)` (constant-time) |
+| `LinkSignature` | `common.files` | New (extracted from T-00 `LocalFileStore`) | `String sign(String key, long exp, long userId)`, `boolean verify(String key, long exp, long userId, String sig)` (constant-time) |
+| `FileStore` | `common.files` | Changed (T-00) | `URI viewLink(String key, Duration ttl, long userId)` (was `viewLink(key, ttl)`); `Optional<Long> size(String key)` |
 | `LocalFileStore` | `common.files` | Changed (T-00) | uses `LinkSignature`; `Optional<Long> size(String key)` for `Content-Length` |
+| `AccessTokenFilter` | `common.security.token` | Changed (T-01) | `shouldNotFilterAsyncDispatch()` → `false`, so the `StreamingResponseBody` ASYNC dispatch is authenticated too (no `permitAll`, Assumption 5) |
+| `DataScopes` | `common.security` | Changed | + `isBranchScoped(code)` from `@PermissionDef.scopeApplies` (rule 13) |
+| `MyBranchesResponse` | `core.masters.api` | New | `record(DataScope scope, List<BranchOption> branches)` |
+| `DevSharedKitController` | `core.files.api` | New, `@Profile("dev")` only | `GET /api/dev/links/{1,2,expired}`, `POST /api/dev/upload` for the demo page and manual check M1; guarded by `home.view`; never loaded in `test`/`prod` |
 | Exceptions | `common.files` | New | `FileRejectedException(code, status)` mapped by `ApiExceptionHandler` to 400/413/422 with `code` |
 | `ApiExceptionHandler` | `common.error` | Changed (T-00) | `MaxUploadSizeExceededException` → 413 `FILE_TOO_LARGE`; `FileRejectedException` → its status and code |
 | `AccountPermissions` | `core.auth` | Changed (T-01) | + `ACCOUNT_BRANCHES`, `ACCOUNT_FILE_VIEW` with `@PermissionDef`; + `IMPLICIT_FULL` |
 | `ImplicitGrants` | `common.security.token` | Changed (T-01) | `forStage(FULL)` adds the two codes (`ALL`) |
 | `MyBranchesController` | `core.masters.api` | New | section 7 |
-| `MyBranchesService` | `core.masters` | New | `List<BranchOption> forPermission(String code /* nullable */)` (rule 13) |
-| `BranchRepository` | `core.masters.domain` | Changed (T-23) | + `findActiveForWorkspace(LoanType)` (exists in T-23), `findActiveByIdIn(Collection<Long>)` |
+| `MyBranchesService` | `core.masters` | New | `MyBranchesResponse forPermission(String code /* nullable */)` (rule 13) |
+| `BranchRepository` | `core.masters.domain` | Changed (T-23) | `findActiveForWorkspace(Collection<RoleLoanType>)`, `findActiveByIdIn(Collection<Long>)`; both require branch, region and state active |
 | `BranchOption` | `core.masters.api` | Reused (T-23) | `(id, code, name, regionId, branchType)` |
 
 New dependency: `net.coobird:thumbnailator` (MIT; EXIF orientation and scaling, Assumption 3). JPEG writing with
@@ -283,6 +300,9 @@ app.files:
     max-image-pixels: 50000000
     max-image-side-px: 2000
     fallback-image-side-px: 1400
+    max-concurrent-image-compressions: ${FILE_MAX_CONCURRENT_IMAGE_COMPRESSIONS:2}
+    compression-wait-seconds: 30
+server.tomcat.max-swallow-size: 45MB   # above max-request-size, so a too-big upload gets 413, not a reset connection
 ```
 
 Frontend, `frontend/src`
@@ -290,11 +310,11 @@ Frontend, `frontend/src`
 | Item | Path | Change |
 |---|---|---|
 | Filter bar | `shared/filters/FilterBar.tsx`, `FilterDrawer.tsx`, `fields/*.tsx`, `useFilterParams.ts`, `types.ts` | new (rule 15). `FilterField = {name, type: 'search'\|'select'\|'branch'\|'dateRange'\|'custom', labelKey, options?, multiple?, permission?, maxSpanDays?, render?}` |
-| My branches | `shared/filters/useMyBranches.ts` | new: RTK Query `GET /api/me/branches?permission=` |
+| My branches | `shared/filters/useMyBranches.ts`, `fields/branchVisibility.ts` | new: RTK Query `GET /api/me/branches?permission=` (first RTK Query API: `shared/api/baseApi.ts` over the T-00 client; `app/store.ts` resets its cache only when user, workspace, branches or actions change) |
 | Preview | `shared/files/DocumentPreviewDialog.tsx`, `useDocumentPreview.ts`, `PreviewProvider.tsx` | new (rule 16) |
 | Upload | `shared/files/FileUploadField.tsx`, `limits.ts`, `preShrink.ts`, `types.ts` (`ExistingFile`, `FileViewLink`) | new (rule 20) |
 | Upload helper | `shared/api/upload.ts` | new (rule 21) |
-| Messages | `shared/feedback/NotifyProvider.tsx`, `useNotify.ts`, `ConfirmProvider.tsx`, `useConfirm.ts` | new (rules 17, 18); providers mounted in `app/App.tsx` |
+| Messages | `shared/feedback/NotifyProvider.tsx`, `useNotify.ts`, `ConfirmProvider.tsx`, `useConfirm.ts` | new (rules 17, 18); providers mounted in `main.tsx` |
 | T-00 forbidden snackbar | `shared/api/client.ts` | changed: calls `notify.apiError` |
 | Lint | `eslint.config.js` | + `no-alert: error` |
 | Demo route (dev and e2e only) | `features/dev/SharedKitPage.tsx`, route `/app/dev/shared-kit` registered only when `import.meta.env.DEV` or `VITE_E2E=1` | new: hosts every piece with mocked data, for Playwright and for developers |
@@ -305,11 +325,11 @@ Frontend, `frontend/src`
 | Method | Path | Action (`hasAuthority`) | Request | Response | Errors |
 |---|---|---|---|---|---|
 | GET | `/api/files/view` | `account.file.view` | `?key=&exp=&sig=` | 200 file bytes (rule 11) | 401; 403 `FORBIDDEN` (no FULL token), `FILE_LINK_INVALID`, `FILE_LINK_EXPIRED`; 404 `NOT_FOUND` |
-| GET | `/api/me/branches` | `account.branches` | `?permission=` (optional, catalogue code) | 200 `BranchOption[]` | 400 `VALIDATION_FAILED` (bad code format); 401; 403 `FORBIDDEN` (caller lacks `permission`) |
+| GET | `/api/me/branches` | `account.branches` | `?permission=` (optional, catalogue code) | 200 `{scope: 'ALL'\|'BRANCH'\|'OWN', branches: BranchOption[]}` | 400 `VALIDATION_FAILED` (bad code format); 401; 403 `FORBIDDEN` (caller lacks `permission`) |
 
 Upload endpoints belong to the feature tickets; they call `FileUploadService.store` and return the feature's file
 row. Errors those endpoints must pass through unchanged: 400 `FILE_EMPTY`, `FILE_TYPE_NOT_ALLOWED`,
-`IMAGE_TOO_LARGE_DIMENSIONS`; 413 `FILE_TOO_LARGE`; 422 `IMAGE_NOT_COMPRESSIBLE`.
+`IMAGE_TOO_LARGE_DIMENSIONS`; 413 `FILE_TOO_LARGE`; 422 `IMAGE_NOT_COMPRESSIBLE`; 503 `UPLOAD_BUSY`.
 
 Acting user comes from the security context, never from the payload. `permission` only **narrows** what the caller
 sees (T-03 rule 13); it is a catalogue code, not a scope.
@@ -331,11 +351,12 @@ sees (T-03 rule 13); it is a catalogue code, not a scope.
 
 **`FileLinks.issue(ref)`** — `@Transactional`:
 1. `AuditLogService.record(new AuditEvent(ref.schema(), ref.table(), ref.rowId(), FILE_VIEW, null, null, null))`.
-2. `uri = fileStore.viewLink(ref.storageKey(), viewTtl)`; `expiresAt = clock.now() + viewTtl`.
+2. `uri = fileStore.viewLink(ref.storageKey(), viewTtl, currentUser.userId())`; `expiresAt = clock.now() + viewTtl`.
 3. Return `FileViewLink(uri.toString(), ref.fileName(), ref.contentType(), expiresAt)`.
 
 **`GET /api/files/view`** (`FileViewController`, no transaction):
-1. Missing parameter or `!LinkSignature.verify(key, exp, sig)` → `FILE_LINK_INVALID`.
+1. Missing parameter, non-numeric `exp`, or `!LinkSignature.verify(key, exp, currentUser.userId(), sig)` →
+   `FILE_LINK_INVALID`.
 2. `exp < clock.epochSecond()` → `FILE_LINK_EXPIRED` (checked **after** the signature, so a forged link learns
    nothing).
 3. Key must match T-00's key pattern and end in `.jpg|.png|.pdf`, else `NOT_FOUND`.
@@ -343,12 +364,14 @@ sees (T-03 rule 13); it is a catalogue code, not a scope.
 5. Stream `fileStore.get(key)` with the rule 11 headers (`StreamingResponseBody`).
 
 **`MyBranchesService.forPermission(code)`** (read-only transaction):
-1. `code == null` → `findActiveByIdIn(currentUser.branchIds())`.
+1. `code == null` → scope `BRANCH`, `findActiveByIdIn(currentUser.branchIds())`.
 2. `code` fails T-03's code regex → `FieldValidationException(permission, BAD_FORMAT)`.
-3. `scope = currentUser.scopeOf(code)` empty → `ForbiddenException`.
-4. `ALL` → `findActiveForWorkspace(currentUser.loanType())`; else `findActiveByIdIn(branchIds)` (empty set → empty
-   list).
-5. Map to `BranchOption`, sort by name, code.
+3. `granted = currentUser.scopeOf(code)` empty → `ForbiddenException`.
+4. `scope = DataScopes.isBranchScoped(code) ? granted : BRANCH` (rule 13: codes without `scope_applies` never
+   widen to every branch).
+5. `ALL` → `findActiveForWorkspace({workspace, BOTH})` (no workspace → empty list); else
+   `findActiveByIdIn(branchIds)` (empty set → empty list).
+6. Map to `BranchOption`, sort by name, code; return `MyBranchesResponse(scope, options)`.
 
 ## 9. Screens
 
@@ -384,8 +407,13 @@ Layout sketches (phone first):
   (and a new audit row).
 - Signed link with `key` changed → `FILE_LINK_INVALID`.
 - Signed link opened by a user in token stage `WS` → 403 `FORBIDDEN`.
+- Signed link copied and opened by another logged-in user within the 5 minutes → 403 `FILE_LINK_INVALID`.
+- Many large photos uploaded at the same moment → at most two are decoded at once; one that waits over 30 s →
+  503 `UPLOAD_BUSY`.
 - `/api/me/branches?permission=x.view` when the user's only branch was deactivated → `[]`; the filter bar shows
-  no branch field.
+  no branch field. The same for a branch whose region or state was deactivated.
+- `/api/me/branches?permission=account.view` (not branch-scoped) by a user granted `ALL` elsewhere → only the
+  user's own branches, scope `BRANCH`.
 - Filter values in the URL that are no longer valid (branch id not in the list) → field shows empty; the list query
   still sends it and the server narrows (T-03 rule 13) → empty list, not an error.
 - `dateRange` with from > to → field error, filter not applied.
@@ -401,13 +429,13 @@ Layout sketches (phone first):
 | ID | Class/method | Given / When / Then |
 |---|---|---|
 | U1 | `FileTypeSnifferTest` | JPEG, PNG, PDF heads → type; GIF, HTML, ZIP, 3 bytes, empty → empty |
-| U2 | `ImageCompressorTest` (synthetic images generated in the test) | 4000×3000 noise JPEG → ≤ 1 MB, longest side ≤ 2000; orientation-6 JPEG → output height > width; PNG with alpha → JPEG, corner pixel white; small 400×300 → not scaled up; output has no APP1/EXIF segment |
-| U3 | `ImageCompressorTest` | incompressible image with `maxImageStoredBytes` set to 20 KB → `IMAGE_NOT_COMPRESSIBLE` |
+| U2 | `ImageCompressorTest` (synthetic images generated in the test) | 4000×3000 noise JPEG → ≤ 1 MB, longest side ≤ 2000; orientation-6 JPEG → output height > width; PNG with alpha → JPEG, corner pixel white; small 400×300 → not scaled up; output has no APP1/EXIF segment; 3000×1000 orientation-6 → decoded to size, upright 667×2000 |
+| U3 | `ImageCompressorTest` | incompressible image with `maxImageStoredBytes` set to 20 KB → `IMAGE_NOT_COMPRESSIBLE`; one slot taken and wait 0 → 503 `UPLOAD_BUSY`, slot free again afterwards |
 | U4 | `FileNamesTest` | path parts, control chars, reserved chars removed; 300-char name → 200 + ext; ext replaced (`a.png`→`a.jpg`, `b.PDF`→`b.pdf`); blank → `file.<ext>` |
-| U5 | `FileUploadServiceTest` (`LocalFileStore` on a temp dir) | PDF 4 MB → stored as is, `compressed=false`; PDF 6 MB → 413; empty → `FILE_EMPTY`; HTML named `.jpg` → `FILE_TYPE_NOT_ALLOWED`; huge header dims → `IMAGE_TOO_LARGE_DIMENSIONS`; JPEG 8 MB → `compressed=true`, `contentType=image/jpeg` |
+| U5 | `FileUploadServiceTest` (`LocalFileStore` on a temp dir) | PDF 4 MB → stored as is, `compressed=false`; PDF 11 MB → 413; empty → `FILE_EMPTY`; HTML named `.jpg` → `FILE_TYPE_NOT_ALLOWED`; huge header dims → `IMAGE_TOO_LARGE_DIMENSIONS`; JPEG 8 MB → `compressed=true`, `contentType=image/jpeg`; image over `maxImageInputBytes` → 413 from the service; JPEG cut before its frame header → `FILE_TYPE_NOT_ALLOWED` |
 | U6 | `FileUploadServiceTest` | inside a `TransactionTemplate` that rolls back → key no longer exists; that commits → key exists |
-| U7 | `LinkSignatureTest` | sign/verify round trip; changed key/exp/sig → false |
-| U8 | `ImplicitGrantsTest` (T-01, changed) | FULL → six account codes; WS → four; PWD → three |
+| U7 | `LinkSignatureTest` | sign/verify round trip; changed key/exp/sig → false; signed for user 7, verified for user 8 → false |
+| U8 | `ImplicitGrantsTest` (T-01, changed) | FULL → seven account codes (T-06 added `account.menu.view`); WS → four; PWD → three |
 | U9 | `AccountPermissionsTest` (T-01, changed) | `ImplicitGrants` codes = `AccountPermissions.IMPLICIT` ∪ `IMPLICIT_FULL` |
 
 **Backend integration (Testcontainers)**: including a 403 per endpoint for a user without the action
@@ -416,13 +444,20 @@ Layout sketches (phone first):
 |---|---|---|---|
 | I1 | `FileLinks.issue` then `GET` the returned URL | FULL user | 200, bytes equal, headers per rule 11; one `audit_log` row `FILE_VIEW` with the ref's schema/table/row id and the user's id |
 | I2 | `GET /api/files/view` with a changed `sig` | FULL user | 403 `FILE_LINK_INVALID` |
-| I3 | `GET /api/files/view` after the clock moves 6 min | FULL user | 403 `FILE_LINK_EXPIRED` |
+| I3 | `GET /api/files/view` with a correctly signed `exp` 6 min in the past | FULL user | 403 `FILE_LINK_EXPIRED` |
+| I3b | `FileLinks.issue` | FULL user | `exp` = now + 300 s; `expiresAt` matches `exp` (rule 9) |
+| I3c | link issued to user A, `GET` with user B's token | FULL user B | 403 `FILE_LINK_INVALID` |
 | I4 | `GET /api/files/view` signed link for a key that was deleted | FULL user | 404 |
+| I4b | validly signed key ending `.txt` | FULL user | 404 `NOT_FOUND` (rule 10) |
+| I4c | `GET /api/dev/links/1` in the `test` profile | FULL user | `DevSharedKitController` bean absent; 404 |
 | I5 | `GET /api/files/view` valid link | no token | 401 `UNAUTHENTICATED` |
 | I6 | `GET /api/files/view` valid link | user without `account.file.view` (`@WithCurrentUser` stage WS) | 403 `FORBIDDEN` |
-| I7 | `GET /api/me/branches?permission=t.list` | `t.list` scope ALL, workspace BUSINESS; branches: B1 BUSINESS, B2 BOTH, B3 GROUP, B4 BUSINESS inactive | `[B1, B2]` by name |
-| I8 | same | `t.list` scope BRANCH, `branchIds={B1}` | `[B1]` |
-| I9 | `GET /api/me/branches?permission=t.other` | user without `t.other` | 403 `FORBIDDEN` |
+| I7 | `GET /api/me/branches?permission=user.view` | `user.view` scope ALL, workspace BUSINESS; branches: B1 BUSINESS, B2 BOTH, B3 GROUP, B4 BUSINESS inactive | `{scope: ALL, branches: [B2, B1]}` by name |
+| I8 | same, and without `permission` | `user.view` scope BRANCH, `branchIds={B1}` | `{scope: BRANCH, branches: [B1]}` both times |
+| I8b | `?permission=account.view` and `?permission=role.view` (not branch-scoped) | `role.view` scope ALL, `branchIds={B1}` | `{scope: BRANCH, branches: [B1]}` (rule 13) |
+| I8c | `?permission=user.view` | scope OWN, no `branchIds` | `branches: []` |
+| I8d | `?permission=user.view`, scope ALL and scope BRANCH | B1 active; B2 active under an inactive region; both assigned | `[B1]` on both paths |
+| I9 | `GET /api/me/branches?permission=role.view` | user without `role.view` | 403 `FORBIDDEN` |
 | I10 | `GET /api/me/branches?permission=Bad Code` | any FULL user | 400 `VALIDATION_FAILED` |
 | I11 | `GET /api/me/branches` | user without `account.branches` | 403 |
 | I12 | `POST` to a test-only multipart controller (`src/test`) calling `FileUploadService.store` with 20 MB body | FULL user | 413 `FILE_TOO_LARGE` problem body |
@@ -435,13 +470,20 @@ Layout sketches (phone first):
 | P1 | user, desktop | type "ra" in search | after debounce URL has `q=ra`, `page` removed; "Clear" visible; Clear → URL has no filters |
 | P2 | user, desktop, `me/branches` mocked with 3 branches | pick branch 2, set date range | URL `branchId=2&from=…&to=…`; reload keeps the values |
 | P3 | user, desktop | date from after to | field error shown, URL unchanged |
+| P3b | user, desktop | date range longer than `maxSpanDays` (90) | "cannot exceed 90 days" error, URL unchanged |
 | P4 | user, phone viewport (390×844) | tap Filters, pick status, Apply | drawer closes, badge shows 1, URL has `status` |
 | P5 | user, `me/branches` mocked with one branch and scope BRANCH | open page | branch field hidden |
+| P5b | one branch, scope ALL | open page | branch field shown and usable |
+| P5c | empty list, scope BRANCH | open page | branch field hidden (§10) |
+| P5d | `me/branches` returns 500 | open page | error snackbar with "Ref: …" |
 | P6 | user | open preview with an image and a PDF (link endpoint and bytes mocked) | image shown; zoom + changes scale; rotate turns it; → shows PDF in an iframe; download saves with the given file name |
+| P6b | user | preview with one PDF | no Previous/Next buttons; Esc closes the preview |
 | P7 | user | preview with link mocked to return 403 `FILE_LINK_EXPIRED` then 200 | inline error, "Try again" → document shown; `getLink` called twice |
 | P8 | user, phone viewport | preview a PDF | card with "Open" button, no iframe |
 | P9 | user | trigger `notify.success`, then `notify.apiError` with requestId `…3f9a01bc` | success hides after 4 s; error shows i18n text and "Ref: 3f9a01bc", stays until closed |
+| P7b | user | preview whose file fetch returns 403 `FILE_LINK_EXPIRED` | inline "Document link has expired.", no global snackbar |
 | P10 | user | confirm with required reason | confirm disabled until reason typed; resolves `{confirmed: true, reason}` shown on the page; Esc resolves `{confirmed: false}` |
+| P10b | user | destructive confirm | Confirm button in the error (red) colour |
 | P11 | user | upload field: pick a `.gif` | field error "type not allowed", no `onChange` |
 | P12 | user | upload field: pick a 20 MB file | field error "too large" |
 | P13 | user | upload field: pick a small JPEG | thumbnail, name and size shown; Remove clears it |
@@ -451,7 +493,9 @@ Layout sketches (phone first):
 | P17 | user | upload field: pick a 300 KB 800×600 JPEG | file handed to `onChange` is the original (not re-encoded) |
 
 **Frontend unit (Vitest)**: `preShrink` decision rule (size/side thresholds, PDF skipped, larger result → original), `useFilterParams` (parse/serialise, page reset), `limits.ts` checks, `ConfirmProvider`
-single-open rule.
+single-open rule (a rejected second call does not touch the open dialog), `useMyBranches` (cache per code, error,
+reset on workspace change and logout, kept on a silent token refresh), `shouldHideBranchField`, `client.ts` blob 403,
+`upload.ts` progress.
 
 **Manual** (only what can't be automated)
 
@@ -468,7 +512,7 @@ Code: revert the PR. DB: rollback SQL (Flyway has no automatic undo):
 DELETE rp FROM sn_core.role_permission rp JOIN sn_core.permission p ON p.id = rp.permission_id
  WHERE p.code IN ('account.branches', 'account.file.view');
 DELETE FROM sn_core.permission WHERE code IN ('account.branches', 'account.file.view');
-DELETE FROM sn_core.flyway_schema_history WHERE version = '11';
+DELETE FROM sn_core.flyway_schema_history WHERE version = '17';
 ```
 
 Data impact: none. Files stored through `FileUploadService` stay in the store; they belong to feature rows, and no
@@ -487,14 +531,16 @@ feature uses this before T-33.
 1. **T-00 is built first.** This spec changes T-00 pieces (`ApiExceptionHandler`, `LocalFileStore`,
    `FileStoreProperties`, `client.ts`) and T-01 pieces (`ImplicitGrants`, `AccountPermissions`). Build waits for
    T-00, T-07, T-03, T-01 and T-23 to merge.
-2. **Flyway V11**, after T-23's V10. Renumber at build time if the order changes.
+2. **Flyway V17** as built (spec drafted as V11; renumbered at build and twice at review as T-10 and T-36 merged
+   first).
 3. **Thumbnailator** added as a backend dependency for EXIF orientation and scaling (small, MIT). Plain `ImageIO`
    writes the JPEG with a quality setting.
 4. **Limits as the owner answered D2** (2026-12-07): JPEG/PNG/PDF only, images ≤ 1 MB stored (2000 px), PDF ≤ 10 MB,
    15 MB raw-image input.
 5. **Signed link needs the login token too** (`account.file.view`), keeping CLAUDE.md rule 5 (every endpoint has an
    action) without a `permitAll` exception. The preview therefore fetches the bytes with the token and shows them
-   from a blob URL.
+   from a blob URL. The bytes are streamed on an ASYNC dispatch; `AccessTokenFilter` authenticates that dispatch
+   as well, so no dispatcher-type `permitAll` is needed either.
 6. **One audit row per opening**, written when the feature issues the link, not when the bytes are served (the
    serving endpoint has no table/row to name). Features must issue a link per opening, not per list row.
 7. **The two account codes are implicit in stage FULL** (as T-01 rule 9 does for the four account codes), so no role
@@ -517,3 +563,20 @@ All answered by the owner on 2026-12-07:
 | 3 | State → region → branch cascade in the filter bar | **Not in T-25**: branch picker only; group screens add a `custom` field if needed (`KNOWN_GAPS.md`) |
 | 4 | Signed link life | **5 minutes** (rule 9) |
 | 5 | Audit on issue or on serve | **On issue**, as written (rule 9, Assumption 6) |
+
+## 16. Differs from spec (owner review, 2026-12-16)
+
+Agreed with the owner in the T-25 review; sections 2–14 above already read as built.
+
+| # | Change | Why |
+|---|---|---|
+| 1 | `/api/me/branches` returns `{scope, branches}`; codes without `scope_applies` give the caller's own branches (rule 13) | the filter bar needs the scope for rule 15; an implicit code must not list every branch to branch-restricted staff (T-36) |
+| 2 | Signed links bind the user id (rule 10) | a copied URL (logs, history) must not open for another logged-in user |
+| 3 | Image decode capped: decode-to-size for big photos, at most 2 compressions at once, 503 `UPLOAD_BUSY` (rule 3) | parallel 50 MP uploads could exhaust the heap |
+| 4 | `AccessTokenFilter` authenticates the ASYNC dispatch; no dispatcher `permitAll` (Assumption 5) | file bytes are streamed with `StreamingResponseBody` |
+| 5 | "Active" branch = branch, region and state active on both scope paths (rule 13) | the two queries disagreed |
+| 6 | `server.tomcat.max-swallow-size: 45MB` | without it Tomcat drops the connection instead of answering 413 |
+| 7 | `CompressedImage.quality` is `BigDecimal`; `findActiveForWorkspace` takes `Collection<RoleLoanType>`; providers in `main.tsx` | `ArchitectureTest` forbids float fields; T-23's signature; app entry point |
+| 8 | `DevSharedKitController` (`@Profile("dev")`) | the demo page and manual check M1 need real link and upload endpoints in dev |
+| 9 | T-10 `features/ledger/penalties/penaltiesApi.ts`: waive call passes `suppressForbiddenNotification: true` | with T-25's one-at-a-time queue a sticky global 403 would block the "penalty waived" message; the waive dialog still shows the 403 inline |
+| 10 | Flyway **V17**, `sort_order` 805/806 | T-10 (V15), T-36 (V16) and T-06 (804) merged first |

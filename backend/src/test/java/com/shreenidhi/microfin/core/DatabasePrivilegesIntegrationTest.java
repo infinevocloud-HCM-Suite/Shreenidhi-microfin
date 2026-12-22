@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.customers.TestCustomers;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -36,6 +37,8 @@ class DatabasePrivilegesIntegrationTest {
     void setup() {
         JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         for (String schema : List.of("sn_business", "sn_group")) {
+            migrateJdbc.update("DELETE FROM " + schema + ".foreclosure");
+            migrateJdbc.update("DELETE FROM " + schema + ".receipt_reversal_request");
             migrateJdbc.update("DELETE FROM " + schema + ".journal_line");
             migrateJdbc.update("DELETE FROM " + schema + ".journal_entry");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_allocation");
@@ -46,6 +49,8 @@ class DatabasePrivilegesIntegrationTest {
             migrateJdbc.update("DELETE FROM " + schema + ".loan_status_history");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        migrateJdbc.update("DELETE FROM sn_business.customer_file");
+        migrateJdbc.update("DELETE FROM sn_business.customer");
         migrateJdbc.update("DELETE FROM sn_core.notification_outbox");
         migrateJdbc.update("DELETE FROM sn_core.stage_event");
         migrateJdbc.update("DELETE FROM sn_core.audit_log");
@@ -104,14 +109,15 @@ class DatabasePrivilegesIntegrationTest {
                 Integer.class, schema);
             assertThat(legacyChargeCols).isZero();
 
+            long borrowerId = schema.equals("sn_business") ? TestCustomers.insert(appJdbc, 1L) : 1L;
             appJdbc.update(
                 "INSERT INTO " + schema + ".loan_account (application_id, loan_number, borrower_id, branch_id, product_id, "
                     + "principal, interest_rate, rate_basis, tenure_months, repayment_frequency, total_interest, total_receivable, "
                     + "instalment_amount, instalment_count, disbursed_on, start_date, end_date, status, status_changed_at, "
                     + "created_at, created_by) "
-                    + "VALUES (?, ?, 1, 1, 1, 10000.00, 2.0000, 'MONTHLY', 12, 'MONTHLY', "
+                    + "VALUES (?, ?, ?, 1, 1, 10000.00, 2.0000, 'MONTHLY', 12, 'MONTHLY', "
                     + "2400.00, 12400.00, 1033.33, 12, '2026-01-01', '2026-02-01', '2027-01-01', 'ACTIVE', ?, ?, 1)",
-                appId, prefix + "/25-26/00301", now, now);
+                appId, prefix + "/25-26/00301", borrowerId, now, now);
             Long loanId = appJdbc.queryForObject(
                 "SELECT id FROM " + schema + ".loan_account WHERE application_id = ?", Long.class, appId);
 
@@ -136,12 +142,42 @@ class DatabasePrivilegesIntegrationTest {
             String receiptNumber = prefix + "/25-26/00901";
             appJdbc.update(
                 "INSERT INTO " + schema + ".loan_receipt (loan_id, receipt_number, request_id, receipt_date, amount, mode, "
-                    + "collected_by, recorded_by, recorded_at, status, created_at, created_by) "
-                    + "VALUES (?, ?, ?, '2026-01-20', 1000.00, 'CASH', 1, 1, ?, 'POSTED', ?, 1)",
+                    + "collected_by, recorded_by, recorded_at, status, outstanding_after, instalment_due_after, "
+                    + "charges_due_after, created_at, created_by) "
+                    + "VALUES (?, ?, ?, '2026-01-20', 1000.00, 'CASH', 1, 1, ?, 'POSTED', 0.00, 0.00, 0.00, ?, 1)",
                 loanId, receiptNumber, "req-i15-" + schema, now, now);
             Long receiptId = appJdbc.queryForObject(
                 "SELECT id FROM " + schema + ".loan_receipt WHERE receipt_number = ?", Long.class, receiptNumber);
             assertUpdateAndDeleteDenied(schema + ".loan_receipt", "status = 'REVERSED'", "id = " + receiptId);
+
+            // receipt_reversal_request (T-38, mutable: INSERT and UPDATE allowed for sn_app)
+            appJdbc.update(
+                "INSERT INTO " + schema + ".receipt_reversal_request (loan_id, receipt_id, kind, status, reason, "
+                    + "requested_by, requested_at, created_at, created_by) "
+                    + "VALUES (?, ?, 'CORRECTION', 'PENDING', 'Privilege check reversal', 1, ?, ?, 1)",
+                loanId, receiptId, now, now);
+            Long reversalReqId = appJdbc.queryForObject(
+                "SELECT id FROM " + schema + ".receipt_reversal_request WHERE receipt_id = ?", Long.class, receiptId);
+            assertThat(appJdbc.update(
+                "UPDATE " + schema + ".receipt_reversal_request SET status = 'CANCELLED', updated_at = ?, updated_by = 1 "
+                    + "WHERE id = ?",
+                now, reversalReqId)).isEqualTo(1);
+
+            // foreclosure (T-12, mutable: INSERT and UPDATE allowed for sn_app; I19)
+            appJdbc.update(
+                "INSERT INTO " + schema + ".foreclosure (loan_id, status, requested_on, requested_by, requested_at, "
+                    + "quote_date, principal_outstanding, interest_unpaid, unearned_interest, rebate_computed, "
+                    + "rebate_amount, penalty_outstanding, fee_outstanding, total_outstanding, settlement_amount, "
+                    + "created_at, created_by) "
+                    + "VALUES (?, 'REQUESTED', '2026-01-20', 1, ?, '2026-01-20', 1000.00, 100.00, 100.00, 100.00, "
+                    + "100.00, 0.00, 0.00, 1100.00, 1000.00, ?, 1)",
+                loanId, now, now);
+            Long fclId = appJdbc.queryForObject(
+                "SELECT id FROM " + schema + ".foreclosure WHERE loan_id = ?", Long.class, loanId);
+            assertThat(appJdbc.update(
+                "UPDATE " + schema + ".foreclosure SET status = 'REJECTED', decision_note = 'Privilege check', "
+                    + "updated_at = ?, updated_by = 1 WHERE id = ?",
+                now, fclId)).isEqualTo(1);
 
             // loan_allocation
             appJdbc.update(

@@ -292,6 +292,10 @@ public class ProductService {
         product.setOverdueAfterDays(req.overdueAfterDays());
         product.setNpaAfterDays(req.npaAfterDays());
         product.setBackdateLimitDays(req.backdateLimitDays());
+        if (req.foreclosureRebateCapPercent() != null) {
+            // Omitted on update keeps the stored cap; a new product keeps the entity default (100.00).
+            product.setForeclosureRebateCapPercent(Money.scale(req.foreclosureRebateCapPercent()));
+        }
         product.setMaxActiveLoansPerPerson(req.maxActiveLoansPerPerson());
         product.setSkipSundays(Boolean.TRUE.equals(req.skipSundays()));
         product.setSkipHolidays(Boolean.TRUE.equals(req.skipHolidays()));
@@ -422,7 +426,8 @@ public class ProductService {
             p.getRanges().stream().map(ProductService::toRangeDto).toList(),
             p.getDocuments().stream().map(ProductService::toDocumentDto).toList(),
             p.getUpdatedAt() != null ? p.getUpdatedAt() : p.getCreatedAt(),
-            actorName
+            actorName,
+            Money.scale(p.getForeclosureRebateCapPercent())
         );
     }
 
@@ -498,7 +503,8 @@ public class ProductService {
             p.getVersion(),
             toPenaltyDto(p.getPenaltyRule()),
             p.getRanges().stream().map(ProductService::toRangeDto).toList(),
-            p.getDocuments().stream().map(ProductService::toDocumentDto).toList()
+            p.getDocuments().stream().map(ProductService::toDocumentDto).toList(),
+            Money.scale(p.getForeclosureRebateCapPercent())
         );
     }
 
@@ -530,7 +536,8 @@ public class ProductService {
         Long version,
         PenaltyRuleDto penalty,
         List<RangeDto> ranges,
-        List<DocumentDto> documents
+        List<DocumentDto> documents,
+        BigDecimal foreclosureRebateCapPercent
     ) {
     }
 }

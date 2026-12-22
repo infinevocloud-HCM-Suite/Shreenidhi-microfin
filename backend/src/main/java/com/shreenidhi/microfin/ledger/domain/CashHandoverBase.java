@@ -35,11 +35,20 @@ public abstract class CashHandoverBase extends AuditedEntity {
     @Column(name = "handover_date", nullable = false)
     private LocalDate handoverDate;
 
+    @Column(name = "opening_balance", nullable = false, precision = 15, scale = 2)
+    private BigDecimal openingBalance = BigDecimal.ZERO;
+
     @Column(name = "cash_collected", nullable = false, precision = 15, scale = 2)
     private BigDecimal cashCollected = BigDecimal.ZERO;
 
     @Column(name = "cash_handed", nullable = false, precision = 15, scale = 2)
     private BigDecimal cashHanded = BigDecimal.ZERO;
+
+    @Column(name = "declared_amount", precision = 15, scale = 2)
+    private BigDecimal declaredAmount;
+
+    @Column(name = "declared_at")
+    private LocalDateTime declaredAt;
 
     @Column(name = "shortfall", nullable = false, precision = 15, scale = 2)
     private BigDecimal shortfall = BigDecimal.ZERO;

@@ -50,7 +50,7 @@ export function TrialBalancePage() {
     setLoading(true);
     setError(null);
     receiptsApi
-      .getTrialBalance({ asOf: asOf || undefined, loanType })
+      .getTrialBalance({ asOf: asOf || undefined, book: loanType })
       .then((res) => {
         if (!active) return;
         setData(res);

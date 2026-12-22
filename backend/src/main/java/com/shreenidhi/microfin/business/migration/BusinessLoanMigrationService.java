@@ -754,25 +754,51 @@ public class BusinessLoanMigrationService {
         );
         if (acaExists != null && acaExists == 0) {
             List<Map<String, Object>> acaRows = jdbc.queryForList(
-                "SELECT agent_user_id, allocation_type, valid_from, valid_to, ended_at, end_reason, assigned_by, ended_by "
+                "SELECT id, agent_user_id, allocation_type, valid_from, valid_to, ended_at, end_reason, assigned_by, ended_by "
                     + "FROM sn_legacy.agent_customer_assignments WHERE loan_application_id = ? ORDER BY id",
                 legacyAppId
             );
-            for (Map<String, Object> row : acaRows) {
+            for (int i = 0; i < acaRows.size(); i++) {
+                Map<String, Object> row = acaRows.get(i);
                 Long agentId = resolveStaffId(asString(row.get("agent_user_id")), null, userMapByLegacyId, userMapByCode);
                 String kind = "TEMPORARY".equalsIgnoreCase(asString(row.get("allocation_type"))) ? "TEMPORARY" : "PERMANENT";
                 LocalDate start = Optional.ofNullable(toLocalDate(row.get("valid_from"))).orElse(disbursedOn);
-                LocalDate end = Optional.ofNullable(toLocalDate(row.get("ended_at"))).orElse(toLocalDate(row.get("valid_to")));
-                Long assignedBy = resolveStaffId(asString(row.get("assigned_by")), null, userMapByLegacyId, userMapByCode);
-                Long endedBy = row.get("ended_by") != null
-                    ? resolveStaffId(asString(row.get("ended_by")), null, userMapByLegacyId, userMapByCode)
+                LocalDate rawEnd = Optional.ofNullable(toLocalDate(row.get("ended_at"))).orElse(toLocalDate(row.get("valid_to")));
+                LocalDate minEnd = start.minusDays(1);
+                LocalDate validEnd = rawEnd != null && rawEnd.isBefore(minEnd) ? minEnd : rawEnd;
+                LocalDate plannedEnd = "TEMPORARY".equals(kind)
+                    ? (validEnd != null && !validEnd.isBefore(start) ? validEnd : start)
                     : null;
+                boolean isLast = (i == acaRows.size() - 1);
+                boolean isEnded = row.get("ended_at") != null || validEnd != null || !isLast;
+                LocalDate finalEndDate = isEnded ? Optional.ofNullable(validEnd).orElse(start) : null;
+                Timestamp endedAtTs = null;
+                Long endedBy = null;
+                String endReason = null;
+                if (isEnded) {
+                    Object rawEndedAt = row.get("ended_at");
+                    endedAtTs = rawEndedAt instanceof Timestamp ts ? ts : Timestamp.valueOf(finalEndDate.atStartOfDay());
+                    endedBy = row.get("ended_by") != null
+                        ? resolveStaffId(asString(row.get("ended_by")), null, userMapByLegacyId, userMapByCode)
+                        : 1L;
+                    String rawReason = trimMax(asString(row.get("end_reason")), 20);
+                    endReason = Set.of("MOVED", "REMOVED", "REVERTED", "COVER_ENDED", "LOAN_CLOSED", "MIGRATED")
+                        .contains(rawReason != null ? rawReason.toUpperCase() : "")
+                        ? rawReason.toUpperCase()
+                        : "MIGRATED";
+                }
+                Long createdBy = resolveStaffId(asString(row.get("assigned_by")), null, userMapByLegacyId, userMapByCode);
+                String migratedFrom = "agent_customer_assignments:" + row.get("id");
                 jdbc.update(
                     "INSERT INTO sn_business.agent_loan_assignment "
-                        + "(loan_id, agent_user_id, kind, start_date, end_date, assigned_by, ended_by, end_reason, created_at, created_by) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(3), 1)",
-                    loanId, agentId, kind, Date.valueOf(start), end != null ? Date.valueOf(end) : null,
-                    assignedBy, endedBy, trimMax(asString(row.get("end_reason")), 500)
+                        + "(loan_id, agent_user_id, kind, start_date, end_date, planned_end_date, reason, "
+                        + "ended_at, ended_by, end_reason, migrated_from, created_at, created_by) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(3), ?)",
+                    loanId, agentId, kind, Date.valueOf(start),
+                    finalEndDate != null ? Date.valueOf(finalEndDate) : null,
+                    plannedEnd != null ? Date.valueOf(plannedEnd) : null,
+                    trimMax(asString(row.get("end_reason")), 200),
+                    endedAtTs, endedBy, endReason, migratedFrom, createdBy
                 );
             }
         }

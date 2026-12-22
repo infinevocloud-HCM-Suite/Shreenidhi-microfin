@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.CurrentUser;
 import com.shreenidhi.microfin.common.security.JobActor;
@@ -143,6 +144,8 @@ class CoreAndLedgerSchemaIntegrationTest {
     void cleanNonSeedRows() {
         JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         for (String schema : List.of("sn_business", "sn_group")) {
+            migrateJdbc.update("DELETE FROM " + schema + ".foreclosure");
+            migrateJdbc.update("DELETE FROM " + schema + ".receipt_reversal_request");
             migrateJdbc.update("DELETE FROM " + schema + ".journal_line");
             migrateJdbc.update("DELETE FROM " + schema + ".journal_entry");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_allocation");
@@ -153,6 +156,8 @@ class CoreAndLedgerSchemaIntegrationTest {
             migrateJdbc.update("DELETE FROM " + schema + ".loan_status_history");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        migrateJdbc.update("DELETE FROM sn_business.customer_file");
+        migrateJdbc.update("DELETE FROM sn_business.customer");
         migrateJdbc.update("DELETE FROM sn_core.notification_outbox");
         migrateJdbc.update("DELETE FROM sn_core.audit_log");
         migrateJdbc.update("DELETE FROM sn_core.number_sequence");
@@ -180,10 +185,12 @@ class CoreAndLedgerSchemaIntegrationTest {
             String.class);
         assertThat(installedBy).hasSizeGreaterThanOrEqualTo(2).containsOnly(TestcontainersConfiguration.MIGRATE_USER);
 
-        // 31 core tables + flyway_schema_history + V13 report_schedule + report_download_log = 34 in sn_core; 21 in sn_business; 22 in sn_group.
+        // 32 in sn_core (V1..V22) + V23 report_schedule + report_download_log = 34;
+        // 14 in sn_business (V1..V22) + 9 remaining in V23 = 23;
+        // 11 in sn_group (V1..V22) + 12 remaining in V23 = 23.
         assertThat(tableCount("sn_core")).isEqualTo(34);
-        assertThat(tableCount("sn_business")).isEqualTo(21);
-        assertThat(tableCount("sn_group")).isEqualTo(22);
+        assertThat(tableCount("sn_business")).isEqualTo(23);
+        assertThat(tableCount("sn_group")).isEqualTo(23);
 
         List<String> bizCols = columnSignatures("sn_business");
         List<String> grpCols = columnSignatures("sn_group");
@@ -453,7 +460,8 @@ class CoreAndLedgerSchemaIntegrationTest {
                 + "FROM information_schema.columns "
                 + "WHERE table_schema = ? "
                 + "AND table_name IN ('loan_account','loan_installment','loan_charge','cash_handover',"
-                + "'loan_receipt','loan_allocation','loan_status_history','journal_entry','journal_line') "
+                + "'loan_receipt','loan_allocation','loan_status_history','journal_entry','journal_line',"
+                + "'receipt_reversal_request','foreclosure') "
                 + "ORDER BY table_name, ordinal_position",
             (rs, i) -> rs.getString(1),
             schema);
@@ -465,7 +473,8 @@ class CoreAndLedgerSchemaIntegrationTest {
                 + "FROM information_schema.statistics "
                 + "WHERE table_schema = ? "
                 + "AND table_name IN ('loan_account','loan_installment','loan_charge','cash_handover',"
-                + "'loan_receipt','loan_allocation','loan_status_history','journal_entry','journal_line') "
+                + "'loan_receipt','loan_allocation','loan_status_history','journal_entry','journal_line',"
+                + "'receipt_reversal_request','foreclosure') "
                 + "ORDER BY table_name, index_name, seq_in_index",
             (rs, i) -> rs.getString(1),
             schema);
@@ -495,7 +504,7 @@ class CoreAndLedgerSchemaIntegrationTest {
         BusinessLoanAccount account = new BusinessLoanAccount();
         account.setApplicationId(applicationId);
         account.setLoanNumber(loanNumber);
-        account.setBorrowerId(10L);
+        account.setBorrowerId(TestCustomers.insert(jdbcTemplate, 1L));
         account.setBranchId(1L);
         account.setProductId(1L);
         account.setPrincipal(new BigDecimal("50000.00"));
@@ -526,6 +535,9 @@ class CoreAndLedgerSchemaIntegrationTest {
         receipt.setCollectedBy(1L);
         receipt.setRecordedBy(1L);
         receipt.setRecordedAt(LocalDateTime.of(2026, 1, 20, 14, 0));
+        receipt.setOutstandingAfter(BigDecimal.ZERO);
+        receipt.setInstalmentDueAfter(BigDecimal.ZERO);
+        receipt.setChargesDueAfter(BigDecimal.ZERO);
         return receipt;
     }
 }

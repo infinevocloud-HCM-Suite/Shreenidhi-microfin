@@ -61,12 +61,37 @@ public final class AccountPermissions {
     )
     public static final String ACCOUNT_MENU_VIEW = "account.menu.view";
 
+    @PermissionDef(
+        kind = PermissionKind.API,
+        parent = ACCOUNT_VIEW,
+        label = "List my branches (filters)",
+        loanType = RoleLoanType.BOTH,
+        sortOrder = 805,
+        scopeApplies = false
+    )
+    public static final String ACCOUNT_BRANCHES = "account.branches";
+
+    @PermissionDef(
+        kind = PermissionKind.API,
+        parent = ACCOUNT_VIEW,
+        label = "Open a signed document link",
+        loanType = RoleLoanType.BOTH,
+        sortOrder = 806,
+        scopeApplies = false
+    )
+    public static final String ACCOUNT_FILE_VIEW = "account.file.view";
+
     public static final Set<String> IMPLICIT = Set.of(
         ACCOUNT_VIEW,
         ACCOUNT_PASSWORD_CHANGE,
         ACCOUNT_WORKSPACE_PICK,
         ACCOUNT_LOGOUT,
         ACCOUNT_MENU_VIEW
+    );
+
+    public static final Set<String> IMPLICIT_FULL = Set.of(
+        ACCOUNT_BRANCHES,
+        ACCOUNT_FILE_VIEW
     );
 
     private AccountPermissions() {

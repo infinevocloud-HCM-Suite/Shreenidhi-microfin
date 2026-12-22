@@ -42,8 +42,38 @@ public interface ProductCatalog {
         boolean skipSundays,
         boolean skipHolidays,
         boolean allowRateOverride,
-        boolean active
+        boolean active,
+        BigDecimal foreclosureRebateCapPercent
     ) {
+        public ProductTerms(
+            Long productId,
+            LoanType loanType,
+            String code,
+            String name,
+            BigDecimal interestRate,
+            RateBasis rateBasis,
+            InterestMethod interestMethod,
+            Set<RepaymentFrequency> allowedFrequencies,
+            BigDecimal minAmount,
+            BigDecimal maxAmount,
+            BigDecimal processingFeePercent,
+            BigDecimal feeGstPercent,
+            int graceDays,
+            int overdueAfterDays,
+            int npaAfterDays,
+            int backdateLimitDays,
+            int maxActiveLoansPerPerson,
+            boolean skipSundays,
+            boolean skipHolidays,
+            boolean allowRateOverride,
+            boolean active
+        ) {
+            this(
+                productId, loanType, code, name, interestRate, rateBasis, interestMethod, allowedFrequencies,
+                minAmount, maxAmount, processingFeePercent, feeGstPercent, graceDays, overdueAfterDays,
+                npaAfterDays, backdateLimitDays, maxActiveLoansPerPerson, skipSundays, skipHolidays,
+                allowRateOverride, active, new BigDecimal("100.00"));
+        }
     }
 
     record PenaltyRuleView(

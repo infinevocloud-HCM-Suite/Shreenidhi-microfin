@@ -12,6 +12,8 @@
         </encoder>
     </appender>
 
+    <logger name="org.hibernate.orm.jdbc.error" level="ERROR"/>
+
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>
     </root>

@@ -54,6 +54,7 @@ export interface ProductResponse {
   overdueAfterDays: number;
   npaAfterDays: number;
   backdateLimitDays: number;
+  foreclosureRebateCapPercent: number;
   maxActiveLoansPerPerson: number;
   skipSundays: boolean;
   skipHolidays: boolean;
@@ -85,6 +86,7 @@ export interface ProductWritePayload {
   overdueAfterDays: number;
   npaAfterDays: number;
   backdateLimitDays: number;
+  foreclosureRebateCapPercent?: string;
   maxActiveLoansPerPerson: number;
   skipSundays: boolean;
   skipHolidays: boolean;

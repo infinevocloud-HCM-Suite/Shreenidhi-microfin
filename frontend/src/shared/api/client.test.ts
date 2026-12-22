@@ -94,6 +94,35 @@ describe('apiClient interceptors and error mapping', () => {
     expect(networkErr.code).toBe('NETWORK');
   });
 
+  it('keeps non-standard problem fields in properties (T-37 currentExpected, held, limit)', () => {
+    const conflict = toApiError({
+      message: 'Request failed with status code 409',
+      response: {
+        status: 409,
+        data: {
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          detail: 'Agent holds 4500.00; limit 5000.00; this receipt 800.00',
+          code: 'CASH_LIMIT_EXCEEDED',
+          instance: '/api/loans/1/receipts',
+          requestId: 'req-2',
+          held: 4500.0,
+          limit: 5000.0,
+          amount: 800.0,
+        },
+      },
+    });
+    expect(conflict.code).toBe('CASH_LIMIT_EXCEEDED');
+    expect(conflict.properties).toEqual({ held: 4500.0, limit: 5000.0, amount: 800.0 });
+
+    const plain = toApiError({
+      message: 'Request failed with status code 404',
+      response: { status: 404, data: { title: 'Not Found', status: 404, code: 'NOT_FOUND' } },
+    });
+    expect(plain.properties).toBeUndefined();
+  });
+
   it('clears session and redirects on 401 outside auth endpoints, and shows snackbar on 403', async () => {
     const testStore = createAppStore(makeAuthState());
     const onUnauthorized = vi.fn();
@@ -278,5 +307,57 @@ describe('apiClient interceptors and error mapping', () => {
     await expect(failInstance.get('/test/ping')).rejects.toMatchObject({ code: 'SESSION_REVOKED' });
     expect(failStore.getState().auth.status).toBe('anonymous');
     expect(onUnauthorized).toHaveBeenCalledWith('/app/account', 'revoked');
+  });
+
+  it('decodes Blob problem bodies on 403 and skips global popup when suppressForbiddenNotification is set', async () => {
+    const testStore = createAppStore(makeAuthState('ref-1'));
+    const blobProblem = new Blob(
+      [
+        JSON.stringify({
+          status: 403,
+          code: 'FILE_LINK_EXPIRED',
+          title: 'Forbidden',
+          detail: 'File link has expired',
+        }),
+      ],
+      { type: 'application/problem+json' },
+    );
+
+    const instance = attachApiInterceptors(
+      axios.create({
+        baseURL: 'http://localhost:8080/api',
+        adapter: async (config: InternalAxiosRequestConfig) => {
+          throw new axios.AxiosError(
+            'Forbidden',
+            'ERR_BAD_REQUEST',
+            config,
+            undefined,
+            {
+              status: 403,
+              statusText: 'Forbidden',
+              headers: new AxiosHeaders(),
+              config,
+              data: blobProblem,
+            },
+          );
+        },
+      }),
+      () => ({
+        getStore: () => testStore,
+        onUnauthorized: vi.fn(),
+        getCurrentPath: () => '/app/home',
+      }),
+    );
+
+    await expect(
+      instance.get('/files/view', {
+        responseType: 'blob',
+        suppressForbiddenNotification: true,
+      }),
+    ).rejects.toMatchObject({
+      status: 403,
+      code: 'FILE_LINK_EXPIRED',
+    });
+    expect(testStore.getState().notifications.current).toBeNull();
   });
 });

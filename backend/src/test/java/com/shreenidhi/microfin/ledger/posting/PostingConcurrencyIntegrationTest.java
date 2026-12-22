@@ -3,6 +3,7 @@ package com.shreenidhi.microfin.ledger.posting;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.CurrentUser;
 import com.shreenidhi.microfin.common.security.DataScope;
@@ -154,7 +155,8 @@ class PostingConcurrencyIntegrationTest {
         loan = new BusinessLoanAccount();
         loan.setApplicationId(8101L);
         loan.setLoanNumber("B001/25-26/00201");
-        loan.setBorrowerId(701L);
+        loan.setBorrowerId(TestCustomers.insert(
+            TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer), branch.getId()));
         loan.setBranchId(branch.getId());
         loan.setProductId(productId);
         loan.setPrincipal(new BigDecimal("10000.00"));
@@ -187,6 +189,8 @@ class PostingConcurrencyIntegrationTest {
             jdbc.update("DELETE FROM " + schema + ".loan_status_history");
             jdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        jdbc.update("DELETE FROM sn_business.customer_file");
+        jdbc.update("DELETE FROM sn_business.customer");
         jdbc.update("DELETE FROM sn_core.audit_log");
         jdbc.update("DELETE FROM sn_core.number_sequence");
         jdbc.update("DELETE FROM sn_core.user_branch");

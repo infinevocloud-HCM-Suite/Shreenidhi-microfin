@@ -32,6 +32,7 @@ import com.shreenidhi.microfin.ledger.domain.LoanReceiptRepository;
 import com.shreenidhi.microfin.ledger.domain.LoanStatus;
 import com.shreenidhi.microfin.ledger.domain.PaymentMode;
 import com.shreenidhi.microfin.ledger.domain.ReceiptStatus;
+import com.shreenidhi.microfin.ledger.handover.CashLimitGuard;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAllocation;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceipt;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAllocation;
@@ -58,6 +59,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -81,6 +83,8 @@ public class PostingService {
     private final BranchReadService branchReadService;
     private final BorrowerNamePort borrowerNamePort;
     private final LoanOwnership loanOwnership;
+    private final CashLimitGuard cashLimitGuard;
+    private final ReferenceResolver referenceResolver;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
@@ -162,6 +166,8 @@ public class PostingService {
             throw new ForbiddenException("Missing permission: " + CollectionPermissions.COLLECTION_EMI_ONLY);
         }
 
+        cashLimitGuard.check(collectedBy, mode, scaledAmount);
+
         return executePost(
             loanType,
             repos,
@@ -178,8 +184,94 @@ public class PostingService {
             cmd.longitude(),
             backdatedDays,
             backdateReason,
+            null,
+            false,
+            null,
             null
         );
+    }
+
+    /** Records a foreclosure settlement receipt under the caller's loan lock and active transaction (T-12 rule 21). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public SettlementPosted postSettlement(
+        LoanType loanType,
+        LoanAccountBase lockedLoan,
+        SettlementCommand cmd,
+        Map<Long, BigDecimal> withheld,
+        BigDecimal rebate,
+        Long userId
+    ) {
+        return postSettlement(
+            loanType,
+            lockedLoan,
+            cmd,
+            withheld,
+            rebate,
+            AppTime.today(clock),
+            userId,
+            null
+        );
+    }
+
+    /** Records a settlement receipt on an explicit date (used by migration replay, T-12 §8). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public SettlementPosted postSettlement(
+        LoanType loanType,
+        LoanAccountBase lockedLoan,
+        SettlementCommand cmd,
+        Map<Long, BigDecimal> withheld,
+        BigDecimal rebate,
+        LocalDate receiptDate,
+        Long userId,
+        String migratedFrom
+    ) {
+        Objects.requireNonNull(loanType, "loanType must not be null");
+        Objects.requireNonNull(lockedLoan, "lockedLoan must not be null");
+        Objects.requireNonNull(cmd, "command must not be null");
+        Objects.requireNonNull(withheld, "withheld must not be null");
+        Objects.requireNonNull(rebate, "rebate must not be null");
+        Objects.requireNonNull(receiptDate, "receiptDate must not be null");
+        Objects.requireNonNull(userId, "userId must not be null");
+
+        if (cmd.requestId() == null || !REQUEST_ID_PATTERN.matcher(cmd.requestId()).matches()) {
+            throw new PostingException("VALIDATION_FAILED", "requestId must be 8-64 alphanumeric or hyphen characters");
+        }
+        LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
+        String normalizedRef = PostingSupport.normalizeReference(cmd.reference());
+        Optional<? extends LoanReceiptBase> replayOpt =
+            repos.receipts().findByLoanIdAndRequestId(lockedLoan.getId(), cmd.requestId());
+        if (replayOpt.isPresent()) {
+            ReceiptResponse replayed = handleReplay(
+                loanType, repos, lockedLoan, replayOpt.get(), cmd.amount(), cmd.mode(), normalizedRef);
+            return new SettlementPosted(replayed, replayed.journalEntryId());
+        }
+
+        BigDecimal scaledAmount = PostingSupport.validateAmount(cmd.amount());
+        PaymentMode mode = validateModeAndReference(cmd.mode(), normalizedRef);
+        validateReceiptDate(receiptDate, AppTime.today(clock), lockedLoan.getDisbursedOn());
+
+        ReceiptResponse response = executePost(
+            loanType,
+            repos,
+            lockedLoan,
+            cmd.requestId(),
+            scaledAmount,
+            mode,
+            normalizedRef,
+            false,
+            receiptDate,
+            userId,
+            userId,
+            null,
+            null,
+            0,
+            null,
+            migratedFrom,
+            true,
+            withheld,
+            Money.scale(rebate)
+        );
+        return new SettlementPosted(response, response.journalEntryId());
     }
 
     /** Replays a historical legacy receipt during migration without scope, back-date, or collector-permission checks. */
@@ -239,7 +331,10 @@ public class PostingService {
                 cmd.longitude(),
                 0,
                 null,
-                cmd.migratedFrom()
+                cmd.migratedFrom(),
+                false,
+                null,
+                null
             );
         } finally {
             if (setActor) {
@@ -299,23 +394,23 @@ public class PostingService {
             && reqAmount.stripTrailingZeros().scale() <= Money.SCALE
             && reqAmount.compareTo(existing.getAmount()) == 0;
         boolean sameMode = reqMode != null && reqMode.trim().equalsIgnoreCase(existing.getMode().name());
-        boolean sameRef = Objects.equals(normalizedRef, existing.getReference());
+        boolean sameRef = Objects.equals(normalizedRef, existing.getReference())
+            || ReferenceResolver.matchesBaseOrSuffix(existing.getReference(), normalizedRef);
         if (!sameAmount || !sameMode || !sameRef) {
             throw new ConflictException(
                 "REQUEST_ID_REUSED",
                 "requestId already used for a different receipt payload");
         }
         List<? extends LoanAllocationBase> allocations = repos.allocations().findByReceiptId(existing.getId());
-        Dues duesAfter = PostingSupport.computeCurrentDues(repos, loan.getId(), existing.getReceiptDate());
         return PostingSupport.buildReceiptResponse(
             loanType,
             repos,
             loan,
             existing,
             allocations,
-            duesAfter,
             null,
             true,
+            null,
             staffReadService,
             branchReadService,
             borrowerNamePort,
@@ -339,20 +434,53 @@ public class PostingService {
         BigDecimal longitude,
         int backdatedDays,
         String backdateReason,
-        String migratedFrom
+        String migratedFrom,
+        boolean settlement,
+        Map<Long, BigDecimal> withheld,
+        BigDecimal rebate
     ) {
         List<? extends LoanInstallmentBase> openInstallments = repos.installments()
             .findByLoanIdAndStatusNotOrderBySeqNo(loan.getId(), InstallmentStatus.PAID);
         List<ChargeBalance> openCharges = PostingSupport.loadOpenCharges(repos, loan.getId());
         Dues duesBefore = DuesCalculator.compute(openInstallments, openCharges, receiptDate);
 
-        checkCaps(duesBefore, scaledAmount, emiOnly);
-        AllocationPlan plan = DuesCalculator.plan(duesBefore, scaledAmount, emiOnly);
-        if (plan.total().compareTo(scaledAmount) != 0) {
+        AllocationPlan plan;
+        if (settlement) {
+            plan = DuesCalculator.planSettlement(duesBefore, scaledAmount, withheld);
+        } else {
+            checkCaps(duesBefore, scaledAmount, emiOnly);
+            plan = DuesCalculator.plan(duesBefore, scaledAmount, emiOnly);
+        }
+        BigDecimal rowSum = plan.allocations().stream()
+            .map(PlannedAllocation::amount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (plan.total().compareTo(scaledAmount) != 0 || rowSum.compareTo(scaledAmount) != 0) {
             throw new IllegalStateException(
-                "Allocation sum " + plan.total() + " does not equal receipt amount " + scaledAmount);
+                "Allocation sum " + plan.total() + " / rows " + rowSum
+                    + " does not equal receipt amount " + scaledAmount);
         }
 
+        Dues duesAfter = DuesCalculator.projectAfter(duesBefore, plan, receiptDate);
+        BigDecimal zero = Money.scale(BigDecimal.ZERO);
+        if (settlement) {
+            if (duesAfter.chargesDue().compareTo(zero) != 0) {
+                throw new IllegalStateException("Settlement did not clear all charges: " + duesAfter.chargesDue());
+            }
+            for (InstalmentBalance inst : duesAfter.instalments()) {
+                BigDecimal expectedWithheld = Money.scale(withheld.getOrDefault(inst.installmentId(), zero));
+                if (inst.balance().compareTo(expectedWithheld) != 0) {
+                    throw new IllegalStateException(
+                        "Post-settlement instalment " + inst.installmentId() + " balance " + inst.balance()
+                            + " does not match withheld " + expectedWithheld);
+                }
+            }
+            if (duesAfter.instalmentOutstanding().compareTo(Money.scale(rebate)) != 0) {
+                throw new IllegalStateException(
+                    "Post-settlement remaining instalment balance " + duesAfter.instalmentOutstanding()
+                        + " does not match rebate " + rebate);
+            }
+        }
+        String resolvedRef = referenceResolver.resolve(repos, mode, normalizedRef);
         String receiptNumber = numberGenerator.next(NumberKind.RECEIPT, loanType, loan.getBranchId(), receiptDate);
 
         LoanReceiptBase receipt = newReceipt(loanType);
@@ -362,7 +490,7 @@ public class PostingService {
         receipt.setReceiptDate(receiptDate);
         receipt.setAmount(scaledAmount);
         receipt.setMode(mode);
-        receipt.setReference(normalizedRef);
+        receipt.setReference(resolvedRef);
         receipt.setEmiOnly(emiOnly);
         receipt.setCollectedBy(collectedBy);
         receipt.setRecordedBy(recordedBy);
@@ -371,12 +499,17 @@ public class PostingService {
         receipt.setLatitude(latitude);
         receipt.setLongitude(longitude);
         receipt.setMigratedFrom(migratedFrom);
+        BigDecimal snapshotOutstanding = settlement ? zero : duesAfter.maxCollectible();
+        BigDecimal snapshotInstalmentDue = settlement ? zero : duesAfter.instalmentDue();
+        BigDecimal snapshotChargesDue = settlement ? zero : duesAfter.chargesDue();
+        receipt.setOutstandingAfter(snapshotOutstanding);
+        receipt.setInstalmentDueAfter(snapshotInstalmentDue);
+        receipt.setChargesDueAfter(snapshotChargesDue);
 
         LoanReceiptBase savedReceipt = saveReceipt(repos, receipt);
 
         List<LoanAllocationBase> allocationEntities = new ArrayList<>(plan.allocations().size());
         Map<Long, BigDecimal> instAdded = new HashMap<>();
-        Map<Long, BigDecimal> chargeAdded = new HashMap<>();
 
         for (PlannedAllocation planned : plan.allocations()) {
             LoanAllocationBase alloc = newAllocation(loanType);
@@ -385,7 +518,6 @@ public class PostingService {
             alloc.setAmount(planned.amount());
             if (planned.targetKind() == TargetKind.CHARGE) {
                 alloc.setChargeId(planned.targetId());
-                chargeAdded.merge(planned.targetId(), planned.amount(), BigDecimal::add);
             } else {
                 alloc.setInstallmentId(planned.targetId());
                 instAdded.merge(planned.targetId(), planned.amount(), BigDecimal::add);
@@ -415,23 +547,7 @@ public class PostingService {
 
         JournalEntryBase journalEntry = journalService.postReceipt(loanType, savedReceipt, plan, collectedBy);
 
-        List<ChargeBalance> remainingCharges = new ArrayList<>();
-        for (ChargeBalance cb : openCharges) {
-            BigDecimal paidNow = chargeAdded.getOrDefault(cb.chargeId(), BigDecimal.ZERO);
-            BigDecimal nextBal = Money.scale(cb.balance().subtract(paidNow));
-            if (nextBal.compareTo(BigDecimal.ZERO) > 0) {
-                remainingCharges.add(new ChargeBalance(
-                    cb.chargeId(),
-                    cb.chargeType(),
-                    cb.chargedOn(),
-                    cb.amount(),
-                    Money.scale(cb.paid().add(paidNow)),
-                    nextBal
-                ));
-            }
-        }
-        Dues duesAfter = DuesCalculator.compute(openInstallments, remainingCharges, receiptDate);
-        loan.setCachedOutstanding(duesAfter.maxCollectible());
+        loan.setCachedOutstanding(snapshotOutstanding);
         saveAccount(repos, loan);
 
         eventPublisher.publishEvent(new ReceiptPosted(
@@ -446,11 +562,12 @@ public class PostingService {
             plan.feeApplied(),
             plan.interestApplied(),
             plan.principalApplied(),
-            duesAfter.maxCollectible(),
+            snapshotOutstanding,
             collectedBy,
             recordedBy,
             backdatedDays,
-            backdateReason
+            backdateReason,
+            settlement
         ));
 
         return PostingSupport.buildReceiptResponse(
@@ -459,9 +576,9 @@ public class PostingService {
             loan,
             savedReceipt,
             savedAllocations,
-            duesAfter,
             journalEntry.getId(),
             false,
+            null,
             staffReadService,
             branchReadService,
             borrowerNamePort,

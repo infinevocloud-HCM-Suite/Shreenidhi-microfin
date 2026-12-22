@@ -19,6 +19,8 @@ public interface JournalEntryRepository<T extends JournalEntryBase> extends JpaR
 
     List<AccountDirectionTotal> trialBalance(@Param("asOf") LocalDate asOf);
 
+    List<AccountDirectionTotal> loanTotals(@Param("loanId") Long loanId);
+
     /** Aggregated posted debit/credit totals per account up to a date. */
     interface AccountDirectionTotal {
 

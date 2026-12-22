@@ -65,7 +65,7 @@ flowchart LR
 | Backend | Spring Boot 4.2, Java 21, JPA, Flyway, Maven wrapper | One deployable app ("modular monolith"), split into modules by package |
 | Frontend | React 19, Vite, MUI, Redux Toolkit, React Router, axios | One app for both loan types; not built yet |
 | Database | MySQL 8.4, one server, three schemas | Same server allows joins between `sn_core` and a loan schema |
-| Files | Private file storage behind one `FileStore` interface (**Proposed**) | Local folder in development; Azure Blob in production |
+| Files | Private file storage behind one `FileStore` interface, with `FileUploadService` (magic-byte sniffing, 50 MP/size checks, EXIF upright + GPS strip + JPEG ≤ 1 MB compression) and `FileLinks` / `FileViewController` signed 5-min links _(T-25)_ | Local folder (`LocalFileStore`) in development; Azure Blob in production (T-29) |
 | Email | One `Mailer` interface (**Proposed**); legacy uses Brevo | Development logs the mail instead of sending it |
 | Scheduled jobs | Inside the backend, with a lock and a run log | Safe when two copies of the app run during a release |
 
@@ -80,9 +80,9 @@ Package `com.shreenidhi.microfin`. An ArchUnit test fails the build when a bound
 |---|---|---|---|
 | `common` | none | Security set-up, `CurrentUser`, error handling, `Money`, audit columns, file and mail interfaces, job lock | nothing else |
 | `core` | `sn_core` | Login, users, roles, permissions, states / regions / branches, loan settings and **loan products**, holidays and financial years, lookup lists, number sequences, stage list, audit log, job log | `common` |
-| `ledger` | both loan schemas | The five money tables, posting service, schedule generator, interest calculator, penalty rules, status rules, write-off, **cash handover** | `common`, `core` |
+| `ledger` | both loan schemas | The five money tables, posting service, schedule generator and interest calculator (`ledger.schedule`; holidays through `CollectionCalendar`) _(T-09)_, penalty rules (`ledger.penalty`: job, planner, list, waiver) _(T-10)_, status rules, write-off, **cash handover** (`ledger.handover`: cash in hand from the `CASH_IN_HAND` journal sub-ledger, declaration, branch confirmation posting a HANDOVER entry, shortfall list, `CashLimitGuard` on CASH receipts, `closeMigratedCash` for T-13 / T-14) _(T-37)_, **foreclosure** (`ledger.foreclosure`: preview, maker-checker approval, settlement receipt via `PostingService.postSettlement`, REBATE charge, FORECLOSED; both schemas) _(T-12)_ | `common`, `core` |
 | `business` | `sn_business` | Customers, guarantors, applications, stage records (documents, tele-verification, fee, shop verification, disbursement), agent allocation (per loan) | `common`, `core`, `ledger` |
-| `group` | `sn_group` | Members, nominees, centres, member loans, stage records, foreclosure approval | `common`, `core`, `ledger` |
+| `group` | `sn_group` | Members, nominees, centres, member loans, stage records (foreclosure moved to `ledger.foreclosure` for both loan types _(T-12)_) | `common`, `core`, `ledger` |
 | `reports` | reads all three | Dashboard figures, reports, exports, report schedules | all, read-only |
 
 Inside each module: `api` (controllers, request / response records) → `service` (rules, transactions) →
@@ -116,8 +116,8 @@ One MySQL server, three schemas, Flyway for all three (history table in `sn_core
 | Schema | Holds |
 |---|---|
 | `sn_core` | One login per person, users, roles, permission catalogue, role → permission with scope, user → branch; states, regions, branches; loan settings, **loan products** and amount ranges; holidays, financial years, number sequences; lookup lists (business types, proof types, relations, payment modes); stage list and `stage_event` history _(T-47)_ ; audit log, job log; report schedules and download log |
-| `sn_business` | Customer (one per Aadhaar), guarantors, files; loan application; stage records; agent → **loan** assignment with dates and history; **the five money tables**; cash handover |
-| `sn_group` | Members, nominees, files; centres, centre → agent history, centre members, centre size requests; member loan (application and terms); stage records; foreclosure approval; **the five money tables**; cash handover |
+| `sn_business` | Customer (one per Aadhaar), guarantors, files; loan application; stage records; agent → **loan** assignment with dates and history; **the five money tables**; cash handover; foreclosure _(T-12)_ |
+| `sn_group` | Members, nominees, files; centres, centre → agent history, centre members, centre size requests; member loan (application and terms); stage records; foreclosure _(T-12)_; **the five money tables**; cash handover |
 
 Business customers and group members stay **separate** (decided 2026-12-03): the two loan types have no common
 person record. Decision 4 (one login across loan types) is about staff only.
@@ -157,15 +157,15 @@ charges → set the loan status → write the audit log.
 | Schedule generator | Creates the `loan_installment` rows at disbursement. Also used to rebuild schedules for migrated loans. **Rounding:** instalments are rounded to paise and the last instalment carries the difference, so the rows always sum to the total (legacy left a few paise uncollected) |
 | Interest calculator | One calculator for both loan types. **Flat interest as in legacy (decided 2026-12-03):** amount × monthly rate × months ÷ 100; an annual rate is divided by 12. "360-day basis" in CLAUDE.md means exactly this: 30-day months, 12 months a year. Days are counted only to spread the daily business schedule. The method is stored on the loan so a reducing-balance product can be added later |
 | Allocation rule | **As legacy:** open penalties first (oldest first), then instalments in date order; money beyond the dues goes to future instalments. The **"apply to EMI only"** toggle skips penalties and needs its own permission |
-| Penalty rule | **Configured on the product, not in code:** type (per day slab, per missed instalment, or monthly flat), slabs, grace days, cap, and a start date for migrated loans. One charge per instalment per period; the job runs once per date and stops when the loan closes |
+| Penalty rule | **Configured on the product, not in code:** type (per day slab, per missed instalment, or monthly flat), slabs, grace days, cap, and a start date for migrated loans. One charge per instalment per period; the job runs once per date and stops when the loan closes. Built in `ledger.penalty`: pure `PenaltyPlanner` per rule type, `PenaltyJob` (00:30 IST, `JobRunner`) charging each open loan in its own transaction under the loan lock (idempotent: locked existence check + `uk_loan_charge_period`); waiver = WAIVER charge row + journal, within `roles.penalty_waive_limit` _(T-10)_ |
 | Status job | Nightly: marks OVERDUE and NPA after the number of days set on the product. Auto-CLOSED when the balance reaches zero (decision 6) |
 | Write-off | **Admin only, with a comment.** A loan with money still owed can be closed only this way: the shortfall becomes a write-off charge and the status WRITTEN_OFF. No other close is possible with a balance |
 | Back-dated receipts | Agents record today only. Office staff may back-date up to the number of days set on the product, with a permission; never a future date |
-| Cash handover | Each agent's cash receipts for a day are handed to the branch and confirmed there; the totals must match and a cash-in-hand limit is set in Loan Settings. The table ships with the ledger; the screen may follow later |
+| Cash handover | Each agent's cash receipts for a day are handed to the branch and confirmed there; the totals must match and a cash-in-hand limit is set in Loan Settings. Built: the agent's cash in hand is the `CASH_IN_HAND` journal balance (receipts in, reversals and handovers out); a second person at the branch counts and confirms (CONFIRMED or SHORT with remarks), which posts a HANDOVER entry to `1030 Cash at branch`; a shortfall carries into the next day; CASH receipts over `cash.limit_per_agent` (both workspaces) are refused _(T-37)_ |
 | Numbers | Readable loan and receipt numbers, `<branch>/<financial year>/<sequence>`, generated by the server from `sn_core` sequences; the pattern is a setting. Display only, never a key |
-| Foreclosure | A normal receipt through the posting service, plus a rebate charge if approved |
+| Foreclosure | A normal receipt through the posting service, plus a rebate charge if approved. Built for both loan types _(T-12)_: request (maker) → approve (checker, valid the same day; default rebate = cap M = unearned interest × product cap %, override only lower with `foreclosure.rebate.override` and a reason) → settle: `PostingService.postSettlement` clears principal, earned interest, penalties and fees and leaves each instalment at its withheld interest; `ledger.foreclosure` then writes the REBATE charge (−R) and its journal entry (Dr unearned interest, Cr loan receivable), the only charge writer outside `ledger.posting` (allowed in `ArchitectureTest`); loan → FORECLOSED with `closed_on`. Legacy import entry point `replay` is not final (KNOWN_GAPS 46) |
 | Early payment | An allocation to a future instalment, which then becomes PAID |
-| Corrections | A wrong receipt is reversed by a new reversing entry, never edited or deleted (**Proposed**) |
+| Corrections | A wrong receipt is reversed by a new reversing entry, never edited or deleted: maker asks (correction or cheque bounce, with reason), checker approves; the posting service writes a mirror receipt and allocations, a REVERSAL journal entry and, for a bounce, a BOUNCE charge; a closed loan reopens. Self-approval only with both actions at scope ALL; optional time windows in settings. Cheques post immediately and a bounce is a reversal plus charge (no clearance status) _(T-38)_ |
 | Two users, one loan | The posting service locks the loan account row while it works, so two receipts cannot be applied at once (**Proposed**) |
 | Repeat submissions | Each receipt carries a request id from the screen with a unique key, so a double tap or a retry on a weak phone signal cannot record the money twice (**Proposed**) |
 
@@ -182,7 +182,7 @@ extra infrastructure until a measured need appears.
 | # | Decision | What it means in code | Ticket |
 |---|---|---|---|
 | A1 | **Double-entry journal under the ledger** | Every receipt, disbursement, charge, waiver, rebate, reversal and write-off writes one `journal_entry` with balanced `journal_line` rows (debit and credit, positive amounts, direction column) across the ledger accounts: cash in hand (agent), bank, loan principal, interest income, penalty income, fee income, write-off expense, suspense. `loan_allocation` stays the per-instalment view; the journal is the book of record. A trial balance query and an accounting export read it. The chart of accounts is a small `sn_core` table seeded by Flyway | **T-08** (scope grown; see below), tables in T-07 or T-08's own migration |
-| A2 | **Money tables are immutable in the database** | The application's MySQL user has no `UPDATE` or `DELETE` grant on `journal_entry`, `journal_line`, `loan_allocation`, `loan_receipt`, `loan_charge` and `audit_log`; status changes live on `loan_account` and in history tables. Corrections are reversing entries (already in section 6). Grants: two DB users (`sn_migrate` for Flyway, `sn_app` for the app); `AppGrantsFlywayCallback` applies allowlisted table grants after migrate (Option A, owner-approved 2026-12-07) and `DatabasePrivilegesIntegrationTest` (I15) proves `UPDATE`/`DELETE` fail as `sn_app` on all 7 immutable tables _(T-07)_ | T-07 (grants + test); T-08 adds `journal_entry`/`journal_line` |
+| A2 | **Money tables are immutable in the database** | The application's MySQL user has no `UPDATE` or `DELETE` grant on `journal_entry`, `journal_line`, `loan_allocation`, `loan_receipt`, `loan_charge` and `audit_log`; status changes live on `loan_account` and in history tables. Corrections are reversing entries (already in section 6). Grants: two DB users (`sn_migrate` for Flyway, `sn_app` for the app); `AppGrantsFlywayCallback` applies allowlisted table grants after migrate (Option A, owner-approved 2026-12-07) and `DatabasePrivilegesIntegrationTest` (I15) proves `UPDATE`/`DELETE` fail as `sn_app` on all 7 immutable tables _(T-07)_; T-08 adds `journal_entry`, `journal_line` (both schemas) and `sn_core.ledger_account`, so I15 covers 13 tables _(T-08)_ | T-07 (grants + test); T-08 |
 | A3 | **Read replica for reports** | `reports` gets its own read-only datasource pointing at a MySQL Flexible Server read replica in production and at the same server locally. Dashboards, reports and exports never touch the primary. An ArchUnit rule keeps `reports` on that datasource | T-26 (datasource), T-28 (replica) |
 | A4 | **Domain events in process, outbox for the outside** | The posting service, stage engine and status job publish Spring application events (`ReceiptPosted`, `LoanStatusChanged`, `StageMoved`, …) inside the transaction. Listeners write `audit_log` and `notification_outbox` rows in the same transaction; a relay job sends from the outbox. No broker. If an outside consumer ever appears, the relay publishes the same outbox rows to it, and the posting code does not change | T-08, T-47, T-11; outbox in T-07 |
 | A5 | **Observability built in** | OpenTelemetry via Micrometer tracing, the request id from T-00 as a span attribute, traces and logs to Application Insights, health probes already on. Alerts as in section 11 | T-00 (request id), T-28 (Insights), T-30 |
@@ -231,18 +231,18 @@ One stage engine for both loan types; the stages are data, not code.
 | Hiding is not security | Hiding a button is for convenience. Every API still checks the permission and the data scope |
 | Permission catalogue and data scope _(T-03)_ | Codes are `public static final String` constants with `@PermissionDef` in a `*Permissions` class per module and the same rows in Flyway; a test fails the build if they differ. `DataScope`, `PermissionKind`, `RoleLoanType` live in `common.security` (moved from `core.identity.domain`) so `CurrentUser` can use them. Access claims `AccessClaims(userId, workspace, branchIds, grants)` are encoded by `AccessClaimsCodec` (`uid`, `ws`, `br`, `pm`) and turned into the principal by `AccessAuthentications.from` (one path for T-01's filter and `@WithCurrentUser`). Queries get their scope from `DataScopes.filter(code)` → `ScopeFilter` / `ScopeSpecifications`; `BRANCH` with no branches matches nothing (`{-1}`), `OWN` needs the module's own-predicate and the branch; list filters only narrow (`narrowToBranch`). Nothing about identity, workspace or scope is read from a header, parameter or body (ArchUnit + reflection tests) |
 
-### 8a. Agent-to-customer link (design pending)
+### 8a. Agent-to-customer link _(T-36)_
 
 The data scope "own" needs a record of which customers and loans each agent holds. That is a feature, designed
 with the agent allocation feature (features I1–I3), not a role setting:
 
-| Part | Design (Proposed) |
+| Part | Design (built in T-36 for business loans; group loans through the centre's agent in T-42) |
 |---|---|
 | Assignment record | **Per loan, as legacy (decided 2026-12-03):** one row per agent and loan, with start date, end date (blank for permanent) and reason, in `sn_business`. A new loan defaults to the agent of the customer's latest loan. Centres give the same link in `sn_group` through the centre's agent, with history |
-| Rule in code | "Own" means the query joins to the assignment rows for the logged-in user, on the date of the query. A temporary assignment ends by date with no manual step |
-| Who moves customers | Open: business decision (features.md, question Q7) |
-| Shared customers | Open: whether an agent can see other agents' customers in their branch (features.md, question Q8) |
-| Temporary cover | Open: end by date or by a manager (features.md, question Q9) |
+| Rule in code | "Own" means the query joins to the assignment rows for the logged-in user, on the date of the query. A temporary assignment ends by date with no manual step. Built as `LoanTypeOwnership` beans behind the single `CompositeLoanOwnership` (`ledger.posting`; no provider → false), `BusinessLoanOwnership` and the list predicate `BusinessOwnLoans.spec(filter, date)`; "holds on date D" also checks `planned_end_date ≥ D` _(T-36)_ |
+| Who moves customers | **Decided (Q7):** holders of `agent_assignment.manage` at BRANCH or ALL scope (branch managers, admins); OWN scope on manage allows nothing; agents ask the manager off-system _(T-36)_ |
+| Shared customers | **Decided (Q8a):** managers see their branch through BRANCH scope; agents see only their own loans _(T-36)_ |
+| Temporary cover | **Decided (Q9a):** ends by date (nightly job `agent-cover-end`, 00:15 IST, `JobRunner`, one transaction per row under the loan lock; reverts to the permanent holder if still eligible, else the pool) or earlier by a manager (`end-cover`). The same job ends rows of CLOSED / FORECLOSED loans `LOAN_CLOSED`. A user holding loans in a branch cannot be unlinked from it or deactivated (`BusinessAgentAccessGuard`, G-35) _(T-36)_ |
 
 Roles only choose the scope. The link itself is data and is built as a feature, so it is designed and
 approved in the agent allocation spec before the Collection screen (T-20) depends on it.
@@ -403,7 +403,7 @@ can change without code.**
 | # | Decision | Blocks |
 |---|---|---|
 | 1 | Penalty policy | **Decided:** configurable per product; the default products carry each loan type's current rule |
-| 2 | Foreclosure rebate | **Decided:** server computes; override with permission within a cap; approval by branch manager or admin |
+| 2 | Foreclosure rebate | **Decided:** server computes; override with permission within a cap; approval by branch manager or admin. Built _(T-12)_ |
 | 3 | Business daily collection days | **Decided:** every calendar day, as legacy |
 | 4 | One person across business and group | **Decided:** staff get one login; customers and members are never linked |
 | 5 | How roles combine for staff in both loan types | **Decided:** a role has a loan type; a user holds any mix |

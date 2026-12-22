@@ -87,11 +87,35 @@ export interface ReceiptResponse {
   chargesDueAfter: number;
   journalEntryId: number | null;
   replayed: boolean;
+  reversesReceiptId?: number | null;
+  reversesReceiptNumber?: string | null;
+  reversalReason?: string | null;
+  reversedByReceiptId?: number | null;
+  reversedByReceiptNumber?: string | null;
+  reversedByReceiptDate?: string | null;
+  reversedByReason?: string | null;
+  reversedByUserId?: number | null;
+  reversedByUserName?: string | null;
+  reversal?: ReversalOptions | null;
+  foreclosure?: {
+    foreclosureId: number;
+    rebateAmount: number;
+  } | null;
+}
+
+export interface ReversalOptions {
+  canRequest: boolean;
+  canReportBounce: boolean;
+  pendingRequestId: number | null;
+  blockedReason: string | null;
+  windowEndsOn: string | null;
+  bounceWindowEndsOn: string | null;
 }
 
 export interface PostReceiptRequest {
   requestId: string;
-  amount: number;
+  /** Decimal string as typed (e.g. "1000.50"); sent as text so no float rounding reaches the server. */
+  amount: string;
   mode: string;
   reference?: string | null;
   emiOnly?: boolean;
@@ -147,6 +171,13 @@ export const receiptsApi = {
     return response.data;
   },
 
+  async getReceiptByNumber(receiptNumber: string): Promise<ReceiptResponse> {
+    const response = await apiClient.get<ReceiptResponse>('/receipts/by-number', {
+      params: { receiptNumber },
+    });
+    return response.data;
+  },
+
   async listPaymentModes(): Promise<LookupValueDto[]> {
     const response = await apiClient.get<LookupValueDto[]>('/lookups/PAYMENT_MODE');
     return response.data;
@@ -154,11 +185,11 @@ export const receiptsApi = {
 
   async getTrialBalance(params: {
     asOf?: string;
-    loanType?: LoanType | 'BOTH';
+    book?: LoanType | 'BOTH';
   } = {}): Promise<TrialBalance> {
     const query: Record<string, string> = {};
     if (params.asOf) query.asOf = params.asOf;
-    if (params.loanType) query.loanType = params.loanType;
+    if (params.book) query.book = params.book;
     const response = await apiClient.get<TrialBalance>('/ledger/trial-balance', { params: query });
     return response.data;
   },
