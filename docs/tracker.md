@@ -14,21 +14,21 @@ Working days count Monday to Saturday.
 | Status | Tickets |
 | --- | --- |
 | NOT-STARTED | 20 |
-| APPROVED | 6 |
+| APPROVED | 7 |
 | MERGED | 21 |
 | ABANDONED | 7 |
-| **Total** | **54** |
+| **Total** | **55** |
 
-Progress: 142 of 358 estimated days merged (40%).
+Progress: 142 of 364 estimated days merged (39%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
 | A. Foundation | 12 | 12 | 0 | 76 |
 | B. Money | 8 | 8 | 0 | 58 |
-| C. Business loans | 9 | 1 | 3 | 104 |
+| C. Business loans | 9 | 1 | 4 | 102 |
 | D. Migration and Azure | 7 | 0 | 3 | 58 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
-| F. Group loans | 6 | 0 | 0 | 40 |
+| F. Group loans | 7 | 0 | 0 | 48 |
 | G. Later | 4 | 0 | 0 | 18 |
 | Dropped | 7 | 0 | 0 | 0 |
 <!-- summary:end -->
@@ -62,7 +62,7 @@ Progress: 142 of 358 estimated days merged (40%).
 | T-52 | Business document verification and tele-verification (rules, attempts, stage-only reject/send-back) | Business | High | C. Business loans | L | 6 | T-34, T-47, T-33 | APPROVED |  |  | 2026-12-22 |  |  |  |  |  |  | new (split from T-34, owner 2026-12-22); spec [T-52](features/T-52-document-tele-verification/spec.md) drafted 2026-12-22; Flyway V26; no screen (forms in T-19) |
 | T-35 | Business fee, shop verification, disbursement creating the loan account | Business | High | C. Business loans | L | 8 | T-34, T-09, T-08, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-19 | Loan Pipeline screen with a tab per stage | Both | Medium | C. Business loans | XL | 18 | T-47, T-34, T-52, T-35, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  | gains the four business stage forms (apply, documents, tele-verification, shop) from T-34/T-52, owner 2026-12-22; re-check estimate at /design |
-| T-20 | Collection screen with scope, receipts, penalty list; phone layout | Both | Medium | C. Business loans | XL | 18 | T-08, T-10, T-36, T-06 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-20 | Collection screen with scope, receipts, penalty list; phone layout | Both | Medium | C. Business loans | XL | 16 | T-08, T-10, T-11, T-21, T-25, T-33, T-36, T-37, T-38, T-06 | APPROVED |  |  | 2026-12-22 |  |  |  |  |  |  | spec [T-20](features/T-20-collection-screen/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; Flyway V25; build after T-21 (shared pieces); B5 centre sheet moved to T-53, period due lists to T-26 |
 | T-21 | Loan Accounts list and loan statement (per-instalment rows, Excel, PDF); shared exporter in reports | Both | Medium | C. Business loans | XL | 12 | T-08, T-10, T-11, T-12, T-25, T-33, T-36, T-38 | APPROVED |  |  | 2026-12-22 |  |  |  |  |  |  | spec [T-21](features/T-21-loan-accounts-statement/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; resized L to XL; Flyway V24; builds the shared pieces T-20 uses and the reports exporter T-26 extends |
 | T-22 | Dashboard | Both | Low | C. Business loans | L | 8 | T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-26 | Reports, Report Schedules, download log, branded exports, mail via outbox | Both | Medium | C. Business loans | XL | 18 | T-08, T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
@@ -75,6 +75,7 @@ Progress: 142 of 358 estimated days merged (40%).
 | T-31a | Business switch: trial, legacy read-only, final copy, checks, users move | Business | High | E. Business go-live | M | 4 | C and D complete; N4-N7 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
 | T-41 | Members and nominees: rules, validation, files, screens | Group | High | F. Group loans | L | 8 | T-33, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-42 | Centres: meeting day, agent history, members, leader, size requests | Group | High | F. Group loans | L | 8 | T-41, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-53 | Group centre collection sheet (B5): bulk collection per centre | Group | Medium | F. Group loans | L | 8 | T-42, T-20 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new (owner 2026-12-22, moved out of T-20) |
 | T-43 | Group application, documents, tele-verification with attempts | Group | High | F. Group loans | L | 8 | T-42, T-47 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-44 | Group fee and disbursement on meeting day; schedule by frequency | Group | High | F. Group loans | M | 4 | T-43, T-09, T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-14 | Copy group loans and members; comparison | Group | High | F. Group loans | L | 8 | T-45, T-42, T-44; decision 9 | NOT-STARTED |  |  |  |  |  |  |  |  |  | smaller: no nightly job |
