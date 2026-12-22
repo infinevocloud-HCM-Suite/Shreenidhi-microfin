@@ -9,7 +9,7 @@
 | PR | #… |
 | Depends on | **T-28** (Azure production: spec APPROVED and on `main`; the pipeline deploys into what T-28 builds, so `/deliver T-30` needs T-28's `infra/azure/` merged). Uses the approved specs of T-00 (problem body, request id, job scheduler, shell), T-01 (login), T-04 (`X-Client`). Decisions **Q8, Q10, N2, A5, E1**: all DECIDED (Q10 wording changes, section 4 row 3) |
 | Approved by / date | Owner, 2026-12-07 |
-| Amended | **2026-12-14 (owner):** second federated credential for the new GitHub organisation `Infinevo-Platform` (P-6). **2026-12-18 (hybrid separate VNet + isolated registry alignment):** Shreenidhi keeps its own **`acrsnprod`** (Basic, `rg-sn-prod`, `sn-api:<tag>`) instead of shared `crinfinevo` (Front Door in `T-51` is the only shared resource); `id-sn-github-prod` uses in-RG `AcrPush` + `Contributor` on `acrsnprod`; `wait-revision.sh` checks control-plane states only once Front Door ingress IP restrictions are active (rules 6, 11–12, 28). **2026-12-22:** Key Vault updated to `kv-sn-prodd` (`kv-sn-prod` globally taken) |
+| Amended | **2026-12-14 (owner):** second federated credential for the new GitHub organisation `Infinevo-Platform` (P-6). **2026-12-18 (hybrid separate VNet + isolated registry alignment):** Shreenidhi keeps its own **`acrsnprod`** (Basic, `rg-sn-prod`, `sn-api:<tag>`) instead of shared `crinfinevo` (Front Door in `T-51` is the only shared resource); `id-sn-github-prod` uses in-RG `AcrPush` + `Contributor` on `acrsnprod`; `wait-revision.sh` checks control-plane states only once Front Door ingress IP restrictions are active (rules 6, 11–12, 28). **2026-12-22:** Key Vault updated to `kv-sn-prodd` (`kv-sn-prod` globally taken) **2026-12-22 (owner, live Azure):** `ca-sn-api-prod` was created with revision mode **Multiple** and `caj-flyway-prod` already exists in `rg-sn-prod` (hand-built, image `sn-api:<sha>`, manual trigger, `id-sn-github-prod` Contributor on it): rule 26 brings the job into Bicep to match it, rule 27 no longer changes the revision mode. |
 
 ## 1. Requirement
 
@@ -221,7 +221,7 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
     `id-sn-app-prod` (AcrPull and Key Vault references, as T-28). Env: `SPRING_PROFILES_ACTIVE=prod,migrate`,
     `TZ=Asia/Kolkata`, `DB_HOST`, `DB_USER=sn_migrate`, `DB_PASSWORD` and `FLYWAY_PASSWORD` = secretref
     `db-migrate-password`, `FLYWAY_USER=sn_migrate`, `APPLICATIONINSIGHTS_CONNECTION_STRING`.
-27. `modules/containerapps.bicep` (T-28 rule 17 changed): `activeRevisionsMode: 'Multiple'`; `FLYWAY_USER` /
+27. `modules/containerapps.bicep` (T-28 rule 17 changed; revision mode is already `Multiple` since T-28): `FLYWAY_USER` /
     `FLYWAY_PASSWORD` **removed** from `ca-sn-api-prod` (the app no longer migrates); env adds `APP_VERSION`
     (= tag of `apiImage`), `APP_MIN_VERSION_CODE` (param `appMinVersionCode`, default `0`), `APP_DOWNLOAD_URL` =
     `https://<webHost>/downloads/shreenidhi-finance.apk`; `CORS_ALLOWED_ORIGINS` = `https://<webHost>,https://localhost`.
