@@ -246,13 +246,22 @@ class LoanAccountsIntegrationTest {
         assertThat(content).extracting(n -> n.get("loanId").asLong())
             .containsExactlyInAnyOrder(activeLoan.getId(), writtenOffLoan.getId(), closedLoanB2.getId());
 
-        // I6: Statement scope agrees with list: held b2 loan -> 200; unheld foreclosedLoan -> 404; group loan -> 404
+        // I6: Statement & statement export scope agree with list: held b2 loan -> 200; unheld / group -> 404
         mockMvc.perform(get("/api/loans/{id}/statement", closedLoanB2.getId()).with(authentication(ownAuth)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.summary.loanId").value(closedLoanB2.getId()));
+        mockMvc.perform(get("/api/loans/{id}/statement/export", closedLoanB2.getId()).param("format", "PDF")
+                .with(authentication(ownAuth)))
+            .andExpect(status().isOk());
         mockMvc.perform(get("/api/loans/{id}/statement", foreclosedLoan.getId()).with(authentication(ownAuth)))
             .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/loans/{id}/statement/export", foreclosedLoan.getId()).param("format", "PDF")
+                .with(authentication(ownAuth)))
+            .andExpect(status().isNotFound());
         mockMvc.perform(get("/api/loans/{id}/statement", grpLoan.getId()).with(authentication(ownAuth)))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/loans/{id}/statement/export", grpLoan.getId()).param("format", "PDF")
+                .with(authentication(ownAuth)))
             .andExpect(status().isNotFound());
 
         // BRANCH cannot open statement/export of branch2 loan -> 404
@@ -271,17 +280,57 @@ class LoanAccountsIntegrationTest {
         Authentication allBiz = auth(agent1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
             Map.of(LoanAccountPermissions.LOAN_ACCOUNT_VIEW, DataScope.ALL));
 
-        // q by loan number, customer name, phone >= 3 digits, customer number
+        // q by loan number, customer name, phone >= 3 digits, customer number + live-math fields on list row
+        mockMvc.perform(get("/api/loans").param("q", "B001/26/001").with(authentication(allBiz)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.content[0].loanId").value(activeLoan.getId()))
+            .andExpect(jsonPath("$.content[0].overdueAmount").value(1000.00))
+            .andExpect(jsonPath("$.content[0].notYetDueAmount").value(1000.00))
+            .andExpect(jsonPath("$.content[0].instalmentOutstanding").value(2000.00))
+            .andExpect(jsonPath("$.content[0].penaltyOutstanding").value(50.00))
+            .andExpect(jsonPath("$.content[0].totalOutstanding").value(2050.00))
+            .andExpect(jsonPath("$.content[0].totalCollected").value(1000.00));
         mockMvc.perform(get("/api/loans").param("q", "Formula").with(authentication(allBiz)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.totalElements").value(1))
             .andExpect(jsonPath("$.content[0].loanId").value(activeLoan.getId()));
         mockMvc.perform(get("/api/loans").param("q", "98765002").with(authentication(allBiz)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.content[0].loanId").value(writtenOffLoan.getId()));
+            .andExpect(jsonPath("$.content[0].loanId").value(writtenOffLoan.getId()))
+            .andExpect(jsonPath("$.content[0].totalOutstanding").value(0.00))
+            .andExpect(jsonPath("$.content[0].totalWrittenOff").value(1500.00))
+            .andExpect(jsonPath("$.content[0].dpd").value(0));
         mockMvc.perform(get("/api/loans").param("q", "CUST-003").with(authentication(allBiz)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.content[0].loanId").value(foreclosedLoan.getId()));
+            .andExpect(jsonPath("$.content[0].loanId").value(foreclosedLoan.getId()))
+            .andExpect(jsonPath("$.content[0].totalOutstanding").value(0.00))
+            .andExpect(jsonPath("$.content[0].totalRebated").value(200.00));
+
+        // Non-search filters: statuses, branchId (under ALL), productId, disbursed/closed date ranges
+        mockMvc.perform(get("/api/loans").param("statuses", "WRITTEN_OFF,FORECLOSED").with(authentication(allBiz)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(2));
+        mockMvc.perform(get("/api/loans").param("branchId", String.valueOf(branch2.getId())).with(authentication(allBiz)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.content[0].loanId").value(closedLoanB2.getId()));
+        mockMvc.perform(get("/api/loans").param("productId", String.valueOf(inactiveBizProdId)).with(authentication(allBiz)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(0));
+        mockMvc.perform(get("/api/loans")
+                .param("disbursedFrom", today.minusDays(50).toString())
+                .param("disbursedTo", today.minusDays(30).toString())
+                .with(authentication(allBiz)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.content[0].loanId").value(activeLoan.getId()));
+        mockMvc.perform(get("/api/loans")
+                .param("closedFrom", today.minusDays(3).toString())
+                .param("closedTo", today.toString())
+                .with(authentication(allBiz)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(2));
 
         // closedOn sort puts open loans (closedOn IS NULL) last
         mockMvc.perform(get("/api/loans").param("sort", "closedOn,desc").with(authentication(allBiz)))
@@ -334,6 +383,12 @@ class LoanAccountsIntegrationTest {
             .andExpect(jsonPath("$.schedule[0].allocations.length()").value(3)) // RCP-1 + RCP-2 + REV-2
             .andExpect(jsonPath("$.schedule[0].charges.length()").value(1))
             .andExpect(jsonPath("$.charges.length()").value(2))
+            .andExpect(jsonPath("$.receipts[0].receipt.receiptNumber").value("REV-102"))
+            .andExpect(jsonPath("$.receipts[0].reversesReceiptNumber").value("RCP-102"))
+            .andExpect(jsonPath("$.receipts[0].reversalReason").value("Mistake"))
+            .andExpect(jsonPath("$.receipts[1].receipt.receiptNumber").value("RCP-102"))
+            .andExpect(jsonPath("$.receipts[1].receipt.status").value("REVERSED"))
+            .andExpect(jsonPath("$.receipts[1].reversedByReceiptNumber").value("REV-102"))
             .andExpect(jsonPath("$.statusHistory.length()").value(1));
 
         // WRITTEN_OFF -> 0.00 outstanding, dpd 0, totalWrittenOff > 0
@@ -384,7 +439,13 @@ class LoanAccountsIntegrationTest {
                 }
             }
             assertThat(foundEscaped).isTrue();
-            assertThat(sheet.getRow(5).getCell(0).getStringCellValue()).isEqualTo("Totals");
+            Row totalsRow = sheet.getRow(5);
+            assertThat(totalsRow.getCell(0).getStringCellValue()).isEqualTo("Totals");
+            assertThat(totalsRow.getCell(9).getNumericCellValue()).isEqualTo(12000.00d);
+            assertThat(totalsRow.getCell(10).getNumericCellValue()).isEqualTo(1000.00d);
+            assertThat(totalsRow.getCell(11).getNumericCellValue()).isEqualTo(50.00d);
+            assertThat(totalsRow.getCell(12).getNumericCellValue()).isEqualTo(2050.00d);
+            assertThat(totalsRow.getCell(13).getNumericCellValue()).isEqualTo(2800.00d);
         }
 
         MvcResult listPdf = mockMvc.perform(get("/api/loans/export").param("format", "PDF")

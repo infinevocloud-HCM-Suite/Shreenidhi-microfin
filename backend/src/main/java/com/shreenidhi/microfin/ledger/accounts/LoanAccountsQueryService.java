@@ -480,25 +480,21 @@ public class LoanAccountsQueryService {
             return new SortSpec("disbursedOn", false);
         }
         String[] parts = rawSort.trim().split(",");
-        if (parts.length > 2) {
+        if (parts.length != 2) {
             throw new RuleViolationException("INVALID_FILTER", "Unsupported sort: " + rawSort);
         }
         String property = parts[0].trim();
         if (!ALLOWED_SORTS.contains(property)) {
             throw new RuleViolationException("INVALID_FILTER", "Unsupported sort property: " + property);
         }
+        String dir = parts[1].trim().toLowerCase(Locale.ROOT);
         boolean ascending;
-        if (parts.length == 1) {
-            ascending = "loanNumber".equals(property) || "endDate".equals(property);
+        if ("asc".equals(dir)) {
+            ascending = true;
+        } else if ("desc".equals(dir)) {
+            ascending = false;
         } else {
-            String dir = parts[1].trim().toLowerCase(Locale.ROOT);
-            if ("asc".equals(dir)) {
-                ascending = true;
-            } else if ("desc".equals(dir)) {
-                ascending = false;
-            } else {
-                throw new RuleViolationException("INVALID_FILTER", "Unsupported sort direction: " + dir);
-            }
+            throw new RuleViolationException("INVALID_FILTER", "Unsupported sort direction: " + dir);
         }
         return new SortSpec(property, ascending);
     }
@@ -545,3 +541,4 @@ public class LoanAccountsQueryService {
     ) {
     }
 }
+

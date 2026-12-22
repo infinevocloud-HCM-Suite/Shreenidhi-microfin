@@ -64,7 +64,8 @@ class StatementPerInstalmentRowsTest {
         BusinessLoanCharge loanCharge = charge(101L, ChargeType.BOUNCE, null, "250.00", TODAY.minusDays(12));
 
         BusinessLoanReceipt r1 = receipt(301L, "RCP-1", "500.00", TODAY.minusDays(10), null);
-        BusinessLoanReceipt r2 = receipt(302L, "RCP-2", "300.00", TODAY.minusDays(9), null);
+        // r2 shares exact receiptDate with r1 to exercise receiptId ASC tie-breaker (301 < 302)
+        BusinessLoanReceipt r2 = receipt(302L, "RCP-2", "300.00", TODAY.minusDays(10), null);
         BusinessLoanReceipt rev2 = receipt(303L, "REV-2", "-300.00", TODAY.minusDays(8), 302L);
 
         // Provide allocations out of chronological order to test sorting by receiptDate ASC, receiptId ASC

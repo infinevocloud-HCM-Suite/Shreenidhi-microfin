@@ -26,14 +26,12 @@ import com.shreenidhi.microfin.reports.export.ReportExporter;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.text.NumberFormat;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -166,35 +164,37 @@ public class LoanAccountExportService {
 
     private static ExportSheet summarySheet(Summary s) {
         List<ExportColumn> cols = List.of(
-            new ExportColumn("Field", ColumnKind.TEXT, 32),
-            new ExportColumn("Value", ColumnKind.TEXT, 48));
+            new ExportColumn("Field", ColumnKind.TEXT, 28),
+            new ExportColumn("Value", ColumnKind.TEXT, 24),
+            new ExportColumn("Date", ColumnKind.DATE, 12),
+            new ExportColumn("Amount", ColumnKind.MONEY, 16));
         return new ExportSheet("Summary", cols, sink -> {
-            addKv(sink, "Loan Number", s.loanNumber());
-            addKv(sink, "Status", s.status().name());
-            addKv(sink, "Borrower", s.borrowerName() != null ? s.borrowerName() : "—");
-            addKv(sink, "Borrower Number", s.borrowerNumber() != null ? s.borrowerNumber() : "—");
-            addKv(sink, "Branch", s.branchName());
-            addKv(sink, "Product", s.productName());
-            addKv(sink, "Agent", s.agentName() != null ? s.agentName() : "—");
-            addKv(sink, "Disbursed On", s.disbursedOn());
-            addKv(sink, "End Date", s.endDate());
-            addKv(sink, "Closed On", s.closedOn());
-            addKv(sink, "DPD", s.dpd());
-            addKv(sink, "Principal", s.principal());
-            addKv(sink, "Total Interest", s.totalInterest());
-            addKv(sink, "Total Receivable", s.totalReceivable());
-            addKv(sink, "Instalment Paid", s.instalmentPaid());
-            addKv(sink, "Total Collected", s.totalCollected());
-            addKv(sink, "Overdue Amount", s.overdueAmount());
-            addKv(sink, "Not Yet Due Amount", s.notYetDueAmount());
-            addKv(sink, "Due Today Amount", s.dueTodayAmount());
-            addKv(sink, "Instalment Outstanding", s.instalmentOutstanding());
-            addKv(sink, "Penalty Outstanding", s.penaltyOutstanding());
-            addKv(sink, "Bounce Outstanding", s.bounceOutstanding());
-            addKv(sink, "Fee Outstanding", s.feeOutstanding());
-            addKv(sink, "Total Outstanding", s.totalOutstanding());
-            addKv(sink, "Total Rebated", s.totalRebated());
-            addKv(sink, "Total Written Off", s.totalWrittenOff());
+            addTextKv(sink, "Loan Number", s.loanNumber());
+            addTextKv(sink, "Status", s.status().name());
+            addTextKv(sink, "Borrower", s.borrowerName() != null ? s.borrowerName() : "—");
+            addTextKv(sink, "Borrower Number", s.borrowerNumber() != null ? s.borrowerNumber() : "—");
+            addTextKv(sink, "Branch", s.branchName());
+            addTextKv(sink, "Product", s.productName());
+            addTextKv(sink, "Agent", s.agentName() != null ? s.agentName() : "—");
+            addDateKv(sink, "Disbursed On", s.disbursedOn());
+            addDateKv(sink, "End Date", s.endDate());
+            addDateKv(sink, "Closed On", s.closedOn());
+            addTextKv(sink, "DPD", Integer.toString(s.dpd()));
+            addMoneyKv(sink, "Principal", s.principal());
+            addMoneyKv(sink, "Total Interest", s.totalInterest());
+            addMoneyKv(sink, "Total Receivable", s.totalReceivable());
+            addMoneyKv(sink, "Instalment Paid", s.instalmentPaid());
+            addMoneyKv(sink, "Total Collected", s.totalCollected());
+            addMoneyKv(sink, "Overdue Amount", s.overdueAmount());
+            addMoneyKv(sink, "Not Yet Due Amount", s.notYetDueAmount());
+            addMoneyKv(sink, "Due Today Amount", s.dueTodayAmount());
+            addMoneyKv(sink, "Instalment Outstanding", s.instalmentOutstanding());
+            addMoneyKv(sink, "Penalty Outstanding", s.penaltyOutstanding());
+            addMoneyKv(sink, "Bounce Outstanding", s.bounceOutstanding());
+            addMoneyKv(sink, "Fee Outstanding", s.feeOutstanding());
+            addMoneyKv(sink, "Total Outstanding", s.totalOutstanding());
+            addMoneyKv(sink, "Total Rebated", s.totalRebated());
+            addMoneyKv(sink, "Total Written Off", s.totalWrittenOff());
         }, null);
     }
 
@@ -340,24 +340,16 @@ public class LoanAccountExportService {
         }, null);
     }
 
-    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+    private static void addTextKv(Consumer<ExportRow> sink, String key, String value) {
+        sink.accept(new ExportRow(0, Arrays.asList(key, value != null ? value : "—", null, null)));
+    }
 
-    private static void addKv(java.util.function.Consumer<ExportRow> sink, String key, Object value) {
-        String formatted;
-        if (value == null) {
-            formatted = "—";
-        } else if (value instanceof LocalDate ld) {
-            formatted = ld.format(DATE_FMT);
-        } else if (value instanceof BigDecimal bd) {
-            NumberFormat nf = NumberFormat.getNumberInstance(Locale.forLanguageTag("en-IN"));
-            nf.setMinimumFractionDigits(2);
-            nf.setMaximumFractionDigits(2);
-            nf.setGroupingUsed(true);
-            formatted = nf.format(bd);
-        } else {
-            formatted = value.toString();
-        }
-        sink.accept(new ExportRow(0, List.of(key, formatted)));
+    private static void addDateKv(Consumer<ExportRow> sink, String key, LocalDate value) {
+        sink.accept(new ExportRow(0, Arrays.asList(key, value == null ? "—" : "", value, null)));
+    }
+
+    private static void addMoneyKv(Consumer<ExportRow> sink, String key, BigDecimal value) {
+        sink.accept(new ExportRow(0, Arrays.asList(key, "", null, value)));
     }
 
     private static String workspaceLabel(LoanType loanType) {

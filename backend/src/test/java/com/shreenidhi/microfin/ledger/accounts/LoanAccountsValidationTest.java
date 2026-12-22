@@ -87,6 +87,7 @@ class LoanAccountsValidationTest {
 
         assertInvalidFilter(new LoanAccountFilter(null, null, List.of("PENDING"), null, null, null, null, null, null));
         assertInvalidFilter(new LoanAccountFilter(null, null, null, null, null, null, null, null, "cachedOutstanding,desc"));
+        assertInvalidFilter(new LoanAccountFilter(null, null, null, null, null, null, null, null, "principal"));
         assertInvalidFilter(new LoanAccountFilter(null, null, null, null, null, null, null, null, "disbursedOn,sideways"));
 
         // Product id from GROUP or unknown -> 400 INVALID_FILTER (never 404 NotFoundException)
