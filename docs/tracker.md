@@ -9,12 +9,12 @@ Status values: NOT-STARTED · SPEC-DRAFT · APPROVED · IN-BUILD · PR-OPEN · M
 Working days count Monday to Saturday.
 
 <!-- summary:start -->
-## Summary _(generated 2026-12-11)_
+## Summary _(generated 2026-12-21)_
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 28 |
-| APPROVED | 5 |
+| NOT-STARTED | 27 |
+| APPROVED | 6 |
 | IN-BUILD | 2 |
 | MERGED | 10 |
 | ABANDONED | 7 |
@@ -27,7 +27,7 @@ Progress: 68 of 354 estimated days merged (19%).
 | A. Foundation | 12 | 10 | 2 | 76 |
 | B. Money | 8 | 0 | 3 | 58 |
 | C. Business loans | 8 | 0 | 0 | 104 |
-| D. Migration and Azure | 6 | 0 | 2 | 54 |
+| D. Migration and Azure | 6 | 0 | 3 | 54 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
 | F. Group loans | 6 | 0 | 0 | 40 |
 | G. Later | 4 | 0 | 0 | 18 |
@@ -66,7 +66,7 @@ Progress: 68 of 354 estimated days merged (19%).
 | T-21 | Loan Accounts list and loan statement | Both | Medium | C. Business loans | L | 8 | T-08, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-22 | Dashboard | Both | Low | C. Business loans | L | 8 | T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-26 | Reports, Report Schedules, download log, branded exports, mail via outbox | Both | Medium | C. Business loans | XL | 18 | T-08, T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
-| T-45 | Migration tooling: /migrate skill, migration-runner agent, scripts, comparison report, trial sample (owner's session, local) | Both | High | D. Migration and Azure | L | 8 | T-07 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; replaces nightly rebuild |
+| T-45 | Migration tooling: /migrate skill, migration-runner agent, scripts, comparison report, trial sample (owner's session, local) | Both | High | D. Migration and Azure | L | 8 | T-07 | APPROVED |  |  | 2026-12-21 |  |  |  |  |  |  | new; replaces nightly rebuild; spec [T-45](features/T-45-migration-tooling/spec.md) drafted 2026-12-18, approved 2026-12-21 |
 | T-46 | Copy masters and people: branches, users, roles, customers | Both | High | D. Migration and Azure | M | 4 | T-45, T-33 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-13 | Copy business loans; replay through posting; loan-by-loan comparison | Business | High | D. Migration and Azure | L | 8 | T-46, T-36; decision 9 | NOT-STARTED |  |  |  |  |  |  |  |  |  | smaller: no nightly job |
 | T-28 | Azure for the new app, production only; Docker; Bicep; monitoring; temporary test environment | Both | Medium | D. Migration and Azure | XL | 18 | T-00; decisions 7, N1, E1, Q8-Q10, O5, A3, A5, A6 | APPROVED | Mohit |  | 2026-12-07 |  |  |  |  |  |  | new app only; spec [T-28](features/T-28-azure-production/spec.md) draft 2026-12-07; trial env moved to T-31a; developer Mohit (owner 2026-12-09); gitleaks fingerprints for rbac.bicep GUIDs added to .gitleaksignore (KNOWN_GAPS 8) |
@@ -104,7 +104,7 @@ Bugs found in a ticket after its PR was merged (UAT, another ticket, production)
 | --- | --- | --- | --- | --- | --- | --- |
 
 <!-- perf:start -->
-## Developer performance _(generated 2026-12-11)_
+## Developer performance _(generated 2026-12-21)_
 
 Counts only merged tickets for delivery figures. Actual days = working days from Build start to Merged, minus blocked
 days. On-estimate = estimated ÷ actual (100% = as estimated, above 100% = faster). Blocked days are shown separately and

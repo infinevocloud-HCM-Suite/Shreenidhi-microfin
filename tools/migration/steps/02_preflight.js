@@ -1,0 +1,89 @@
+const { startRun, finishRun } = require('../lib/db');
+
+async function safeCount(pool, sql) {
+  const [rows] = await pool.query(sql);
+  return Number(Object.values(rows[0])[0]);
+}
+
+async function tableSet(pool, schema) {
+  const [rows] = await pool.query(
+    `SELECT table_name AS tbl FROM information_schema.tables WHERE table_schema = ?`,
+    [schema]
+  );
+  return new Set(rows.map((r) => String(r.tbl ?? r.TABLE_NAME ?? r.table_name).toLowerCase()));
+}
+
+async function run({ pool, opts }) {
+  const runId = await startRun(pool, '02-preflight', opts.mode);
+  try {
+    const coreTables = await tableSet(pool, 'sn_core');
+    if (!coreTables.has('flyway_schema_history') || !coreTables.has('loan_product') || !coreTables.has('branch')) {
+      throw new Error('Target schema sn_core is missing Flyway baseline tables (flyway_schema_history, loan_product, branch).');
+    }
+    const productsPresent = await safeCount(
+      pool,
+      `SELECT COUNT(*) FROM sn_core.loan_product WHERE code IN ('BL-STD', 'GL-STD')`
+    );
+    if (productsPresent < 2) {
+      throw new Error(`Expected seeded BL-STD and GL-STD in sn_core.loan_product, found ${productsPresent}.`);
+    }
+
+    const legacyTables = await tableSet(pool, 'sn_legacy');
+    const counts = {
+      legacyTableCount: [...legacyTables].filter((t) => !t.startsWith('migration_')).length,
+      businessSettingsPresent: legacyTables.has('loan_settings')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.loan_settings WHERE loan_type = 'business'`)
+        : 0,
+      groupSettingsPresent: legacyTables.has('loan_settings')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.loan_settings WHERE loan_type = 'group'`)
+        : 0,
+      nullRegionBranches: legacyTables.has('branch')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.branch WHERE region_id IS NULL`)
+        : 0,
+      duplicateStateNames: legacyTables.has('states')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM (SELECT state_name FROM sn_legacy.states GROUP BY state_name HAVING COUNT(*) > 1) x`)
+        : 0,
+      duplicateRegionNames: legacyTables.has('region')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM (SELECT state_id, region_name FROM sn_legacy.region GROUP BY state_id, region_name HAVING COUNT(*) > 1) x`)
+        : 0,
+      duplicateBranchNames: legacyTables.has('branch')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM (SELECT IFNULL(region_id, 0) AS r, loan_type, branch_name FROM sn_legacy.branch GROUP BY r, loan_type, branch_name HAVING COUNT(*) > 1) x`)
+        : 0,
+      duplicateUserEmails: legacyTables.has('users')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM (SELECT LOWER(email) AS e FROM sn_legacy.users WHERE email IS NOT NULL AND email <> '' GROUP BY e HAVING COUNT(*) > 1) x`)
+        : 0,
+      duplicateUserPhones: legacyTables.has('users')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM (SELECT phone_no FROM sn_legacy.users WHERE phone_no IS NOT NULL AND phone_no <> '' GROUP BY phone_no HAVING COUNT(*) > 1) x`)
+        : 0,
+      orphanUserRoleMappings: (legacyTables.has('user_role_mapping') && legacyTables.has('users') && legacyTables.has('roles'))
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.user_role_mapping urm LEFT JOIN sn_legacy.users u ON u.user_id = urm.user_id LEFT JOIN sn_legacy.roles r ON r.id = urm.role_id WHERE u.id IS NULL OR r.id IS NULL`)
+        : 0,
+      orphanRoleActionMappings: (legacyTables.has('role_action_mapping') && legacyTables.has('roles') && legacyTables.has('actions'))
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.role_action_mapping ram LEFT JOIN sn_legacy.roles r ON r.id = ram.role_id LEFT JOIN sn_legacy.actions a ON a.id = ram.action_id WHERE r.id IS NULL OR a.id IS NULL`)
+        : 0,
+      orphanLoanSchedules: (legacyTables.has('loan_schedule') && legacyTables.has('loan_applications'))
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.loan_schedule ls LEFT JOIN sn_legacy.loan_applications la ON la.id = ls.loan_application_id WHERE la.id IS NULL`)
+        : 0,
+      orphanMemberLoans: (legacyTables.has('member_loans') && legacyTables.has('members') && legacyTables.has('center'))
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.member_loans ml LEFT JOIN sn_legacy.members m ON m.member_id = ml.member_id LEFT JOIN sn_legacy.center c ON c.center_id = ml.center_id WHERE m.id IS NULL OR c.id IS NULL`)
+        : 0,
+      orphanLoanEmis: (legacyTables.has('loan_emi') && legacyTables.has('member_loans'))
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.loan_emi le LEFT JOIN sn_legacy.member_loans ml ON ml.member_loan_id = le.member_loan_id WHERE ml.id IS NULL`)
+        : 0,
+      groupCollectionRows: legacyTables.has('loan_collection')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.loan_collection`)
+        : 0,
+      groupCollectionReceiptRows: legacyTables.has('loan_collection_receipt')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.loan_collection_receipt`)
+        : 0
+    };
+
+    await finishRun(pool, runId, 'SUCCESS', counts);
+    return { runId, status: 'PASS', counts };
+  } catch (err) {
+    await finishRun(pool, runId, 'FAILED', null, err.message);
+    throw err;
+  }
+}
+
+module.exports = { run };
