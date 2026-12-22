@@ -5,13 +5,13 @@
 
 | Field | Value |
 |---|---|
-| Status | DRAFT |
+| Status | APPROVED |
 | Phase | C. Business loans (C5) — `docs/order-of-work.md` |
 | Loan type | Both (shared `ledger` query APIs and React screen for `BUSINESS` and `GROUP`) |
 | Branch | `feature/T-20-collection-screen` (from `develop`) |
 | PR | #… |
 | Depends on | `T-08` (#50), `T-10` (#56), `T-11` (#66), `T-25` (#61), `T-33` (#68), `T-36` (#59), `T-37` (#75), `T-38` (#73), `T-06` (#43) (MERGED) · **`T-21`** (must be MERGED first: builds the shared `BorrowerNamePort` / `LoanOwnership` / `PostingSupport` pieces this spec cites "from T-21 §6") · decisions: `Q8a`, `N2` (DECIDED) |
-| Approved by / date | |
+| Approved by / date | Owner, 2026-12-22 |
 
 ## 1. Requirement
 
@@ -347,3 +347,8 @@ DELETE FROM sn_core.menu_item WHERE item_key = 'collection-screen';
    *Decided by the owner 2026-12-22:* phone bar allowed, **no** `role_phone_bar` seeds; rely on `T-06` auto-fill + `T-24` pinning (§5, I1).
 4. **`H12` "instalments due today or in a period".** Today-only, or add a future window?
    *Decided by the owner 2026-12-22:* today-only; period due lists go to `T-26`; update `features.md:120` `H12` (§13, Differs D13).
+
+**Confirmed by the owner 2026-12-22 at approval** (choices made in the revision):
+- Two filter parameters: `heldBy` ("Held by", Dues) and `collectedBy` ("Collected by", History).
+- An OWN user sending `branchId` gets a narrower list, never a 403.
+- `/filters/collectors` requires `branchId`; an all-branches user picks a branch first.
