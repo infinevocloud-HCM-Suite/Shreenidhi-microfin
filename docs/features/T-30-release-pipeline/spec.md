@@ -9,7 +9,7 @@
 | PR | #… |
 | Depends on | **T-28** (Azure production: spec APPROVED and on `main`; the pipeline deploys into what T-28 builds, so `/deliver T-30` needs T-28's `infra/azure/` merged). Uses the approved specs of T-00 (problem body, request id, job scheduler, shell), T-01 (login), T-04 (`X-Client`). Decisions **Q8, Q10, N2, A5, E1**: all DECIDED (Q10 wording changes, section 4 row 3) |
 | Approved by / date | Owner, 2026-12-07 |
-| Amended | **2026-12-14 (owner):** second federated credential for the new GitHub organisation `Infinevo-Platform` (P-6). **2026-12-18 (hybrid separate VNet + isolated registry alignment):** Shreenidhi keeps its own **`acrsnprod`** (Basic, `rg-sn-prod`, `sn-api:<tag>`) instead of shared `crinfinevo` (Front Door in `T-51` is the only shared resource); `id-sn-github-prod` uses in-RG `AcrPush` + `Contributor` on `acrsnprod`; `wait-revision.sh` checks control-plane states only once Front Door ingress IP restrictions are active (rules 6, 11–12, 28) |
+| Amended | **2026-12-14 (owner):** second federated credential for the new GitHub organisation `Infinevo-Platform` (P-6). **2026-12-18 (hybrid separate VNet + isolated registry alignment):** Shreenidhi keeps its own **`acrsnprod`** (Basic, `rg-sn-prod`, `sn-api:<tag>`) instead of shared `crinfinevo` (Front Door in `T-51` is the only shared resource); `id-sn-github-prod` uses in-RG `AcrPush` + `Contributor` on `acrsnprod`; `wait-revision.sh` checks control-plane states only once Front Door ingress IP restrictions are active (rules 6, 11–12, 28). **2026-12-22:** Key Vault updated to `kv-sn-prodd` (`kv-sn-prod` globally taken) |
 
 ## 1. Requirement
 
@@ -185,7 +185,7 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
     install over the legacy app; each agent uninstalls the legacy app once, planned in T-31a. One-time
     `infra/azure/scripts/seed-android-keystore.sh` (HCM admin): generates a PKCS12 key with `keytool` (RSA 4096,
     validity 30 years, alias from `ANDROID_KEY_ALIAS`), stores `android-keystore` (base64), `android-keystore-password`,
-    `android-key-password` in `kv-sn-prod`; refuses if they exist; prints only the certificate SHA-256, which goes into
+    `android-key-password` in `kv-sn-prodd`; refuses if they exist; prints only the certificate SHA-256, which goes into
     repository variable `ANDROID_CERT_SHA256`.
     **Signing** (publish job): secrets read with `az keyvault secret show`, masked; keystore written to `$RUNNER_TEMP`
     and deleted in an `always()` step; `zipalign -p 4`; `apksigner sign`; `apksigner verify --print-certs` must show
@@ -235,7 +235,7 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
     | `id-sn-github-prod` | + federated credential subjects `repo:infinevocloud-HCM-Suite/Shreenidhi-microfin:ref:refs/heads/main` **and** `repo:Infinevo-Platform/Shreenidhi-microfin:ref:refs/heads/main` (jobs after `migrate` have no environment, as HCM; two organisations until the move is done, P-6) | — |
     | `id-sn-github-prod` | + Contributor on `acrsnprod` (for `az acr build` and the tag lock); keeps `AcrPush` from T-28 (`modules/rbac.bicep`, `rg-sn-prod` only, P-4) | `acrsnprod` |
     | `id-sn-github-prod` | + Contributor | `caj-flyway-prod` |
-    | `id-sn-github-prod` | + Key Vault Secrets User, **per secret** | `kv-sn-prod/secrets/android-keystore`, `…/android-keystore-password`, `…/android-key-password` |
+    | `id-sn-github-prod` | + Key Vault Secrets User, **per secret** | `kv-sn-prodd/secrets/android-keystore`, `…/android-keystore-password`, `…/android-key-password` |
 
     Secret-scope roles need the secrets to exist: README order is seed keystore, then deploy.
 29. **Observability (A5):** `backend/appinsights/applicationinsights.json` adds `"customDimensions": { "app_version":

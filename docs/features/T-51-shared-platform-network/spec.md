@@ -51,7 +51,7 @@ Naming as T-28: `<env>` = `prod`; `<webHost>`, `<apiHost>` are the deploy parame
 **Private network baseline (created by T-28; verified and locked here)**
 4. `vnet-sn-prod` (`10.40.0.0/16`), `snet-sn-cae` (`10.40.0.0/23`), `snet-sn-pe` (`10.40.3.0/24`), `pe-mysql-sn-prod` (plus `pe-mysql-sn-prod-replica` once `deployReplica=true` in T-26), and in-RG zone `privatelink.mysql.database.azure.com` are already provisioned in `rg-sn-prod` by **T-28**.
 5. **MySQL** (`mysql-sn-prod`, plus replica if `deployReplica=true`): `mysqlPublicAccess=false` (`network.publicNetworkAccess: Disabled`, `AllowAzureServices` removed).
-6. **Key Vault** `kv-sn-prod`: `publicNetworkAccess: Enabled`, `networkAcls.defaultAction: 'Deny'`, `bypass: 'AzureServices'`, `virtualNetworkRules: [snet-sn-cae]`, no standing `ipRules` (optional `deployKvPrivateEndpoint=true` fallback if `secretRef` spike failed in T-28).
+6. **Key Vault** `kv-sn-prodd`: `publicNetworkAccess: Enabled`, `networkAcls.defaultAction: 'Deny'`, `bypass: 'AzureServices'`, `virtualNetworkRules: [snet-sn-cae]`, no standing `ipRules` (optional `deployKvPrivateEndpoint=true` fallback if `secretRef` spike failed in T-28).
 7. **Storage** `stsndocsprod`: `publicNetworkAccess: Enabled` (required for Service Endpoints), `networkAcls.defaultAction: 'Deny'`, `bypass: 'AzureServices'`, `virtualNetworkRules: [snet-sn-cae]` (`Microsoft.Storage` Service Endpoint in `rg-sn-prod`, saving 1 PE).
 
 **Container Apps in Front Door mode (no environment recreation)**
@@ -158,7 +158,7 @@ conventions, W-51 plan §3a, §5 step 4)
 21. `publish` job (T-30 rule 17.1): before reading the keystore secrets, `scripts/ci/kv-ip.sh open` adds the runner's
     egress address (`https://api.ipify.org`, as `db-firewall.sh`) to the vault's `ipRules` as `ci-<run id>`; an
     `always()` step runs `kv-ip.sh close`, which removes every `ci-` rule. `id-sn-github-prod` gets **Key Vault
-    Contributor** on `kv-sn-prod` (control plane: it may edit the vault's network rules, not read secrets; secret
+    Contributor** on `kv-sn-prodd` (control plane: it may edit the vault's network rules, not read secrets; secret
     reads keep the per-secret roles of T-30 rule 28). The runner's address is a GitHub range, never committed.
 22. `health` job (T-30 rule 12): the direct `GET https://<revision FQDN>/actuator/health/readiness` is **dropped**: the
     ingress now refuses the runner (rule 11). `scripts/ci/wait-revision.sh` polls `healthState=Healthy` and
@@ -254,7 +254,7 @@ infra/azure/
   modules/containerapps.bicep      # no custom domain & ipSecurityRestrictions + FRONT_DOOR_ID when joinFrontDoor=true;
                                    #   CORS = https://localhost; output apiOriginHost
   modules/staticweb.bicep          # no custom domain when joinFrontDoor=true; output webOriginHost
-  modules/rbac.bicep               # + Key Vault Contributor for id-sn-github-prod on kv-sn-prod (rule 21)
+  modules/rbac.bicep               # + Key Vault Contributor for id-sn-github-prod on kv-sn-prodd (rule 21)
   shared/frontdoor-sn.bicep        # NEW: rules 13, 16, 17; deployed to rg-infinevo-shared by platform admin
   shared/frontdoor-sn.bicepparam   # NEW: webHost, apiHost, apiOriginHost, webOriginHost, actionGroupId, waf params from env
   scripts/afd-prefixes.sh          # NEW: rule 11
