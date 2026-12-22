@@ -4,13 +4,12 @@ param env string
 @description('Monthly budget amount (no default; set at deploy time)')
 param monthlyBudget int
 
-@description('Comma-separated alert email addresses')
-param alertEmails string
+@description('Action group that receives the budget alerts (ag-sn-<env>, its e-mails come from alertEmails)')
+param actionGroupId string
 
 @description('Budget start date (first day of month, YYYY-MM-01T00:00:00Z)')
 param startDate string = '2026-12-01T00:00:00Z'
 
-var emailList = empty(trim(alertEmails)) ? [] : map(split(alertEmails, ','), e => trim(e))
 
 resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
   name: 'budget-sn-${env}'
@@ -27,21 +26,27 @@ resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
         operator: 'GreaterThan'
         threshold: 80
         thresholdType: 'Actual'
-        contactEmails: emailList
+        contactGroups: [
+          actionGroupId
+        ]
       }
       Actual100Percent: {
         enabled: true
         operator: 'GreaterThan'
         threshold: 100
         thresholdType: 'Actual'
-        contactEmails: emailList
+        contactGroups: [
+          actionGroupId
+        ]
       }
       Forecast100Percent: {
         enabled: true
         operator: 'GreaterThan'
         threshold: 100
         thresholdType: 'Forecasted'
-        contactEmails: emailList
+        contactGroups: [
+          actionGroupId
+        ]
       }
     }
   }

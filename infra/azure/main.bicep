@@ -226,7 +226,7 @@ module budget 'modules/budget.bicep' = if (isAll) {
   params: {
     env: env
     monthlyBudget: monthlyBudget
-    alertEmails: alertEmails
+    actionGroupId: isAll ? alerts!.outputs.actionGroupId : ''
   }
 }
 
