@@ -317,9 +317,9 @@ test('M8-M12: T-46 full copy of locations, roles/grants, merged staff, business 
     const [receiptsAfter] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_business.loan_receipt`);
     assert.equal(Number(receiptsAfter[0].cnt), Number(receiptsBefore[0].cnt));
 
-    // M17 check: 05-compare reports 2 clean reconciled loans (loan 1 & loan 4; loan 5 quarantined) and preserves Decision-9
+    // M17 check: 05-compare reports 3 clean reconciled loans (loan 1, loan 4, and zero-receipt loan 6; loan 5 quarantined)
     const outCmp = execFileSync(process.execPath, [migrateJs, '--step', '05-compare', '--mode', 'full'], { encoding: 'utf8' });
-    assert.match(outCmp, /"businessLoansReconciled":2/);
+    assert.match(outCmp, /"businessLoansReconciled":3/);
     assert.match(outCmp, /"businessLoanDiffs":0/);
   } finally {
     if (fs.existsSync(decFile)) fs.unlinkSync(decFile);

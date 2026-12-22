@@ -461,7 +461,8 @@ INSERT INTO `loan_applications` (`id`, `customer_id`, `branch_id`, `loan_amount`
   (2, 2, 1, 25000.0, 'APPLY', 'PENDING', '2026-01-05', 'MONTHLY', 2.0000, 3, 'Inventory', '20 Synthetic Road'),
   (3, 3, 1, 30000.0, 'APPLY', 'PENDING', '2026-01-06', 'MONTHLY', 2.0000, 3, 'Equipment', '30 Synthetic Road'),
   (4, 1, 1, 10000.0, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3, 'Closed loan test', '10 Synthetic Road'),
-  (5, 1, 1, 10000.0, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3, 'Overpay quarantine test', '10 Synthetic Road');
+  (5, 1, 1, 10000.0, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3, 'Overpay quarantine test', '10 Synthetic Road'),
+  (6, 1, 1, 10000.0, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3, 'Zero-receipt compare test', '10 Synthetic Road');
 
 INSERT INTO `guarantors` (`id`, `aadhar`, `business`, `name`, `phone`, `relation`, `loan_application_id`) VALUES
   (1, '888877776666', 'Grocery', 'Synthetic Guarantor One', '9876511111', 'BROTHER', 1),
@@ -479,12 +480,14 @@ INSERT INTO `processing_fee_records` (`id`, `loan_application_id`, `amount_paid`
 INSERT INTO `disbursement_records` (`id`, `agent_id`, `disbursed_amount`, `disbursement_date`, `loan_application_id`, `payment_method`, `transaction_reference`, `collection_agent_user_id`) VALUES
   (1, 1, 10000.0, '2026-01-01', 1, 'BANK_TRANSFER', 'DISB-SYN-001', '10001'),
   (2, 1, 10000.0, '2026-01-01', 4, 'CASH', NULL, '10001'),
-  (3, 1, 10000.0, '2026-01-01', 5, 'CASH', NULL, '10001');
+  (3, 1, 10000.0, '2026-01-01', 5, 'CASH', NULL, '10001'),
+  (4, 1, 10000.0, '2026-01-01', 6, 'CASH', NULL, '10001');
 
 INSERT INTO `loan_schedule` (`id`, `loan_application_id`, `interest_rate`, `interest_rate_input`, `interest_basis`, `disbursed_amount`, `disbursed_date`, `interest_amount`, `total_amount`, `total_paid_amount`, `total_outstanding_amount`, `penalty_amount`, `tenure`, `status`, `loan_start_date`, `loan_end_date`) VALUES
   (1, 1, 24.0, 2.0000, 'MONTHLY', 10000.00, '2026-01-01', 600.00, 10600.00, 250.00, 10450.00, 100.00, 3, 'ACTIVE', '2026-01-02', '2026-04-01'),
   (2, 4, 24.0, 2.0000, 'MONTHLY', 10000.00, '2026-01-01', 600.00, 10600.00, 10600.00, 0.00, 0.00, 3, 'CLOSED', '2026-01-02', '2026-04-01'),
-  (3, 5, 24.0, 2.0000, 'MONTHLY', 10000.00, '2026-01-01', 600.00, 10600.00, 12000.00, 0.00, 0.00, 3, 'ACTIVE', '2026-01-02', '2026-04-01');
+  (3, 5, 24.0, 2.0000, 'MONTHLY', 10000.00, '2026-01-01', 600.00, 10600.00, 12000.00, 0.00, 0.00, 3, 'ACTIVE', '2026-01-02', '2026-04-01'),
+  (4, 6, 24.0, 2.0000, 'MONTHLY', 10000.00, '2026-01-01', 600.00, 10600.00, 0.00, 10600.00, 0.00, 3, 'ACTIVE', '2026-01-02', '2026-04-01');
 
 INSERT INTO `penalty` (`id`, `create_date`, `update_date`, `update_by`, `loan_application_id`, `penalty_amount`, `paid_amount`, `penalty_period`, `status`, `reason`) VALUES
   (1, '2026-02-01 10:00:00', NULL, NULL, 1, 100.00, 100.00, '2026-02', 'PENALTY_PAID', 'Late instalment'),

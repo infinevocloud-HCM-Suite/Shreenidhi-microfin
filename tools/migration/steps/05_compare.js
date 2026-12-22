@@ -179,12 +179,12 @@ async function compareBusinessLoans(pool, runId, bump) {
     const newTotal = Number(na.total_receivable);
     const legacyPaid = legacyTxnByApp.has(appId) ? legacyTxnByApp.get(appId) : Number(ls.total_paid_amount);
     const newPaid = paidByLoanId.get(loanId) || 0;
+    const legacyPen = legacyPenByApp.get(appId) || 0;
+    const newPen = penaltyByLoanId.get(loanId) || 0;
     const legacyOutstanding = Number(ls.total_outstanding_amount);
     const newOutstanding = na.cached_outstanding != null
       ? Number(na.cached_outstanding)
       : Number((newTotal + Math.max(0, newPen) - newPaid).toFixed(2));
-    const legacyPen = legacyPenByApp.get(appId) || 0;
-    const newPen = penaltyByLoanId.get(loanId) || 0;
 
     const pairs = [
       ['principal', legacyPrincipal, newPrincipal],
