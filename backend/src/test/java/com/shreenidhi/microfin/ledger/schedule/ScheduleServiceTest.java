@@ -67,21 +67,23 @@ class ScheduleServiceTest {
             6L, "manager", "Manager", LoanType.BUSINESS, Set.of(1L),
             Set.of(LoanPermissions.LOAN_QUOTE, LoanPermissions.LOAN_RATE_OVERRIDE));
 
-        QuoteResponse withoutPerm = scheduleService.preview(
+        assertThatThrownBy(() -> scheduleService.preview(
             new QuoteRequestDto(
                 1L, new BigDecimal("100000"), 12, null, new BigDecimal("2"),
                 com.shreenidhi.microfin.ledger.domain.RateBasis.MONTHLY, null, null, null, false),
-            quoteOnlyUser);
-        assertThat(withoutPerm.rateSource()).isEqualTo(RateSource.PRODUCT);
-        assertThat(withoutPerm.interestRate()).isEqualByComparingTo("1.5000");
+            quoteOnlyUser))
+            .isInstanceOf(com.shreenidhi.microfin.common.error.ForbiddenException.class)
+            .extracting(ex -> ((com.shreenidhi.microfin.common.error.ForbiddenException) ex).getCode())
+            .isEqualTo("RATE_OVERRIDE_NOT_ALLOWED");
 
-        QuoteResponse flagOff = scheduleService.preview(
+        assertThatThrownBy(() -> scheduleService.preview(
             new QuoteRequestDto(
                 2L, new BigDecimal("100000"), 12, null, new BigDecimal("2"),
                 com.shreenidhi.microfin.ledger.domain.RateBasis.MONTHLY, null, null, null, false),
-            overrideUser);
-        assertThat(flagOff.rateSource()).isEqualTo(RateSource.PRODUCT);
-        assertThat(flagOff.interestRate()).isEqualByComparingTo("1.5000");
+            overrideUser))
+            .isInstanceOf(ScheduleException.class)
+            .extracting(ex -> ((ScheduleException) ex).getCode())
+            .isEqualTo(ScheduleException.PRODUCT_RATE_LOCKED);
 
         QuoteResponse bothEnabled = scheduleService.preview(
             new QuoteRequestDto(

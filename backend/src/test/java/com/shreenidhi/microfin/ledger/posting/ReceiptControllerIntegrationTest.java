@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
@@ -220,6 +221,10 @@ class ReceiptControllerIntegrationTest {
             jdbc.update("DELETE FROM " + schema + ".loan_status_history");
             jdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        jdbc.update("DELETE FROM sn_business.application_file");
+        jdbc.update("DELETE FROM sn_business.guarantor");
+        jdbc.update("DELETE FROM sn_business.guarantor_lock");
+        jdbc.update("DELETE FROM sn_business.loan_application");
         jdbc.update("DELETE FROM sn_business.customer_file");
         jdbc.update("DELETE FROM sn_business.customer");
         jdbc.update("DELETE FROM sn_core.audit_log");
@@ -765,11 +770,12 @@ class ReceiptControllerIntegrationTest {
             d -> false
         );
 
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        long borrowerId = TestCustomers.insert(migrateJdbc, branchId);
         BusinessLoanAccount account = new BusinessLoanAccount();
-        account.setApplicationId(appId);
+        account.setApplicationId(TestBusinessApplications.insert(migrateJdbc, borrowerId, branchId, productId));
         account.setLoanNumber(loanNumber);
-        account.setBorrowerId(TestCustomers.insert(
-            TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer), branchId));
+        account.setBorrowerId(borrowerId);
         account.setBranchId(branchId);
         account.setProductId(productId);
         account.setPrincipal(new BigDecimal("100000.00"));
@@ -830,11 +836,12 @@ class ReceiptControllerIntegrationTest {
             false,
             d -> false
         );
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        long borrowerId = TestCustomers.insert(migrateJdbc, branchId);
         BusinessLoanAccount account = new BusinessLoanAccount();
-        account.setApplicationId(appId);
+        account.setApplicationId(TestBusinessApplications.insert(migrateJdbc, borrowerId, branchId, productId));
         account.setLoanNumber(loanNumber);
-        account.setBorrowerId(TestCustomers.insert(
-            TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer), branchId));
+        account.setBorrowerId(borrowerId);
         account.setBranchId(branchId);
         account.setProductId(productId);
         account.setPrincipal(new BigDecimal("10000.00"));

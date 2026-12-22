@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
@@ -146,10 +147,11 @@ class PenaltyControllerIntegrationTest {
             .findFirst().orElseThrow();
         productId = product.getId();
 
+        long borrowerId = TestCustomers.insert(jdbc, branch.getId());
         loan = new BusinessLoanAccount();
-        loan.setApplicationId(3001L);
+        loan.setApplicationId(TestBusinessApplications.insert(jdbc, borrowerId, branch.getId()));
         loan.setLoanNumber("BL-CTRL-" + UUID.randomUUID().toString().substring(0, 6));
-        loan.setBorrowerId(TestCustomers.insert(jdbc, branch.getId()));
+        loan.setBorrowerId(borrowerId);
         loan.setBranchId(branch.getId());
         loan.setProductId(productId);
         loan.setPrincipal(new BigDecimal("100000.00"));
@@ -233,6 +235,10 @@ class PenaltyControllerIntegrationTest {
         rootJdbc.update("DELETE FROM sn_business.loan_installment");
         rootJdbc.update("DELETE FROM sn_business.loan_status_history");
         rootJdbc.update("DELETE FROM sn_business.loan_account");
+        rootJdbc.update("DELETE FROM sn_business.application_file");
+        rootJdbc.update("DELETE FROM sn_business.guarantor");
+        rootJdbc.update("DELETE FROM sn_business.guarantor_lock");
+        rootJdbc.update("DELETE FROM sn_business.loan_application");
         rootJdbc.update("DELETE FROM sn_business.customer_file");
         rootJdbc.update("DELETE FROM sn_business.customer");
         rootJdbc.update("DELETE FROM sn_core.audit_log WHERE table_name IN ('loan_charge', 'roles')");

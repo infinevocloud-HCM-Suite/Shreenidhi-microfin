@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignment;
 import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignmentRepository;
 import com.shreenidhi.microfin.business.agents.domain.AssignmentKind;
@@ -650,7 +651,7 @@ class CustomerIntegrationTest {
         ScheduleResult sched = ScheduleGeneratorAccessor.generate(req);
 
         BusinessLoanAccount l = new BusinessLoanAccount();
-        l.setApplicationId(Math.abs(UUID.randomUUID().getMostSignificantBits()));
+        l.setApplicationId(TestBusinessApplications.insert(appJdbc, borrowerId, branchId, productId));
         l.setLoanNumber(number);
         l.setBorrowerId(borrowerId);
         l.setBranchId(branchId);
@@ -764,6 +765,10 @@ class CustomerIntegrationTest {
         jdbc.update("DELETE FROM sn_business.loan_installment");
         jdbc.update("DELETE FROM sn_business.loan_status_history");
         jdbc.update("DELETE FROM sn_business.loan_account");
+        jdbc.update("DELETE FROM sn_business.application_file");
+        jdbc.update("DELETE FROM sn_business.guarantor");
+        jdbc.update("DELETE FROM sn_business.guarantor_lock");
+        jdbc.update("DELETE FROM sn_business.loan_application");
         jdbc.update("DELETE FROM sn_business.customer_file");
         jdbc.update("DELETE FROM sn_business.customer");
         jdbc.update("DELETE FROM sn_core.audit_log");
