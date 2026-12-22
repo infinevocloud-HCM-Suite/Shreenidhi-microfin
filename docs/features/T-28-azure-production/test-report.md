@@ -1,5 +1,27 @@
 # Test Report — T-28
 
+## 2026-12-22 — Owner review: Bicep follows live `rg-sn-prod` (InvoiceLLM, owner session)
+
+Owner decision: live Azure is the source of truth; the spec (PR #72) and this Bicep describe it. Changes:
+Key Vault name parameter `kv-sn-prodd` (Bicep + 3 scripts + README); MySQL default `Standard_B2s`/`Burstable`
+with system-managed maintenance on Burstable; API `apiCpu`/`apiMemory` (0.5 / 1Gi), revision mode Multiple;
+federated credentials created one by one; Front Door parameters and `id-sn-mysql-dir-prod` removed (T-51);
+storage and `snet-sn-pe` Service Endpoint as built; GitHub Contributor on `acrsnprod`; `lock-mysql-sn-prod`
+only after bootstrap; CORS and availability tests fall back to the default hosts; `db-firewall.sh` lifts and
+restores the MySQL lock, always disables public access and exits non-zero on a failed close; `seed-secrets.sh`
+writes only on `SecretNotFound` and keeps values off the command line; `url.full` query masked in telemetry;
+runbooks without the replica; production-chain CORS pre-flight test.
+
+| Suite / Check | Result | Detail |
+|---|---|---|
+| Full backend verify at `59b8571` (before these changes) | PASS | 504 tests, 0 failed |
+| `ProdProfileIntegrationTest`, `CorsConfigTest`, `ProdStartupCheckTest` after changes | PASS | 12 tests, 0 failed (new I3 production-chain pre-flight) |
+| `az bicep build` (`main.bicep`) and `build-params` (`main.bicepparam`) | PASS | exit 0 |
+| `bash -n` on the 5 scripts | PASS | |
+| Harness check | PASS | 0 findings |
+| Frontend / Playwright | NOT RUN | no frontend change in this commit |
+| Azure `what-if` against live `rg-sn-prod` | PENDING | admin run; expected noise listed in README |
+
 ## 2026-12-08 — Owner review fixes (6 LARGE + 11 SMALL) & post-T-03 verification
 
 Synced `origin/feature/T-28-azure-production` (`de7cdae` `review-notes.md`) and merged `origin/develop` (`a8dcd91`, including `T-03` PRs #26 & #27) into `feature/T-28-azure-production`.

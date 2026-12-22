@@ -25,6 +25,12 @@ param apiImage string
 @description('Bootstrap mode disables health probes while placeholder image is deployed')
 param bootstrap bool = false
 
+@description('API container vCPU')
+param apiCpu string = '0.5'
+
+@description('API container memory')
+param apiMemory string = '1Gi'
+
 @description('Custom API hostname, or empty before DNS setup')
 param apiHost string = ''
 
@@ -40,25 +46,8 @@ param corsAllowedOrigins string = ''
 @description('Container Apps Environment subnet resource id inside vnet-sn-prod')
 param caeSubnetId string
 
-@description('Enable shared Front Door origin protection (set true when T-51 Front Door attaches)')
-param joinFrontDoor bool = false
-
-@description('Shared Front Door profile GUID (X-Azure-FDID check)')
-param frontDoorId string = ''
-
-@description('AzureFrontDoor.Backend CIDR prefixes for ingress ipSecurityRestrictions')
-param frontDoorBackendPrefixes array = []
-
 @description('Standard tags applied to every resource')
 param tags object
-
-var ipRestrictions = [
-  for (prefix, idx) in (joinFrontDoor ? frontDoorBackendPrefixes : []): {
-    name: 'allow-afd-${idx}'
-    action: 'Allow'
-    ipAddressRange: prefix
-  }
-]
 
 resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2023-09-01' existing = {
   name: logAnalyticsName
@@ -139,14 +128,13 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
     managedEnvironmentId: containerAppEnv.id
     workloadProfileName: 'Consumption'
     configuration: {
-      activeRevisionsMode: 'Single'
+      activeRevisionsMode: 'Multiple'
       ingress: {
         external: true
         targetPort: 8080
         allowInsecure: false
         transport: 'auto'
-        ipSecurityRestrictions: ipRestrictions
-        customDomains: (empty(apiHost) || joinFrontDoor)
+        customDomains: empty(apiHost)
           ? []
           : [
               {
@@ -197,8 +185,8 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'sn-api'
           image: apiImage
           resources: {
-            cpu: json('1.0')
-            memory: '2Gi'
+            cpu: json(apiCpu)
+            memory: apiMemory
           }
           env: [
             { name: 'SPRING_PROFILES_ACTIVE', value: 'prod' }
@@ -216,7 +204,6 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'FILE_STORE_DIR', value: '/tmp/files' }
             { name: 'MAIL_PROVIDER', value: 'log' }
             { name: 'CORS_ALLOWED_ORIGINS', value: corsAllowedOrigins }
-            { name: 'FRONT_DOOR_ID', value: joinFrontDoor ? frontDoorId : '' }
             { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsightsConnectionString }
           ]
           probes: probes

@@ -16,7 +16,7 @@ Verify every month that backups of `mysql-sn-prod` can be restored cleanly and c
    ```
 3. Temporarily open firewall for your IP on `$RESTORE_NAME`, connect over TLS as `sn_report` (or `snadmin`), and verify:
    - `SHOW DATABASES;` includes `sn_core`, `sn_business`, `sn_group`.
-   - `SELECT COUNT(*), MAX(installed_rank) FROM sn_core.flyway_schema_history;` matches `mysql-sn-prod-replica`.
+   - `SELECT COUNT(*), MAX(installed_rank) FROM sn_core.flyway_schema_history;` matches the live primary `mysql-sn-prod` at the restore point (no replica until `T-26`).
    - `SELECT @@time_zone;` returns `+05:30`.
 4. Delete the temporary restored server immediately:
    ```bash

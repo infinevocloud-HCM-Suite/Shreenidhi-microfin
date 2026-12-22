@@ -43,33 +43,30 @@ param mysqlHa bool = false
 @description('Provision MySQL read replica mysql-sn-prod-replica (deferred until T-26 Reports launches)')
 param deployReplica bool = false
 
-@description('Primary MySQL SKU (Standard_D2ads_v5 in prod; Standard_B2s optional pre-go-live)')
-param mysqlPrimarySku string = 'Standard_D2ads_v5'
+@description('Primary MySQL SKU (Standard_B2s until go-live, as live; Standard_D2ads_v5 from T-31a)')
+param mysqlPrimarySku string = 'Standard_B2s'
 
 @description('Primary MySQL SKU tier (GeneralPurpose or Burstable)')
 @allowed([
   'GeneralPurpose'
   'Burstable'
 ])
-param mysqlPrimaryTier string = 'GeneralPurpose'
+param mysqlPrimaryTier string = 'Burstable'
 
 @description('Keep MySQL publicNetworkAccess Enabled during initial user/schema bootstrap only')
 param mysqlPublicAccess bool = true
 
-@description('Enable MySQL Entra ID admin (requires Directory Readers on id-sn-mysql-dir-prod, never id-sn-app-prod)')
-param enableEntraAdmin bool = false
-
 @description('Attach Private Endpoint pe-kv-sn-prod (fallback if Container Apps secretRef fails under Service Endpoint)')
 param deployKvPrivateEndpoint bool = false
 
-@description('Enable Front Door origin lockdown (ipSecurityRestrictions, FRONT_DOOR_ID, remove origin custom domains)')
-param joinFrontDoor bool = false
+@description('Key Vault name (kv-sn-prodd: kv-sn-prod is globally taken)')
+param keyVaultName string = 'kv-sn-prodd'
 
-@description('Shared Front Door profile GUID for X-Azure-FDID verification')
-param frontDoorId string = ''
+@description('API container vCPU (0.5 until go-live, 1.0 from T-31a)')
+param apiCpu string = '0.5'
 
-@description('AzureFrontDoor.Backend CIDR prefixes resolved by scripts/afd-prefixes.sh')
-param frontDoorBackendPrefixes array = []
+@description('API container memory (1Gi until go-live, 2Gi from T-31a)')
+param apiMemory string = '1Gi'
 
 var tags = {
   app: 'shreenidhi-microfin'
@@ -79,7 +76,6 @@ var tags = {
 }
 
 var isAll = deployOnly == 'all'
-var corsOrigins = joinFrontDoor ? 'https://localhost' : (empty(webHost) ? '' : 'https://${webHost}')
 
 module vnet 'modules/vnet.bicep' = if (isAll) {
   name: 'deploy-vnet-${env}'
@@ -117,6 +113,7 @@ module keyvault 'modules/keyvault.bicep' = {
     caeSubnetId: isAll ? vnet!.outputs.caeSubnetId : ''
     peSubnetId: isAll ? vnet!.outputs.peSubnetId : ''
     kvDnsZoneId: isAll ? privateDns!.outputs.kvZoneId : ''
+    keyVaultName: keyVaultName
     deployKvPrivateEndpoint: deployKvPrivateEndpoint
     logAnalyticsId: isAll ? monitoring!.outputs.logAnalyticsId : ''
     tags: tags
@@ -151,6 +148,7 @@ module storage 'modules/storage.bicep' = if (isAll) {
     location: location
     env: env
     caeSubnetId: isAll ? vnet!.outputs.caeSubnetId : ''
+    peSubnetId: isAll ? vnet!.outputs.peSubnetId : ''
     tags: tags
   }
 }
@@ -161,7 +159,6 @@ module staticweb 'modules/staticweb.bicep' = if (isAll) {
     location: swaLocation
     env: env
     webHost: webHost
-    joinFrontDoor: joinFrontDoor
     tags: tags
   }
 }
@@ -171,9 +168,6 @@ module mysql 'modules/mysql.bicep' = if (isAll) {
   params: {
     location: location
     env: env
-    adminGroupObjectId: adminGroupObjectId
-    mysqlDirIdentityId: isAll ? identity!.outputs.mysqlDirIdentityId : ''
-    enableEntraAdmin: enableEntraAdmin
     peSubnetId: isAll ? vnet!.outputs.peSubnetId : ''
     mysqlDnsZoneId: isAll ? privateDns!.outputs.mysqlZoneId : ''
     mysqlPrimarySku: mysqlPrimarySku
@@ -199,14 +193,13 @@ module containerapps 'modules/containerapps.bicep' = if (isAll) {
     appIdentityId: isAll ? identity!.outputs.appIdentityId : ''
     apiImage: apiImage
     bootstrap: bootstrap
+    apiCpu: apiCpu
+    apiMemory: apiMemory
     apiHost: apiHost
     dbHost: isAll ? mysql!.outputs.primaryFqdn : ''
     reportDbHost: isAll ? (deployReplica ? mysql!.outputs.replicaFqdn : mysql!.outputs.primaryFqdn) : ''
-    corsAllowedOrigins: corsOrigins
+    corsAllowedOrigins: isAll ? 'https://${empty(webHost) ? staticweb!.outputs.defaultHostname : webHost},https://localhost' : ''
     caeSubnetId: isAll ? vnet!.outputs.caeSubnetId : ''
-    joinFrontDoor: joinFrontDoor
-    frontDoorId: frontDoorId
-    frontDoorBackendPrefixes: frontDoorBackendPrefixes
     tags: tags
   }
 }
@@ -222,8 +215,8 @@ module alerts 'modules/alerts.bicep' = if (isAll) {
     mysqlPrimaryId: isAll ? mysql!.outputs.primaryId : ''
     deployReplica: deployReplica
     mysqlReplicaId: isAll ? mysql!.outputs.replicaId : ''
-    apiHost: apiHost
-    webHost: webHost
+    apiHost: isAll ? (empty(apiHost) ? containerapps!.outputs.fqdn : apiHost) : ''
+    webHost: isAll ? (empty(webHost) ? staticweb!.outputs.defaultHostname : webHost) : ''
     tags: tags
   }
 }
@@ -251,6 +244,7 @@ module rbac 'modules/rbac.bicep' = {
     storageName: isAll ? storage!.outputs.storageName : ''
     containerAppName: isAll ? containerapps!.outputs.containerAppName : ''
     mysqlPrimaryName: isAll ? mysql!.outputs.primaryName : ''
+    lockMysql: !mysqlPublicAccess
     deployReplica: deployReplica
     mysqlReplicaName: isAll ? mysql!.outputs.replicaName : ''
     staticWebName: isAll ? staticweb!.outputs.staticWebName : ''

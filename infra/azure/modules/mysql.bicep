@@ -4,30 +4,21 @@ param location string
 @description('Environment name (e.g. prod)')
 param env string
 
-@description('Object id of the HCM admins Entra group')
-param adminGroupObjectId string
-
-@description('Dedicated directory-reader identity resource id (used only if enableEntraAdmin is true; never attached to app container)')
-param mysqlDirIdentityId string = ''
-
-@description('Enable MySQL Microsoft Entra admin (requires Directory Readers on mysqlDirIdentityId)')
-param enableEntraAdmin bool = false
-
 @description('Private Endpoints subnet resource id for pe-mysql-sn-prod')
 param peSubnetId string
 
 @description('Private DNS zone resource id for privatelink.mysql.database.azure.com')
 param mysqlDnsZoneId string
 
-@description('Primary MySQL SKU (Standard_D2ads_v5 in prod; Standard_B2s optional pre-go-live)')
-param mysqlPrimarySku string = 'Standard_D2ads_v5'
+@description('Primary MySQL SKU (Standard_B2s until go-live; Standard_D2ads_v5 from T-31a)')
+param mysqlPrimarySku string = 'Standard_B2s'
 
 @description('Primary MySQL SKU tier (GeneralPurpose or Burstable)')
 @allowed([
   'GeneralPurpose'
   'Burstable'
 ])
-param mysqlPrimaryTier string = 'GeneralPurpose'
+param mysqlPrimaryTier string = 'Burstable'
 
 @description('Provision read replica mysql-sn-prod-replica (deferred until T-26 Reports launches)')
 param deployReplica bool = false
@@ -75,16 +66,6 @@ resource primaryServer 'Microsoft.DBforMySQL/flexibleServers@2023-12-30' = {
   name: primaryName
   location: location
   tags: tags
-  identity: enableEntraAdmin
-    ? {
-        type: 'UserAssigned'
-        userAssignedIdentities: {
-          '${mysqlDirIdentityId}': {}
-        }
-      }
-    : {
-        type: 'None'
-      }
   sku: {
     name: mysqlPrimarySku
     tier: mysqlPrimaryTier
@@ -105,27 +86,20 @@ resource primaryServer 'Microsoft.DBforMySQL/flexibleServers@2023-12-30' = {
     highAvailability: {
       mode: mysqlHa ? 'ZoneRedundant' : 'Disabled'
     }
-    maintenanceWindow: {
-      customWindow: 'Enabled'
-      dayOfWeek: 6
-      startHour: 21
-      startMinute: 30
-    }
+    // Burstable must use the system-managed window; Sunday 03:00 IST applies from the D2ads_v5 resize.
+    maintenanceWindow: mysqlPrimaryTier == 'Burstable'
+      ? {
+          customWindow: 'Disabled'
+        }
+      : {
+          customWindow: 'Enabled'
+          dayOfWeek: 6
+          startHour: 21
+          startMinute: 30
+        }
     network: {
       publicNetworkAccess: mysqlPublicAccess ? 'Enabled' : 'Disabled'
     }
-  }
-}
-
-resource entraAdmin 'Microsoft.DBforMySQL/flexibleServers/administrators@2023-12-30' = if (enableEntraAdmin) {
-  parent: primaryServer
-  name: 'ActiveDirectory'
-  properties: {
-    administratorType: 'ActiveDirectory'
-    login: 'hcm-admins'
-    sid: adminGroupObjectId
-    tenantId: subscription().tenantId
-    identityResourceId: mysqlDirIdentityId
   }
 }
 

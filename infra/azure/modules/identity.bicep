@@ -13,12 +13,6 @@ resource appIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-3
   tags: tags
 }
 
-resource mysqlDirIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
-  name: 'id-sn-mysql-dir-${env}'
-  location: location
-  tags: tags
-}
-
 resource githubIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: 'id-sn-github-${env}'
   location: location
@@ -40,6 +34,10 @@ resource githubProdLegacyCred 'Microsoft.ManagedIdentity/userAssignedIdentities/
 resource githubMainLegacyCred 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = {
   parent: githubIdentity
   name: 'github-main-legacy-org'
+  // Azure rejects concurrent federated-credential writes on one identity: create them one by one.
+  dependsOn: [
+    githubProdLegacyCred
+  ]
   properties: {
     issuer: 'https://token.actions.githubusercontent.com'
     subject: 'repo:infinevocloud-HCM-Suite/Shreenidhi-microfin:ref:refs/heads/main'
@@ -52,6 +50,9 @@ resource githubMainLegacyCred 'Microsoft.ManagedIdentity/userAssignedIdentities/
 resource githubProdPlatformCred 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = {
   parent: githubIdentity
   name: 'github-production-platform'
+  dependsOn: [
+    githubMainLegacyCred
+  ]
   properties: {
     issuer: 'https://token.actions.githubusercontent.com'
     subject: 'repo:Infinevo-Platform/Shreenidhi-microfin:environment:production'
@@ -64,6 +65,9 @@ resource githubProdPlatformCred 'Microsoft.ManagedIdentity/userAssignedIdentitie
 resource githubMainPlatformCred 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = {
   parent: githubIdentity
   name: 'github-main-platform'
+  dependsOn: [
+    githubProdPlatformCred
+  ]
   properties: {
     issuer: 'https://token.actions.githubusercontent.com'
     subject: 'repo:Infinevo-Platform/Shreenidhi-microfin:ref:refs/heads/main'
@@ -76,6 +80,5 @@ resource githubMainPlatformCred 'Microsoft.ManagedIdentity/userAssignedIdentitie
 output appIdentityId string = appIdentity.id
 output appIdentityPrincipalId string = appIdentity.properties.principalId
 output appIdentityClientId string = appIdentity.properties.clientId
-output mysqlDirIdentityId string = mysqlDirIdentity.id
 output githubIdentityId string = githubIdentity.id
 output githubIdentityPrincipalId string = githubIdentity.properties.principalId

@@ -9,9 +9,9 @@ Hosted inside the shared **Infinevo platform** subscription (`InvoiceLLM` → ta
   - `snet-sn-cae` (`10.40.0.0/23`, NSG `nsg-sn-cae` platform defaults, delegated `Microsoft.App/environments`, Service Endpoints `Microsoft.Storage` + `Microsoft.KeyVault`)
   - `snet-sn-pe` (`10.40.3.0/24`, NSG `nsg-sn-pe` allowing TCP `3306` only from `snet-sn-cae`, `NetworkSecurityGroupEnabled`) hosting `pe-mysql-sn-prod` + in-RG Private DNS Zone `privatelink.mysql.database.azure.com` (delete locks on both VNet & DNS zone)
 - **Container Registry (`acrsnprod` in `rg-sn-prod`):** Basic tier, admin user disabled, pulled/pushed via `id-sn-app-<env>` (`AcrPull`) and `id-sn-github-<env>` (`AcrPush`). (`afd-infinevo-shared` in `T-51` is the only shared resource.)
-- **Container Apps (`cae-sn-<env>` / `ca-sn-api-<env>`):** VNet-injected into `snet-sn-cae`, managed infra group named `rg-sn-<env>-cae-infra`, 1 vCPU, 2 GiB, `min=1, max=2` (Consumption workload profile), port 8080, HTTPS-only (`allowInsecure: false`, Azure ingress redirects HTTP → HTTPS), Application Insights Java agent 3.x (log capture off, `url.query` stripped). Also runs the 4 nightly `@Scheduled` IST cron jobs.
-- **MySQL 8.4 Flexible Server (`mysql-sn-<env>`):** Production default `Standard_D2ads_v5` (`GeneralPurpose`, overridable to `Standard_B2s`/`Burstable` pre-go-live), 64 GiB, HA off, IST (`+05:30`), `lower_case_table_names=1`, 35-day daily backups, geo-redundant backup in South India, `require_secure_transport=ON`, connected via `pe-mysql-sn-<env>`. Read replica `mysql-sn-<env>-replica` is deferred (`SN_DEPLOY_REPLICA=false`) until `T-26` Reports launches. After schema/grant bootstrap, set `SN_MYSQL_PUBLIC_ACCESS=false` (`AllowAzureServices` removed, `publicNetworkAccess=Disabled`).
-- **Key Vault (`kv-sn-<env>`):** RBAC mode, purge protection, 90-day soft delete, `AuditEvent` diagnostic logs sent to `log-sn-<env>`; ACL `Deny` locked to `snet-sn-cae` Service Endpoint (with optional `SN_KV_PE=true` fallback if Container Apps `secretRef` hits 403). Holds `mysql-admin-password`, `db-migrate-password`, `db-app-password`, `db-report-password`, `app-jwt-secret`, `file-store-signing-key`.
+- **Container Apps (`cae-sn-<env>` / `ca-sn-api-<env>`):** VNet-injected into `snet-sn-cae`, managed infra group named `rg-sn-<env>-cae-infra`, 0.5 vCPU / 1 GiB until go-live (`SN_API_CPU` / `SN_API_MEMORY`; 1 vCPU / 2 GiB from `T-31a`), revision mode Multiple, probes HTTP on 8080, `min=1, max=2` (Consumption workload profile), port 8080, HTTPS-only (`allowInsecure: false`, Azure ingress redirects HTTP → HTTPS), Application Insights Java agent 3.x (log capture off, `url.query` stripped). Also runs the 4 nightly `@Scheduled` IST cron jobs.
+- **MySQL 8.4 Flexible Server (`mysql-sn-<env>`):** `Standard_B2s` (`Burstable`, system-managed maintenance) until go-live, `Standard_D2ads_v5` (`GeneralPurpose`, Sunday 03:00 IST window) from `T-31a`, 64 GiB, HA off, IST (`+05:30`), `lower_case_table_names=1`, 35-day daily backups, geo-redundant backup in South India, `require_secure_transport=ON`, connected via `pe-mysql-sn-<env>`. Read replica `mysql-sn-<env>-replica` is deferred (`SN_DEPLOY_REPLICA=false`) until `T-26` Reports launches. After bootstrap: delete the `AllowAzureServices` rule by command (a redeploy does not remove it), set `SN_MYSQL_PUBLIC_ACCESS=false` (`publicNetworkAccess=Disabled`), which also attaches `lock-mysql-sn-<env>`.
+- **Key Vault (`kv-sn-prodd`, `SN_KEYVAULT_NAME`; `kv-sn-prod` is globally taken):** RBAC mode, purge protection, 90-day soft delete, `AuditEvent` diagnostic logs sent to `log-sn-<env>`; ACL `Deny` locked to `snet-sn-cae` Service Endpoint (with optional `SN_KV_PE=true` fallback if Container Apps `secretRef` hits 403). Holds `mysql-admin-password`, `db-migrate-password`, `db-app-password`, `db-report-password`, `app-jwt-secret`, `file-store-signing-key`.
 - **Storage (`stsndocs<env>`):** `Standard_GRS`, private `loan-docs` container, shared keys & public blobs disabled, ACL `Deny` locked to `snet-sn-cae` free `Microsoft.Storage` Service Endpoint (used from `T-29`).
 - **Monitoring & Alerts:** `log-sn-<env>` (90 days), `appi-sn-<env>`, `ag-sn-<env>`, metric/availability alerts (`wt-sn-api-<env>` / `wt-sn-web-<env>` also check TLS cert validity & 7-day expiry at zero extra cost once custom domains are set), `budget-sn-<env>`, and in-RG `Microsoft.Insights/activityLogAlerts` (`alert-sn-db-firewall-open` scoped to `rg-sn-<env>`, **no shared workspace**).
 - **Static Web App (`swa-sn-web-<env>`):** Standard plan (`eastasia`), serves compiled frontend assets only. (`T-51` attaches shared Front Door `afd-infinevo-shared` in front of SWA and Container App without recreating `cae-sn-prod`.)
@@ -35,14 +35,12 @@ Every deployment value is read from environment variables on the admin's machine
 | `SN_DEPLOY_ONLY` | `deployOnly` | `keyvault` (step 2) or `all` (step 4+) |
 | `SN_MYSQL_HA` | `mysqlHa` | `false` |
 | `SN_DEPLOY_REPLICA` | `deployReplica` | `false` (keep `false` until `T-26` Reports launches) |
-| `SN_MYSQL_SKU` | `mysqlPrimarySku` | `Standard_D2ads_v5` (`Standard_B2s` optional pre-go-live) |
-| `SN_MYSQL_TIER` | `mysqlPrimaryTier` | `GeneralPurpose` (`Burstable` when using `Standard_B2s`) |
+| `SN_MYSQL_SKU` | `mysqlPrimarySku` | `Standard_B2s` until go-live, `Standard_D2ads_v5` from `T-31a` |
+| `SN_MYSQL_TIER` | `mysqlPrimaryTier` | `Burstable` until go-live, `GeneralPurpose` with `D2ads_v5` |
 | `SN_MYSQL_PUBLIC_ACCESS` | `mysqlPublicAccess` | `true` during step 4–8 bootstrap only, then set to `false` |
-| `SN_MYSQL_ENTRA_ADMIN` | `enableEntraAdmin` | `false` (`true` only after `Directory Readers` is granted to `id-sn-mysql-dir-prod`, never `id-sn-app-prod`) |
 | `SN_KV_PE` | `deployKvPrivateEndpoint` | `false` (`true` only if `secretRef` spike fails under Service Endpoint) |
-| `SN_JOIN_FRONTDOOR` | `joinFrontDoor` | `false` in T-28 (`true` in T-51 Front Door cutover) |
-| `FRONT_DOOR_ID` | `frontDoorId` | `''` until T-51 |
-| `AFD_BACKEND_PREFIXES` | `frontDoorBackendPrefixes` | `[]` until T-51 |
+| `SN_KEYVAULT_NAME` | `keyVaultName` | `kv-sn-prodd` |
+| `SN_API_CPU` / `SN_API_MEMORY` | `apiCpu` / `apiMemory` | `0.5` / `1Gi` until go-live, `1.0` / `2Gi` from `T-31a` |
 
 ## First build of production (run by HCM admin)
 
@@ -57,11 +55,11 @@ Every deployment value is read from environment variables on the admin's machine
    az deployment group what-if -g rg-sn-prod -f infra/azure/main.bicep -p infra/azure/main.bicepparam
    az deployment group create -g rg-sn-prod -f infra/azure/main.bicep -p infra/azure/main.bicepparam
    ```
-3. Seed the six random secrets into `kv-sn-prod` (idempotent, prints nothing):
+3. Seed the six random secrets into `kv-sn-prodd` (idempotent, never overwrites, prints nothing):
    ```bash
    ./infra/azure/scripts/seed-secrets.sh
    ```
-4. Deploy core infrastructure (`SN_DEPLOY_ONLY=all`, `SN_BOOTSTRAP=true`, `SN_DEPLOY_REPLICA=false`, `SN_MYSQL_PUBLIC_ACCESS=true`, placeholder `SN_API_IMAGE`; optionally set `SN_MYSQL_SKU=Standard_B2s SN_MYSQL_TIER=Burstable` pre-go-live):
+4. Deploy core infrastructure (`SN_DEPLOY_ONLY=all`, `SN_BOOTSTRAP=true`, `SN_DEPLOY_REPLICA=false`, `SN_MYSQL_PUBLIC_ACCESS=true`, placeholder `SN_API_IMAGE`; MySQL defaults to `Standard_B2s` / `Burstable`):
    ```bash
    az deployment group what-if -g rg-sn-prod -f infra/azure/main.bicep -p infra/azure/main.bicepparam
    az deployment group create -g rg-sn-prod -f infra/azure/main.bicep -p infra/azure/main.bicepparam
@@ -85,8 +83,8 @@ Every deployment value is read from environment variables on the admin's machine
    az deployment group create -g rg-sn-prod -f infra/azure/main.bicep -p infra/azure/main.bicepparam
    ```
    Flyway runs as `sn_migrate` on startup over `pe-mysql-sn-prod` and readiness probes report `UP`.
-7. Once schemas exist, open primary briefly in Terminal 1 and run `T-07`'s immutability grant SQL file (`A2`) from Terminal 2, then close Terminal 1. Afterwards re-deploy with **`SN_MYSQL_PUBLIC_ACCESS=false`** so `AllowAzureServices` is removed and `publicNetworkAccess` stays `Disabled`.
-8. Configure DNS TXT validation and CNAME records (or proceed straight to `T-51` Front Door) for `<apiHost>` and `<webHost>`, then set `CORS_ALLOWED_ORIGINS` (deploy again).
+7. Check `ContainerAppConsoleLogs` for `AppGrantsFlywayCallback`'s "Applied allowlisted table grants" line (the A2 grants are applied by the app's Flyway run; no manual grant file). Then delete the bootstrap rule (`az mysql flexible-server firewall-rule delete -g rg-sn-prod -n mysql-sn-prod --rule-name AllowAzureServices --yes`; a portal-made rule is named `AllowAllAzureServicesAndResourcesWithinAzureIps_*`) and re-deploy with **`SN_MYSQL_PUBLIC_ACCESS=false`**: `publicNetworkAccess` becomes `Disabled` and `lock-mysql-sn-prod` is attached. From then on `db-firewall.sh` lifts and restores that lock around its rule deletes, which needs Owner or User Access Administrator.
+8. When the domain is decided: DNS TXT validation and CNAME records for `<apiHost>` and `<webHost>`, then deploy again with `SN_API_HOST` / `SN_WEB_HOST`. Until then the default `*.azurecontainerapps.io` / `*.azurestaticapps.net` hosts are used for CORS (`https://<web>,https://localhost`) and the availability tests.
 9. Build and publish the frontend once (`T-30` automates subsequent releases):
    ```bash
    cd frontend
@@ -105,14 +103,14 @@ Every deployment value is read from environment variables on the admin's machine
 
 ## Adding Front Door later (`T-51`)
 
-- Because `cae-sn-prod` already runs inside `vnet-sn-prod` (`snet-sn-cae`), adding shared Front Door (`afd-infinevo-shared`) in `T-51` updates origins and `SN_JOIN_FRONTDOOR=true` in place **with zero Container App recreation**.
+- Because `cae-sn-prod` already runs inside `vnet-sn-prod` (`snet-sn-cae`), adding shared Front Door (`afd-infinevo-shared`) in `T-51` updates origins in place **with zero Container App recreation**. The Front Door parameters and origin lock-down are added by `T-51`, not here.
 
 ## Cost estimate (indicative, list prices before tax)
 
 | Item | Approx USD / month |
 |---|---|
-| Container App (`1 vCPU`, `2 GiB`, always on) + VNet LB IP | 74 |
-| MySQL GP `Standard_D2ads_v5` primary only (`64 GiB`; `deployReplica=false`; `B2s` pre-go-live ≈ 35–45) | 150 |
+| Container App (`0.5 vCPU`, `1 GiB` now, always on; `1 vCPU`/`2 GiB` from go-live ≈ 74) + VNet LB IP | 40 |
+| MySQL `Standard_B2s` primary only until go-live (`64 GiB`; `deployReplica=false`; `D2ads_v5` from `T-31a` ≈ 150) | 50 |
 | Geo-redundant backup storage | 10–20 |
 | `pe-mysql-sn-prod` + `privatelink.mysql` DNS zone (`Storage`/`KV` on free Service Endpoints) | 8 |
 | Static Web App Standard | 9 |

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-KEY_VAULT_NAME="${SN_KEYVAULT_NAME:-kv-sn-prod}"
+KEY_VAULT_NAME="${SN_KEYVAULT_NAME:-kv-sn-prodd}"
 ADDED_KV_IP=""
 
 cleanup_kv_rule() {
@@ -60,8 +60,15 @@ generate_jwt_secret() {
 seed_if_missing() {
   local name="$1"
   local kind="$2"
-  if az keyvault secret show --vault-name "$KEY_VAULT_NAME" --name "$name" --query id -o tsv >/dev/null 2>&1; then
+  # Only a definite SecretNotFound means "missing". Any other failure (403 while the ACL propagates, network)
+  # stops the script, so an existing production secret is never overwritten (rule 16).
+  local err
+  if err=$(az keyvault secret show --vault-name "$KEY_VAULT_NAME" --name "$name" --query id -o tsv 2>&1 >/dev/null); then
     return 0
+  fi
+  if [[ "$err" != *SecretNotFound* ]]; then
+    printf 'Cannot read secret %s (not a SecretNotFound error); nothing written. Retry in a minute.\n' "$name" >&2
+    exit 1
   fi
 
   local value
@@ -71,12 +78,21 @@ seed_if_missing() {
     value=$(generate_alnum_48)
   fi
 
-  az keyvault secret set \
+  # The value goes through a private temp file, never on the az command line (visible in the process list).
+  local tmp
+  tmp=$(umask 077 && mktemp)
+  printf '%s' "$value" >"$tmp"
+  unset value
+  if ! az keyvault secret set \
     --vault-name "$KEY_VAULT_NAME" \
     --name "$name" \
-    --value "$value" \
-    --output none
-  unset value
+    --file "$tmp" \
+    --encoding utf-8 \
+    --output none; then
+    rm -f "$tmp"
+    exit 1
+  fi
+  rm -f "$tmp"
 }
 
 ensure_kv_access

@@ -248,6 +248,23 @@ class ProdProfileIntegrationTest {
     }
 
     @Test
+    void i3PreflightOnProductionChainPassesWithoutToken() throws Exception {
+        // Production SecurityConfig chain (not the test-only /api/test/** chain), no user and no token.
+        mockMvc.perform(options("/api/business/customers")
+                .header("Origin", "https://app.example.test")
+                .header("Access-Control-Request-Method", "GET")
+                .header("Access-Control-Request-Headers", "Authorization, X-Request-Id"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Access-Control-Allow-Origin", "https://app.example.test"));
+
+        mockMvc.perform(options("/api/business/customers")
+                .header("Origin", "https://evil.example.test")
+                .header("Access-Control-Request-Method", "GET"))
+            .andExpect(status().isForbidden())
+            .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    @Test
     void i3UnauthenticatedGetStillIncludesCorsHeadersOn401() throws Exception {
         mockMvc.perform(get("/api/test/me")
                 .header("Origin", "https://app.example.test"))

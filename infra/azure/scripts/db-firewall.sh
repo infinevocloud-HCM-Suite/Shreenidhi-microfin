@@ -7,6 +7,8 @@ REPLICA_SERVER="${SN_MYSQL_REPLICA:-mysql-sn-prod-replica}"
 
 RULE_CREATED=""
 CREATED_SERVERS=()
+LIFTED_LOCKS=()
+FAILED=0
 TARGET_SERVERS=()
 SLEEP_PID=""
 
@@ -75,6 +77,55 @@ disable_public_access() {
   fi
 }
 
+# lock-<server> (CanNotDelete, rbac.bicep) inherits to firewallRules/*, so a rule delete is refused while it
+# exists. Lift it for the delete and put it back afterwards. Needs Microsoft.Authorization/locks/* (Owner or
+# User Access Administrator on rg-sn-prod); a Contributor-only admin gets a clear error and a non-zero exit.
+lock_args() {
+  printf '%s\n' --resource-group "$RESOURCE_GROUP" --resource-type Microsoft.DBforMySQL/flexibleServers \
+    --resource "$1" --name "lock-$1"
+}
+
+lift_lock() {
+  local server="$1"
+  local -a args
+  mapfile -t args < <(lock_args "$server")
+  if az lock show "${args[@]}" --output none >/dev/null 2>&1; then
+    if az lock delete "${args[@]}" --output none >/dev/null 2>&1; then
+      LIFTED_LOCKS+=("$server")
+    else
+      printf 'Cannot lift lock-%s (needs Owner or User Access Administrator)\n' "$server" >&2
+      return 1
+    fi
+  fi
+}
+
+restore_locks() {
+  local server
+  local -a args
+  for server in "${LIFTED_LOCKS[@]}"; do
+    mapfile -t args < <(lock_args "$server")
+    if ! az lock create "${args[@]}" --lock-type CanNotDelete \
+      --notes 'Prevent accidental deletion of production MySQL' --output none >/dev/null 2>&1; then
+      printf 'Warning: failed to restore lock-%s; re-add it by hand\n' "$server" >&2
+      FAILED=1
+    fi
+  done
+  LIFTED_LOCKS=()
+}
+
+delete_rule() {
+  local server="$1" rule="$2"
+  if ! az mysql flexible-server firewall-rule delete \
+    --resource-group "$RESOURCE_GROUP" \
+    --name "$server" \
+    --rule-name "$rule" \
+    --yes \
+    --output none >/dev/null 2>&1; then
+    printf 'Warning: failed to delete firewall rule %s on %s\n' "$rule" "$server" >&2
+    FAILED=1
+  fi
+}
+
 delete_admin_rules() {
   local server="$1"
   if ! server_exists "$server"; then
@@ -86,21 +137,23 @@ delete_admin_rules() {
     --name "$server" \
     --query "[?starts_with(name, 'admin-')].name" \
     -o tsv 2>/dev/null || true)
+  if [[ -z "$rules" ]]; then
+    return 0
+  fi
+  lift_lock "$server" || FAILED=1
   for rule in $rules; do
-    az mysql flexible-server firewall-rule delete \
-      --resource-group "$RESOURCE_GROUP" \
-      --name "$server" \
-      --rule-name "$rule" \
-      --yes \
-      --output none
+    delete_rule "$server" "$rule"
   done
 }
 
+# Public access is switched off even when a rule delete failed, so the server never stays reachable.
 close_all() {
   delete_admin_rules "$PRIMARY_SERVER"
   disable_public_access "$PRIMARY_SERVER"
   delete_admin_rules "$REPLICA_SERVER"
   disable_public_access "$REPLICA_SERVER"
+  restore_locks
+  return "$FAILED"
 }
 
 cleanup_session_rule() {
@@ -112,22 +165,24 @@ cleanup_session_rule() {
     local rule="$RULE_CREATED"
     RULE_CREATED=""
     for s in "${CREATED_SERVERS[@]}"; do
-      if ! az mysql flexible-server firewall-rule delete \
-        --resource-group "$RESOURCE_GROUP" \
-        --name "$s" \
-        --rule-name "$rule" \
-        --yes \
-        --output none >/dev/null 2>&1; then
-        printf 'Warning: failed to delete firewall rule %s on %s; run "%s close"\n' "$rule" "$s" "$0" >&2
-      fi
+      lift_lock "$s" || FAILED=1
+      delete_rule "$s" "$rule"
       disable_public_access "$s"
     done
     CREATED_SERVERS=()
+    restore_locks
+    if [[ "$FAILED" -ne 0 ]]; then
+      printf 'Close incomplete: run "%s close" as an Owner, then "%s status"\n' "$0" "$0" >&2
+    fi
   fi
 }
 
 on_exit() {
+  local rc=$?
   cleanup_session_rule
+  if [[ "$rc" -eq 0 && "$FAILED" -ne 0 ]]; then
+    exit 1
+  fi
 }
 
 on_int() {
@@ -186,6 +241,8 @@ case "$cmd" in
     RULE_CREATED="$rule_name"
 
     for s in "${TARGET_SERVERS[@]}"; do
+      # Recorded before public access is switched on, so the trap closes it even if the create fails.
+      CREATED_SERVERS+=("$s")
       ensure_public_access "$s"
       az mysql flexible-server firewall-rule create \
         --resource-group "$RESOURCE_GROUP" \
@@ -194,7 +251,6 @@ case "$cmd" in
         --start-ip-address "$my_ip" \
         --end-ip-address "$my_ip" \
         --output none
-      CREATED_SERVERS+=("$s")
     done
 
     printf '%s\n' "$rule_name"
@@ -211,7 +267,10 @@ case "$cmd" in
     fi
     ;;
   close)
-    close_all
+    if ! close_all; then
+      printf 'Close incomplete: see warnings above, then run "%s status"\n' "$0" >&2
+      exit 1
+    fi
     ;;
   status)
     found=0

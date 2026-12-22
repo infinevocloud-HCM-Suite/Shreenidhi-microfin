@@ -7,6 +7,9 @@ param env string
 @description('Container Apps subnet resource id for free Storage Service Endpoint ACL')
 param caeSubnetId string
 
+@description('Private Endpoints subnet resource id (also carries the Storage Service Endpoint, as built)')
+param peSubnetId string
+
 @description('Standard tags applied to every resource')
 param tags object
 
@@ -31,6 +34,10 @@ resource storageAccount 'Microsoft.Storage/storageAccounts@2023-05-01' = {
       virtualNetworkRules: [
         {
           id: caeSubnetId
+          action: 'Allow'
+        }
+        {
+          id: peSubnetId
           action: 'Allow'
         }
       ]

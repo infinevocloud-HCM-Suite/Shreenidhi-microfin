@@ -4,6 +4,9 @@ param location string
 @description('Environment name (e.g. prod)')
 param env string
 
+@description('Key Vault name (kv-sn-prodd in prod: kv-sn-prod is globally taken)')
+param keyVaultName string
+
 @description('Container Apps subnet resource id for Service Endpoint ACL (empty during deployOnly=keyvault bootstrap)')
 param caeSubnetId string = ''
 
@@ -25,7 +28,7 @@ param tags object
 var lockVaultToSubnet = !empty(caeSubnetId)
 
 resource keyVault 'Microsoft.KeyVault/vaults@2023-07-01' = {
-  name: 'kv-sn-${env}'
+  name: keyVaultName
   location: location
   tags: tags
   properties: {

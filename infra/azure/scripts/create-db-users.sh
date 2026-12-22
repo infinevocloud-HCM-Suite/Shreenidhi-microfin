@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SQL_FILE="${SCRIPT_DIR}/../sql/db-users.sql"
 
-KEY_VAULT_NAME="${SN_KEYVAULT_NAME:-kv-sn-prod}"
+KEY_VAULT_NAME="${SN_KEYVAULT_NAME:-kv-sn-prodd}"
 MYSQL_HOST="${SN_MYSQL_HOST:-mysql-sn-prod.mysql.database.azure.com}"
 MYSQL_ADMIN_USER="${SN_MYSQL_ADMIN_USER:-snadmin}"
 ADDED_KV_IP=""

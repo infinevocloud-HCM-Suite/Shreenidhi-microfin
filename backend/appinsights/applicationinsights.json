@@ -31,6 +31,12 @@
           {
             "key": "url.query",
             "action": "delete"
+          },
+          {
+            "key": "url.full",
+            "pattern": "(?<base>[^?]*)\\?.*",
+            "replace": "${base}",
+            "action": "mask"
           }
         ]
       }

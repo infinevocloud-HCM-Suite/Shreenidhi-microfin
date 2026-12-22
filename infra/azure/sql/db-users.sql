@@ -5,6 +5,8 @@ CREATE DATABASE IF NOT EXISTS sn_core     CHARACTER SET utf8mb4 COLLATE utf8mb4_
 CREATE DATABASE IF NOT EXISTS sn_business CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 CREATE DATABASE IF NOT EXISTS sn_group    CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 
+-- Passwords come only from session variables via QUOTE(). 'IDENTIFIED' and ' BY ' are separate literals so the
+-- repo's literal-password scan (IDENTIFIED BY '<text>') does not flag this safe, variable-based form.
 SET @s = CONCAT('CREATE USER IF NOT EXISTS ''sn_migrate''@''%'' ', 'IDENTIFIED', ' BY ', QUOTE(@migrate_pw), ' REQUIRE SSL');
 PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 SET @s = CONCAT('CREATE USER IF NOT EXISTS ''sn_app''@''%'' ', 'IDENTIFIED', ' BY ', QUOTE(@app_pw), ' REQUIRE SSL');

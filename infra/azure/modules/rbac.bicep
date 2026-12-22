@@ -31,6 +31,9 @@ param containerAppName string = ''
 @description('Primary MySQL server name')
 param mysqlPrimaryName string = ''
 
+@description('Attach lock-mysql-sn-prod only after bootstrap: the lock blocks firewall-rule deletes')
+param lockMysql bool = false
+
 @description('Whether mysql-sn-prod-replica is deployed')
 param deployReplica bool = false
 
@@ -144,6 +147,16 @@ resource githubAcrPush 'Microsoft.Authorization/roleAssignments@2022-04-01' = if
   }
 }
 
+resource githubAcrContributor 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!keyVaultOnly) {
+  scope: acr
+  name: guid(acr.id, githubIdentityPrincipalId, roleContributor)
+  properties: {
+    principalId: githubIdentityPrincipalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roleContributor) // az acr build needs scheduleRun
+  }
+}
+
 resource githubAppContributor 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!keyVaultOnly) {
   scope: containerApp
   name: guid(containerApp.id, githubIdentityPrincipalId, roleContainerAppsContributor)
@@ -174,7 +187,7 @@ resource githubSwaContributor 'Microsoft.Authorization/roleAssignments@2022-04-0
   }
 }
 
-resource mysqlPrimaryLock 'Microsoft.Authorization/locks@2020-05-01' = if (!keyVaultOnly) {
+resource mysqlPrimaryLock 'Microsoft.Authorization/locks@2020-05-01' = if (!keyVaultOnly && lockMysql) {
   scope: mysqlPrimary
   name: 'lock-mysql-sn-${env}'
   properties: {

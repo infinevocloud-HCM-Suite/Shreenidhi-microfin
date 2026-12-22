@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-KEY_VAULT_NAME="${SN_KEYVAULT_NAME:-kv-sn-prod}"
+KEY_VAULT_NAME="${SN_KEYVAULT_NAME:-kv-sn-prodd}"
 ADDED_IP=""
 SLEEP_PID=""
 
