@@ -180,10 +180,10 @@ class CoreAndLedgerSchemaIntegrationTest {
             String.class);
         assertThat(installedBy).hasSizeGreaterThanOrEqualTo(2).containsOnly(TestcontainersConfiguration.MIGRATE_USER);
 
-        // 16 T-07 + V1 job_run_log + flyway_schema_history + V4 stage_event + 10 T-32 + 2 T-06 + V12 ledger_account = 32 in sn_core; 9 each in loan schemas.
-        assertThat(tableCount("sn_core")).isEqualTo(32);
-        assertThat(tableCount("sn_business")).isEqualTo(9);
-        assertThat(tableCount("sn_group")).isEqualTo(9);
+        // 31 core tables + flyway_schema_history + V13 report_schedule + report_download_log = 34 in sn_core; 21 in sn_business; 22 in sn_group.
+        assertThat(tableCount("sn_core")).isEqualTo(34);
+        assertThat(tableCount("sn_business")).isEqualTo(21);
+        assertThat(tableCount("sn_group")).isEqualTo(22);
 
         List<String> bizCols = columnSignatures("sn_business");
         List<String> grpCols = columnSignatures("sn_group");
@@ -452,6 +452,8 @@ class CoreAndLedgerSchemaIntegrationTest {
                 + "COALESCE(column_default, '<null>')) "
                 + "FROM information_schema.columns "
                 + "WHERE table_schema = ? "
+                + "AND table_name IN ('loan_account','loan_installment','loan_charge','cash_handover',"
+                + "'loan_receipt','loan_allocation','loan_status_history','journal_entry','journal_line') "
                 + "ORDER BY table_name, ordinal_position",
             (rs, i) -> rs.getString(1),
             schema);
@@ -462,6 +464,8 @@ class CoreAndLedgerSchemaIntegrationTest {
             "SELECT CONCAT(table_name, '.', index_name, ':', non_unique, ':', seq_in_index, ':', column_name) "
                 + "FROM information_schema.statistics "
                 + "WHERE table_schema = ? "
+                + "AND table_name IN ('loan_account','loan_installment','loan_charge','cash_handover',"
+                + "'loan_receipt','loan_allocation','loan_status_history','journal_entry','journal_line') "
                 + "ORDER BY table_name, index_name, seq_in_index",
             (rs, i) -> rs.getString(1),
             schema);

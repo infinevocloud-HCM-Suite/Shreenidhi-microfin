@@ -34,12 +34,20 @@ public class AppGrantsFlywayCallback implements Callback {
             "branch", "number_sequence", "stage", "notification_outbox",
             "loan_product", "loan_product_range", "penalty_rule", "penalty_slab", "product_document",
             "app_setting", "holiday", "financial_year", "lookup_type", "lookup_value",
-            "menu_item", "role_phone_bar"),
-        "sn_business", Set.of("loan_account", "loan_installment", "cash_handover", "loan_status_history"),
-        "sn_group", Set.of("loan_account", "loan_installment", "cash_handover", "loan_status_history"));
+            "menu_item", "role_phone_bar", "report_schedule"),
+        "sn_business", Set.of(
+            "loan_account", "loan_installment", "cash_handover", "loan_status_history",
+            "customer", "customer_file", "loan_application", "guarantor", "application_file",
+            "document_verification", "document_check", "tele_verification", "shop_verification",
+            "processing_fee", "disbursement", "agent_loan_assignment"),
+        "sn_group", Set.of(
+            "loan_account", "loan_installment", "cash_handover", "loan_status_history",
+            "member", "nominee", "member_file", "centre", "centre_agent", "centre_member",
+            "centre_size_request", "member_loan_application", "loan_document", "tele_verification",
+            "processing_fee", "disbursement", "foreclosure"));
 
     private static final Map<String, Set<String>> IMMUTABLE_TABLES = Map.of(
-        "sn_core", Set.of("audit_log", "stage_event", "ledger_account"),
+        "sn_core", Set.of("audit_log", "stage_event", "ledger_account", "report_download_log"),
         "sn_business", Set.of("loan_charge", "loan_receipt", "loan_allocation", "journal_entry", "journal_line"),
         "sn_group", Set.of("loan_charge", "loan_receipt", "loan_allocation", "journal_entry", "journal_line"));
 
