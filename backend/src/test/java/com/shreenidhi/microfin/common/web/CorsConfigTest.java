@@ -32,6 +32,22 @@ class CorsConfigTest {
             .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
     }
 
+    // T-30 U5: the Android app's https://localhost origin pre-flights with x-client and x-app-version.
+    @Test
+    void allowsAppOriginAndHeadersOnPreflight() throws Exception {
+        MockMvc mockMvc = standaloneWithOrigins(List.of("https://app.example.test", "https://localhost"));
+
+        mockMvc.perform(options("/api/auth/login")
+                .header("Origin", "https://localhost")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "x-client, x-app-version, authorization"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Access-Control-Allow-Origin", "https://localhost"))
+            .andExpect(header().string("Access-Control-Allow-Headers", containsString("X-Client")))
+            .andExpect(header().string("Access-Control-Allow-Headers", containsString("X-App-Version")))
+            .andExpect(header().string("Access-Control-Allow-Headers", containsString("Authorization")));
+    }
+
     @Test
     void rejectsUnknownOriginOnPreflight() throws Exception {
         MockMvc mockMvc = standaloneWithOrigins(List.of("https://app.example.test"));

@@ -43,6 +43,12 @@ param mysqlReplicaName string = ''
 @description('Static Web App name')
 param staticWebName string = ''
 
+@description('Flyway Container Apps job name (T-30 rule 28); empty skips the role')
+param flywayJobName string = ''
+
+@description('Android signing secrets exist in Key Vault (seed-android-keystore.sh ran): enables the per-secret roles (T-30 rule 28)')
+param androidSecretsSeeded bool = false
+
 // Built-in Azure role definition GUIDs (only place GUID literals appear in infra/azure)
 var roleAcrPull = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
 var roleAcrPush = '8311e382-0749-4cb8-b61a-304f252e45ec'
@@ -186,6 +192,44 @@ resource githubSwaContributor 'Microsoft.Authorization/roleAssignments@2022-04-0
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roleContributor)
   }
 }
+
+// T-30 rule 28: the deploy pipeline pins and starts the Flyway job.
+resource flywayJob 'Microsoft.App/jobs@2024-03-01' existing = if (!keyVaultOnly && !empty(flywayJobName)) {
+  name: !empty(flywayJobName) ? flywayJobName : 'caj-flyway-${env}'
+}
+
+resource githubFlywayJobContributor 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!keyVaultOnly && !empty(flywayJobName)) {
+  scope: flywayJob
+  name: guid(flywayJob.id, githubIdentityPrincipalId, roleContributor)
+  properties: {
+    principalId: githubIdentityPrincipalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roleContributor)
+  }
+}
+
+// T-30 rule 28: Android signing secrets, per-secret scope only. The secrets must exist first
+// (seed-android-keystore.sh), so these are gated by androidSecretsSeeded (README order).
+var androidSecretNames = ['android-keystore', 'android-keystore-password', 'android-key-password']
+
+resource androidSecrets 'Microsoft.KeyVault/vaults/secrets@2023-07-01' existing = [
+  for name in androidSecretNames: {
+    parent: kv
+    name: name
+  }
+]
+
+resource githubAndroidSecretsUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = [
+  for (name, i) in androidSecretNames: if (!keyVaultOnly && androidSecretsSeeded) {
+    scope: androidSecrets[i]
+    name: guid(kv.id, name, githubIdentityPrincipalId, roleKvSecretsUser)
+    properties: {
+      principalId: githubIdentityPrincipalId
+      principalType: 'ServicePrincipal'
+      roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roleKvSecretsUser)
+    }
+  }
+]
 
 resource mysqlPrimaryLock 'Microsoft.Authorization/locks@2020-05-01' = if (!keyVaultOnly && lockMysql) {
   scope: mysqlPrimary

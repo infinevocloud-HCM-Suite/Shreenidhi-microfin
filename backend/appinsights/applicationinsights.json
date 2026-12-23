@@ -2,6 +2,9 @@
   "role": {
     "name": "sn-api"
   },
+  "customDimensions": {
+    "app_version": "${APP_VERSION}"
+  },
   "instrumentation": {
     "logging": {
       "level": "OFF"

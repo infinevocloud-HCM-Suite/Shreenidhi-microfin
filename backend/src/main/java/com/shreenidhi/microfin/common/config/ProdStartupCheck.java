@@ -1,22 +1,33 @@
 package com.shreenidhi.microfin.common.config;
 
 import com.shreenidhi.microfin.common.web.CorsProperties;
+import com.shreenidhi.microfin.core.auth.AppVersionProperties;
 import jakarta.annotation.PostConstruct;
 import java.util.List;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 
 /** Verifies mandatory production configuration before serving traffic. */
 @Configuration
 @Profile("prod")
-@EnableConfigurationProperties(CorsProperties.class)
+@EnableConfigurationProperties({ CorsProperties.class, AppVersionProperties.class })
 public class ProdStartupCheck {
 
     private final CorsProperties corsProperties;
+    private final AppVersionProperties appVersionProperties;
+    private final Environment environment;
 
-    public ProdStartupCheck(CorsProperties corsProperties) {
+    public ProdStartupCheck(
+        CorsProperties corsProperties,
+        AppVersionProperties appVersionProperties,
+        Environment environment
+    ) {
         this.corsProperties = corsProperties;
+        this.appVersionProperties = appVersionProperties;
+        this.environment = environment;
     }
 
     @PostConstruct
@@ -33,6 +44,18 @@ public class ProdStartupCheck {
             if (!origin.startsWith("https://")) {
                 throw new IllegalStateException(
                     "CORS_ALLOWED_ORIGINS must use https:// only in prod profile; invalid origin: " + origin);
+            }
+        }
+        // T-30 rule 23 (U4): the migration job runs without a download URL; the serving app never does.
+        if (!environment.acceptsProfiles(Profiles.of("migrate"))) {
+            String downloadUrl = appVersionProperties.getDownloadUrl();
+            if (downloadUrl == null || downloadUrl.isBlank()) {
+                throw new IllegalStateException(
+                    "APP_DOWNLOAD_URL must be set when prod profile is active");
+            }
+            if (!downloadUrl.startsWith("https://")) {
+                throw new IllegalStateException(
+                    "APP_DOWNLOAD_URL must use https://; invalid value: " + downloadUrl);
             }
         }
     }
