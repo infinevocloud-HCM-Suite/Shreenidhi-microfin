@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.core.pipeline.api;
 
 import com.shreenidhi.microfin.common.security.CurrentUsers;
+import com.shreenidhi.microfin.core.pipeline.CommandOrigin;
 import com.shreenidhi.microfin.core.pipeline.PipelinePermissions;
 import com.shreenidhi.microfin.core.pipeline.StageEngine;
 import com.shreenidhi.microfin.core.pipeline.StageRef;
@@ -53,7 +54,8 @@ public class PipelineController {
     public StageView sendBack(@PathVariable Long id, @RequestBody SendBackRequest request) {
         validate(request);
         StageRef ref = new StageRef(CurrentUsers.require().loanType(), id);
-        return stageEngine.sendBack(ref, request.expectedStage(), request.toStage(), request.reason());
+        return stageEngine.sendBack(
+            ref, request.expectedStage(), request.toStage(), request.reason(), CommandOrigin.GENERIC_ENDPOINT);
     }
 
     @PostMapping("/applications/{id}/reject")
@@ -61,7 +63,7 @@ public class PipelineController {
     public StageView reject(@PathVariable Long id, @RequestBody RejectRequest request) {
         validate(request);
         StageRef ref = new StageRef(CurrentUsers.require().loanType(), id);
-        return stageEngine.reject(ref, request.expectedStage(), request.reason());
+        return stageEngine.reject(ref, request.expectedStage(), request.reason(), CommandOrigin.GENERIC_ENDPOINT);
     }
 
     private <T> void validate(T payload) {
