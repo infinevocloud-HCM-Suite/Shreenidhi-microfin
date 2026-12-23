@@ -133,7 +133,7 @@ resource primaryPrivateEndpoint 'Microsoft.Network/privateEndpoints@2023-11-01' 
     }
     privateLinkServiceConnections: [
       {
-        name: 'pe-${primaryName}-connection'
+        name: 'pe-${primaryName}'
         properties: {
           privateLinkServiceId: primaryServer.id
           groupIds: [
@@ -151,7 +151,7 @@ resource primaryDnsZoneGroup 'Microsoft.Network/privateEndpoints/privateDnsZoneG
   properties: {
     privateDnsZoneConfigs: [
       {
-        name: 'mysqlServer-config'
+        name: 'privatelink-mysql-database-azure-com'
         properties: {
           privateDnsZoneId: mysqlDnsZoneId
         }
@@ -228,7 +228,7 @@ resource replicaPrivateEndpoint 'Microsoft.Network/privateEndpoints@2023-11-01' 
     }
     privateLinkServiceConnections: [
       {
-        name: 'pe-${replicaName}-connection'
+        name: 'pe-${replicaName}'
         properties: {
           privateLinkServiceId: replicaServer.id
           groupIds: [
@@ -246,7 +246,7 @@ resource replicaDnsZoneGroup 'Microsoft.Network/privateEndpoints/privateDnsZoneG
   properties: {
     privateDnsZoneConfigs: [
       {
-        name: 'mysqlServer-config'
+        name: 'privatelink-mysql-database-azure-com'
         properties: {
           privateDnsZoneId: mysqlDnsZoneId
         }

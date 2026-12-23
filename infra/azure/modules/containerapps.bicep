@@ -93,6 +93,7 @@ var probes = bootstrap
         }
         periodSeconds: 10
         failureThreshold: 30
+        timeoutSeconds: 5
       }
       {
         type: 'Liveness'
@@ -102,6 +103,7 @@ var probes = bootstrap
         }
         periodSeconds: 30
         failureThreshold: 3
+        timeoutSeconds: 5
       }
       {
         type: 'Readiness'
@@ -111,6 +113,7 @@ var probes = bootstrap
         }
         periodSeconds: 10
         failureThreshold: 3
+        timeoutSeconds: 5
       }
     ]
 
@@ -214,7 +217,7 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
         maxReplicas: 2
         rules: [
           {
-            name: 'http-scaling'
+            name: 'http-scaler'
             http: {
               metadata: {
                 concurrentRequests: '50'
