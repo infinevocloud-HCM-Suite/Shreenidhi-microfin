@@ -62,6 +62,11 @@ public class BusinessStageSubjectPort implements StageSubjectPort {
         applicationRepository.saveAndFlush(app);
     }
 
+    @Override
+    public boolean allowsGenericCommands(String stageCode) {
+        return !"DOCUMENTS".equals(stageCode) && !"TELE_VERIFICATION".equals(stageCode);
+    }
+
     private static StageState toState(BusinessApplication app) {
         return new StageState(
             app.getCurrentStage(),
