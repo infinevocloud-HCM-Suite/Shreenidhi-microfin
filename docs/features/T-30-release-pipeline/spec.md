@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | D. Migration and Azure (D6 in `docs/order-of-work.md`) |
 | Loan type | Core (delivery; serves both loan types) |
 | Branch | `feature/T-30-release-pipeline` (from `develop`) |

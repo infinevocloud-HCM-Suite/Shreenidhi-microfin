@@ -95,9 +95,27 @@ Every deployment value is read from environment variables on the admin's machine
    ```
 10. Run manual production verification (`M1`–`M9` in `docs/features/T-28-azure-production/spec.md`) and the first restore test (`docs/runbooks/restore-test.md`), then record results below.
 
+## Release pipeline set-up (T-30, one time; HCM admin + repo admin)
+
+1. **Android signing key**: `ANDROID_KEY_ALIAS=<alias> ./scripts/seed-android-keystore.sh` — generates an RSA-4096
+   PKCS12 key (30 years) and stores `android-keystore`, `android-keystore-password`, `android-key-password` in
+   `kv-sn-prodd`; it refuses to overwrite. Put the printed certificate SHA-256 in repository variable
+   `ANDROID_CERT_SHA256`. **Losing this key means every agent uninstalls and reinstalls the app** (Key Vault soft
+   delete and purge protection keep it).
+2. **Infra deploy with the live version pinned** so the deploy never changes what is running:
+   `eval "$(./scripts/live-image.sh)"`, then what-if/deploy with `SN_API_IMAGE="$SN_API_IMAGE"`,
+   `SN_APP_MIN_VERSION_CODE="$SN_APP_MIN_VERSION_CODE"` and, once step 1 ran, `SN_ANDROID_SECRETS_SEEDED=true`
+   (adds the per-secret Key Vault roles for `id-sn-github-prod`; rules 26–28: `caj-flyway-prod`, rule-27 env, roles).
+3. **Repo settings** (identifiers only, no GitHub secrets): environment `production` with required reviewer = the
+   owner and deployment branches `main`; repository variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`,
+   `AZURE_SUBSCRIPTION_ID`, `API_HOST`, `WEB_HOST`, `ANDROID_KEY_ALIAS`, `ANDROID_CERT_SHA256`.
+4. First release by `workflow_dispatch` of `deploy.yml`. Never start `caj-flyway-prod` by hand: the pipeline pins its
+   image and reads its log verdict (`docs/runbooks/release.md`).
+
 ## Changing infrastructure later
 
 - Always run `az deployment group what-if` first, inspect every resource change (stop immediately if anything outside `rg-sn-prod` appears), and then run `az deployment group create`.
+- Export the live version first (step 2 above), so the image, `APP_MIN_VERSION_CODE` and traffic stay untouched.
 - Ignorable `what-if` noise: `Microsoft.Web/staticSites` may report unchanged defaults (`stagingEnvironmentPolicy` / `allowConfigFileUpdates`) as `Modify` across re-deployments.
 - Temporary `admin-*` MySQL/Key Vault firewall rules are outside the templates; close/status scripts clean them up.
 
