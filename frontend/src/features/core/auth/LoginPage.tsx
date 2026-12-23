@@ -6,6 +6,7 @@ import {
   Card,
   CardContent,
   Container,
+  Link,
   TextField,
   Typography,
 } from '@mui/material';
@@ -159,6 +160,14 @@ export function LoginPage() {
               >
                 {submitting ? t('shell:login.submitting') : t('shell:login.submit')}
               </Button>
+              {import.meta.env.VITE_SHOW_APK_LINK === '1' ? (
+                <Link
+                  href="/downloads/shreenidhi-finance.apk"
+                  sx={{ display: 'block', textAlign: 'center', mt: 2 }}
+                >
+                  {t('shell:login.downloadApp')}
+                </Link>
+              ) : null}
             </Box>
           </CardContent>
         </Card>
