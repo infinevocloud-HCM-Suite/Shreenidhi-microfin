@@ -2,13 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Revision | Draft by Biren; revised 2026-12-22 after owner review (owner answers in §15, shared code for `T-20` in §6.1, shared exporter in §6.2) |
 | Phase | C. Business loans |
 | Loan type | Both (`BUSINESS`, `GROUP`) |
 | Size | **XL (~12 days)** (decided by the owner 2026-12-22, PDF stays in `T-21`; see §15 Q10) |
 | Branch | `feature/T-21-loan-accounts-statement` (from `develop`) |
-| PR | — |
+| PR | #91 (merged 2026-12-23) |
 | Depends on | `T-08` (#50), `T-10` (#56), `T-11` (#66), `T-12` (#77), `T-25` (#61), `T-33` (#68), `T-36` (#59), `T-38` (#73) (all MERGED) · decisions: `D-01`–`D-03`, `D-06`, `D-12`, `A1`, `A2`, `A3` (temporary exception decided, §15 Q8), `A6`, `Q8a` (all DECIDED) |
 | Blocks | `T-20` (uses the shared pieces in §6.1, cited "from T-21"), `T-26` (extends the `reports.export` exporter in §6.2) |
 | Approved by / date | Owner, 2026-12-22 |
