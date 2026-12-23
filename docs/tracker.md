@@ -14,20 +14,19 @@ Working days count Monday to Saturday.
 | Status | Tickets |
 | --- | --- |
 | NOT-STARTED | 15 |
-| APPROVED | 7 |
-| IN-BUILD | 1 |
-| MERGED | 24 |
+| APPROVED | 6 |
+| MERGED | 26 |
 | ABANDONED | 9 |
 | **Total** | **56** |
 
-Progress: 180 of 368 estimated days merged (49%).
+Progress: 204 of 368 estimated days merged (55%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
 | A. Foundation | 12 | 12 | 0 | 76 |
 | B. Money | 8 | 8 | 0 | 58 |
-| C. Business loans | 9 | 3 | 2 | 102 |
-| D. Migration and Azure | 6 | 1 | 5 | 62 |
+| C. Business loans | 9 | 4 | 1 | 102 |
+| D. Migration and Azure | 6 | 2 | 4 | 62 |
 | Dropped | 9 | 0 | 0 | 0 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
 | F. Group loans | 7 | 0 | 1 | 48 |
@@ -63,7 +62,7 @@ Progress: 180 of 368 estimated days merged (49%).
 | T-52 | Business document verification and tele-verification (rules, attempts, stage-only reject/send-back) | Business | High | C. Business loans | L | 6 | T-54, T-34, T-47, T-33 | APPROVED |  |  | 2026-12-22 |  |  |  |  |  |  | new (split from T-34, owner 2026-12-22); spec [T-52](features/T-52-document-tele-verification/spec.md) drafted 2026-12-22; Flyway V26; no screen (forms in T-19); tables moved to T-54 (approved 2026-12-23): depends on T-54; own Flyway = setting only |
 | T-35 | Business fee, shop verification, disbursement creating the loan account | Business | High | C. Business loans | L | 8 | T-34, T-09, T-08, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
 | T-19 | Loan Pipeline screen with a tab per stage | Both | Medium | C. Business loans | XL | 18 | T-47, T-34, T-52, T-35, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  | gains the four business stage forms (apply, documents, tele-verification, shop) from T-34/T-52, owner 2026-12-22; re-check estimate at /design |
-| T-20 | Collection screen with scope, receipts, penalty list; phone layout | Both | Medium | C. Business loans | XL | 16 | T-08, T-10, T-11, T-21, T-25, T-33, T-36, T-37, T-38, T-06 | APPROVED |  |  | 2026-12-22 |  |  |  |  |  |  | spec [T-20](features/T-20-collection-screen/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; Flyway V25; build after T-21 (shared pieces); B5 centre sheet moved to T-53, period due lists to T-26 |
+| T-20 | Collection screen with scope, receipts, penalty list; phone layout | Both | Medium | C. Business loans | XL | 16 | T-08, T-10, T-11, T-21, T-25, T-33, T-36, T-37, T-38, T-06 | MERGED | Sayeed | S Banerjee (owner) | 2026-12-22 | 2026-12-22 | #97 | 2026-12-23 | 2026-12-23 | 0 | 1 | spec [T-20](features/T-20-collection-screen/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; Flyway V25 (as the spec; T-21 took V23, T-34 V24); built stacked on T-21; B5 centre sheet moved to T-53, period due lists to T-26; built by Sayeed on a side branch; owner review 2026-12-23: migration renamed V24 to V25 after T-34, I8 query bound amended to 12 by the owner, SMALL fixed in session (missing §11 assertions, reversal figures on the summary, phone summary strip, summary error state with Retry, i18n), no LARGE; dues load in chunks of 500 loan ids is KNOWN_GAPS 54; merged PR #97 2026-12-23, CI all green |
 | T-21 | Loan Accounts list and loan statement (per-instalment rows, Excel, PDF); shared exporter in reports | Both | Medium | C. Business loans | XL | 12 | T-08, T-10, T-11, T-12, T-25, T-33, T-36, T-38 | MERGED | Sayeed | S Banerjee (owner) | 2026-12-22 | 2026-12-22 | #91 | 2026-12-23 | 2026-12-23 | 1 | 1 | spec [T-21](features/T-21-loan-accounts-statement/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; resized L to XL; Flyway V24; builds the shared pieces T-20 uses and the reports exporter T-26 extends; built by Sayeed on a side branch (V23, built before T-34); owner review 2026-12-23: export guard kept as the spec's single `hasAuthority('loan.account.export')` (EndpointSecurityTest grants the scope parent of a scopeless BUTTON code), SMALL fixed in session (streaming exports, charge allocations, receipt status/reason, stronger I2/I3 and e2e, OFL licence), no LARGE; merged PR #91 2026-12-23 with CI secret-scan red from the unmerged T-30 branch (KNOWN_GAPS 52) |
 | T-22 | Dashboard | Both | Low | C. Business loans | L | 8 | T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-26 | Reports, Report Schedules, download log, branded exports, mail via outbox | Both | Medium | C. Business loans | XL | 18 | T-08, T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
@@ -73,7 +72,7 @@ Progress: 180 of 368 estimated days merged (49%).
 | T-54 | Remaining target tables, schema first: 20 tables (reports, business fee / shop visit / disbursement and the T-52 tables, all group tables) in one Flyway file, so migration can be rehearsed on the real target | Both | High | D. Migration and Azure | M | 4 | T-34; T-07, T-32, T-33, T-47 | APPROVED | Aishwariya |  | 2026-12-23 |  |  |  |  |  |  | new (owner 2026-12-23); spec [T-54](features/T-54-remaining-target-tables/spec.md) drafted 2026-12-23 against the approved, unmerged T-34; Flyway V27; no endpoint, no screen; also adds the two group loan_account links and updates the ledger test set-up; all 7 open questions answered by the owner 2026-12-23 |
 | T-28 | Azure for the new app, production only; Docker; Bicep; monitoring; temporary test environment | Both | Medium | D. Migration and Azure | XL | 18 | T-00; decisions 7, N1, E1, Q8-Q10, O5, A3, A5, A6 | MERGED | Mohit | S Banerjee (owner) | 2026-12-07 |  | #84 | 2026-12-23 | 2026-12-23 |  |  | new app only; spec [T-28](features/T-28-azure-production/spec.md) draft 2026-12-07; trial env moved to T-31a; developer Mohit (owner 2026-12-09); gitleaks fingerprints for rbac.bicep GUIDs added to .gitleaksignore (KNOWN_GAPS 8); spec amendment (live `rg-sn-prod` alignment, PR #72) approved by the owner 2026-12-22; owner 2026-12-23: MySQL stays B2s after go-live, read replica dropped; merged 2026-12-23 (PR #84, Mohit + owner review fixes and live parity by owner session) |
 | T-29 | Customer files in private storage; copy legacy files | Both | Medium | D. Migration and Azure | L | 8 | T-28, T-33; part B: T-34, T-45, T-54 (group files: T-14) | APPROVED | Mohit |  | 2026-12-23 |  |  |  |  |  |  | spec [T-29](features/T-29-private-file-storage/spec.md) drafted 2026-12-23; part A (Blob store) can start now, part B (copy of legacy files from Cloudinary) after T-45 part B; no Flyway, no endpoint; open questions answered by the owner 2026-12-23; developer Mohit (owner 2026-12-23) |
-| T-30 | Release pipeline with approval, backup, rollback; Flyway tests | Both | Medium | D. Migration and Azure | L | 8 | T-28 | IN-BUILD |  |  | 2026-12-07 |  |  |  |  |  |  | spec [T-30](features/T-30-release-pipeline/spec.md) drafted and approved 2026-12-07 against the approved T-28 spec; HCM deploy model (Flyway job, traffic shift); Capacitor APK with new key and automatic minimum version; open questions 1-5 answered 2026-12-07 |
+| T-30 | Release pipeline with approval, backup, rollback; Flyway tests | Both | Medium | D. Migration and Azure | L | 8 | T-28 | MERGED | S Banerjee (owner) |  | 2026-12-07 |  | #87 | 2026-12-23 | 2026-12-23 |  |  | spec [T-30](features/T-30-release-pipeline/spec.md) drafted and approved 2026-12-07 against the approved T-28 spec; HCM deploy model (Flyway job, traffic shift); Capacitor APK with new key and automatic minimum version; open questions 1-5 answered 2026-12-07; built in the owner session (owner 2026-12-23: Claude builds T-28 and T-30); merged 2026-12-23 (PR #87) |
 | T-31a | Business switch: trial, legacy read-only, final copy, checks, users move | Business | High | E. Business go-live | M | 4 | C and D complete; N4-N7 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
 | T-41 | Members and nominees: rules, validation, files, screens | Group | High | F. Group loans | L | 8 | T-33, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs; the group loan_account link to member is also in T-54, no ALTER needed here |
 | T-42 | Centres: meeting day, agent history, members, leader, size requests | Group | High | F. Group loans | L | 8 | T-41, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
@@ -118,8 +117,9 @@ are not counted against the developer. Read the figures with the ticket mix in m
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Aishwariya | 2 | 3 | 16 | 7 | 229% | 0.3 | 1.3 | 0 | 0 |
 | Biren | 0 | 5 | 24 | 13 | 185% | 0.2 | 1.4 | 0 | 0 |
-| Krushna Sonalkar | 0 | 2 | 12 | 4 | 300% | 1.0 | 1.5 | 0 | 0 |
+| Krushna Sonalkar | 0 | 2 | 12 | 4 | 300% | 0.5 | 1.5 | 0 | 0 |
 | Mohit | 2 | 0 | 0 | - | - | - | - | 0 | 0 |
+| S Banerjee | 0 | 0 | 0 | - | - | - | - | 0 | 0 |
 | Sarthak | 0 | 8 | 66 | 13 | 508% | 0.4 | 1.5 | 0 | 0 |
-| Sayeed | 0 | 5 | 44 | 6 | 733% | 0.2 | 1.0 | 0 | 0 |
+| Sayeed | 0 | 6 | 60 | 8 | 750% | 0.2 | 1.0 | 0 | 0 |
 <!-- perf:end -->

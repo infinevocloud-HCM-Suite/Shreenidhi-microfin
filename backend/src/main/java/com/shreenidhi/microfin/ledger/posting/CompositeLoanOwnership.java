@@ -50,4 +50,13 @@ public class CompositeLoanOwnership implements LoanOwnership {
         LoanTypeOwnership delegate = delegates.get(loanType);
         return delegate == null ? Map.of() : delegate.holdersOf(loanIds, onDate);
     }
+
+    @Override
+    public List<HeldPeriod> heldPeriods(LoanType loanType, Long agentUserId, LocalDate from, LocalDate to) {
+        if (loanType == null || agentUserId == null || from == null || to == null || from.isAfter(to)) {
+            return List.of();
+        }
+        LoanTypeOwnership delegate = delegates.get(loanType);
+        return delegate == null ? List.of() : delegate.heldPeriods(agentUserId, from, to);
+    }
 }

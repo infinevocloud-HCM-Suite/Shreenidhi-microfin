@@ -240,7 +240,7 @@ with the agent allocation feature (features I1–I3), not a role setting:
 | Part | Design (built in T-36 for business loans; group loans through the centre's agent in T-42) |
 |---|---|
 | Assignment record | **Per loan, as legacy (decided 2026-12-03):** one row per agent and loan, with start date, end date (blank for permanent) and reason, in `sn_business`. A new loan defaults to the agent of the customer's latest loan. Centres give the same link in `sn_group` through the centre's agent, with history |
-| Rule in code | "Own" means the query joins to the assignment rows for the logged-in user, on the date of the query. A temporary assignment ends by date with no manual step. Built as `LoanTypeOwnership` beans behind the single `CompositeLoanOwnership` (`ledger.posting`; no provider → false), `BusinessLoanOwnership` and the list predicate `BusinessOwnLoans.spec(filter, date)`; "holds on date D" also checks `planned_end_date ≥ D` _(T-36)_. Batch reads shared with T-20: `LoanOwnership.holdersOf` (same date predicate as `holds`; a cover wins over the permanent holder), `BorrowerNamePort.detailsOf` / `matchingIds`, `PostingSupport.loadOpenChargesByLoan` (3 queries for any number of loans) and the receipt builders `buildReceiptSummary` / `toAllocationItems` _(T-21)_ |
+| Rule in code | "Own" means the query joins to the assignment rows for the logged-in user, on the date of the query. A temporary assignment ends by date with no manual step. Built as `LoanTypeOwnership` beans behind the single `CompositeLoanOwnership` (`ledger.posting`; no provider → false), `BusinessLoanOwnership` and the list predicate `BusinessOwnLoans.spec(filter, date)`; "holds on date D" also checks `planned_end_date ≥ D` _(T-36)_. Batch reads shared with T-20: `LoanOwnership.holdersOf` (same date predicate as `holds`; a cover wins over the permanent holder), `BorrowerNamePort.detailsOf` / `matchingIds`, `PostingSupport.loadOpenChargesByLoan` (3 queries for any number of loans) and the receipt builders `buildReceiptSummary` / `toAllocationItems` _(T-21)_. `LoanOwnership.heldPeriods(loanType, agent, from, to)` gives the merged date ranges an agent held each loan, so OWN history is filtered in SQL; the collector list on the Collection screen comes from core `StaffReadService.activeHoldersInBranch` (workspace, permission, branch) _(T-20)_ |
 | Who moves customers | **Decided (Q7):** holders of `agent_assignment.manage` at BRANCH or ALL scope (branch managers, admins); OWN scope on manage allows nothing; agents ask the manager off-system _(T-36)_ |
 | Shared customers | **Decided (Q8a):** managers see their branch through BRANCH scope; agents see only their own loans _(T-36)_ |
 | Temporary cover | **Decided (Q9a):** ends by date (nightly job `agent-cover-end`, 00:15 IST, `JobRunner`, one transaction per row under the loan lock; reverts to the permanent holder if still eligible, else the pool) or earlier by a manager (`end-cover`). The same job ends rows of CLOSED / FORECLOSED loans `LOAN_CLOSED`. A user holding loans in a branch cannot be unlinked from it or deactivated (`BusinessAgentAccessGuard`, G-35) _(T-36)_ |
@@ -318,8 +318,13 @@ decides to add one. Consequences, each still open:
 | Monitoring | Application Insights; alerts for down, errors, slow APIs, database space; a monthly cost alert |
 | Set-up as code | Bicep templates kept in this repo under `infra/azure/` (**Proposed**; the review page suggested a separate repo) |
 
-**Today** only the pull-request checks exist (build and tests, module rules, frozen migrations, secret scan).
-The Docker file, templates and deploy pipeline are tickets T-28 and T-30.
+The Docker file and Bicep templates are T-28 _(T-28)_. The deploy pipeline is T-30 _(T-30)_:
+`deploy.yml` (manual, owner-approved `production` environment) backs up the database, runs Flyway as the
+Container Apps job `caj-flyway-prod` (user `sn_migrate`; the serving app never migrates — `spring.flyway.enabled`
+is false in prod), starts the new revision beside the old with no traffic, health-checks it, then shifts traffic;
+`rollback.yml` shifts traffic back to the previous revision. The Android APK (Capacitor, same app id as legacy)
+is built in the same run and published for download; the API refuses older app versions with
+`426 APP_UPDATE_REQUIRED` (`X-Client: APP` + `X-App-Version` below `SN_APP_MIN_VERSION_CODE`).
 
 ## 12. Moving from the legacy app
 

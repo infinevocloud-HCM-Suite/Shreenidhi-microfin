@@ -16,6 +16,7 @@ import agentAllocationEn from './en/agentAllocation.json';
 import handoverEn from './en/handover.json';
 import customersEn from './en/customers.json';
 import loansEn from './en/loans.json';
+import collectionEn from './en/collection.json';
 import sharedEn from './en/shared.json';
 import appEn from './en/app.json';
 
@@ -65,6 +66,7 @@ export async function initI18n(): Promise<typeof i18n> {
         handover: handoverEn,
         customers: customersEn,
         loans: loansEn,
+        collection: collectionEn,
         shared: sharedEn,
         app: appEn,
       },

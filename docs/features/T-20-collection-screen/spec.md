@@ -5,11 +5,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | C. Business loans (C5) — `docs/order-of-work.md` |
 | Loan type | Both (shared `ledger` query APIs and React screen for `BUSINESS` and `GROUP`) |
 | Branch | `feature/T-20-collection-screen` (from `develop`) |
-| PR | #… |
+| PR | #97 (merged 2026-12-23) |
 | Depends on | `T-08` (#50), `T-10` (#56), `T-11` (#66), `T-25` (#61), `T-33` (#68), `T-36` (#59), `T-37` (#75), `T-38` (#73), `T-06` (#43) (MERGED) · **`T-21`** (must be MERGED first: builds the shared `BorrowerNamePort` / `LoanOwnership` / `PostingSupport` pieces this spec cites "from T-21 §6") · decisions: `Q8a`, `N2` (DECIDED) |
 | Approved by / date | Owner, 2026-12-22 |
 
@@ -284,7 +284,7 @@ Existing endpoints reused by the screen:
 | I5 | `/dues` `q`, multi-status, `NOT_DUE`/`ADVANCE`, fee-only, sorts | `collection.view` | `q` finds by `loanNumber`, customer name, phone (`phone_key`), customer number; `1`-char `q` and 2-digit `q` → `400`; weekly loan on non-due day → `NOT_DUE` (excluded by default, shown under `status=ALL`); loan whose next instalment is fully **`PAID`** in advance → `ADVANCE`; fee-only loan → `DUE` and in the default list; default order `totalDue,desc`; each sort & multi-status (`DUE,OVERDUE`) verified |
 | I6 | `/summary` counts | `collection.view` | Fixture of 6 loans (2 `DUE`, 1 `OVERDUE`, 1 `PARTIAL`, 1 `PAID_TODAY`, 1 `NOT_DUE`) → `loansDueCount = 5` (= default `/dues` `totalElements`), `loansCollectedTodayCount = 2`, `loansPendingCount = 4`; with `heldBy` filter counts cover only that holder's loans |
 | I7 | `/history` filters & `OWN` exact dates | `collection.view` | Ordered `receiptDate DESC, id DESC`; caller held Loan X only on `[D-5, D-3]` → office receipts on `D-5..D-3` appear, `D-6`/`D-1` do not; `collectedBy = callerId` receipts always appear (also on loans never held, and on held loans outside `branchIds()`); `includeReversed=false` omits reversed & reversing; `mode=CHEQUE` filters, `mode=FOO` → `400`; `OWN` with foreign `collectedBy` → `403 SCOPE_NOT_ALLOWED`; `BRANCH` with foreign `branchId` → `403`; `totalElements` equals the number of matching rows (count uses the same predicate) |
-| I8 | `/history` `OWN` statement count | `collection.view` (`OWN`) | Branch has 5,000 receipts; caller holds 300 loans with 400 held periods in the window; Hibernate `Statistics`: page request issues `<= 8` statements, `entityLoadCount` for `LoanReceipt` ≤ page size (no branch-wide load) |
+| I8 | `/history` `OWN` statement count | `collection.view` (`OWN`) | Branch has 5,000 receipts; caller holds 300 loans with 400 held periods in the window; Hibernate `Statistics`: page request issues `<= 12` statements (constant per page; amended from 8 by the owner 2026-12-23: §8.3 itself needs 11), `entityLoadCount` for `LoanReceipt` ≤ page size (no branch-wide load) |
 | I9 | `/filters/collectors` | `BRANCH`, `ALL` with no branches, `OWN`, `GROUP` | `BRANCH` + own branch → active staff with `collection.record` in that branch (system user excluded, inactive user excluded); foreign branch → `403`; `ALL` user with no `user_branch` rows + any `branchId` → that branch's collectors; `/api/me/branches?permission=collection.view` for that user lists all active workspace branches; `OWN` → `[]`; no `branchId` → `400`; `GROUP` workspace → staff whose `collection.record` role is `GROUP` or `BOTH` (non-empty) |
 | I10 | `GROUP` workspace queries | `collection.view` (`BRANCH` vs `OWN`) | `BRANCH` returns `sn_group` loans (`borrowerName`/`borrowerPhone`/`agentName` = `null`, `q` = loan number only); `heldBy` returns empty; `OWN` → empty dues/summary, only `collectedBy == callerId` in `/history` |
 | I11 | 403/401 for all 4 `/api/collection/**` endpoints | unprivileged / anon | `403` without `collection.view`; `401` without token |
@@ -318,13 +318,13 @@ DELETE FROM sn_core.menu_item WHERE item_key = 'collection-screen';
 (The first statement removes any shortcuts admins pinned after release.) Data impact: none (no domain/money tables modified).
 
 ## 13. Docs to update (docs-sync)
-- [ ] `docs/base/database.md`: `sn_core.menu_item` (`collection-screen`, `V25`)
-- [ ] `docs/base/api.md`: the 4 `/api/collection/*` endpoints
-- [ ] `docs/base/screens.md`: Collection screen (`/app/collection`, desktop & phone layout, filter visibility)
-- [ ] `docs/base/features.md`: `H4` (line 111) — group "centres the user holds" scope → `T-42` / `T-53`; `H12` (line 120) — today's due list in `T-20`, period due list → `T-26`
-- [ ] `docs/base/open-questions.md`: `B5` (line 137) — owner answer column → `T-53` (depends on `T-42`)
-- [ ] `docs/architecture.md` §4: `LoanOwnership.heldPeriods` (T-20); `StaffReadService.activeHoldersInBranch` as the collector source
-- [ ] `docs/KNOWN_GAPS.md`: scale threshold (> 2,000 open loans per scope) only if triggered
+- [x] `docs/base/database.md`: `sn_core.menu_item` (`collection-screen`, `V25`)
+- [x] `docs/base/api.md`: the 4 `/api/collection/*` endpoints
+- [x] `docs/base/screens.md`: Collection screen (`/app/collection`, desktop & phone layout, filter visibility)
+- [x] `docs/base/features.md`: `H4` (line 111) — group "centres the user holds" scope → `T-42` / `T-53`; `H12` (line 120) — today's due list in `T-20`, period due list → `T-26`
+- [x] `docs/base/open-questions.md`: `B5` (line 137) — owner answer column → `T-53` (depends on `T-42`)
+- [x] `docs/architecture.md` §4: `LoanOwnership.heldPeriods` (T-20); `StaffReadService.activeHoldersInBranch` as the collector source
+- [x] `docs/KNOWN_GAPS.md`: scale threshold not reached; the chunked dues load is gap 54
 
 ## 14. Assumptions
 1. `T-08`, `T-10`, `T-11`, `T-25`, `T-33`, `T-36`, `T-37`, `T-38`, `T-06` are MERGED on `develop`; `T-21` merges before `T-20` starts and provides exactly the D1 names cited in §6.

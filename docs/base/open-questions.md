@@ -134,7 +134,7 @@ first: they shape the database or the money rules.
 | B2 | Can a loan or customer **move to another branch**? Who approves? Do historic reports stay with the old branch? | No feature; centre branch freely editable with no history | Transfer with permission and history row; reports use the branch as of the date | A12 |
 | B3 | Can one **branch serve both loan types**? | Branch `loan_type` BUSINESS / GROUP / BOTH | Yes, keep the flag | B1 |
 | B4 | **Centre rules**: minimum and maximum members, exactly one leader? What happens to a member's loan when the member **leaves** or the centre **closes**? Is there **joint liability**? | Size never enforced; several leaders allowed; removal allowed with an active loan; no liability | Enforce min/max from settings; one leader; a member with an active loan cannot leave; no joint liability in release 1 but keep `centre_id` on the loan | F2–F4 |
-| B5 | Group-level collection (collect for the whole centre in one screen, then split)? | Per loan only | Yes: centre collection sheet that posts one receipt per loan | T-20 |
+| B5 | Group-level collection (collect for the whole centre in one screen, then split)? | Per loan only | Yes: centre collection sheet that posts one receipt per loan | T-53 (depends on T-42; moved out of T-20 by the owner 2026-12-22) |
 
 ## 9. Login, roles and sessions
 
