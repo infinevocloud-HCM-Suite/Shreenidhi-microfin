@@ -93,10 +93,33 @@ export interface CustomerLoanRow {
   instalmentOutstanding: number;
 }
 
+export interface CustomerApplicationRow {
+  id: number;
+  applicationNumber: string;
+  productName: string;
+  requestedAmount: number;
+  currentStage: string | null;
+  stageStatus: string;
+  status: string;
+  appliedOn: string;
+}
+
+export interface CustomerGuaranteeRow {
+  applicationId: number;
+  applicationNumber: string;
+  borrowerName: string;
+  seqNo: number;
+  status: string;
+  currentStage: string | null;
+  appliedOn: string;
+}
+
 export interface CustomerProfileResponse {
   customer: CustomerResponse;
   files: CustomerFileResponse[];
   loans: CustomerLoanRow[];
+  applications: CustomerApplicationRow[];
+  guarantees: CustomerGuaranteeRow[];
 }
 
 export interface PageResponse<T> {

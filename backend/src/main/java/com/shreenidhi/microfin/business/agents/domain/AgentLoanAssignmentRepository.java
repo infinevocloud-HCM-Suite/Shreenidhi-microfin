@@ -48,6 +48,18 @@ public interface AgentLoanAssignmentRepository extends JpaRepository<AgentLoanAs
         @Param("onDate") LocalDate onDate);
 
     @Query("""
+        SELECT a FROM AgentLoanAssignment a
+         WHERE a.loanId IN :loanIds
+           AND a.startDate <= :onDate
+           AND (a.endDate IS NULL OR a.endDate >= :onDate)
+           AND (a.plannedEndDate IS NULL OR a.plannedEndDate >= :onDate)
+         ORDER BY a.loanId ASC, a.startDate DESC, a.id DESC
+        """)
+    List<AgentLoanAssignment> findCoveringByLoanIdIn(
+        @Param("loanIds") Collection<Long> loanIds,
+        @Param("onDate") LocalDate onDate);
+
+    @Query("""
         SELECT DISTINCT a.loanId
           FROM AgentLoanAssignment a
          WHERE a.agentUserId = :userId
@@ -58,6 +70,19 @@ public interface AgentLoanAssignmentRepository extends JpaRepository<AgentLoanAs
     List<Long> findCoveringLoanIds(
         @Param("userId") Long userId,
         @Param("onDate") LocalDate onDate);
+
+    @Query("""
+        SELECT a FROM AgentLoanAssignment a
+         WHERE a.agentUserId = :agentUserId
+           AND a.startDate <= :to
+           AND (a.endDate IS NULL OR a.endDate >= :from)
+           AND (a.plannedEndDate IS NULL OR a.plannedEndDate >= :from)
+         ORDER BY a.loanId ASC, a.startDate ASC, a.id ASC
+        """)
+    List<AgentLoanAssignment> findOverlapping(
+        @Param("agentUserId") Long agentUserId,
+        @Param("from") LocalDate from,
+        @Param("to") LocalDate to);
 
     @Query("""
         SELECT a.id FROM AgentLoanAssignment a

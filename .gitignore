@@ -8,6 +8,7 @@
 backend/target/
 *.class
 *.log
+!scripts/ci/fixtures/flyway/*.log
 
 # frontend
 frontend/node_modules/
@@ -35,3 +36,6 @@ tools/migration/node_modules/
 tools/migration/work/
 tools/migration/dumps/
 *.sql.gz
+
+# Frontend app build output and Capacitor build artifacts (T-30)
+frontend/dist-app/

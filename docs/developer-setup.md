@@ -64,6 +64,22 @@ cd backend
 
 Check: `http://localhost:8080/actuator/health` returns `UP`. Flyway creates and migrates all three schemas on start.
 
+**Profiles and migrations in production (T-30).** Locally the app migrates at start, as above. In production
+`application-prod.yml` sets `spring.flyway.enabled: false`: only the Container Apps job `caj-flyway-prod`
+(`SPRING_PROFILES_ACTIVE=prod,migrate`, `application-migrate.yml`) applies migrations, as `sn_migrate`, before a new
+revision is released. Never start that job until the release pipeline does it. Related env vars (all optional locally):
+`APP_MIN_VERSION_CODE` (0 disables the Android minimum-version check), `APP_DOWNLOAD_URL` (required in `prod`, https),
+`APP_GRANTS_USER` (migrate profile only; the serving user the post-migrate grants target, default `sn_app`).
+
+**Migrations must keep the previous release working** (expand now, contract later — T-30 rule 16): a script may add
+tables, nullable columns, defaults, indexes and data; it may not drop or rename anything the previous version reads, or
+add `NOT NULL` without a default, until no running code uses it. The reviewer checks this at `/review`.
+
+**Android app build (T-30).** `npm run build:web` builds the website (plus `version.json` and the SWA config);
+`npm run build:app` builds `dist-app/` and syncs the Capacitor project in `frontend/android/`. Building the APK needs
+the Android SDK and JDK: `cd frontend/android && ./gradlew assembleRelease -PsnVersionCode=1001 -PsnVersionName=1.0-dev`
+(the build fails without both properties; the pipeline signs the APK — no keystores on developer machines or in the repo).
+
 Run the tests once to confirm Docker and Testcontainers work:
 
 ```bash

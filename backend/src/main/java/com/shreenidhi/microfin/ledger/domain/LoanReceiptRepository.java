@@ -1,5 +1,6 @@
 package com.shreenidhi.microfin.ledger.domain;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -7,13 +8,15 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.NoRepositoryBean;
 import org.springframework.data.repository.query.Param;
 
 /** Shared repository contract for {@code loan_receipt} across both loan schemas. */
 @NoRepositoryBean
-public interface LoanReceiptRepository<T extends LoanReceiptBase> extends JpaRepository<T, Long> {
+public interface LoanReceiptRepository<T extends LoanReceiptBase>
+    extends JpaRepository<T, Long>, JpaSpecificationExecutor<T> {
 
     Optional<T> findByRequestId(String requestId);
 
@@ -23,7 +26,22 @@ public interface LoanReceiptRepository<T extends LoanReceiptBase> extends JpaRep
 
     List<T> findByLoanIdOrderByReceiptDateAscIdAsc(Long loanId);
 
+    List<T> findByLoanIdOrderByReceiptDateDescIdDesc(Long loanId);
+
     Page<T> findByLoanId(Long loanId, Pageable pageable);
+
+    @Query("select r.loanId as loanId, coalesce(sum(r.amount), 0) as total from #{#entityName} r"
+        + " where r.loanId in :loanIds"
+        + " and r.status = com.shreenidhi.microfin.ledger.domain.ReceiptStatus.POSTED"
+        + " group by r.loanId")
+    List<LoanReceiptTotal> sumPostedAmountByLoanIdIn(@Param("loanIds") Collection<Long> loanIds);
+
+    /** Projected total posted receipt amount per loan. */
+    interface LoanReceiptTotal {
+        Long getLoanId();
+
+        BigDecimal getTotal();
+    }
 
     boolean existsByReversesReceiptId(Long reversesReceiptId);
 
@@ -53,4 +71,11 @@ public interface LoanReceiptRepository<T extends LoanReceiptBase> extends JpaRep
     Optional<T> findTopByCollectedByAndReceiptDateLessThanEqualOrderByReceiptDateDescIdDesc(
         Long collectedBy,
         LocalDate asOf);
+
+    List<T> findByLoanIdInAndStatusAndReceiptDate(
+        Collection<Long> loanIds,
+        ReceiptStatus status,
+        LocalDate receiptDate);
+
+    List<T> findAllByIdIn(Collection<Long> ids);
 }

@@ -1,0 +1,100 @@
+{
+  "title": "Collection",
+  "tabs": {
+    "dues": "Dues",
+    "history": "History"
+  },
+  "summary": {
+    "todayEmiDue": "Today's EMI due",
+    "overdueEarlierDue": "Overdue earlier",
+    "penaltyDue": "Penalty due",
+    "totalDue": "Total due",
+    "collectedToday": "Collected today",
+    "priorDayReversed": "Earlier receipts reversed today",
+    "netMovement": "Net movement today",
+    "loadFailed": "Could not load the summary figures.",
+    "retry": "Retry",
+    "cashByMeToday": "Cash collected by me today",
+    "loansDueCount": "Due loans",
+    "loansCollectedCount": "Collected today",
+    "loansPendingCount": "Pending loans"
+  },
+  "status": {
+    "ALL": "All statuses",
+    "DUE": "Due",
+    "OVERDUE": "Overdue",
+    "PARTIAL": "Partial",
+    "PAID_TODAY": "Paid today",
+    "NOT_DUE": "Not due",
+    "ADVANCE": "Advance"
+  },
+  "dues": {
+    "filters": {
+      "q": "Loan # / customer / phone",
+      "status": "Status",
+      "branchId": "Branch",
+      "heldBy": "Held by",
+      "allHolders": "All holders",
+      "pickBranchFirst": "Select a branch first"
+    },
+    "sortLabel": "Sort by",
+    "sorts": {
+      "totalDueDesc": "Total due (high → low)",
+      "loanNumberAsc": "Loan # (A → Z)",
+      "overdueInstalmentsDesc": "Overdue instalments"
+    },
+    "columns": {
+      "loanNumber": "Loan #",
+      "borrower": "Borrower",
+      "branch": "Branch",
+      "heldBy": "Held by",
+      "loanStatus": "Loan status",
+      "todayEmi": "Today EMI",
+      "overdueEarlier": "Overdue",
+      "penalty": "Penalty",
+      "totalDue": "Total due",
+      "paidToday": "Paid today",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "empty": "No loans match the selected filters.",
+    "pastTenure": "Past tenure"
+  },
+  "history": {
+    "filters": {
+      "q": "Receipt # / Loan # / customer",
+      "dateRange": "Receipt date",
+      "from": "From",
+      "to": "To",
+      "branchId": "Branch",
+      "collectedBy": "Collected by",
+      "allCollectors": "All collectors",
+      "mode": "Mode",
+      "includeReversed": "Include reversed"
+    },
+    "columns": {
+      "receiptNumber": "Receipt #",
+      "date": "Date",
+      "loanNumber": "Loan #",
+      "borrower": "Borrower",
+      "branch": "Branch",
+      "collectedBy": "Collected by",
+      "mode": "Mode",
+      "amount": "Amount",
+      "status": "Status"
+    },
+    "empty": "No receipts match the selected filters."
+  },
+  "actions": {
+    "collect": "Collect",
+    "penalties": "Penalties",
+    "call": "Call",
+    "close": "Close",
+    "done": "Done"
+  },
+  "dialogs": {
+    "collectTitle": "Collect — {{loanNumber}}",
+    "penaltiesTitle": "Penalties — {{loanNumber}}"
+  }
+}
+

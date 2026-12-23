@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [develop, main]
   push:
-    branches: [develop]
+    branches: [develop, main]
 
 permissions:
   contents: read
@@ -188,7 +188,7 @@ jobs:
             --collation-server=utf8mb4_0900_ai_ci \
             --lower-case-table-names=1 \
             --default-time-zone=+05:30
-          for i in $(seq 1 40); do
+          for _ in $(seq 1 40); do
             if docker exec sn-ci-mysql mysqladmin ping -h 127.0.0.1 --silent; then break; fi
             sleep 3
           done
@@ -196,20 +196,31 @@ jobs:
             printf "SET @migrate_pw='%s'; SET @app_pw='%s'; SET @report_pw='%s';\n" "$MIGRATE_PW" "$APP_PW" "$REPORT_PW"
             cat infra/azure/sql/db-users.sql
           } | docker exec -i sn-ci-mysql mysql -uroot "-p${MYSQL_ROOT_PW}"
+          # T-30 rule 19: the serving app no longer migrates (spring.flyway.enabled=false in prod).
+          # Run the migration job first with the same image, exactly as caj-flyway-prod does.
+          docker run --rm --name sn-ci-migrate --network sn-ci-net \
+            -e SPRING_PROFILES_ACTIVE=prod,migrate \
+            -e TZ=Asia/Kolkata \
+            -e DB_HOST=sn-ci-mysql \
+            -e DB_SSL_MODE=REQUIRED \
+            -e DB_USER=sn_migrate \
+            -e DB_PASSWORD="$MIGRATE_PW" \
+            -e FLYWAY_USER=sn_migrate \
+            -e FLYWAY_PASSWORD="$MIGRATE_PW" \
+            sn-api:ci
           docker run -d --name sn-ci-api --network sn-ci-net \
             -e SPRING_PROFILES_ACTIVE=prod \
             -e DB_HOST=sn-ci-mysql \
             -e DB_SSL_MODE=REQUIRED \
             -e DB_USER=sn_app \
             -e DB_PASSWORD="$APP_PW" \
-            -e FLYWAY_USER=sn_migrate \
-            -e FLYWAY_PASSWORD="$MIGRATE_PW" \
             -e CORS_ALLOWED_ORIGINS=https://app.example.test \
+            -e APP_DOWNLOAD_URL=https://app.example.test/downloads/shreenidhi-finance.apk \
             -e FILE_STORE_SIGNING_KEY="$SIGNING_KEY" \
             -e APP_JWT_SECRET="$JWT_SECRET" \
             sn-api:ci
           ready=0
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             status=$(docker run --rm --network sn-ci-net curlimages/curl:8.11.1 -fsS http://sn-ci-api:8080/actuator/health/readiness || true)
             if echo "$status" | grep -q '"status":"UP"'; then
               ready=1
@@ -264,7 +275,7 @@ jobs:
             --collation-server=utf8mb4_0900_ai_ci \
             --lower-case-table-names=1 \
             --default-time-zone=+05:30
-          for i in $(seq 1 40); do
+          for _ in $(seq 1 40); do
             if docker exec sn-mysql mysqladmin ping -h 127.0.0.1 --silent; then break; fi
             sleep 3
           done
@@ -277,33 +288,16 @@ jobs:
           } | docker exec -i sn-mysql mysql -uroot "-p${MYSQL_ROOT_PW}"
           (cd backend && ./mvnw -B -DskipTests package)
           JAR=$(ls backend/target/microfin-*.jar | head -n 1)
+          # T-30 rule 19: the serving app does not migrate. Run Flyway the way caj-flyway-prod does
+          # (prod,migrate as sn_migrate); the job migrates, logs the schema version and exits 0.
           DB_HOST=127.0.0.1 \
-          DB_PORT=3306 \
           DB_SSL_MODE=REQUIRED \
-          DB_USER=sn_app \
-          DB_PASSWORD="$APP_PW" \
+          DB_USER=sn_migrate \
+          DB_PASSWORD="$MIGRATE_PW" \
           FLYWAY_USER=sn_migrate \
           FLYWAY_PASSWORD="$MIGRATE_PW" \
-          CORS_ALLOWED_ORIGINS=https://app.example.test \
-          FILE_STORE_SIGNING_KEY="$SIGNING_KEY" \
-          APP_JWT_SECRET="$JWT_SECRET" \
-          SPRING_PROFILES_ACTIVE=prod \
-          java -jar "$JAR" > /tmp/sn-api-mig.log 2>&1 &
-          API_PID=$!
-          ready=0
-          for i in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:8080/actuator/health/readiness | grep -q '"status":"UP"'; then
-              ready=1
-              break
-            fi
-            sleep 2
-          done
-          kill "$API_PID" >/dev/null 2>&1 || true
-          wait "$API_PID" >/dev/null 2>&1 || true
-          if [ "$ready" -ne 1 ]; then
-            cat /tmp/sn-api-mig.log
-            exit 1
-          fi
+          SPRING_PROFILES_ACTIVE=prod,migrate \
+          java -jar "$JAR" > /tmp/sn-flyway-mig.log 2>&1 || { cat /tmp/sn-flyway-mig.log; exit 1; }
       - name: Run migration tooling tests (M1-M7)
         working-directory: tools/migration
         env:
@@ -319,3 +313,69 @@ jobs:
       - name: Clean up MySQL container
         if: always()
         run: docker rm -f sn-mysql >/dev/null 2>&1 || true
+
+  release-scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Lint workflows (actionlint)
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7
+      - name: Lint shell scripts (shellcheck)
+        run: |
+          shopt -s nullglob
+          scripts=(scripts/ci/*.sh infra/azure/scripts/*.sh)
+          if [ ${#scripts[@]} -gt 0 ]; then
+            shellcheck "${scripts[@]}"
+          fi
+      - name: Test flyway-verdict fixtures (C2)
+        run: |
+          if ! bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/a-applied.log; then
+            echo "Fixture (a) failed"; exit 1
+          fi
+
+          rc_b=0
+          out_b=$(bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/b-no-migration-only.log 2>&1) || rc_b=$?
+          if [ "$rc_b" -ne 1 ] || ! echo "$out_b" | grep -q "no-migrations-found" || ! echo "$out_b" | grep -q "no-current-version-line"; then
+            echo "Fixture (b) failed: rc=$rc_b out=$out_b"; exit 1
+          fi
+
+          rc_c=0
+          bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/c-validated-zero.log 2>/dev/null || rc_c=$?
+          if [ "$rc_c" -ne 1 ]; then echo "Fixture (c) failed"; exit 1; fi
+
+          rc_d=0
+          bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/d-empty-schema.log 2>/dev/null || rc_d=$?
+          if [ "$rc_d" -ne 1 ]; then echo "Fixture (d) failed"; exit 1; fi
+
+          rc_e=0
+          out_e=$(bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/e-up-to-date.log 2>&1) || rc_e=$?
+          if [ "$rc_e" -ne 0 ] || ! echo "$out_e" | grep -q "APPLIED NOTHING"; then
+            echo "Fixture (e) failed: rc=$rc_e out=$out_e"; exit 1
+          fi
+
+          rc_f=0
+          bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/f-failed-with-applied.log 2>/dev/null || rc_f=$?
+          if [ "$rc_f" -ne 1 ]; then echo "Fixture (f) failed"; exit 1; fi
+      - name: Repo hygiene and Flyway confinement checks (C3)
+        run: |
+          bad_keys=$(git ls-files '*.jks' '*.p12' '*.keystore' 'keystore.properties')
+          if [ -n "$bad_keys" ]; then
+            echo "::error::Keystore files must not be committed: $bad_keys" >&2
+            exit 1
+          fi
+          if [ -f frontend/android/app/src/main/AndroidManifest.xml ]; then
+            grep -q 'android:usesCleartextTraffic="false"' frontend/android/app/src/main/AndroidManifest.xml \
+              || { echo "::error::AndroidManifest.xml must set usesCleartextTraffic=\"false\"" >&2; exit 1; }
+          fi
+          if [ -f frontend/capacitor.config.ts ]; then
+            if grep -qi 'cleartext' frontend/capacitor.config.ts; then
+              echo "::error::capacitor.config.ts must not enable cleartext" >&2
+              exit 1
+            fi
+            grep -q "com.ashtsiddhi.shreenidhifinance" frontend/capacitor.config.ts \
+              || { echo "::error::capacitor.config.ts must use legacy appId" >&2; exit 1; }
+          fi
+          if [ -f backend/src/main/resources/application-prod.yml ]; then
+            grep -Eq 'enabled:[[:space:]]*false' backend/src/main/resources/application-prod.yml \
+              || { echo "::error::application-prod.yml must set spring.flyway.enabled: false" >&2; exit 1; }
+          fi

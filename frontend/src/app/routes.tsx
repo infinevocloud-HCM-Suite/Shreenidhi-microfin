@@ -15,9 +15,12 @@ import { AgentAllocationPage } from '../features/business/agentAllocation/AgentA
 import { CustomerProfilePage } from '../features/business/customers/CustomerProfilePage';
 import { CustomersPage } from '../features/business/customers/CustomersPage';
 import { PenaltiesPage } from '../features/ledger/penalties/PenaltiesPage';
+import { LoanAccountsPage } from '../features/ledger/accounts/LoanAccountsPage';
+import { LoanStatementPage } from '../features/ledger/accounts/LoanStatementPage';
 import { LoanStatusPage } from '../features/ledger/status/LoanStatusPage';
 import { TrialBalancePage } from '../features/ledger/journal/TrialBalancePage';
 import { ReceiptPage } from '../features/ledger/receipts/ReceiptPage';
+import { CollectionPage } from '../features/ledger/collection/CollectionPage';
 import { RecordReceiptPage } from '../features/ledger/receipts/RecordReceiptPage';
 import { CashHandoverPage } from '../features/ledger/handover/CashHandoverPage';
 import { ForeclosuresPage } from '../features/ledger/foreclosure/ForeclosuresPage';
@@ -26,6 +29,7 @@ import { UserFormPage } from '../features/core/users/UserFormPage';
 import { UsersPage } from '../features/core/users/UsersPage';
 import { NotFoundPage } from '../shared/pages/NotFoundPage';
 import { UnauthorizedPage } from '../shared/pages/UnauthorizedPage';
+import { UpdateRequiredPage } from '../features/core/app/UpdateRequiredPage';
 import { APP_ROUTES } from './appRoutes';
 import { AppLayout } from './layout/AppLayout';
 import { AppIndexRedirect } from './routing/AppIndexRedirect';
@@ -46,6 +50,7 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/locations': <LocationsPage />,
   '/app/settings/loan': <LoanSettingsPage />,
   '/app/tools/emi-calculator': <EmiCalculatorPage />,
+  '/app/collection': <CollectionPage />,
   '/app/collection/receipt': <RecordReceiptPage />,
   '/app/collection/cash-handover': <CashHandoverPage />,
   '/app/collection/reversals': <ReversalsPage />,
@@ -55,6 +60,8 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/business/customers/:id': <CustomerProfilePage />,
   '/app/penalties': <PenaltiesPage />,
   '/app/loans/status': <LoanStatusPage />,
+  '/app/loans': <LoanAccountsPage />,
+  '/app/loans/:loanId': <LoanStatementPage />,
   '/app/receipts/:id': <ReceiptPage />,
   '/app/ledger/trial-balance': <TrialBalancePage />,
   ...(import.meta.env.DEV || import.meta.env.VITE_E2E === '1'
@@ -101,6 +108,10 @@ export const router = createBrowserRouter([
   {
     path: '/unauthorized',
     element: <UnauthorizedPage />,
+  },
+  {
+    path: '/update-required',
+    element: <UpdateRequiredPage />,
   },
   {
     path: '/not-found',

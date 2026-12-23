@@ -269,10 +269,11 @@ class MenuIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.roleId").value(bizRole.getId()))
             .andExpect(jsonPath("$.itemKeys").isEmpty())
-            .andExpect(jsonPath("$.options.length()").value(3))
+            .andExpect(jsonPath("$.options.length()").value(4))
             .andExpect(jsonPath("$.options[0].key").value("home"))
-            .andExpect(jsonPath("$.options[1].key").value("record-receipt"))
-            .andExpect(jsonPath("$.options[2].key").value("cash-handover"));
+            .andExpect(jsonPath("$.options[1].key").value("collection-screen"))
+            .andExpect(jsonPath("$.options[2].key").value("record-receipt"))
+            .andExpect(jsonPath("$.options[3].key").value("cash-handover"));
 
         mockMvc.perform(get("/api/roles/999999/phone-bar").with(authentication(adminAuth)))
             .andExpect(status().isNotFound());

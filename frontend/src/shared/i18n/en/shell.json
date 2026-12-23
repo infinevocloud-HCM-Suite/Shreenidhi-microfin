@@ -9,6 +9,7 @@
     "loan-settings": "Loan Settings",
     "emi-calculator": "EMI Calculator",
     "collection": "Collection",
+    "collection-screen": "Collection",
     "ledger": "Ledger",
     "record-receipt": "Record receipt",
     "cash-handover": "Cash handover",
@@ -17,6 +18,7 @@
     "agent-allocation": "Agent allocation",
     "customers": "Customers",
     "penalties": "Penalties",
+    "loan-accounts": "Loan Accounts",
     "loan-status": "Loan status",
     "trial-balance": "Trial balance",
     "more": "More",
@@ -36,7 +38,8 @@
     "username": "User name or email",
     "password": "Password",
     "submit": "Sign in",
-    "submitting": "Signing in..."
+    "submitting": "Signing in...",
+    "downloadApp": "Download the Android app"
   },
   "workspace": {
     "title": "Select workspace",

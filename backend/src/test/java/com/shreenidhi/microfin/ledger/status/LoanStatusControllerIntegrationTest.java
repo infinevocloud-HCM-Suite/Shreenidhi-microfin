@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.error.ApiException;
 import com.shreenidhi.microfin.common.LoanType;
@@ -523,6 +524,10 @@ class LoanStatusControllerIntegrationTest {
             rootJdbc.update("DELETE FROM " + schema + ".loan_status_history");
             rootJdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        rootJdbc.update("DELETE FROM sn_business.application_file");
+        rootJdbc.update("DELETE FROM sn_business.guarantor");
+        rootJdbc.update("DELETE FROM sn_business.guarantor_lock");
+        rootJdbc.update("DELETE FROM sn_business.loan_application");
         rootJdbc.update("DELETE FROM sn_business.customer_file");
         rootJdbc.update("DELETE FROM sn_business.customer");
         rootJdbc.update("DELETE FROM sn_core.job_run_log WHERE job_name IN ('loan-status', 'penalty-charge')");
@@ -559,11 +564,12 @@ class LoanStatusControllerIntegrationTest {
     }
 
     private BusinessLoanAccount saveLoan(String number, LoanStatus status, String cachedOutstanding) {
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        long borrowerId = TestCustomers.insert(migrateJdbc, branch.getId());
         BusinessLoanAccount a = new BusinessLoanAccount();
-        a.setApplicationId(Math.abs(UUID.randomUUID().getMostSignificantBits()));
+        a.setApplicationId(TestBusinessApplications.insert(migrateJdbc, borrowerId, branch.getId()));
         a.setLoanNumber(number);
-        a.setBorrowerId(TestCustomers.insert(
-            TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer), branch.getId()));
+        a.setBorrowerId(borrowerId);
         a.setBranchId(branch.getId());
         a.setProductId(businessProductId);
         a.setPrincipal(new BigDecimal("800.00"));

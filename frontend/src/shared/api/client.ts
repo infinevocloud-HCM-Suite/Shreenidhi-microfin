@@ -24,6 +24,27 @@ export function resolveClientKind(): 'WEB' | 'APP' {
   return import.meta.env.VITE_CLIENT_KIND === 'APP' ? 'APP' : 'WEB';
 }
 
+/** App build's versionCode (T-30 rule 24); the app build fails without it (vite.config.ts). */
+export function resolveAppVersionCode(): string | undefined {
+  const code = import.meta.env.VITE_APP_VERSION_CODE;
+  return resolveClientKind() === 'APP' && code && String(code).trim() ? String(code).trim() : undefined;
+}
+
+export const UPDATE_REQUIRED_STORAGE_KEY = 'sn.updateRequired';
+
+/** Stores the 426 body for /update-required and clears the session (T-30 rule 24). */
+export function rememberUpdateRequired(apiError: ApiError): void {
+  if (typeof sessionStorage === 'undefined') return;
+  const props = apiError.properties ?? {};
+  sessionStorage.setItem(
+    UPDATE_REQUIRED_STORAGE_KEY,
+    JSON.stringify({
+      minVersionCode: props.minVersionCode ?? null,
+      downloadUrl: typeof props.downloadUrl === 'string' ? props.downloadUrl : '',
+    }),
+  );
+}
+
 function generateRequestId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -234,6 +255,10 @@ export function attachApiInterceptors(
       config.headers['X-Request-Id'] = generateRequestId();
     }
     config.headers['X-Client'] = resolveClientKind();
+    const appVersion = resolveAppVersionCode();
+    if (appVersion) {
+      config.headers['X-App-Version'] = appVersion;
+    }
     config.headers['Accept-Language'] = i18n.language || 'en';
     return config;
   });
@@ -249,6 +274,16 @@ export function attachApiInterceptors(
         | undefined;
       const requestUrl = originalConfig?.url;
       const currentPath = hooks.getCurrentPath();
+
+      // T-30 rule 24: any 426 APP_UPDATE_REQUIRED clears the session and routes to /update-required.
+      if (apiError.status === 426 && apiError.code === 'APP_UPDATE_REQUIRED') {
+        rememberUpdateRequired(apiError);
+        hooks.getStore().dispatch(loggedOut({}));
+        if (typeof window !== 'undefined' && !currentPath.startsWith('/update-required')) {
+          window.location.assign('/update-required');
+        }
+        return Promise.reject(apiError);
+      }
 
       if (apiError.status === 401 && !isAuthEndpoint(requestUrl)) {
         const appStore = hooks.getStore();

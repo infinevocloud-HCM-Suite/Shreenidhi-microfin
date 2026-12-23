@@ -1,7 +1,9 @@
 package com.shreenidhi.microfin.core.products;
 
+import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.error.NotFoundException;
 import com.shreenidhi.microfin.common.error.RuleViolationException;
+import com.shreenidhi.microfin.core.products.api.RepaymentFrequency;
 import com.shreenidhi.microfin.core.products.domain.LoanProduct;
 import com.shreenidhi.microfin.core.products.domain.LoanProductRange;
 import com.shreenidhi.microfin.core.products.domain.LoanProductRepository;
@@ -25,7 +27,21 @@ public class ProductCatalogImpl implements ProductCatalog {
     @Override
     @Transactional(readOnly = true)
     public ProductTerms termsOf(Long productId) {
-        LoanProduct p = loadProduct(productId);
+        return toTerms(loadProduct(productId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProductTerms> productsFor(LoanType loanType) {
+        if (loanType == null) {
+            return List.of();
+        }
+        return loanProductRepository.findByLoanTypeOrderByNameAsc(loanType).stream()
+            .map(ProductCatalogImpl::toTerms)
+            .toList();
+    }
+
+    private static ProductTerms toTerms(LoanProduct p) {
         return new ProductTerms(
             p.getId(),
             p.getLoanType(),
@@ -34,7 +50,9 @@ public class ProductCatalogImpl implements ProductCatalog {
             p.getInterestRate(),
             p.getRateBasis(),
             p.getInterestMethod(),
-            EnumSet.copyOf(p.getAllowedFrequencies()),
+            p.getAllowedFrequencies().isEmpty()
+                ? EnumSet.noneOf(RepaymentFrequency.class)
+                : EnumSet.copyOf(p.getAllowedFrequencies()),
             p.getMinAmount(),
             p.getMaxAmount(),
             p.getProcessingFeePercent(),
@@ -48,7 +66,8 @@ public class ProductCatalogImpl implements ProductCatalog {
             p.isSkipHolidays(),
             p.isAllowRateOverride(),
             p.isActive(),
-            p.getForeclosureRebateCapPercent()
+            p.getForeclosureRebateCapPercent(),
+            p.getEffectiveFrom()
         );
     }
 

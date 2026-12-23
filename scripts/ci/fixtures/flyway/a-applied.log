@@ -1,0 +1,9 @@
+Status: Succeeded
+Flyway Community Edition 10.20.1 by Redgate
+Database: jdbc:mysql://mysql-sn-prod.mysql.database.azure.com:3306/sn_core (MySQL 8.4)
+Successfully validated 12 migrations (execution time 00:00.142s)
+Current version of schema `sn_core`: 12
+Migrating schema `sn_core` to version "13 - T-30 example"
+Migrating schema `sn_core` to version "14 - T-30 example 2"
+Migrating schema `sn_core` to version "15 - T-30 example 3"
+Successfully applied 3 migrations to schema `sn_core`, now at version v15 (execution time 00:00.412s)

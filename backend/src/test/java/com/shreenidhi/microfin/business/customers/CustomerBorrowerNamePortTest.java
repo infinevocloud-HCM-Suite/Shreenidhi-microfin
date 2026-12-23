@@ -10,9 +10,12 @@ import static org.mockito.Mockito.when;
 import com.shreenidhi.microfin.business.customers.domain.Customer;
 import com.shreenidhi.microfin.business.customers.domain.CustomerRepository;
 import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.ledger.posting.BorrowerNamePort.BorrowerSummary;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageRequest;
 
 /** Unit tests (U12) for {@link CustomerBorrowerNamePort}. */
 class CustomerBorrowerNamePortTest {
@@ -41,5 +44,44 @@ class CustomerBorrowerNamePortTest {
             .containsEntry(2L, "Lakshmi");
         verify(repo, times(1)).findAllByIdIn(List.of(1L, 2L));
         assertThat(port.namesOf(LoanType.GROUP, List.of(1L, 2L))).isEmpty();
+    }
+
+    @Test // U5
+    void detailsOfMapsFourFieldsAndReturnsEmptyWithoutQueryForGroupOrEmpty() {
+        CustomerRepository repo = mock(CustomerRepository.class);
+        CustomerBorrowerNamePort port = new CustomerBorrowerNamePort(repo);
+
+        Customer c = new Customer();
+        c.setId(7L);
+        c.setCustomerNumber("CUST-007");
+        c.setName("Meera");
+        c.setPhone("9876543210");
+        when(repo.findAllByIdIn(List.of(7L))).thenReturn(List.of(c));
+
+        Map<Long, BorrowerSummary> details = port.detailsOf(LoanType.BUSINESS, List.of(7L));
+        assertThat(details).containsEntry(7L, new BorrowerSummary(7L, "CUST-007", "Meera", "9876543210"));
+        verify(repo, times(1)).findAllByIdIn(List.of(7L));
+
+        assertThat(port.detailsOf(LoanType.GROUP, List.of(7L))).isEmpty();
+        assertThat(port.detailsOf(LoanType.BUSINESS, List.of())).isEmpty();
+        verify(repo, times(1)).findAllByIdIn(List.of(7L));
+    }
+
+    @Test // U5
+    void matchingIdsHandlesShortDigitsBlankGroupAndEscapesWildcards() {
+        CustomerRepository repo = mock(CustomerRepository.class);
+        CustomerBorrowerNamePort port = new CustomerBorrowerNamePort(repo);
+
+        assertThat(port.matchingIds(LoanType.BUSINESS, "98")).isEmpty();
+        assertThat(port.matchingIds(LoanType.BUSINESS, "   ")).isEmpty();
+        assertThat(port.matchingIds(LoanType.GROUP, "Ramesh")).isEmpty();
+        verifyNoInteractions(repo);
+
+        PageRequest cap500 = PageRequest.of(0, 500);
+        when(repo.findIdsByDigitsQuery("987%", cap500)).thenReturn(List.of(11L, 12L));
+        assertThat(port.matchingIds(LoanType.BUSINESS, "987")).containsExactly(11L, 12L);
+
+        when(repo.findIdsByTextQuery("%50!% off!_!!%", "50!% Off!_!!%", cap500)).thenReturn(List.of(22L));
+        assertThat(port.matchingIds(LoanType.BUSINESS, "50% Off_!")).containsExactly(22L);
     }
 }

@@ -83,7 +83,7 @@ Package `com.shreenidhi.microfin`. An ArchUnit test fails the build when a bound
 | `ledger` | both loan schemas | The five money tables, posting service, schedule generator and interest calculator (`ledger.schedule`; holidays through `CollectionCalendar`) _(T-09)_, penalty rules (`ledger.penalty`: job, planner, list, waiver) _(T-10)_, status rules, write-off, **cash handover** (`ledger.handover`: cash in hand from the `CASH_IN_HAND` journal sub-ledger, declaration, branch confirmation posting a HANDOVER entry, shortfall list, `CashLimitGuard` on CASH receipts, `closeMigratedCash` for T-13 / T-14) _(T-37)_, **foreclosure** (`ledger.foreclosure`: preview, maker-checker approval, settlement receipt via `PostingService.postSettlement`, REBATE charge, FORECLOSED; both schemas) _(T-12)_ | `common`, `core` |
 | `business` | `sn_business` | Customers, guarantors, applications, stage records (documents, tele-verification, fee, shop verification, disbursement), agent allocation (per loan) | `common`, `core`, `ledger` |
 | `group` | `sn_group` | Members, nominees, centres, member loans, stage records (foreclosure moved to `ledger.foreclosure` for both loan types _(T-12)_) | `common`, `core`, `ledger` |
-| `reports` | reads all three | Dashboard figures, reports, exports, report schedules | all, read-only |
+| `reports` | reads all three | Dashboard figures, reports, exports, report schedules. `reports.export` is the generic Excel / PDF exporter (Apache POI SXSSF, OpenPDF, bundled Noto Sans): it imports only `common` and the POI / OpenPDF / servlet APIs, never `ledger`, `business`, `group` or `core` (ArchUnit `reportsExportIsGeneric`) _(T-21)_ | all, read-only |
 
 Inside each module: `api` (controllers, request / response records) → `service` (rules, transactions) →
 `domain` (entities, repositories). Controllers never touch repositories. Entities never leave the module as API
@@ -217,6 +217,7 @@ One stage engine for both loan types; the stages are data, not code.
 - The stage list per loan type is a lookup table in `sn_core` (`send_back_barrier` guards money stages `FEE` and `DISBURSEMENT`). Moving a loan to the next stage, sending it back
   or rejecting it is done by `StageEngine`, which checks the stage permission and scope, writes insert-only `sn_core.stage_event`, publishes `StageMoved`, and writes the audit log.
 - Each loan module keeps its own stage records and supplies the form for each stage, plugging into `StageEngine` in `core` through `StageSubjectPort` (`core` never imports `business` or `group`). _(T-47)_
+- Business applications plug in through `BusinessStageSubjectPort`, the only writer of `current_stage`, `stage_status` and `status`. The interest rate of an application and of the T-09 quote both come from `ledger.schedule.RateResolver` (one rule order: override not allowed, product rate locked, rate required, out of range). Guarantee checks lock `sn_business.guarantor_lock` rows in ascending Aadhaar order before counting, and resubmit takes those locks before the application row. The customer profile reads applications through `CustomerApplicationsPort`, owned by `customers` and implemented in `applications`. _(T-34)_
 
 ## 8. Login and permissions
 
@@ -239,7 +240,7 @@ with the agent allocation feature (features I1–I3), not a role setting:
 | Part | Design (built in T-36 for business loans; group loans through the centre's agent in T-42) |
 |---|---|
 | Assignment record | **Per loan, as legacy (decided 2026-12-03):** one row per agent and loan, with start date, end date (blank for permanent) and reason, in `sn_business`. A new loan defaults to the agent of the customer's latest loan. Centres give the same link in `sn_group` through the centre's agent, with history |
-| Rule in code | "Own" means the query joins to the assignment rows for the logged-in user, on the date of the query. A temporary assignment ends by date with no manual step. Built as `LoanTypeOwnership` beans behind the single `CompositeLoanOwnership` (`ledger.posting`; no provider → false), `BusinessLoanOwnership` and the list predicate `BusinessOwnLoans.spec(filter, date)`; "holds on date D" also checks `planned_end_date ≥ D` _(T-36)_ |
+| Rule in code | "Own" means the query joins to the assignment rows for the logged-in user, on the date of the query. A temporary assignment ends by date with no manual step. Built as `LoanTypeOwnership` beans behind the single `CompositeLoanOwnership` (`ledger.posting`; no provider → false), `BusinessLoanOwnership` and the list predicate `BusinessOwnLoans.spec(filter, date)`; "holds on date D" also checks `planned_end_date ≥ D` _(T-36)_. Batch reads shared with T-20: `LoanOwnership.holdersOf` (same date predicate as `holds`; a cover wins over the permanent holder), `BorrowerNamePort.detailsOf` / `matchingIds`, `PostingSupport.loadOpenChargesByLoan` (3 queries for any number of loans) and the receipt builders `buildReceiptSummary` / `toAllocationItems` _(T-21)_ |
 | Who moves customers | **Decided (Q7):** holders of `agent_assignment.manage` at BRANCH or ALL scope (branch managers, admins); OWN scope on manage allows nothing; agents ask the manager off-system _(T-36)_ |
 | Shared customers | **Decided (Q8a):** managers see their branch through BRANCH scope; agents see only their own loans _(T-36)_ |
 | Temporary cover | **Decided (Q9a):** ends by date (nightly job `agent-cover-end`, 00:15 IST, `JobRunner`, one transaction per row under the loan lock; reverts to the permanent holder if still eligible, else the pool) or earlier by a manager (`end-cover`). The same job ends rows of CLOSED / FORECLOSED loans `LOAN_CLOSED`. A user holding loans in a branch cannot be unlinked from it or deactivated (`BusinessAgentAccessGuard`, G-35) _(T-36)_ |
@@ -317,8 +318,13 @@ decides to add one. Consequences, each still open:
 | Monitoring | Application Insights; alerts for down, errors, slow APIs, database space; a monthly cost alert |
 | Set-up as code | Bicep templates kept in this repo under `infra/azure/` (**Proposed**; the review page suggested a separate repo) |
 
-**Today** only the pull-request checks exist (build and tests, module rules, frozen migrations, secret scan).
-The Docker file, templates and deploy pipeline are tickets T-28 and T-30.
+The Docker file and Bicep templates are T-28 _(T-28)_. The deploy pipeline is T-30 _(T-30)_:
+`deploy.yml` (manual, owner-approved `production` environment) backs up the database, runs Flyway as the
+Container Apps job `caj-flyway-prod` (user `sn_migrate`; the serving app never migrates — `spring.flyway.enabled`
+is false in prod), starts the new revision beside the old with no traffic, health-checks it, then shifts traffic;
+`rollback.yml` shifts traffic back to the previous revision. The Android APK (Capacitor, same app id as legacy)
+is built in the same run and published for download; the API refuses older app versions with
+`426 APP_UPDATE_REQUIRED` (`X-Client: APP` + `X-App-Version` below `SN_APP_MIN_VERSION_CODE`).
 
 ## 12. Moving from the legacy app
 
