@@ -27,6 +27,10 @@ import tools.jackson.databind.json.JsonMapper;
 @Configuration
 @EnableMethodSecurity
 @EnableConfigurationProperties(AppVersionProperties.class)
+// Web security exists only where a web server runs; the Flyway migration job boots with
+// web-application-type none (T-30 rule 19), where HttpSecurity has no bean.
+@org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication(
+    type = org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type.SERVLET)
 public class SecurityConfig {
 
     @Bean

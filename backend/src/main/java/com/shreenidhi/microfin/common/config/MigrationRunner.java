@@ -5,6 +5,7 @@ import org.flywaydb.core.api.MigrationInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.SpringApplication;
@@ -26,10 +27,16 @@ public class MigrationRunner implements ApplicationRunner {
 
     private final ObjectProvider<Flyway> flyway;
     private final ConfigurableApplicationContext context;
+    private final boolean exitJvm;
 
-    public MigrationRunner(ObjectProvider<Flyway> flyway, ConfigurableApplicationContext context) {
+    public MigrationRunner(
+        ObjectProvider<Flyway> flyway,
+        ConfigurableApplicationContext context,
+        @Value("${app.migrate.exit-jvm:true}") boolean exitJvm // false only in tests, so the JVM survives
+    ) {
         this.flyway = flyway;
         this.context = context;
+        this.exitJvm = exitJvm;
     }
 
     @Override
@@ -42,6 +49,8 @@ public class MigrationRunner implements ApplicationRunner {
         log.info("Migration job finished. Current version of schema: {}",
             current == null ? "<< Empty Schema >>" : current.getVersion());
         int code = SpringApplication.exit(context, () -> 0);
-        System.exit(code);
+        if (exitJvm) {
+            System.exit(code);
+        }
     }
 }

@@ -9,3 +9,12 @@ spring:
 logging:
   level:
     org.flywaydb: INFO
+app:
+  auth:
+    token:
+      # Placeholder, not a secret: the migration job serves no requests and issues no tokens, but the
+      # token codec bean still constructs. A real APP_JWT_SECRET env var (if present) wins.
+      secret: ${APP_JWT_SECRET:bWlncmF0ZS1qb2ItcGxhY2Vob2xkZXItbm8tdG9rZW5zLWlzc3VlZC1oZXJl}
+  files:
+    # Same: no file links are signed or served by the migration job.
+    signing-key: ${FILE_STORE_SIGNING_KEY:migrate-job-placeholder-key-not-a-secret-32chars}

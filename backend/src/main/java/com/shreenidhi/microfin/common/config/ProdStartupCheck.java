@@ -32,6 +32,11 @@ public class ProdStartupCheck {
 
     @PostConstruct
     void validate() {
+        // T-30 rule 19: the Flyway migration job (prod,migrate) serves no requests — CORS and the
+        // APK download URL are meaningless there, and caj-flyway-prod's env does not carry them.
+        if (environment.acceptsProfiles(Profiles.of("migrate"))) {
+            return;
+        }
         List<String> origins = corsProperties.getAllowedOrigins().stream()
             .filter(origin -> origin != null && !origin.isBlank())
             .map(String::trim)

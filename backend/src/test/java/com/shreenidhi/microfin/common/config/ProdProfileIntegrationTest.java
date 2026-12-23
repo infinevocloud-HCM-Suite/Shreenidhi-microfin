@@ -91,9 +91,11 @@ class ProdProfileIntegrationTest {
         registry.add("spring.datasource.url", () -> jdbcUrl("sn_core", "REQUIRED"));
         registry.add("DB_USER", () -> "sn_app");
         registry.add("DB_PASSWORD", () -> APP_PW);
-        registry.add("FLYWAY_USER", () -> "sn_migrate");
-        registry.add("FLYWAY_PASSWORD", () -> MIGRATE_PW);
-        registry.add("CORS_ALLOWED_ORIGINS", () -> "https://app.example.test");
+        // T-30 rule 19: the prod app has no FLYWAY_* credentials; the schema is migrated beforehand
+        // (ensureDbUsersInitialized) the way caj-flyway-prod does it, as sn_migrate.
+        registry.add("CORS_ALLOWED_ORIGINS", () -> "https://app.example.test,https://localhost");
+        registry.add("APP_DOWNLOAD_URL", () -> "https://app.example.test/downloads/shreenidhi-finance.apk");
+        registry.add("APP_MIN_VERSION_CODE", () -> "1042"); // T-30 I5–I7; only X-Client: APP requests see it
         registry.add("FILE_STORE_SIGNING_KEY", () -> TEST_SIGNING_KEY);
         registry.add("APP_JWT_SECRET", () -> TEST_JWT_SECRET);
     }
@@ -103,7 +105,20 @@ class ProdProfileIntegrationTest {
             return;
         }
         runDbUsersScript();
+        migrateAsSnMigrate();
         usersInitialized = true;
+    }
+
+    /** Applies every Flyway script as sn_migrate, as the migration job does (T-30 rule 19). */
+    private static void migrateAsSnMigrate() {
+        org.flywaydb.core.Flyway.configure()
+            .dataSource(jdbcUrl("sn_core", "REQUIRED"), "sn_migrate", MIGRATE_PW)
+            .schemas("sn_core", "sn_business", "sn_group")
+            .defaultSchema("sn_core")
+            .createSchemas(true)
+            .locations("classpath:db/migration")
+            .load()
+            .migrate();
     }
 
     private static void runDbUsersScript() {
@@ -271,6 +286,60 @@ class ProdProfileIntegrationTest {
             .andExpect(status().isUnauthorized())
             .andExpect(header().string("Access-Control-Allow-Origin", "https://app.example.test"))
             .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    // T-30 I5: an outdated app is refused before login, with CORS headers and no audit row.
+    @Test
+    void i5OutdatedAppLoginGets426WithCorsAndNoAuditRow() throws Exception {
+        long auditRowsBefore = countLoginAuditRows();
+        mockMvc.perform(post("/api/auth/login")
+                .header("Origin", "https://localhost")
+                .header("X-Client", "APP")
+                .header("X-App-Version", "1041")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"asha.k\",\"password\":\"secret-pass-1\"}"))
+            .andExpect(status().isUpgradeRequired())
+            .andExpect(header().string("Access-Control-Allow-Origin", "https://localhost"))
+            .andExpect(jsonPath("$.code").value("APP_UPDATE_REQUIRED"))
+            .andExpect(jsonPath("$.title").value("App update required"))
+            .andExpect(jsonPath("$.minVersionCode").value(1042))
+            .andExpect(jsonPath("$.downloadUrl")
+                .value("https://app.example.test/downloads/shreenidhi-finance.apk"))
+            .andExpect(jsonPath("$.requestId").exists());
+        assertThat(countLoginAuditRows()).isEqualTo(auditRowsBefore);
+    }
+
+    // T-30 I6: a current app version reaches the login flow (401 BAD_CREDENTIALS, not 426).
+    @Test
+    void i6CurrentAppVersionReachesLogin() throws Exception {
+        mockMvc.perform(post("/api/auth/login")
+                .header("Origin", "https://localhost")
+                .header("X-Client", "APP")
+                .header("X-App-Version", "1042")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"asha.k\",\"password\":\"wrong-pass-999\"}"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("BAD_CREDENTIALS"));
+    }
+
+    // T-30 I7: the filter refuses before authorisation, even with a valid user and action.
+    @Test
+    @WithCurrentUser(id = 7, actions = {"test.me"})
+    void i7OutdatedAppWithTokenStillGets426() throws Exception {
+        mockMvc.perform(get("/api/test/me")
+                .header("X-Client", "APP")
+                .header("X-App-Version", "1041"))
+            .andExpect(status().isUpgradeRequired())
+            .andExpect(jsonPath("$.code").value("APP_UPDATE_REQUIRED"));
+    }
+
+    private long countLoginAuditRows() throws SQLException {
+        try (Connection conn = DriverManager.getConnection(jdbcUrl("sn_core", "REQUIRED"), "sn_report", REPORT_PW);
+             Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM sn_core.login_audit")) {
+            rs.next();
+            return rs.getLong(1);
+        }
     }
 
     @Test
