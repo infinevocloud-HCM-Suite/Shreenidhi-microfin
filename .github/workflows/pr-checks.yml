@@ -253,20 +253,14 @@ jobs:
           MIGRATE_PW=$(openssl rand -hex 16)
           APP_PW=$(openssl rand -hex 16)
           REPORT_PW=$(openssl rand -hex 16)
-          SIGNING_KEY=$(openssl rand -hex 24)
-          JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
           echo "::add-mask::$MYSQL_ROOT_PW"
           echo "::add-mask::$MIGRATE_PW"
           echo "::add-mask::$APP_PW"
           echo "::add-mask::$REPORT_PW"
-          echo "::add-mask::$SIGNING_KEY"
-          echo "::add-mask::$JWT_SECRET"
-          echo "MYSQL_ROOT_PW=$MYSQL_ROOT_PW" >> "$GITHUB_ENV"
-          echo "MIGRATE_PW=$MIGRATE_PW" >> "$GITHUB_ENV"
-          echo "APP_PW=$APP_PW" >> "$GITHUB_ENV"
-          echo "REPORT_PW=$REPORT_PW" >> "$GITHUB_ENV"
-          echo "SIGNING_KEY=$SIGNING_KEY" >> "$GITHUB_ENV"
-          echo "JWT_SECRET=$JWT_SECRET" >> "$GITHUB_ENV"
+          {
+            echo "MYSQL_ROOT_PW=$MYSQL_ROOT_PW"
+            echo "MIGRATE_PW=$MIGRATE_PW"
+          } >> "$GITHUB_ENV"
           docker run -d --name sn-mysql -p 127.0.0.1:3306:3306 \
             -e MYSQL_ROOT_PASSWORD="$MYSQL_ROOT_PW" \
             -e TZ=Asia/Kolkata \
@@ -287,7 +281,8 @@ jobs:
             printf "FLUSH PRIVILEGES;\n"
           } | docker exec -i sn-mysql mysql -uroot "-p${MYSQL_ROOT_PW}"
           (cd backend && ./mvnw -B -DskipTests package)
-          JAR=$(ls backend/target/microfin-*.jar | head -n 1)
+          JAR=""
+          for candidate in backend/target/microfin-*.jar; do JAR="$candidate"; break; done
           # T-30 rule 19: the serving app does not migrate. Run Flyway the way caj-flyway-prod does
           # (prod,migrate as sn_migrate); the job migrates, logs the schema version and exits 0.
           DB_HOST=127.0.0.1 \
