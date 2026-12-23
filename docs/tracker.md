@@ -13,10 +13,10 @@ Working days count Monday to Saturday.
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 20 |
-| APPROVED | 8 |
+| NOT-STARTED | 17 |
+| APPROVED | 9 |
 | MERGED | 21 |
-| ABANDONED | 7 |
+| ABANDONED | 9 |
 | **Total** | **56** |
 
 Progress: 142 of 368 estimated days merged (39%).
@@ -26,11 +26,11 @@ Progress: 142 of 368 estimated days merged (39%).
 | A. Foundation | 12 | 12 | 0 | 76 |
 | B. Money | 8 | 8 | 0 | 58 |
 | C. Business loans | 9 | 1 | 4 | 102 |
-| D. Migration and Azure | 8 | 0 | 4 | 62 |
+| D. Migration and Azure | 6 | 0 | 5 | 62 |
+| Dropped | 9 | 0 | 0 | 0 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
 | F. Group loans | 7 | 0 | 0 | 48 |
 | G. Later | 4 | 0 | 0 | 18 |
-| Dropped | 7 | 0 | 0 | 0 |
 <!-- summary:end -->
 
 ## Tickets
@@ -66,9 +66,9 @@ Progress: 142 of 368 estimated days merged (39%).
 | T-21 | Loan Accounts list and loan statement (per-instalment rows, Excel, PDF); shared exporter in reports | Both | Medium | C. Business loans | XL | 12 | T-08, T-10, T-11, T-12, T-25, T-33, T-36, T-38 | APPROVED |  |  | 2026-12-22 |  |  |  |  |  |  | spec [T-21](features/T-21-loan-accounts-statement/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; resized L to XL; Flyway V24; builds the shared pieces T-20 uses and the reports exporter T-26 extends |
 | T-22 | Dashboard | Both | Low | C. Business loans | L | 8 | T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-26 | Reports, Report Schedules, download log, branded exports, mail via outbox | Both | Medium | C. Business loans | XL | 18 | T-08, T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
-| T-45 | Migration tooling: /migrate skill, migration-runner agent, scripts, comparison report, trial sample (owner's session, local) | Both | High | D. Migration and Azure | L | 8 | T-07 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; replaces nightly rebuild; copies into the T-54 tables (schema first, owner 2026-12-23) |
-| T-46 | Copy masters and people: branches, users, roles, customers | Both | High | D. Migration and Azure | M | 4 | T-45, T-33 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; copies into the T-54 tables (schema first, owner 2026-12-23) |
-| T-13 | Copy business loans; replay through posting; loan-by-loan comparison | Business | High | D. Migration and Azure | L | 8 | T-46, T-36; decision 9 | NOT-STARTED |  |  |  |  |  |  |  |  |  | smaller: no nightly job; copies into the T-54 tables (schema first, owner 2026-12-23) |
+| T-45 | Business migration, combined: tooling (/migrate skill, migration-runner agent, scripts), masters, staff, business customers, business loans replayed through the ledger, comparison report (owner's session, local) | Both | High | D. Migration and Azure | XL | 20 | T-07, T-33, T-36; part B: T-34, T-54; decision 9 | APPROVED |  |  | 2026-12-23 |  |  |  |  |  |  | combined spec [T-45](features/T-45-migration-tooling/spec.md) drafted 2026-12-23 (owner: one short spec, one-time activity); replaces the unapproved drafts of T-45, T-46 and T-13 on feature/T-45-migration-tooling; part A (tooling, masters, people) can start now, part B (loans) after T-34 and T-54 merge; no Flyway, no endpoint; open questions answered by the owner 2026-12-23 |
+| T-46 | Copy masters and people: branches, users, roles, customers | Both | High | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | merged into T-45 (owner 2026-12-23): masters and people are part of the combined migration spec |
+| T-13 | Copy business loans; replay through posting; loan-by-loan comparison | Business | High | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | merged into T-45 (owner 2026-12-23): business loans are part of the combined migration spec |
 | T-54 | Remaining target tables, schema first: 20 tables (reports, business fee / shop visit / disbursement and the T-52 tables, all group tables) in one Flyway file, so migration can be rehearsed on the real target | Both | High | D. Migration and Azure | M | 4 | T-34; T-07, T-32, T-33, T-47 | APPROVED |  |  | 2026-12-23 |  |  |  |  |  |  | new (owner 2026-12-23); spec [T-54](features/T-54-remaining-target-tables/spec.md) drafted 2026-12-23 against the approved, unmerged T-34; Flyway V27; no endpoint, no screen; also adds the two group loan_account links and updates the ledger test set-up; all 7 open questions answered by the owner 2026-12-23 |
 | T-28 | Azure for the new app, production only; Docker; Bicep; monitoring; temporary test environment | Both | Medium | D. Migration and Azure | XL | 18 | T-00; decisions 7, N1, E1, Q8-Q10, O5, A3, A5, A6 | APPROVED | Mohit |  | 2026-12-07 |  |  |  |  |  |  | new app only; spec [T-28](features/T-28-azure-production/spec.md) draft 2026-12-07; trial env moved to T-31a; developer Mohit (owner 2026-12-09); gitleaks fingerprints for rbac.bicep GUIDs added to .gitleaksignore (KNOWN_GAPS 8); spec amendment (live `rg-sn-prod` alignment, PR #72) approved by the owner 2026-12-22; owner 2026-12-23: MySQL stays B2s after go-live, read replica dropped |
 | T-29 | Customer files in private storage; copy legacy files | Both | Medium | D. Migration and Azure | L | 8 | T-28, T-33 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
