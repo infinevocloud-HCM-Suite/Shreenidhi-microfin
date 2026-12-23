@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { MIGRATION_ROOT, GuardError, createPool, startRun, finishRun } = require('../lib/db');
+const { MIGRATION_ROOT, GuardError, createPool, startRun, finishRun, safeErrorText } = require('../lib/db');
 const { streamSqlIntoSchema } = require('../lib/mysql-cli');
 
 const WORK_DIR = path.join(MIGRATION_ROOT, 'work');
@@ -43,6 +43,8 @@ async function exportExistingDecisions(pool) {
        FROM sn_legacy.migration_decision
       ORDER BY id`
   );
+  // An empty table after a half-failed restore must not wipe the saved decisions (decision 9).
+  if (rows.length === 0 && fs.existsSync(DECISIONS_FILE)) return 0;
   fs.mkdirSync(WORK_DIR, { recursive: true });
   fs.writeFileSync(DECISIONS_FILE, JSON.stringify(rows, null, 2));
   return rows.length;
@@ -70,6 +72,10 @@ async function importSavedDecisions(pool) {
 }
 
 async function run({ pool, cfg, opts }) {
+  // sn_legacy never exists in production (T-45 rule 2): the restore is a local step only.
+  if (opts.target !== 'local') {
+    throw new GuardError('01-restore runs only against the local database: sn_legacy is never created in production.');
+  }
   if (!opts.dump || !fs.existsSync(opts.dump) || !fs.statSync(opts.dump).isFile()) {
     throw new GuardError(`Dump file not found or unreadable: ${opts.dump || '(missing --dump)'}`);
   }
@@ -107,7 +113,7 @@ async function run({ pool, cfg, opts }) {
     await finishRun(pool, runId, 'SUCCESS', counts);
     return { runId, status: 'PASS', counts };
   } catch (err) {
-    await finishRun(pool, runId, 'FAILED', null, err.message);
+    await finishRun(pool, runId, 'FAILED', null, safeErrorText(err));
     throw err;
   }
 }

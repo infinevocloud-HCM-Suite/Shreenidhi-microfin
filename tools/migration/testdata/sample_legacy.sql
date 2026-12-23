@@ -442,14 +442,16 @@ INSERT INTO `users` (`id`, `email`, `first_name`, `last_name`, `loan_type`, `pas
   (2, 'STAFF1@example.test', 'Asha', 'Synthetic', 'group', 'legacy-bcrypt-ignored', '9876543210', '10002', 'asha.gl'),
   (3, 'mgr@example.test', 'Babu', 'Manager', 'business', 'legacy-bcrypt-ignored', '9876543211', '10003', 'babu.mgr'),
   (4, 'clash@example.test', 'Clash', 'One', 'business', 'legacy-bcrypt-ignored', '9876543212', '10004', 'clash.one'),
-  (5, 'clash@example.test', 'Clash', 'Two', 'group', 'legacy-bcrypt-ignored', '9876543299', '10005', 'clash.two');
+  (5, 'clash@example.test', 'Clash', 'Two', 'group', 'legacy-bcrypt-ignored', '9876543299', '10005', 'clash.two'),
+  (6, '', 'Nokey', 'Synthetic', 'business', 'legacy-bcrypt-ignored', NULL, '10006', 'nokey.staff');
 
 INSERT INTO `user_role_mapping` (`id`, `loan_type`, `role_id`, `user_id`) VALUES
   (1, 'business', 2, '10001'),
   (2, 'group', 3, '10002'),
   (3, 'business', 4, '10003'),
   (4, 'business', 2, '10004'),
-  (5, 'group', 3, '10005');
+  (5, 'group', 3, '10005'),
+  (6, 'business', 4, '10006');
 
 INSERT INTO `user_branch_mapping` (`id`, `user_id`, `branch_id`, `created_by`) VALUES
   (1, '10001', 1, '1'),
@@ -462,7 +464,9 @@ INSERT INTO `loan_applications` (`id`, `customer_id`, `branch_id`, `loan_amount`
   (3, 3, 1, 30000.0, 'APPLY', 'PENDING', '2026-01-06', 'MONTHLY', 2.0000, 3, 'Equipment', '30 Synthetic Road'),
   (4, 1, 1, 10000.0, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3, 'Closed loan test', '10 Synthetic Road'),
   (5, 1, 1, 10000.0, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3, 'Overpay quarantine test', '10 Synthetic Road'),
-  (6, 1, 1, 10000.0, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3, 'Zero-receipt compare test', '10 Synthetic Road');
+  (6, 1, 1, 10000.0, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3, 'Zero-receipt compare test', '10 Synthetic Road'),
+  (7, 5, 1, 15000.0, 'APPLY', 'PENDING', '2026-01-07', 'MONTHLY', 2.0000, 3, 'Duplicate PAN test', '50 Synthetic Road'),
+  (8, 6, 1, 15000.0, 'APPLY', 'PENDING', '2026-01-08', 'MONTHLY', 2.0000, 3, 'Malformed Aadhaar test', '60 Synthetic Road');
 
 INSERT INTO `guarantors` (`id`, `aadhar`, `business`, `name`, `phone`, `relation`, `loan_application_id`) VALUES
   (1, '888877776666', 'Grocery', 'Synthetic Guarantor One', '9876511111', 'BROTHER', 1),
@@ -506,4 +510,6 @@ INSERT INTO `customer` (`id`, `aadhaar_number`, `name`, `gender`, `marital_statu
   (1, '999900001111', 'Synthetic Customer One', 'FEMALE', 'MARRIED', '1990-05-10', '+91 9876500001', 'cust1@example.test', 'ABCDE1234F', '10 Synthetic Road', 'Bengaluru', 'Test State Alpha', '560001', 'Alpha Mart', 'RETAIL', 0, 1),
   (2, '999900002222', 'Synthetic Dup Phone', 'MALE', 'SINGLE', '1992-01-15', '9876500001', NULL, NULL, '20 Synthetic Road', 'Bengaluru', 'Test State Alpha', '560002', 'Dup Store', 'RETAIL', 1, 2),
   (3, NULL, 'Synthetic Missing Aadhaar', 'FEMALE', 'MARRIED', '1988-08-20', '9876500003', NULL, NULL, '30 Synthetic Road', 'Bengaluru', 'Test State Alpha', '560003', 'No Aadhaar Shop', 'RETAIL', 1, 3),
-  (4, '999900004444', 'Synthetic No Application', 'MALE', 'SINGLE', '1993-04-12', '9876500004', 'cust4@example.test', 'WXYZA5678B', '40 Synthetic Road', 'Bengaluru', 'Test State Alpha', '560004', 'Orphan Store', 'RETAIL', 0, NULL);
+  (4, '999900004444', 'Synthetic No Application', 'MALE', 'SINGLE', '1993-04-12', '9876500004', 'cust4@example.test', 'WXYZA5678B', '40 Synthetic Road', 'Bengaluru', 'Test State Alpha', '560004', 'Orphan Store', 'RETAIL', 0, NULL),
+  (5, '999900005555', 'Synthetic Dup Pan', 'MALE', 'SINGLE', '1991-03-03', '9876500005', NULL, 'ABCDE1234F', '50 Synthetic Road', 'Bengaluru', 'Test State Alpha', '560005', 'Dup Pan Store', 'RETAIL', 0, 7),
+  (6, '12345', 'Synthetic Bad Aadhaar', 'FEMALE', 'SINGLE', '1994-06-06', '9876500006', NULL, NULL, '60 Synthetic Road', 'Bengaluru', 'Test State Alpha', '560006', 'Bad Aadhaar Store', 'RETAIL', 0, 8);

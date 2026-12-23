@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawn, execFileSync } = require('child_process');
-const { isLocalHost } = require('./db');
+const { isLocalHost, StepError } = require('./db');
 
 function findMysqlTransport(host) {
   const candidates = [];
@@ -40,12 +40,12 @@ function findMysqlTransport(host) {
     }
   }
 
-  throw new Error('Could not find mysql CLI on PATH or in Program Files, and sn-mysql Docker container is not running.');
+  throw new StepError('Could not find mysql CLI on PATH or in Program Files, and sn-mysql Docker container is not running.');
 }
 
 function streamSqlIntoSchema(cfg, schemaName, sqlFilePath, { disableFkChecks = false } = {}) {
   if (!fs.existsSync(sqlFilePath)) {
-    throw new Error(`SQL file not found: ${sqlFilePath}`);
+    throw new StepError(`SQL file not found: ${sqlFilePath}`);
   }
   const transport = findMysqlTransport(cfg.host);
   const env = { ...process.env, MYSQL_PWD: cfg.password };
@@ -58,7 +58,9 @@ function streamSqlIntoSchema(cfg, schemaName, sqlFilePath, { disableFkChecks = f
         `--user=${cfg.user}`,
         '--default-character-set=utf8mb4'
       ]
-    : ['exec', '-i', '-e', `MYSQL_PWD=${cfg.password}`, transport.container, 'mysql', `--user=${cfg.user}`, '--default-character-set=utf8mb4'];
+    : // TCP inside the container, not the socket: the migration user is created REQUIRE SSL, and only a
+      // TCP connection is encrypted. MYSQL_PWD is passed by name, so the password is not on a command line.
+      ['exec', '-i', '-e', 'MYSQL_PWD', transport.container, 'mysql', '--protocol=TCP', '--host=127.0.0.1', `--user=${cfg.user}`, '--default-character-set=utf8mb4'];
 
   const cmd = transport.kind === 'binary' ? transport.bin : 'docker';
 
@@ -67,13 +69,16 @@ function streamSqlIntoSchema(cfg, schemaName, sqlFilePath, { disableFkChecks = f
     let stderr = '';
     child.stderr.on('data', (chunk) => {
       const text = chunk.toString('utf8');
-      // Avoid echoing SQL lines or credentials; keep only concise MySQL errors.
       if (stderr.length < 2000) stderr += text;
     });
-    child.on('error', reject);
+    child.on('error', (err) => reject(new StepError(`mysql client could not be started (${err.code || 'UNKNOWN'})`)));
     child.on('close', (code) => {
       if (code === 0) resolve();
-      else reject(new Error(`mysql import exited with code ${code}: ${stderr.trim().slice(0, 500)}`));
+      else {
+        // mysql's message can quote row values; keep only "ERROR <code> (<state>) at line <n>" (T-45 rule 3).
+        const codes = (stderr.match(/ERROR \d+ \(\w+\)(?: at line \d+)?/g) || []).slice(0, 3).join('; ');
+        reject(new StepError(`mysql import exited with code ${code}${codes ? `: ${codes}` : ''}`));
+      }
     });
 
     const header = [];
@@ -84,7 +89,7 @@ function streamSqlIntoSchema(cfg, schemaName, sqlFilePath, { disableFkChecks = f
     const stream = fs.createReadStream(sqlFilePath);
     stream.on('error', (err) => {
       child.kill();
-      reject(err);
+      reject(new StepError(`SQL file could not be read (${err.code || 'UNKNOWN'})`));
     });
     stream.on('end', () => {
       if (disableFkChecks) child.stdin.write('\nSET FOREIGN_KEY_CHECKS=1;\n');

@@ -1,4 +1,4 @@
-const { startRun, finishRun } = require('../lib/db');
+const { StepError, safeErrorText, startRun, finishRun } = require('../lib/db');
 const { syncSettingsWithAudit, copyLocations, recordDiff, upsertIdMap } = require('../lib/masters-sync');
 const {
   cleanText,
@@ -17,6 +17,41 @@ const {
 const { resolveCrosswalk } = require('../lib/permission-crosswalk');
 
 const SCOPE_RANK = { OWN: 1, BRANCH: 2, ALL: 3 };
+
+// Each part of the step commits on its own (T-45 §8.3), so a failure in a later part keeps the earlier ones.
+async function inTransaction(pool, fn) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const result = await fn(conn);
+    await conn.commit();
+    return result;
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+// Lock timeouts and deadlocks end the whole transaction; every other database error belongs to one row.
+function isRowError(err) {
+  return Boolean(err && (err.errno || err.sqlState) && err.errno !== 1205 && err.errno !== 1213);
+}
+
+// A bad row never stops the good rows (T-45 rule 9): the row's writes run inside a savepoint; when the
+// database rejects them, only that row is undone and onReject lists it with a coded reason.
+async function rowGuard(conn, write, onReject) {
+  await conn.query('SAVEPOINT migration_row');
+  try {
+    await write();
+    await conn.query('RELEASE SAVEPOINT migration_row');
+  } catch (err) {
+    if (!isRowError(err)) throw err;
+    await conn.query('ROLLBACK TO SAVEPOINT migration_row');
+    await onReject(err);
+  }
+}
 
 async function verifyTargetTables(pool) {
   const [rows] = await pool.query(
@@ -38,7 +73,7 @@ async function verifyTargetTables(pool) {
   ];
   const missing = required.filter((t) => !found.has(t));
   if (missing.length) {
-    throw new Error(`Target schema missing tables required for T-46 full copy: ${missing.join(', ')}`);
+    throw new StepError(`Target schema missing tables required for the T-45 full copy: ${missing.join(', ')}`);
   }
 }
 
@@ -84,7 +119,7 @@ async function copyRolesAndGrants(conn, pool, runId) {
       isSystemRole = Number(existingByKey[0].system_role) === 1;
       if (!isSystemRole) {
         await conn.execute(
-          `UPDATE sn_core.roles SET description = ?, single_branch = ?, active = 1, updated_at = NOW(3), updated_by = 1 WHERE id = ?`,
+          `UPDATE sn_core.roles SET description = ?, single_branch = ?, updated_at = NOW(3), updated_by = 1 WHERE id = ?`,
           [desc, singleBranch, targetId]
         );
       }
@@ -273,6 +308,7 @@ async function copyUsersAndLinks(conn, pool, runId, branchIdMap, roleIdMap) {
   let userBranchesLinked = 0;
   let userBranchMismatches = 0;
   let singleBranchConflicts = 0;
+  let usersRejected = 0;
 
   for (const cluster of clusters) {
     const primary = cluster[0];
@@ -300,7 +336,8 @@ async function copyUsersAndLinks(conn, pool, runId, branchIdMap, roleIdMap) {
     const phone = phones[0] || null;
     const legacyIds = cluster.map((u) => Number(u.id));
 
-    // Look up existing user via migration_id_map, email, or phone (never system id=1)
+    // Look up the existing user: migration_id_map, then the legacy staff id kept as employee_code (the
+    // natural key that survives a fresh restore, rule 8), then e-mail or phone. Never the system user.
     let targetUserId = null;
     let targetLoginId = null;
 
@@ -315,7 +352,23 @@ async function copyUsersAndLinks(conn, pool, runId, branchIdMap, roleIdMap) {
     if (mappedRows.length) {
       targetUserId = Number(mappedRows[0].user_id);
       targetLoginId = Number(mappedRows[0].login_id);
-    } else if (email || phone) {
+    }
+    if (!targetUserId) {
+      const empCodes = [...new Set(cluster.map((u) => cleanText(u.user_id || String(u.id), 20)).filter(Boolean))];
+      const [codeMatch] = await conn.query(
+        `SELECT u.id AS user_id, u.login_id
+           FROM sn_core.users u
+          WHERE u.login_id <> 1 AND u.employee_code IN (${empCodes.map(() => '?').join(',')})
+          ORDER BY u.id
+          LIMIT 1`,
+        empCodes
+      );
+      if (codeMatch.length) {
+        targetUserId = Number(codeMatch[0].user_id);
+        targetLoginId = Number(codeMatch[0].login_id);
+      }
+    }
+    if (!targetUserId && (email || phone)) {
       const conds = [];
       const params = [];
       if (email) { conds.push('LOWER(email) = ?'); params.push(email); }
@@ -334,147 +387,153 @@ async function copyUsersAndLinks(conn, pool, runId, branchIdMap, roleIdMap) {
       }
     }
 
-    const username = await resolveUniqueUsername(conn, normalizeUsername(primary.username, primary.id), targetLoginId);
-    const firstName = cleanText(primary.first_name, 60) || `User${primary.id}`;
-    const lastName = cleanText(primary.last_name, 60);
-    const empCode = await resolveUniqueEmployeeCode(conn, cleanText(primary.user_id || String(primary.id), 20), targetUserId);
+    await rowGuard(conn, async () => {
+      const username = await resolveUniqueUsername(conn, normalizeUsername(primary.username, primary.id), targetLoginId);
+      const firstName = cleanText(primary.first_name, 60) || `User${primary.id}`;
+      const lastName = cleanText(primary.last_name, 60);
+      const empCode = await resolveUniqueEmployeeCode(conn, cleanText(primary.user_id || String(primary.id), 20), targetUserId);
 
-    if (targetLoginId && targetUserId) {
-      await conn.execute(
-        `UPDATE sn_core.user_login
-            SET username = ?, email = ?, phone = ?, active = 1, updated_at = NOW(3), updated_by = 1
-          WHERE id = ?`,
-        [username, email, phone, targetLoginId]
-      );
-      await conn.execute(
-        `UPDATE sn_core.users
-            SET first_name = ?, last_name = ?, employee_code = ?, active = 1, updated_at = NOW(3), updated_by = 1
-          WHERE id = ?`,
-        [firstName, lastName, empCode, targetUserId]
-      );
-    } else {
-      const [insLogin] = await conn.execute(
-        `INSERT INTO sn_core.user_login
-           (username, email, phone, password_hash, must_reset_password, failed_attempts, active, created_at, created_by)
-         VALUES (?, ?, ?, '!', 1, 0, 1, NOW(3), 1)`,
-        [username, email, phone]
-      );
-      targetLoginId = Number(insLogin.insertId);
-      const [insUser] = await conn.execute(
-        `INSERT INTO sn_core.users
-           (login_id, first_name, last_name, employee_code, default_workspace, active, created_at, created_by)
-         VALUES (?, ?, ?, ?, NULL, 1, NOW(3), 1)`,
-        [targetLoginId, firstName, lastName, empCode]
-      );
-      targetUserId = Number(insUser.insertId);
-    }
-
-    for (const u of cluster) {
-      await upsertIdMap(conn, 'USER', u.id, u.user_id || String(u.id), 'sn_core', 'users', targetUserId);
-    }
-
-    usersCopied++;
-    if (cluster.length > 1) {
-      mergedPeople++;
-      mergedUserGroups.push(legacyIds.map((id) => `USR-${id}`).join('+'));
-    }
-
-    // Gather union of roles and branches across all merged legacy rows
-    const userKeys = [...new Set(cluster.flatMap((u) => [u.user_id, String(u.id)]).filter(Boolean).map((k) => String(k).trim()))];
-    const targetRoles = new Map();
-    for (const k of userKeys) {
-      for (const legacyRoleId of (rolesByUserKey.get(k) || [])) {
-        const mapped = roleIdMap.get(legacyRoleId);
-        if (mapped) targetRoles.set(mapped.id, mapped);
-      }
-    }
-
-    const workspaces = new Set();
-    const singleBranchTypes = new Set();
-    for (const role of targetRoles.values()) {
-      await conn.execute(
-        `INSERT IGNORE INTO sn_core.user_role (user_id, role_id, created_at, created_by) VALUES (?, ?, NOW(3), 1)`,
-        [targetUserId, role.id]
-      );
-      userRolesLinked++;
-      if (role.loanType === 'BOTH') {
-        workspaces.add('BUSINESS');
-        workspaces.add('GROUP');
-        if (role.singleBranch === 1) {
-          singleBranchTypes.add('BUSINESS');
-          singleBranchTypes.add('GROUP');
-        }
+      if (targetLoginId && targetUserId) {
+        await conn.execute(
+          `UPDATE sn_core.user_login
+              SET username = ?, email = ?, phone = ?, updated_at = NOW(3), updated_by = 1
+            WHERE id = ?`,
+          [username, email, phone, targetLoginId]
+        );
+        await conn.execute(
+          `UPDATE sn_core.users
+              SET first_name = ?, last_name = ?, employee_code = ?, updated_at = NOW(3), updated_by = 1
+            WHERE id = ?`,
+          [firstName, lastName, empCode, targetUserId]
+        );
       } else {
-        workspaces.add(role.loanType);
-        if (role.singleBranch === 1) singleBranchTypes.add(role.loanType);
-      }
-    }
-
-    const candidateBranches = new Map();
-    for (const k of userKeys) {
-      for (const legacyBranchId of (branchesByUserKey.get(k) || [])) {
-        const b = branchIdMap.get(legacyBranchId);
-        if (b) candidateBranches.set(b.id, b);
-      }
-    }
-
-    const fittingBranches = [];
-    for (const b of candidateBranches.values()) {
-      if (!fitsBranchWorkspace(b.loanType, workspaces)) {
-        const { status } = await recordDiff(
-          pool,
-          runId,
-          'CORE',
-          'USER_BRANCH_MISMATCH',
-          `USR-${primary.id}`,
-          `branch:${b.code}`,
-          b.loanType,
-          [...workspaces].join(',') || 'NONE',
-          'OUTSIDE_WORKSPACES'
+        const [insLogin] = await conn.execute(
+          `INSERT INTO sn_core.user_login
+             (username, email, phone, password_hash, must_reset_password, failed_attempts, active, created_at, created_by)
+           VALUES (?, ?, ?, '!', 1, 0, 1, NOW(3), 1)`,
+          [username, email, phone]
         );
-        if (status === 'OPEN') userBranchMismatches++;
-        continue;
-      }
-      fittingBranches.push(b);
-    }
-
-    fittingBranches.sort((a, b) => a.id - b.id);
-    const blockedBranchIds = new Set();
-    for (const lt of singleBranchTypes) {
-      const ltBranches = fittingBranches.filter((b) => b.loanType === lt || b.loanType === 'BOTH');
-      if (ltBranches.length > 1) {
-        const { status } = await recordDiff(
-          pool,
-          runId,
-          'CORE',
-          'USER_SINGLE_BRANCH_CONFLICT',
-          `USR-${primary.id}`,
-          `branch_count:${lt}`,
-          String(ltBranches.length),
-          '1',
-          'KEPT_PRIMARY_BRANCH'
+        targetLoginId = Number(insLogin.insertId);
+        const [insUser] = await conn.execute(
+          `INSERT INTO sn_core.users
+             (login_id, first_name, last_name, employee_code, default_workspace, active, created_at, created_by)
+           VALUES (?, ?, ?, ?, NULL, 1, NOW(3), 1)`,
+          [targetLoginId, firstName, lastName, empCode]
         );
-        if (status === 'OPEN') singleBranchConflicts++;
-        for (let idx = 1; idx < ltBranches.length; idx++) {
-          blockedBranchIds.add(ltBranches[idx].id);
+        targetUserId = Number(insUser.insertId);
+      }
+
+      for (const u of cluster) {
+        await upsertIdMap(conn, 'USER', u.id, u.user_id || String(u.id), 'sn_core', 'users', targetUserId);
+      }
+
+      // Gather union of roles and branches across all merged legacy rows
+      const userKeys = [...new Set(cluster.flatMap((u) => [u.user_id, String(u.id)]).filter(Boolean).map((k) => String(k).trim()))];
+      const targetRoles = new Map();
+      for (const k of userKeys) {
+        for (const legacyRoleId of (rolesByUserKey.get(k) || [])) {
+          const mapped = roleIdMap.get(legacyRoleId);
+          if (mapped) targetRoles.set(mapped.id, mapped);
         }
       }
-    }
-    const branchesToKeep = fittingBranches.filter((b) => !blockedBranchIds.has(b.id));
 
-    for (let i = 0; i < branchesToKeep.length; i++) {
-      const b = branchesToKeep[i];
-      await conn.execute(
-        `INSERT INTO sn_core.user_branch (user_id, branch_id, primary_branch, created_at, created_by)
-         VALUES (?, ?, ?, NOW(3), 1)
-         ON DUPLICATE KEY UPDATE primary_branch = VALUES(primary_branch), updated_at = NOW(3), updated_by = 1`,
-        [targetUserId, b.id, i === 0 ? 1 : 0]
-      );
-      userBranchesLinked++;
-    }
+      const workspaces = new Set();
+      const singleBranchTypes = new Set();
+      for (const role of targetRoles.values()) {
+        await conn.execute(
+          `INSERT IGNORE INTO sn_core.user_role (user_id, role_id, created_at, created_by) VALUES (?, ?, NOW(3), 1)`,
+          [targetUserId, role.id]
+        );
+        userRolesLinked++;
+        if (role.loanType === 'BOTH') {
+          workspaces.add('BUSINESS');
+          workspaces.add('GROUP');
+          if (role.singleBranch === 1) {
+            singleBranchTypes.add('BUSINESS');
+            singleBranchTypes.add('GROUP');
+          }
+        } else {
+          workspaces.add(role.loanType);
+          if (role.singleBranch === 1) singleBranchTypes.add(role.loanType);
+        }
+      }
+
+      const candidateBranches = new Map();
+      for (const k of userKeys) {
+        for (const legacyBranchId of (branchesByUserKey.get(k) || [])) {
+          const b = branchIdMap.get(legacyBranchId);
+          if (b) candidateBranches.set(b.id, b);
+        }
+      }
+
+      const fittingBranches = [];
+      for (const b of candidateBranches.values()) {
+        if (!fitsBranchWorkspace(b.loanType, workspaces)) {
+          const { status } = await recordDiff(
+            pool,
+            runId,
+            'CORE',
+            'USER_BRANCH_MISMATCH',
+            `USR-${primary.id}`,
+            `branch:${b.code}`,
+            b.loanType,
+            [...workspaces].join(',') || 'NONE',
+            'OUTSIDE_WORKSPACES'
+          );
+          if (status === 'OPEN') userBranchMismatches++;
+          continue;
+        }
+        fittingBranches.push(b);
+      }
+
+      fittingBranches.sort((a, b) => a.id - b.id);
+      const blockedBranchIds = new Set();
+      for (const lt of singleBranchTypes) {
+        const ltBranches = fittingBranches.filter((b) => b.loanType === lt || b.loanType === 'BOTH');
+        if (ltBranches.length > 1) {
+          const { status } = await recordDiff(
+            pool,
+            runId,
+            'CORE',
+            'USER_SINGLE_BRANCH_CONFLICT',
+            `USR-${primary.id}`,
+            `branch_count:${lt}`,
+            String(ltBranches.length),
+            '1',
+            'KEPT_PRIMARY_BRANCH'
+          );
+          if (status === 'OPEN') singleBranchConflicts++;
+          for (let idx = 1; idx < ltBranches.length; idx++) {
+            blockedBranchIds.add(ltBranches[idx].id);
+          }
+        }
+      }
+      const branchesToKeep = fittingBranches.filter((b) => !blockedBranchIds.has(b.id));
+
+      for (let i = 0; i < branchesToKeep.length; i++) {
+        const b = branchesToKeep[i];
+        await conn.execute(
+          `INSERT INTO sn_core.user_branch (user_id, branch_id, primary_branch, created_at, created_by)
+           VALUES (?, ?, ?, NOW(3), 1)
+           ON DUPLICATE KEY UPDATE primary_branch = VALUES(primary_branch), updated_at = NOW(3), updated_by = 1`,
+          [targetUserId, b.id, i === 0 ? 1 : 0]
+        );
+        userBranchesLinked++;
+      }
+
+      usersCopied++;
+      if (cluster.length > 1) {
+        mergedPeople++;
+        mergedUserGroups.push(legacyIds.map((id) => `USR-${id}`).join('+'));
+      }
+    }, async (err) => {
+      await recordDiff(pool, runId, 'CORE', 'USER_REJECTED', `USR-${primary.id}`, 'row', 'REJECTED', 'SKIPPED', safeErrorText(err));
+      usersRejected++;
+    });
   }
 
   return {
+    usersRejected,
     usersCopied,
     mergedPeople,
     mergedUserGroups,
@@ -503,12 +562,14 @@ async function copyBusinessCustomers(conn, pool, runId, branchIdMap) {
   const stateByName = new Map(stateRows.map((s) => [String(s.name).trim().toLowerCase(), Number(s.id)]));
 
   const [existingCustomers] = await conn.query(
-    `SELECT id, customer_number, aadhaar_number, phone, migrated_from FROM sn_business.customer`
+    `SELECT id, customer_number, aadhaar_number, phone, pan_number, migrated_from FROM sn_business.customer`
   );
   const byMigratedFrom = new Map();
   const ownerByAadhaar = new Map();
   const ownerByPhone = new Map();
+  const ownerByPan = new Map();
   for (const ec of existingCustomers) {
+    if (ec.pan_number) ownerByPan.set(ec.pan_number, { customerNumber: ec.customer_number, migratedFrom: ec.migrated_from });
     if (ec.migrated_from) byMigratedFrom.set(String(ec.migrated_from), ec);
     ownerByAadhaar.set(ec.aadhaar_number, { customerNumber: ec.customer_number, migratedFrom: ec.migrated_from });
     ownerByPhone.set(ec.phone, { customerNumber: ec.customer_number, migratedFrom: ec.migrated_from });
@@ -583,7 +644,14 @@ async function copyBusinessCustomers(conn, pool, runId, branchIdMap) {
       continue;
     }
 
+    // PAN is unique in sn_business.customer; a second customer with the same PAN is listed, not guessed.
     const pan = normalizePan(c.pan_number);
+    const panOwner = pan ? ownerByPan.get(pan) : null;
+    if (panOwner && panOwner.migratedFrom !== migStr) {
+      await recordDiff(pool, runId, 'BUSINESS', 'CUSTOMER_CONFLICT', legacyKey, 'pan_number', 'DUPLICATE', panOwner.customerNumber, 'DUPLICATE_PAN');
+      customersQuarantined++;
+      continue;
+    }
     const pincode = normalizePincode(c.pincode);
     const email = normalizeEmail(c.email);
     const rawGender = cleanText(c.gender, 20);
@@ -601,36 +669,45 @@ async function copyBusinessCustomers(conn, pool, runId, branchIdMap) {
     let targetId;
     let customerNumber;
 
-    if (existing) {
-      targetId = Number(existing.id);
-      customerNumber = existing.customer_number;
-      await conn.execute(
-        `UPDATE sn_business.customer
-            SET aadhaar_number = ?, pan_number = ?, name = ?, gender = ?, date_of_birth = ?, marital_status = ?,
-                phone = ?, email = ?, address = ?, district = ?, state_id = ?, pincode = ?,
-                business_name = ?, business_type = ?, branch_id = ?, status = 'ACTIVE',
-                updated_at = NOW(3), updated_by = 1
-          WHERE id = ?`,
-        [aadhaar, pan, name, gender, c.dob || null, maritalStatus, phone, email, address, district, stateId, pincode, businessName, businessType, targetBranch.id, targetId]
-      );
-    } else {
-      customerNumber = `CUS-${String(c.id).padStart(6, '0')}`;
-      const [ins] = await conn.execute(
-        `INSERT INTO sn_business.customer
-           (customer_number, aadhaar_number, pan_number, name, gender, date_of_birth, marital_status,
-            phone, email, address, district, state_id, pincode, business_name, business_type,
-            branch_id, status, migrated_from, created_at, created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, NOW(3), 1)`,
-        [customerNumber, aadhaar, pan, name, gender, c.dob || null, maritalStatus, phone, email, address, district, stateId, pincode, businessName, businessType, targetBranch.id, migStr]
-      );
-      targetId = Number(ins.insertId);
-      byMigratedFrom.set(migStr, { id: targetId, customer_number: customerNumber });
-    }
+    await rowGuard(conn, async () => {
 
-    ownerByAadhaar.set(aadhaar, { customerNumber, migratedFrom: migStr });
-    ownerByPhone.set(phone, { customerNumber, migratedFrom: migStr });
-    await upsertIdMap(conn, 'CUSTOMER', c.id, customerNumber, 'sn_business', 'customer', targetId);
-    customersCopied++;
+      if (existing) {
+        targetId = Number(existing.id);
+        customerNumber = existing.customer_number;
+        await conn.execute(
+          `UPDATE sn_business.customer
+              SET aadhaar_number = ?, pan_number = ?, name = ?, gender = ?, date_of_birth = ?, marital_status = ?,
+                  phone = ?, email = ?, address = ?, district = ?, state_id = ?, pincode = ?,
+                  business_name = ?, business_type = ?, branch_id = ?,
+                  updated_at = NOW(3), updated_by = 1
+            WHERE id = ?`,
+          [aadhaar, pan, name, gender, c.dob || null, maritalStatus, phone, email, address, district, stateId, pincode, businessName, businessType, targetBranch.id, targetId]
+        );
+      } else {
+        customerNumber = `CUS-${String(c.id).padStart(6, '0')}`;
+        const [ins] = await conn.execute(
+          `INSERT INTO sn_business.customer
+             (customer_number, aadhaar_number, pan_number, name, gender, date_of_birth, marital_status,
+              phone, email, address, district, state_id, pincode, business_name, business_type,
+              branch_id, status, migrated_from, created_at, created_by)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, NOW(3), 1)`,
+          [customerNumber, aadhaar, pan, name, gender, c.dob || null, maritalStatus, phone, email, address, district, stateId, pincode, businessName, businessType, targetBranch.id, migStr]
+        );
+        targetId = Number(ins.insertId);
+        byMigratedFrom.set(migStr, { id: targetId, customer_number: customerNumber });
+      }
+
+      await upsertIdMap(conn, 'CUSTOMER', c.id, customerNumber, 'sn_business', 'customer', targetId);
+      ownerByAadhaar.set(aadhaar, { customerNumber, migratedFrom: migStr });
+      ownerByPhone.set(phone, { customerNumber, migratedFrom: migStr });
+      if (pan) ownerByPan.set(pan, { customerNumber, migratedFrom: migStr });
+      customersCopied++;
+    }, async (err) => {
+      // e.g. a date of birth the database refuses: listed by code only, never with the value.
+      if (!existing) byMigratedFrom.delete(migStr);
+      await recordDiff(pool, runId, 'BUSINESS', 'CUSTOMER_REJECTED', legacyKey, 'row', 'REJECTED', 'SKIPPED', safeErrorText(err));
+      customersQuarantined++;
+    });
   }
 
   return { customersCopied, customersQuarantined };
@@ -638,21 +715,17 @@ async function copyBusinessCustomers(conn, pool, runId, branchIdMap) {
 
 async function run({ pool, opts }) {
   const runId = await startRun(pool, '03-masters', opts.mode);
-  const conn = await pool.getConnection();
   try {
     await verifyTargetTables(pool);
-    await conn.beginTransaction();
 
-    const settingsCounts = await syncSettingsWithAudit(conn);
-    const { counts: locCounts, maps: locMaps } = await copyLocations(conn, pool, runId, {
-      sampleLimit: null,
-      recordIdMap: true
-    });
-    const { counts: roleCounts, roleIdMap } = await copyRolesAndGrants(conn, pool, runId);
-    const userCounts = await copyUsersAndLinks(conn, pool, runId, locMaps.branchIdMap, roleIdMap);
-    const customerCounts = await copyBusinessCustomers(conn, pool, runId, locMaps.branchIdMap);
-
-    await conn.commit();
+    // Settings → locations → roles and grants → staff → customers, each in its own transaction (§8.3).
+    const settingsCounts = await inTransaction(pool, (conn) => syncSettingsWithAudit(conn));
+    const { counts: locCounts, maps: locMaps } = await inTransaction(pool, (conn) =>
+      copyLocations(conn, pool, runId, { sampleLimit: null, recordIdMap: true })
+    );
+    const { counts: roleCounts, roleIdMap } = await inTransaction(pool, (conn) => copyRolesAndGrants(conn, pool, runId));
+    const userCounts = await inTransaction(pool, (conn) => copyUsersAndLinks(conn, pool, runId, locMaps.branchIdMap, roleIdMap));
+    const customerCounts = await inTransaction(pool, (conn) => copyBusinessCustomers(conn, pool, runId, locMaps.branchIdMap));
 
     const counts = {
       ...settingsCounts,
@@ -664,11 +737,8 @@ async function run({ pool, opts }) {
     await finishRun(pool, runId, 'SUCCESS', counts);
     return { runId, status: 'PASS', counts };
   } catch (err) {
-    await conn.rollback();
-    await finishRun(pool, runId, 'FAILED', null, err.message);
+    await finishRun(pool, runId, 'FAILED', null, safeErrorText(err));
     throw err;
-  } finally {
-    conn.release();
   }
 }
 

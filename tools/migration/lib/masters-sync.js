@@ -1,4 +1,4 @@
-const { formatLocationCode } = require('./db');
+const { formatLocationCode, StepError } = require('./db');
 
 async function recordDiff(pool, runId, loanType, entityKind, legacyKey, figure, legacyVal, newVal, extraDiff = null) {
   const [dec] = await pool.query(
@@ -80,7 +80,7 @@ async function syncProductFromLegacy(conn, legacyType, productCode, goLiveKey) {
   const ls = lsRows[0];
 
   const [prodRows] = await conn.query(`SELECT id FROM sn_core.loan_product WHERE code = ?`, [productCode]);
-  if (!prodRows.length) throw new Error(`Seeded product ${productCode} missing from sn_core.loan_product.`);
+  if (!prodRows.length) throw new StepError(`Seeded product ${productCode} missing from sn_core.loan_product.`);
   const productId = prodRows[0].id;
 
   await conn.execute(

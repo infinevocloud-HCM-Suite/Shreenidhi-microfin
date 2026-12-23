@@ -1,4 +1,17 @@
-const { startRun, finishRun } = require('../lib/db');
+const fs = require('fs');
+const path = require('path');
+const { REPO_ROOT, StepError, startRun, finishRun, safeErrorText } = require('../lib/db');
+
+// The version the target must be at: the highest Flyway file in this checkout (T-45 §8.2).
+function expectedFlywayVersion() {
+  const dir = path.join(REPO_ROOT, 'backend', 'src', 'main', 'resources', 'db', 'migration');
+  const versions = fs.readdirSync(dir)
+    .map((f) => /^V(\d+)__.+\.sql$/.exec(f))
+    .filter(Boolean)
+    .map((m) => Number(m[1]));
+  if (!versions.length) throw new StepError('No Flyway files found in backend/src/main/resources/db/migration.');
+  return Math.max(...versions);
+}
 
 async function safeCount(pool, sql) {
   const [rows] = await pool.query(sql);
@@ -34,23 +47,29 @@ async function run({ pool, opts }) {
   try {
     const coreTables = await tableSet(pool, 'sn_core');
     if (!coreTables.has('flyway_schema_history') || !coreTables.has('loan_product') || !coreTables.has('branch')) {
-      throw new Error('Target schema sn_core is missing Flyway baseline tables (flyway_schema_history, loan_product, branch).');
+      throw new StepError('Target schema sn_core is missing Flyway baseline tables (flyway_schema_history, loan_product, branch).');
     }
     const [fwRows] = await pool.query(
-      `SELECT version FROM sn_core.flyway_schema_history WHERE success = 1 ORDER BY installed_rank DESC LIMIT 1`
+      `SELECT version FROM sn_core.flyway_schema_history WHERE success = 1 AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1`
     );
     const flywayVersion = fwRows.length ? String(fwRows[0].version) : 'NONE';
+    const expectedVersion = expectedFlywayVersion();
+    if (Number(flywayVersion) !== expectedVersion) {
+      throw new StepError(
+        `Target database is at Flyway version ${flywayVersion}, expected ${expectedVersion} (the latest file in this checkout). Run Flyway first.`
+      );
+    }
     const productsPresent = await safeCount(
       pool,
       `SELECT COUNT(*) FROM sn_core.loan_product WHERE code IN ('BL-STD', 'GL-STD')`
     );
     if (productsPresent < 2) {
-      throw new Error(`Expected seeded BL-STD and GL-STD in sn_core.loan_product, found ${productsPresent}.`);
+      throw new StepError(`Expected seeded BL-STD and GL-STD in sn_core.loan_product, found ${productsPresent}.`);
     }
 
     const missingPartBTables = await findMissingPartBTables(pool);
     if (opts.requirePartB && missingPartBTables.length > 0) {
-      throw new Error(`Target schema is missing Part B tables (T-34 / T-54): ${missingPartBTables.join(', ')}`);
+      throw new StepError(`Target schema is missing Part B tables (T-34 / T-54): ${missingPartBTables.join(', ')}`);
     }
 
     const legacyTables = await tableSet(pool, 'sn_legacy');
@@ -145,9 +164,9 @@ async function run({ pool, opts }) {
     await finishRun(pool, runId, 'SUCCESS', counts);
     return { runId, status: 'PASS', counts };
   } catch (err) {
-    await finishRun(pool, runId, 'FAILED', null, err.message);
+    await finishRun(pool, runId, 'FAILED', null, safeErrorText(err));
     throw err;
   }
 }
 
-module.exports = { run, findMissingPartBTables, PART_B_TABLES };
+module.exports = { run, findMissingPartBTables, PART_B_TABLES, expectedFlywayVersion };

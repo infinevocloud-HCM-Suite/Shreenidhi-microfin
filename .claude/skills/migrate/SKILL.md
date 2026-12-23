@@ -14,12 +14,12 @@ Local, deterministic migration workflow (`docs/architecture.md` §12, decisions 
    - Delegate all script execution to the **`migration-runner`** agent (`.claude/agents/migration-runner.md`), which returns **only** step status, row counts, aggregate monetary totals, and non-PII `sn_legacy.migration_diff` rows.
    - Never copy legacy seed users (`user`, `role`), legacy password hashes (`users.password`), or properties/credentials from the dump.
    - Never commit dump files (`*.sql`, `*.sql.gz`), `sn_legacy` exports, or `tools/migration/work/` outputs.
-2. **Database user & target host guards (`T-45` §2 rules 6–7):**
+2. **Database user & target host guards (`T-45` §2 rules 4–5):**
    - Scripts must connect with `FLYWAY_USER` / `FLYWAY_PASSWORD` (`sn_migrate` or local owner), **never** `sn_app` (which lacks `sn_legacy` access and cannot write immutable tables like `audit_log` or `loan_receipt`).
    - Default target is `--target local` (`localhost` / `127.0.0.1`). Any non-localhost host requires explicit `--target prod --confirm-backup <backup-id>` and `--mode full` (go-live `T-31a`/`T-31b` only; on Azure production also open/close firewall with `db-firewall.sh` per `T-28`).
    - Never write to or alter the live legacy database (`CLAUDE.md` rule 11).
 3. **One write path for money (`CLAUDE.md` rule 7):**
-   - Schedules are rebuilt via `ScheduleGenerator` (`T-09`); historical payments are replayed chronologically via `PostingService.replay` (`T-08`). Never copy stale legacy totals (`loan_schedule` balances, `payment_collection`, `loan_emi` paid flags) directly.
+   - Schedules are rebuilt via `ScheduleService.write` (`T-09`); historical payments are replayed chronologically through the ledger's replay methods (`T-45` rule 17). Never copy stale legacy totals (`loan_schedule` balances, `payment_collection`, `loan_emi` paid flags) directly.
 
 ## 1. Legacy Source Reference (Verified 58-Table Structure)
 
@@ -58,19 +58,18 @@ Run via **`migration-runner`** (`node tools/migration/migrate.js ...`). Stop on 
    - Recreate `sn_legacy` (`utf8mb4_0900_ai_ci`) and stream `<path>` with `FOREIGN_KEY_CHECKS=0` (required for `members` ↔ `nominees`).
    - Apply `tools/migration/sql/00_staging_tables.sql` (`migration_run`, `migration_diff`, `migration_decision`, `migration_id_map`) and restore `decisions.json`.
 2. **`02-preflight`:**
-   - Verify target `sn_core.flyway_schema_history` version, `BL-STD`/`GL-STD` seed presence, and report missing Part B tables (`T-34` / `T-54`; pass `--require-part-b` to stop if any are missing).
+   - Stop unless the target `sn_core.flyway_schema_history` version equals the latest Flyway file in the checkout; verify `BL-STD`/`GL-STD` seed presence, and report missing Part B tables (`T-34` / `T-54`; pass `--require-part-b` to stop if any are missing).
    - Run hygiene & orphan checks across physical FKs, unconstrained `VARCHAR`/ID tables, `users` duplicates, and `customer` hygiene; output counts and non-PII keys only.
-   - **Gate:** If blocking duplicates or unmapped orphans exist in `full` mode, stop and list them for owner cleanup before copying.
+   - The counts are a report, not a gate: `03-masters` skips each dirty row and lists it in `migration_diff` (`T-45` rule 9).
 3. **`03-trial-masters` (`--mode trial`) / `03-masters` (`--mode full`, T-45 Part A):**
    - `--mode trial`: Overwrite `BL-STD`/`GL-STD`, `loan_product_range`, `penalty_rule`, and `app_setting` (`golive.*`) from `sn_legacy.loan_settings` / `loan_amount_range*`; write 1 `sn_core.audit_log` row (`action = 'SETTING'`, `user_id = 1`, snapshot includes `penalty_job_start_month`); copy up to `--sample-limit` (default `5`) `states` → `region` → `branch`.
    - `--mode full`: Copy all `states` → `region` → `branch` (respecting `BRANCH_REGION` decisions or `R000` `'Unassigned'`), `roles` → `role_permission` (crosswalk checked against `permission` and `T-05` fit, `ADMIN` preserved, agent roles flagged single-branch and listed), merged `user_login` (`password_hash = '!'`, `must_reset_password = 1`) + `users` + `user_role` + `user_branch` (merged groups listed by coded key), and `sn_business.customer` (deriving `branch_id` from `loan_applications`, skipping dirty/duplicate/no-application rows into `migration_diff`), recording non-PII mappings in `sn_legacy.migration_id_map`.
 4. **`04-loans-replay` (T-45 Part B, after `T-34`/`T-54`; `T-14` group loans separate):**
-   - `--mode trial`: Logs `SKIPPED` cleanly.
-   - `--mode full`: Stops cleanly if `T-34`/`T-54` target tables are missing. Otherwise invokes the offline `@Profile("migration")` Java runner (`BusinessLoanMigrationRunner`, zero web endpoints) using `ScheduleService.write` (`T-09`), `JournalService.postDisbursement`, and ledger replay methods, skipping/rolling back invalid loans per-loan into `sn_legacy.migration_diff`.
+   - **Not built yet.** In both modes the step copies nothing and reports `SKIPPED`; `05-compare` then reports the loans as not compared. Part B adds the applications, the loans and the replay through the ledger (`T-45` rules 16–20).
    - `T-14` (future): Replays `sn_group` members, centres, and group loans.
 5. **`05-compare`:**
    - Compare `sn_legacy` settings, table counts (states, regions, branches, roles, users, customers), and (once `04-loans-replay` has run) loan-by-loan figures against `sn_core`/`sn_business`/`sn_group`.
-   - Write discrepancies to `sn_legacy.migration_diff`; auto-resolve rows matching `sn_legacy.migration_decision`.
+   - Write discrepancies to `sn_legacy.migration_diff`; rows matching `sn_legacy.migration_decision` are `RESOLVED`, including `OPEN` rows written by earlier steps.
    - **Gate (Decision 9):** If `OPEN` rows remain in `migration_diff`, stop and present the non-PII difference list to the owner; record choices via `node tools/migration/decide.js` and re-run `05-compare` (or full pipeline) until clean.
 
 ## 3. Reporting Format (Return to Owner)

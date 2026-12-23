@@ -1,4 +1,4 @@
-const { startRun, finishRun } = require('../lib/db');
+const { startRun, finishRun, safeErrorText } = require('../lib/db');
 const { syncSettingsWithAudit, copyLocations } = require('../lib/masters-sync');
 
 async function run({ pool, opts }) {
@@ -23,7 +23,7 @@ async function run({ pool, opts }) {
     return { runId, status: 'PASS', counts };
   } catch (err) {
     await conn.rollback();
-    await finishRun(pool, runId, 'FAILED', null, err.message);
+    await finishRun(pool, runId, 'FAILED', null, safeErrorText(err));
     throw err;
   } finally {
     conn.release();

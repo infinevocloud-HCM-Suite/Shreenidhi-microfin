@@ -17,6 +17,7 @@ Pass the exact flags given by `/migrate` (e.g. `--mode trial --target local --du
 ## Strict PII & Secret Rules
 - Never print, inspect, or return customer names, phone numbers, Aadhaar, PAN, addresses, emails, passwords, or raw SQL dump contents.
 - If a step fails, read at most the last 15 lines of the non-PII runner log/error summary—never dump rows from `sn_legacy`.
+- Never connect to the live legacy database, by any tool (`CLAUDE.md` rule 11): the only legacy source is the local `sn_legacy` restore.
 - Never connect using `sn_app` or run against a remote host without `--target prod --confirm-backup <id>` as instructed by `/migrate`.
 
 ## Reply (nothing else)

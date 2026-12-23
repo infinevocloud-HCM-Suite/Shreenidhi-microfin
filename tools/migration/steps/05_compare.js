@@ -1,4 +1,4 @@
-const { startRun, finishRun, formatLocationCode } = require('../lib/db');
+const { startRun, finishRun, formatLocationCode, safeErrorText } = require('../lib/db');
 const { recordDiff } = require('../lib/masters-sync');
 const { normalizeAadhaar, normalizeIndianPhone, cleanText } = require('../lib/normalize');
 
@@ -93,6 +93,24 @@ async function compareFullMastersAndPeople(pool, runId, bump) {
   const [targetCusts] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_business.customer WHERE migrated_from IS NOT NULL`);
   if (Number(mappedCusts[0].cnt) !== Number(targetCusts[0].cnt)) {
     bump((await recordDiff(pool, runId, 'BUSINESS', 'CUSTOMER', 'ALL', 'map_vs_target_count', String(mappedCusts[0].cnt), String(targetCusts[0].cnt))).status);
+  }
+
+  // Spec §5: customers copied = legacy − listed. Every legacy customer is either mapped or has a line in
+  // the latest 03-masters run; one that is neither is a difference of its own.
+  const [unaccounted] = await pool.query(
+    `SELECT c.id
+       FROM sn_legacy.customer c
+       LEFT JOIN sn_legacy.migration_id_map m ON m.entity_kind = 'CUSTOMER' AND m.legacy_id = c.id
+      WHERE m.id IS NULL
+        AND NOT EXISTS (
+              SELECT 1 FROM sn_legacy.migration_diff d
+               WHERE d.legacy_key = CONCAT('CUST-', c.id)
+                 AND d.entity_kind IN ('CUSTOMER_HYGIENE', 'CUSTOMER_CONFLICT', 'CUSTOMER_REJECTED')
+                 AND d.run_id = (SELECT MAX(id) FROM sn_legacy.migration_run WHERE step_name = '03-masters'))
+      ORDER BY c.id`
+  );
+  for (const c of unaccounted) {
+    bump((await recordDiff(pool, runId, 'BUSINESS', 'CUSTOMER', `CUST-${c.id}`, 'present', '1', '0')).status);
   }
 
   let validCustomerCount = 0;
@@ -244,6 +262,17 @@ async function run({ pool, opts }) {
       else resolvedDiffs++;
     };
 
+    // A decision recorded after a step ran closes that step's lines too (§8.5, rule 22): without this,
+    // 03-masters lines stayed OPEN until 03-masters was run again.
+    const [resolved] = await pool.query(
+      `UPDATE sn_legacy.migration_diff d
+         JOIN sn_legacy.migration_decision x
+           ON x.loan_type = d.loan_type AND x.entity_kind = d.entity_kind
+          AND x.legacy_key = d.legacy_key AND x.figure = d.figure
+          SET d.status = 'RESOLVED', d.chosen_source = x.chosen_source, d.reason = x.reason
+        WHERE d.status = 'OPEN'`
+    );
+
     const locCounts = await compareLocationsAndSettings(pool, runId, opts, bump);
     const fullCounts = opts.mode === 'full' ? await compareFullMastersAndPeople(pool, runId, bump) : {};
     let loanCounts = {};
@@ -278,6 +307,7 @@ async function run({ pool, opts }) {
       ...locCounts,
       ...fullCounts,
       ...loanCounts,
+      earlierDiffsResolvedByDecision: Number(resolved.affectedRows),
       openDiffsInCompare: openDiffs,
       resolvedDiffsInCompare: resolvedDiffs,
       priorStepConflictsOpen: Number(priorOpen[0].cnt)
@@ -285,7 +315,7 @@ async function run({ pool, opts }) {
     await finishRun(pool, runId, 'SUCCESS', counts);
     return { runId, status: 'PASS', counts };
   } catch (err) {
-    await finishRun(pool, runId, 'FAILED', null, err.message);
+    await finishRun(pool, runId, 'FAILED', null, safeErrorText(err));
     throw err;
   }
 }

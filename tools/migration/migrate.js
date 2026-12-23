@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-const { loadEnvFile, parseCliArgs, validateGuardrails, createPool, GuardError } = require('./lib/db');
+const { loadEnvFile, parseCliArgs, validateGuardrails, createPool, GuardError, safeErrorText } = require('./lib/db');
 
 const STEPS = {
   '01-restore': require('./steps/01_restore'),
@@ -69,21 +69,23 @@ async function main() {
       console.log(`- ${name}: ${res.status} (runId=${res.runId}) ${JSON.stringify(res.counts)}`);
     }
 
-    const runIds = summary.map((s) => Number(s.runId)).filter((id) => Number.isInteger(id) && id > 0);
-    const [openDiffs] = runIds.length
-      ? await pool.query(
-          `SELECT d.loan_type, d.entity_kind, d.legacy_key, d.figure, d.legacy_value, d.new_value, d.difference
-             FROM sn_legacy.migration_diff d
-            WHERE d.status = 'OPEN'
-              AND d.run_id IN (${runIds.map(() => '?').join(',')})
-            ORDER BY d.id
-            LIMIT 100`,
-          runIds
-        ).catch(() => [[]])
-      : [[]];
-
-    if (openDiffs.length) {
-      console.log(`\nOpen diffs (${openDiffs.length}):`);
+    // Open differences = the OPEN lines of the latest run of every step, not only the steps run now, so a
+    // lone `--step 05-compare` cannot hide open 03-masters lines. A failed query fails the run: "clean" is
+    // printed only when the count really is 0 (T-45 rule 22).
+    const latestRuns = `SELECT MAX(id) FROM sn_legacy.migration_run GROUP BY step_name`;
+    const [[{ total }]] = await pool.query(
+      `SELECT COUNT(*) AS total FROM sn_legacy.migration_diff WHERE status = 'OPEN' AND run_id IN (${latestRuns})`
+    );
+    const openTotal = Number(total);
+    if (openTotal > 0) {
+      const [openDiffs] = await pool.query(
+        `SELECT d.loan_type, d.entity_kind, d.legacy_key, d.figure, d.legacy_value, d.new_value, d.difference
+           FROM sn_legacy.migration_diff d
+          WHERE d.status = 'OPEN' AND d.run_id IN (${latestRuns})
+          ORDER BY d.id
+          LIMIT 100`
+      );
+      console.log(`\nOpen diffs: ${openTotal}${openTotal > openDiffs.length ? ` (first ${openDiffs.length} shown)` : ''}`);
       for (const d of openDiffs) {
         console.log(`- ${d.loan_type} · ${d.entity_kind} · ${d.legacy_key} · ${d.figure}: legacy=${d.legacy_value} new=${d.new_value} (${d.difference})`);
       }
@@ -91,7 +93,7 @@ async function main() {
       console.log('\nOpen diffs: 0. Migration clean.');
     }
   } catch (err) {
-    console.error(`[MIGRATION FAILED] ${err.message}`);
+    console.error(`[MIGRATION FAILED] ${safeErrorText(err)}`);
     process.exit(err instanceof GuardError ? 2 : 1);
   } finally {
     await pool.end();

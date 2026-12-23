@@ -1,5 +1,5 @@
 /**
- * Pure formatting and validation helpers for T-46 master and people migration.
+ * Pure formatting and validation helpers for the T-45 master and people migration.
  * Never log raw PII inputs passed into these helpers.
  */
 
@@ -86,8 +86,10 @@ function fitsBranchWorkspace(branchLoanType, workspaces) {
   return workspaces.has(branchLoanType);
 }
 
+// Owner's answer to T-45 open question 2: a role whose legacy name contains "agent" is one-branch-only
+// ("Agents", "FieldAgent", "Sub-Agent" included).
 function isAgentRoleName(roleName) {
-  return /\bagent\b/i.test(String(roleName || '').replace(/[_-]+/g, ' '));
+  return /agent/i.test(String(roleName || ''));
 }
 
 module.exports = {

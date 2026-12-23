@@ -13,6 +13,26 @@ class GuardError extends Error {
   }
 }
 
+// An error whose message this tooling wrote itself: step names, table names, counts, coded keys.
+// Only these messages (and GuardError's) may be printed or stored (T-45 rule 3).
+class StepError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'StepError';
+  }
+}
+
+// What may be printed or stored about a failure. A driver or MySQL message can quote the offending
+// value ("Duplicate entry '<phone>'"), so for those only the error code is kept (T-45 rule 3).
+function safeErrorText(err) {
+  if (!err) return 'ERROR UNKNOWN';
+  if (err instanceof GuardError || err instanceof StepError) return err.message;
+  if (err.sqlState || err.errno || (typeof err.code === 'string' && err.code.startsWith('ER_'))) {
+    return `DB_ERROR ${err.code || 'UNKNOWN'} (errno ${err.errno ?? 'n/a'})`;
+  }
+  return `ERROR ${err.code || err.name || 'UNKNOWN'}`;
+}
+
 function loadEnvFile(rootDir = REPO_ROOT) {
   const envPath = path.join(rootDir, '.env');
   if (!fs.existsSync(envPath)) return false;
@@ -149,6 +169,8 @@ module.exports = {
   REPO_ROOT,
   MIGRATION_ROOT,
   GuardError,
+  StepError,
+  safeErrorText,
   loadEnvFile,
   parseCliArgs,
   isLocalHost,

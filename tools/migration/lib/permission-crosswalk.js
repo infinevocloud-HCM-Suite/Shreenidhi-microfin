@@ -22,7 +22,8 @@ const ACTION_CROSSWALK = {
   'user-management': [{ code: 'user.view', scope: 'BRANCH' }],
   'view-user': [{ code: 'user.view', scope: 'BRANCH' }],
   'register-new-user': [{ code: 'user.view', scope: 'BRANCH' }, { code: 'user.edit', scope: 'BRANCH' }],
-  'update-user': [{ code: 'user.view', scope: 'BRANCH' }, { code: 'user.edit', scope: 'BRANCH' }, { code: 'user.password.reset', scope: 'BRANCH' }],
+  // No user.password.reset here: legacy "update-user" only edits a user (T-45 rule 13: never grant more).
+  'update-user': [{ code: 'user.view', scope: 'BRANCH' }, { code: 'user.edit', scope: 'BRANCH' }],
   'delete-user': [{ code: 'user.deactivate', scope: 'BRANCH' }],
 
   // Settings (T-32)
