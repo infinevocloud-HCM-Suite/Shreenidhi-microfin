@@ -1,0 +1,45 @@
+{
+  "role": {
+    "name": "sn-api"
+  },
+  "instrumentation": {
+    "logging": {
+      "level": "OFF"
+    }
+  },
+  "sampling": {
+    "percentage": 100,
+    "overrides": [
+      {
+        "telemetryType": "request",
+        "attributes": [
+          {
+            "key": "url.path",
+            "value": "^/actuator/health(/.*)?$",
+            "matchType": "regexp"
+          }
+        ],
+        "percentage": 0
+      }
+    ]
+  },
+  "preview": {
+    "processors": [
+      {
+        "type": "attribute",
+        "actions": [
+          {
+            "key": "url.query",
+            "action": "delete"
+          },
+          {
+            "key": "url.full",
+            "pattern": "(?<base>[^?]*)\\?.*",
+            "replace": "${base}",
+            "action": "mask"
+          }
+        ]
+      }
+    ]
+  }
+}

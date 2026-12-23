@@ -1,0 +1,11 @@
+# Exclude local environment files, build outputs, IDE files, and tests from the Docker context
+.env
+.env.*
+target/
+src/test/
+*.pem
+*.key
+*.log
+.git/
+.gitignore
+.mvn/wrapper/maven-wrapper.jar
