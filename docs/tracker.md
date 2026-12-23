@@ -14,8 +14,8 @@ Working days count Monday to Saturday.
 | Status | Tickets |
 | --- | --- |
 | NOT-STARTED | 15 |
-| APPROVED | 11 |
-| MERGED | 21 |
+| APPROVED | 10 |
+| MERGED | 22 |
 | ABANDONED | 9 |
 | **Total** | **56** |
 
@@ -63,7 +63,7 @@ Progress: 142 of 368 estimated days merged (39%).
 | T-35 | Business fee, shop verification, disbursement creating the loan account | Business | High | C. Business loans | L | 8 | T-34, T-09, T-08, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
 | T-19 | Loan Pipeline screen with a tab per stage | Both | Medium | C. Business loans | XL | 18 | T-47, T-34, T-52, T-35, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  | gains the four business stage forms (apply, documents, tele-verification, shop) from T-34/T-52, owner 2026-12-22; re-check estimate at /design |
 | T-20 | Collection screen with scope, receipts, penalty list; phone layout | Both | Medium | C. Business loans | XL | 16 | T-08, T-10, T-11, T-21, T-25, T-33, T-36, T-37, T-38, T-06 | APPROVED |  |  | 2026-12-22 |  |  |  |  |  |  | spec [T-20](features/T-20-collection-screen/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; Flyway V25; build after T-21 (shared pieces); B5 centre sheet moved to T-53, period due lists to T-26 |
-| T-21 | Loan Accounts list and loan statement (per-instalment rows, Excel, PDF); shared exporter in reports | Both | Medium | C. Business loans | XL | 12 | T-08, T-10, T-11, T-12, T-25, T-33, T-36, T-38 | APPROVED |  |  | 2026-12-22 |  |  |  |  |  |  | spec [T-21](features/T-21-loan-accounts-statement/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; resized L to XL; Flyway V24; builds the shared pieces T-20 uses and the reports exporter T-26 extends |
+| T-21 | Loan Accounts list and loan statement (per-instalment rows, Excel, PDF); shared exporter in reports | Both | Medium | C. Business loans | XL | 12 | T-08, T-10, T-11, T-12, T-25, T-33, T-36, T-38 | MERGED | Sayeed | S Banerjee (owner) | 2026-12-22 | 2026-12-22 | #91 | 2026-12-23 | 2026-12-23 | 1 | 1 | spec [T-21](features/T-21-loan-accounts-statement/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; resized L to XL; Flyway V24; builds the shared pieces T-20 uses and the reports exporter T-26 extends; built by Sayeed on a side branch (V23, built before T-34); owner review 2026-12-23: export guard kept as the spec's single `hasAuthority('loan.account.export')` (EndpointSecurityTest grants the scope parent of a scopeless BUTTON code), SMALL fixed in session (streaming exports, charge allocations, receipt status/reason, stronger I2/I3 and e2e, OFL licence), no LARGE; merged PR #91 2026-12-23 with CI secret-scan red from the unmerged T-30 branch (KNOWN_GAPS 52) |
 | T-22 | Dashboard | Both | Low | C. Business loans | L | 8 | T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-26 | Reports, Report Schedules, download log, branded exports, mail via outbox | Both | Medium | C. Business loans | XL | 18 | T-08, T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
 | T-45 | Business migration, combined: tooling (/migrate skill, migration-runner agent, scripts), masters, staff, business customers, business loans replayed through the ledger, comparison report (owner's session, local) | Both | High | D. Migration and Azure | XL | 20 | T-07, T-33, T-36; part B: T-34, T-54; decision 9 | APPROVED | Aishwariya |  | 2026-12-23 |  |  |  |  |  |  | combined spec [T-45](features/T-45-migration-tooling/spec.md) drafted 2026-12-23 (owner: one short spec, one-time activity); replaces the unapproved drafts of T-45, T-46 and T-13 on feature/T-45-migration-tooling; part A (tooling, masters, people) can start now, part B (loans) after T-34 and T-54 merge; no Flyway, no endpoint; open questions answered by the owner 2026-12-23 |
@@ -120,5 +120,5 @@ are not counted against the developer. Read the figures with the ticket mix in m
 | Krushna Sonalkar | 0 | 1 | 4 | 2 | 200% | 1.0 | 2.0 | 0 | 0 |
 | Mohit | 3 | 0 | 0 | - | - | - | - | 0 | 0 |
 | Sarthak | 0 | 8 | 66 | 13 | 508% | 0.4 | 1.5 | 0 | 0 |
-| Sayeed | 0 | 4 | 32 | 4 | 800% | 0.0 | 1.0 | 0 | 0 |
+| Sayeed | 0 | 5 | 44 | 6 | 733% | 0.2 | 1.0 | 0 | 0 |
 <!-- perf:end -->
