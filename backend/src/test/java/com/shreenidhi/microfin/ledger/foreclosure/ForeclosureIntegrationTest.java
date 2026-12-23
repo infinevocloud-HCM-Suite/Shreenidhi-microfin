@@ -13,6 +13,7 @@ import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignmentReposit
 import com.shreenidhi.microfin.business.agents.domain.AssignmentKind;
 import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
+import com.shreenidhi.microfin.group.applications.TestGroupApplications;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
@@ -227,6 +228,9 @@ class ForeclosureIntegrationTest {
         migrateJdbc.update("DELETE FROM sn_business.loan_application");
         migrateJdbc.update("DELETE FROM sn_business.customer_file");
         migrateJdbc.update("DELETE FROM sn_business.customer");
+        migrateJdbc.update("DELETE FROM sn_group.member_loan_application");
+        migrateJdbc.update("DELETE FROM sn_group.centre");
+        migrateJdbc.update("DELETE FROM sn_group.member");
         migrateJdbc.update("DELETE FROM sn_core.audit_log");
         migrateJdbc.update("DELETE FROM sn_core.number_sequence");
         migrateJdbc.update("DELETE FROM sn_core.user_branch");
@@ -1166,10 +1170,12 @@ class ForeclosureIntegrationTest {
 
     private Long createGroupLoan(long appId, String loanNumber, Long bId) {
         return transactionTemplate.execute(status -> {
+            long memberId = TestGroupApplications.insertMember(appJdbc, bId);
+            long realAppId = TestGroupApplications.insert(appJdbc, memberId, bId, glProdId);
             GroupLoanAccount loan = new GroupLoanAccount();
-            loan.setApplicationId(appId);
+            loan.setApplicationId(realAppId);
             loan.setLoanNumber(loanNumber);
-            loan.setBorrowerId(1L);
+            loan.setBorrowerId(memberId);
             loan.setBranchId(bId);
             loan.setProductId(glProdId);
             loan.setPrincipal(new BigDecimal("12000.00"));

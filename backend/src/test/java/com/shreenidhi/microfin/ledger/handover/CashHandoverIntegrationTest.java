@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.shreenidhi.microfin.TestcontainersConfiguration;
 import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
+import com.shreenidhi.microfin.group.applications.TestGroupApplications;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
@@ -279,6 +280,9 @@ class CashHandoverIntegrationTest {
         jdbc.update("DELETE FROM sn_business.loan_application");
         jdbc.update("DELETE FROM sn_business.customer_file");
         jdbc.update("DELETE FROM sn_business.customer");
+        jdbc.update("DELETE FROM sn_group.member_loan_application");
+        jdbc.update("DELETE FROM sn_group.centre");
+        jdbc.update("DELETE FROM sn_group.member");
         jdbc.update("DELETE FROM sn_core.audit_log");
         jdbc.update("DELETE FROM sn_core.number_sequence");
         jdbc.update("DELETE FROM sn_core.user_branch");
@@ -1469,11 +1473,13 @@ class CashHandoverIntegrationTest {
     }
 
     private GroupLoanAccount createGroupLoan(Long appId, String loanNumber, Long branchId, Long productId) {
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        long memberId = TestGroupApplications.insertMember(migrateJdbc, branchId);
+        long realAppId = TestGroupApplications.insert(migrateJdbc, memberId, branchId, productId);
         GroupLoanAccount loan = new GroupLoanAccount();
-        loan.setApplicationId(appId);
+        loan.setApplicationId(realAppId);
         loan.setLoanNumber(loanNumber);
-        loan.setBorrowerId(TestCustomers.insert(
-            TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer), branchId));
+        loan.setBorrowerId(memberId);
         loan.setBranchId(branchId);
         loan.setProductId(productId);
         loan.setPrincipal(new BigDecimal("10000.00"));

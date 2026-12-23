@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.shreenidhi.microfin.TestcontainersConfiguration;
 import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
+import com.shreenidhi.microfin.group.applications.TestGroupApplications;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
@@ -227,6 +228,9 @@ class ReceiptControllerIntegrationTest {
         jdbc.update("DELETE FROM sn_business.loan_application");
         jdbc.update("DELETE FROM sn_business.customer_file");
         jdbc.update("DELETE FROM sn_business.customer");
+        jdbc.update("DELETE FROM sn_group.member_loan_application");
+        jdbc.update("DELETE FROM sn_group.centre");
+        jdbc.update("DELETE FROM sn_group.member");
         jdbc.update("DELETE FROM sn_core.audit_log");
         jdbc.update("DELETE FROM sn_core.number_sequence");
         jdbc.update("DELETE ps FROM sn_core.penalty_slab ps JOIN sn_core.penalty_rule pr ON ps.penalty_rule_id = pr.id JOIN sn_core.loan_product p ON pr.product_id = p.id WHERE p.code LIKE 'T08-%'");
@@ -879,10 +883,12 @@ class ReceiptControllerIntegrationTest {
             false,
             d -> false
         );
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        long memberId = TestGroupApplications.insertMember(migrateJdbc, branchId);
         GroupLoanAccount account = new GroupLoanAccount();
-        account.setApplicationId(appId);
+        account.setApplicationId(TestGroupApplications.insert(migrateJdbc, memberId, branchId, productId));
         account.setLoanNumber(loanNumber);
-        account.setBorrowerId(601L);
+        account.setBorrowerId(memberId);
         account.setBranchId(branchId);
         account.setProductId(productId);
         account.setPrincipal(new BigDecimal("25000.00"));
