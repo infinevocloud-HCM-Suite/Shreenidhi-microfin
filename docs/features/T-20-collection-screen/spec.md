@@ -5,11 +5,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | C. Business loans (C5) — `docs/order-of-work.md` |
 | Loan type | Both (shared `ledger` query APIs and React screen for `BUSINESS` and `GROUP`) |
 | Branch | `feature/T-20-collection-screen` (from `develop`) |
-| PR | #… |
+| PR | #97 (merged 2026-12-23) |
 | Depends on | `T-08` (#50), `T-10` (#56), `T-11` (#66), `T-25` (#61), `T-33` (#68), `T-36` (#59), `T-37` (#75), `T-38` (#73), `T-06` (#43) (MERGED) · **`T-21`** (must be MERGED first: builds the shared `BorrowerNamePort` / `LoanOwnership` / `PostingSupport` pieces this spec cites "from T-21 §6") · decisions: `Q8a`, `N2` (DECIDED) |
 | Approved by / date | Owner, 2026-12-22 |
 
@@ -318,13 +318,13 @@ DELETE FROM sn_core.menu_item WHERE item_key = 'collection-screen';
 (The first statement removes any shortcuts admins pinned after release.) Data impact: none (no domain/money tables modified).
 
 ## 13. Docs to update (docs-sync)
-- [ ] `docs/base/database.md`: `sn_core.menu_item` (`collection-screen`, `V25`)
-- [ ] `docs/base/api.md`: the 4 `/api/collection/*` endpoints
-- [ ] `docs/base/screens.md`: Collection screen (`/app/collection`, desktop & phone layout, filter visibility)
-- [ ] `docs/base/features.md`: `H4` (line 111) — group "centres the user holds" scope → `T-42` / `T-53`; `H12` (line 120) — today's due list in `T-20`, period due list → `T-26`
-- [ ] `docs/base/open-questions.md`: `B5` (line 137) — owner answer column → `T-53` (depends on `T-42`)
-- [ ] `docs/architecture.md` §4: `LoanOwnership.heldPeriods` (T-20); `StaffReadService.activeHoldersInBranch` as the collector source
-- [ ] `docs/KNOWN_GAPS.md`: scale threshold (> 2,000 open loans per scope) only if triggered
+- [x] `docs/base/database.md`: `sn_core.menu_item` (`collection-screen`, `V25`)
+- [x] `docs/base/api.md`: the 4 `/api/collection/*` endpoints
+- [x] `docs/base/screens.md`: Collection screen (`/app/collection`, desktop & phone layout, filter visibility)
+- [x] `docs/base/features.md`: `H4` (line 111) — group "centres the user holds" scope → `T-42` / `T-53`; `H12` (line 120) — today's due list in `T-20`, period due list → `T-26`
+- [x] `docs/base/open-questions.md`: `B5` (line 137) — owner answer column → `T-53` (depends on `T-42`)
+- [x] `docs/architecture.md` §4: `LoanOwnership.heldPeriods` (T-20); `StaffReadService.activeHoldersInBranch` as the collector source
+- [x] `docs/KNOWN_GAPS.md`: scale threshold not reached; the chunked dues load is gap 54
 
 ## 14. Assumptions
 1. `T-08`, `T-10`, `T-11`, `T-25`, `T-33`, `T-36`, `T-37`, `T-38`, `T-06` are MERGED on `develop`; `T-21` merges before `T-20` starts and provides exactly the D1 names cited in §6.

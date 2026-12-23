@@ -15,18 +15,17 @@ Working days count Monday to Saturday.
 | --- | --- |
 | NOT-STARTED | 15 |
 | APPROVED | 6 |
-| IN-BUILD | 1 |
-| MERGED | 25 |
+| MERGED | 26 |
 | ABANDONED | 9 |
 | **Total** | **56** |
 
-Progress: 188 of 368 estimated days merged (51%).
+Progress: 204 of 368 estimated days merged (55%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
 | A. Foundation | 12 | 12 | 0 | 76 |
 | B. Money | 8 | 8 | 0 | 58 |
-| C. Business loans | 9 | 3 | 2 | 102 |
+| C. Business loans | 9 | 4 | 1 | 102 |
 | D. Migration and Azure | 6 | 2 | 4 | 62 |
 | Dropped | 9 | 0 | 0 | 0 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
@@ -63,7 +62,7 @@ Progress: 188 of 368 estimated days merged (51%).
 | T-52 | Business document verification and tele-verification (rules, attempts, stage-only reject/send-back) | Business | High | C. Business loans | L | 6 | T-54, T-34, T-47, T-33 | APPROVED |  |  | 2026-12-22 |  |  |  |  |  |  | new (split from T-34, owner 2026-12-22); spec [T-52](features/T-52-document-tele-verification/spec.md) drafted 2026-12-22; Flyway V26; no screen (forms in T-19); tables moved to T-54 (approved 2026-12-23): depends on T-54; own Flyway = setting only |
 | T-35 | Business fee, shop verification, disbursement creating the loan account | Business | High | C. Business loans | L | 8 | T-34, T-09, T-08, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
 | T-19 | Loan Pipeline screen with a tab per stage | Both | Medium | C. Business loans | XL | 18 | T-47, T-34, T-52, T-35, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  | gains the four business stage forms (apply, documents, tele-verification, shop) from T-34/T-52, owner 2026-12-22; re-check estimate at /design |
-| T-20 | Collection screen with scope, receipts, penalty list; phone layout | Both | Medium | C. Business loans | XL | 16 | T-08, T-10, T-11, T-21, T-25, T-33, T-36, T-37, T-38, T-06 | IN-BUILD | Sayeed |  | 2026-12-22 | 2026-12-22 |  |  |  |  |  | spec [T-20](features/T-20-collection-screen/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; Flyway V25 (as the spec; T-21 took V23, T-34 V24); built stacked on T-21; B5 centre sheet moved to T-53, period due lists to T-26 |
+| T-20 | Collection screen with scope, receipts, penalty list; phone layout | Both | Medium | C. Business loans | XL | 16 | T-08, T-10, T-11, T-21, T-25, T-33, T-36, T-37, T-38, T-06 | MERGED | Sayeed | S Banerjee (owner) | 2026-12-22 | 2026-12-22 | #97 | 2026-12-23 | 2026-12-23 | 0 | 1 | spec [T-20](features/T-20-collection-screen/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; Flyway V25 (as the spec; T-21 took V23, T-34 V24); built stacked on T-21; B5 centre sheet moved to T-53, period due lists to T-26; built by Sayeed on a side branch; owner review 2026-12-23: migration renamed V24 to V25 after T-34, I8 query bound amended to 12 by the owner, SMALL fixed in session (missing §11 assertions, reversal figures on the summary, phone summary strip, summary error state with Retry, i18n), no LARGE; dues load in chunks of 500 loan ids is KNOWN_GAPS 54; merged PR #97 2026-12-23, CI all green |
 | T-21 | Loan Accounts list and loan statement (per-instalment rows, Excel, PDF); shared exporter in reports | Both | Medium | C. Business loans | XL | 12 | T-08, T-10, T-11, T-12, T-25, T-33, T-36, T-38 | MERGED | Sayeed | S Banerjee (owner) | 2026-12-22 | 2026-12-22 | #91 | 2026-12-23 | 2026-12-23 | 1 | 1 | spec [T-21](features/T-21-loan-accounts-statement/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; resized L to XL; Flyway V24; builds the shared pieces T-20 uses and the reports exporter T-26 extends; built by Sayeed on a side branch (V23, built before T-34); owner review 2026-12-23: export guard kept as the spec's single `hasAuthority('loan.account.export')` (EndpointSecurityTest grants the scope parent of a scopeless BUTTON code), SMALL fixed in session (streaming exports, charge allocations, receipt status/reason, stronger I2/I3 and e2e, OFL licence), no LARGE; merged PR #91 2026-12-23 with CI secret-scan red from the unmerged T-30 branch (KNOWN_GAPS 52) |
 | T-22 | Dashboard | Both | Low | C. Business loans | L | 8 | T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-26 | Reports, Report Schedules, download log, branded exports, mail via outbox | Both | Medium | C. Business loans | XL | 18 | T-08, T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
@@ -122,5 +121,5 @@ are not counted against the developer. Read the figures with the ticket mix in m
 | Mohit | 2 | 0 | 0 | - | - | - | - | 0 | 0 |
 | S Banerjee | 0 | 0 | 0 | - | - | - | - | 0 | 0 |
 | Sarthak | 0 | 8 | 66 | 13 | 508% | 0.4 | 1.5 | 0 | 0 |
-| Sayeed | 1 | 5 | 44 | 6 | 733% | 0.2 | 1.0 | 0 | 0 |
+| Sayeed | 0 | 6 | 60 | 8 | 750% | 0.2 | 1.0 | 0 | 0 |
 <!-- perf:end -->
