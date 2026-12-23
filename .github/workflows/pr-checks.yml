@@ -233,6 +233,82 @@ jobs:
             exit 1
           fi
 
+  migration-tooling:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tools/migration/package-lock.json
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Start MySQL 8.4 and run Flyway baseline
+        run: |
+          MYSQL_ROOT_PW=$(openssl rand -hex 16)
+          MIGRATE_PW=$(openssl rand -hex 16)
+          APP_PW=$(openssl rand -hex 16)
+          REPORT_PW=$(openssl rand -hex 16)
+          echo "::add-mask::$MYSQL_ROOT_PW"
+          echo "::add-mask::$MIGRATE_PW"
+          echo "::add-mask::$APP_PW"
+          echo "::add-mask::$REPORT_PW"
+          {
+            echo "MYSQL_ROOT_PW=$MYSQL_ROOT_PW"
+            echo "MIGRATE_PW=$MIGRATE_PW"
+          } >> "$GITHUB_ENV"
+          docker run -d --name sn-mysql -p 127.0.0.1:3306:3306 \
+            -e MYSQL_ROOT_PASSWORD="$MYSQL_ROOT_PW" \
+            -e TZ=Asia/Kolkata \
+            mysql:8.4 \
+            --character-set-server=utf8mb4 \
+            --collation-server=utf8mb4_0900_ai_ci \
+            --lower-case-table-names=1 \
+            --default-time-zone=+05:30
+          for _ in $(seq 1 40); do
+            if docker exec sn-mysql mysqladmin ping -h 127.0.0.1 --silent; then break; fi
+            sleep 3
+          done
+          {
+            printf "SET @migrate_pw='%s'; SET @app_pw='%s'; SET @report_pw='%s';\n" "$MIGRATE_PW" "$APP_PW" "$REPORT_PW"
+            cat infra/azure/sql/db-users.sql
+            printf "CREATE DATABASE IF NOT EXISTS sn_legacy CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;\n"
+            printf "GRANT ALL PRIVILEGES ON sn_legacy.* TO 'sn_migrate'@'%%';\n"
+            printf "FLUSH PRIVILEGES;\n"
+          } | docker exec -i sn-mysql mysql -uroot "-p${MYSQL_ROOT_PW}"
+          (cd backend && ./mvnw -B -DskipTests package)
+          JAR=""
+          for candidate in backend/target/microfin-*.jar; do JAR="$candidate"; break; done
+          # T-30 rule 19: the serving app does not migrate. Run Flyway the way caj-flyway-prod does
+          # (prod,migrate as sn_migrate); the job migrates, logs the schema version and exits 0.
+          DB_HOST=127.0.0.1 \
+          DB_SSL_MODE=REQUIRED \
+          DB_USER=sn_migrate \
+          DB_PASSWORD="$MIGRATE_PW" \
+          FLYWAY_USER=sn_migrate \
+          FLYWAY_PASSWORD="$MIGRATE_PW" \
+          SPRING_PROFILES_ACTIVE=prod,migrate \
+          java -jar "$JAR" > /tmp/sn-flyway-mig.log 2>&1 || { cat /tmp/sn-flyway-mig.log; exit 1; }
+      - name: Run migration tooling tests (M1-M7)
+        working-directory: tools/migration
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_USER: sn_app
+          FLYWAY_USER: sn_migrate
+          FLYWAY_PASSWORD: ${{ env.MIGRATE_PW }}
+          MYSQL_ROOT_PASSWORD: ${{ env.MYSQL_ROOT_PW }}
+        run: |
+          npm ci
+          npm test
+      - name: Clean up MySQL container
+        if: always()
+        run: docker rm -f sn-mysql >/dev/null 2>&1 || true
+
   release-scripts:
     runs-on: ubuntu-latest
     steps:

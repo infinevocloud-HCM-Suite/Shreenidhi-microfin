@@ -88,6 +88,29 @@ Run the tests once to confirm Docker and Testcontainers work:
 
 Stop the DB with `docker compose -f infra/docker-compose.yml down` (data stays in the `sn-mysql-data` volume).
 
+### Local migration rehearsal (T-45 Part A)
+
+Migration scripts live in `tools/migration/` and never connect as `sn_app`. They require `FLYWAY_USER` and
+`FLYWAY_PASSWORD` (the migration DB owner, e.g. `sn_migrate`) plus `MYSQL_ROOT_PASSWORD` for creating/recreating
+the local `sn_legacy` staging schema (unless `FLYWAY_USER` already has `ALL PRIVILEGES ON sn_legacy.*`).
+No dump files, exports, or customer/staff data may be committed or pasted into logs/PRs.
+
+```bash
+cd tools/migration
+npm ci
+node migrate.js --step 01-restore --mode full --dump /path/to/local-dump.sql
+node migrate.js --step 02-preflight --mode full
+node migrate.js --step 03-masters --mode full
+node migrate.js --step 05-compare --mode full
+npm test    # M1-M7; the database tests are SKIPPED unless FLYWAY_USER/FLYWAY_PASSWORD are set (CI fails if they are)
+```
+
+Non-local `DB_HOST` values are refused unless `--target prod --mode full --confirm-backup <backup-id>` is passed
+(go-live `T-31a` only). `01-restore` is local only and needs `MYSQL_ROOT_PASSWORD` (and `MYSQL_ROOT_USER` if not
+`root`) when the migration user may not create `sn_legacy`. `02-preflight` stops unless the database is at the latest
+Flyway file of the checkout; `--require-part-b` also stops it when the `T-34` / `T-54` tables are missing. Part B
+(`04-loans-replay`: applications and loans) is not built yet: the step reports `SKIPPED` and copies nothing.
+
 ## 4a. Frontend _(T-00)_
 
 ```bash

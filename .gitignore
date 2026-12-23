@@ -31,5 +31,11 @@ Thumbs.db
 data/
 backend/data/
 
+# Migration staging / local dumps (never committed)
+tools/migration/node_modules/
+tools/migration/work/
+tools/migration/dumps/
+*.sql.gz
+
 # Frontend app build output and Capacitor build artifacts (T-30)
 frontend/dist-app/
