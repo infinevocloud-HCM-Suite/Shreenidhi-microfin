@@ -7,6 +7,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.error.ConflictException;
+import com.shreenidhi.microfin.common.error.ForbiddenException;
 import com.shreenidhi.microfin.common.error.RuleViolationException;
 import com.shreenidhi.microfin.common.security.CurrentUser;
 import com.shreenidhi.microfin.common.security.PermissionDef;
@@ -175,6 +177,50 @@ class StageEngineTest {
         String t47 = readMigration("__T-47_");
         assertThat(t47).contains("SET permission_code = CONCAT('pipeline.', LOWER(code), '.act')");
         actCodes.keySet().forEach(c -> assertThat(t47).contains("'" + c + "'"));
+    }
+
+    @Test // T-52 U5
+    void genericCommandsRefusedWhenPortDisallowsStageAfter403And409() {
+        StageSubjectPort restrictedPort = new InMemoryStageSubjectPort(
+            LoanType.BUSINESS, "sn_business", "loan_application") {
+            @Override
+            public boolean allowsGenericCommands(String stageCode) {
+                return !"DOCUMENTS".equals(stageCode);
+            }
+        };
+        InMemoryStageSubjectPort restrictedInMemory = (InMemoryStageSubjectPort) restrictedPort;
+        restrictedInMemory.seed(30L, "DOCUMENTS", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS, 1L, 7L);
+
+        StageEngine restrictedEngine = new StageEngine(
+            new StageList(stageRepository),
+            stageEventRepository,
+            mock(UserRepository.class),
+            mock(ApplicationEventPublisher.class),
+            Clock.fixed(Instant.parse("2026-12-08T10:00:00Z"), AppTime.IST),
+            List.of(restrictedPort));
+
+        // 403 before 400
+        authenticate(LoanType.BUSINESS, Set.of(PipelinePermissions.PIPELINE_APPLY_ACT));
+        assertThatThrownBy(() -> restrictedEngine.reject(
+            new StageRef(LoanType.BUSINESS, 30L), "DOCUMENTS", "No perm", CommandOrigin.GENERIC_ENDPOINT))
+            .isInstanceOf(ForbiddenException.class);
+
+        // 409 before 400
+        authenticate(LoanType.BUSINESS, Set.of(PipelinePermissions.PIPELINE_DOCUMENTS_ACT));
+        assertThatThrownBy(() -> restrictedEngine.reject(
+            new StageRef(LoanType.BUSINESS, 30L), "FEE", "Stale stage", CommandOrigin.GENERIC_ENDPOINT))
+            .isInstanceOf(ConflictException.class);
+
+        // GENERIC_ENDPOINT -> 400 USE_STAGE_ENDPOINT
+        assertThatThrownBy(() -> restrictedEngine.reject(
+            new StageRef(LoanType.BUSINESS, 30L), "DOCUMENTS", "Use stage endpoint", CommandOrigin.GENERIC_ENDPOINT))
+            .isInstanceOf(RuleViolationException.class)
+            .extracting("code").isEqualTo("USE_STAGE_ENDPOINT");
+
+        // STAGE_SERVICE -> ok
+        StageView rejected = restrictedEngine.reject(
+            new StageRef(LoanType.BUSINESS, 30L), "DOCUMENTS", "Stage service", CommandOrigin.STAGE_SERVICE);
+        assertThat(rejected.status()).isEqualTo(ApplicationStatus.REJECTED);
     }
 
     private static String readMigration(String nameFragment) throws Exception {

@@ -51,6 +51,9 @@ class DatabasePrivilegesIntegrationTest {
             migrateJdbc.update("DELETE FROM " + schema + ".loan_status_history");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        migrateJdbc.update("DELETE FROM sn_business.tele_verification");
+        migrateJdbc.update("DELETE FROM sn_business.document_check");
+        migrateJdbc.update("DELETE FROM sn_business.document_verification");
         migrateJdbc.update("DELETE FROM sn_business.application_file");
         migrateJdbc.update("DELETE FROM sn_business.guarantor");
         migrateJdbc.update("DELETE FROM sn_business.guarantor_lock");
@@ -220,6 +223,43 @@ class DatabasePrivilegesIntegrationTest {
             Long journalLineId = appJdbc.queryForObject(
                 "SELECT id FROM " + schema + ".journal_line WHERE entry_id = ?", Long.class, journalEntryId);
             assertUpdateAndDeleteDenied(schema + ".journal_line", "amount = 999.00", "id = " + journalLineId);
+
+            if (schema.equals("sn_business")) {
+                // document_verification
+                appJdbc.update(
+                    "INSERT INTO sn_business.document_verification (application_id, round_no, result, remarks, "
+                        + "verified_by, verified_on, verified_at, created_at, created_by) "
+                        + "VALUES (?, 1, 'APPROVED', 'OK', 1, '2026-01-20', ?, ?, 1)",
+                    appId, now, now);
+                Long docVerifId = appJdbc.queryForObject(
+                    "SELECT id FROM sn_business.document_verification WHERE application_id = ?",
+                    Long.class, appId);
+                assertUpdateAndDeleteDenied(
+                    "sn_business.document_verification", "remarks = 'tamper'", "id = " + docVerifId);
+
+                // document_check
+                appJdbc.update(
+                    "INSERT INTO sn_business.document_check (verification_id, file_source, file_id, result, "
+                        + "created_at, created_by) VALUES (?, 'CUSTOMER_FILE', 1, 'OK', ?, 1)",
+                    docVerifId, now);
+                Long docCheckId = appJdbc.queryForObject(
+                    "SELECT id FROM sn_business.document_check WHERE verification_id = ?",
+                    Long.class, docVerifId);
+                assertUpdateAndDeleteDenied(
+                    "sn_business.document_check", "result = 'REJECTED'", "id = " + docCheckId);
+
+                // tele_verification
+                appJdbc.update(
+                    "INSERT INTO sn_business.tele_verification (application_id, person, guarantor_id, phone_called, "
+                        + "attempt_no, call_date, called_at, called_by, result, created_at, created_by) "
+                        + "VALUES (?, 'APPLICANT', NULL, '9876543210', 1, '2026-01-20', ?, 1, 'VERIFIED', ?, 1)",
+                    appId, now, now);
+                Long teleVerifId = appJdbc.queryForObject(
+                    "SELECT id FROM sn_business.tele_verification WHERE application_id = ?",
+                    Long.class, appId);
+                assertUpdateAndDeleteDenied(
+                    "sn_business.tele_verification", "remarks = 'tamper'", "id = " + teleVerifId);
+            }
         }
 
         // flyway_schema_history: SELECT allowed, INSERT / UPDATE / DELETE all denied for sn_app

@@ -224,7 +224,7 @@ class BusinessApplicationIntegrationTest {
             Integer.class, appId);
         assertThat(auditInserts).isEqualTo(1);
 
-        // I17: pipeline history + generic reject at DOCUMENTS
+        // I17 (T-52 I18a): pipeline history + generic reject refused at DOCUMENTS, then stage reject via documents/verify
         mockMvc.perform(get("/api/pipeline/applications/{id}/history", appId)
                 .param("loanType", "BUSINESS")
                 .with(authentication(applyAuth)))
@@ -238,6 +238,16 @@ class BusinessApplicationIntegrationTest {
                 .content("""
                     {"expectedStage":"DOCUMENTS","reason":"Incomplete shop"}
                     """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("USE_STAGE_ENDPOINT"));
+
+        long docVersion = applicationRepository.findById(appId).orElseThrow().getVersion();
+        mockMvc.perform(post("/api/business/applications/{id}/documents/verify", appId)
+                .with(authentication(applyAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"expectedStage":"DOCUMENTS","version":%d,"result":"REJECTED","remarks":"Incomplete shop","checks":[]}
+                    """.formatted(docVersion)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.stageStatus").value("FAILED"))
             .andExpect(jsonPath("$.status").value("REJECTED"));
@@ -467,13 +477,13 @@ class BusinessApplicationIntegrationTest {
             app1Id, g2Id, "0".repeat(64));
 
         // I11: send-back DOCUMENTS -> APPLY, then PUT keeping g1 and replacing g2, keeping overridden rate without override perm
-        mockMvc.perform(post("/api/pipeline/applications/{id}/send-back", app1Id)
-                .param("loanType", "BUSINESS")
+        // T-52 I18a: send-back at DOCUMENTS uses /documents/verify CORRECTION
+        mockMvc.perform(post("/api/business/applications/{id}/documents/verify", app1Id)
                 .with(authentication(withOverride))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"expectedStage":"DOCUMENTS","toStage":"APPLY","reason":"Fix guarantor 2"}
-                    """))
+                    {"expectedStage":"DOCUMENTS","version":%d,"result":"CORRECTION","remarks":"Fix guarantor 2","checks":[]}
+                    """.formatted(app1Version)))
             .andExpect(status().isOk());
 
         long sentBackVersion = applicationRepository.findById(app1Id).orElseThrow().getVersion();
@@ -600,14 +610,14 @@ class BusinessApplicationIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.guarantees.length()").value(1));
 
-        // Rule 15 re-checks rule 4: sent back again, branch deactivated meanwhile -> 400 INACTIVE_BRANCH
-        mockMvc.perform(post("/api/pipeline/applications/{id}/send-back", app1Id)
-                .param("loanType", "BUSINESS")
+        // Rule 15 re-checks rule 4: sent back again via documents/verify, branch deactivated meanwhile -> 400 INACTIVE_BRANCH
+        long currentDocVersion = applicationRepository.findById(app1Id).orElseThrow().getVersion();
+        mockMvc.perform(post("/api/business/applications/{id}/documents/verify", app1Id)
                 .with(authentication(withOverride))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"expectedStage":"DOCUMENTS","toStage":"APPLY","reason":"Check again"}
-                    """))
+                    {"expectedStage":"DOCUMENTS","version":%d,"result":"CORRECTION","remarks":"Check again","checks":[]}
+                    """.formatted(currentDocVersion)))
             .andExpect(status().isOk());
         long againVersion = applicationRepository.findById(app1Id).orElseThrow().getVersion();
         migrateJdbc.update("UPDATE sn_core.branch SET active = 0 WHERE id = ?", branch1.getId());
@@ -871,6 +881,9 @@ class BusinessApplicationIntegrationTest {
 
     private void cleanAll() {
         JdbcTemplate jdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        jdbc.update("DELETE FROM sn_business.tele_verification");
+        jdbc.update("DELETE FROM sn_business.document_check");
+        jdbc.update("DELETE FROM sn_business.document_verification");
         jdbc.update("DELETE FROM sn_business.loan_account");
         jdbc.update("DELETE FROM sn_business.application_file");
         jdbc.update("DELETE FROM sn_business.guarantor");
