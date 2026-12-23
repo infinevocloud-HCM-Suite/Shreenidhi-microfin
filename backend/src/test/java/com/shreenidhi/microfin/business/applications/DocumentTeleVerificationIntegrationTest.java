@@ -147,8 +147,8 @@ class DocumentTeleVerificationIntegrationTest {
         long otherCustFileId = insertCustomerFile(otherCust.getId(), "AADHAAR");
 
         long appId = createApplication(cust.getId(), List.of(
-            guarantorJson("G One", "9876500001", "920000000001"),
-            guarantorJson("G Two", "9876500002", "920000000002")));
+            guarantorJson("G One", "9876500001", "222233334444"),
+            guarantorJson("G Two", "9876500002", "333344445555")));
         List<Long> guarantorIds = appJdbc.queryForList(
             "SELECT id FROM sn_business.guarantor WHERE application_id = ? AND active = 1 ORDER BY seq_no ASC",
             Long.class, appId);
@@ -255,7 +255,7 @@ class DocumentTeleVerificationIntegrationTest {
         Customer cust = createCustomer(branch1.getId(), "910000000010", "9876543220", CustomerStatus.ACTIVE);
         List<Long> custFileIds = insertApplicantMandatoryFiles(cust.getId());
         long appId = createApplication(cust.getId(), List.of(
-            guarantorJson("G One", "9876500010", "920000000010")));
+            guarantorJson("G One", "9876500010", "222233334444")));
         long g1Id = appJdbc.queryForObject(
             "SELECT id FROM sn_business.guarantor WHERE application_id = ? AND active = 1", Long.class, appId);
         long g1FileId = insertAppFile(appId, g1Id, "AADHAAR", true);
@@ -303,9 +303,9 @@ class DocumentTeleVerificationIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"version":%d,"productId":%d,"requestedAmount":50000,"tenureMonths":12,
-                     "interestRate":2,"rateBasis":"MONTHLY","termsAccepted":true,
+                     "interestRate":null,"rateBasis":null,"monthlyIncome":25000,"yearsInBusiness":4,"termsAccepted":true,
                      "guarantors":[%s]}
-                    """.formatted(sentBackV, blStdId, guarantorJson("G One", "9876500010", "920000000010"))))
+                    """.formatted(sentBackV, blStdId, guarantorJson("G One", "9876500010", "222233334444"))))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.currentStage").value("DOCUMENTS"));
 
@@ -322,7 +322,9 @@ class DocumentTeleVerificationIntegrationTest {
         long docV = versionOf(appId);
         String allOk = buildChecksJson(custFileIds, List.of(g1FileId), "OK");
         JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
-        migrateJdbc.update("UPDATE sn_business.customer SET status = 'BLACKLISTED' WHERE id = ?", cust.getId());
+        migrateJdbc.update(
+            "UPDATE sn_business.customer SET status = 'BLACKLISTED', status_reason = 'Fraud' WHERE id = ?",
+            cust.getId());
         mockMvc.perform(post("/api/business/applications/{id}/documents/verify", appId)
                 .with(authentication(auth))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -332,8 +334,10 @@ class DocumentTeleVerificationIntegrationTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("CUSTOMER_NOT_ACTIVE"));
 
-        migrateJdbc.update("UPDATE sn_business.customer SET status = 'ACTIVE' WHERE id = ?", cust.getId());
-        createCustomer(branch1.getId(), "920000000010", "9876500099", CustomerStatus.BLACKLISTED);
+        migrateJdbc.update(
+            "UPDATE sn_business.customer SET status = 'ACTIVE', status_reason = NULL WHERE id = ?",
+            cust.getId());
+        createCustomer(branch1.getId(), "222233334444", "9876500099", CustomerStatus.BLACKLISTED);
         mockMvc.perform(post("/api/business/applications/{id}/documents/verify", appId)
                 .with(authentication(auth))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -359,9 +363,9 @@ class DocumentTeleVerificationIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"version":%d,"productId":%d,"requestedAmount":50000,"tenureMonths":12,
-                     "interestRate":2,"rateBasis":"MONTHLY","termsAccepted":true,
+                     "interestRate":null,"rateBasis":null,"monthlyIncome":25000,"yearsInBusiness":4,"termsAccepted":true,
                      "guarantors":[%s]}
-                    """.formatted(sbV, blStdId, guarantorJson("G Clean", "9876500011", "920000000099"))))
+                    """.formatted(sbV, blStdId, guarantorJson("G Clean", "9876500011", "333344445555"))))
             .andExpect(status().isOk());
 
         long rejV = versionOf(appId);
@@ -389,7 +393,7 @@ class DocumentTeleVerificationIntegrationTest {
     void teleVerificationAttemptsPhoneChangeGuarantorReplaceStageCommandsAndSummary() throws Exception {
         Customer cust = createCustomer(branch1.getId(), "910000000020", "9876543230", CustomerStatus.ACTIVE);
         long appId = createApplication(cust.getId(), List.of(
-            guarantorJson("G One", "9876500020", "920000000020")));
+            guarantorJson("G One", "9876500020", "999988887779")));
         moveAppToStage(appId, "TELE_VERIFICATION", "PENDING");
 
         Authentication teleAuth = auth(verifier.getId(), Set.of(branch1.getId()), Map.of(
@@ -475,18 +479,20 @@ class DocumentTeleVerificationIntegrationTest {
 
         // I19: PUT setting = 0 -> 400 INVALID_SETTING; = 5 -> 4th & 5th failed calls accepted, 6th refused
         Authentication settingsAuth = auth(verifier.getId(), Set.of(branch1.getId()), Map.of(
-            SettingsPermissions.APP_EDIT, DataScope.ALL));
+            SettingsPermissions.SETTINGS_APP_EDIT, DataScope.ALL));
+        long settingVersion = appJdbc.queryForObject(
+            "SELECT version FROM sn_core.app_setting WHERE setting_key = 'pipeline.tele_max_attempts'", Long.class);
         mockMvc.perform(put("/api/settings/app/pipeline.tele_max_attempts")
                 .with(authentication(settingsAuth))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"value\":\"0\"}"))
+                .content("{\"value\":\"0\",\"version\":" + settingVersion + "}"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors[0].code").value("INVALID_SETTING"));
 
         mockMvc.perform(put("/api/settings/app/pipeline.tele_max_attempts")
                 .with(authentication(settingsAuth))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"value\":\"5\"}"))
+                .content("{\"value\":\"5\",\"version\":" + settingVersion + "}"))
             .andExpect(status().isOk());
 
         for (int i = 4; i <= 5; i++) {
@@ -510,10 +516,12 @@ class DocumentTeleVerificationIntegrationTest {
             .andExpect(jsonPath("$.code").value("TELE_MAX_ATTEMPTS_REACHED"));
 
         // Reset setting back to 3; COMPLETE with applicant + guarantor VERIFIED -> FEE / PENDING (attempt_no = 6 for applicant)
+        long updatedSettingVersion = appJdbc.queryForObject(
+            "SELECT version FROM sn_core.app_setting WHERE setting_key = 'pipeline.tele_max_attempts'", Long.class);
         mockMvc.perform(put("/api/settings/app/pipeline.tele_max_attempts")
                 .with(authentication(settingsAuth))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"value\":\"3\"}"))
+                .content("{\"value\":\"3\",\"version\":" + updatedSettingVersion + "}"))
             .andExpect(status().isOk());
 
         mockMvc.perform(post("/api/business/applications/{id}/tele-verification", appId)
@@ -586,9 +594,9 @@ class DocumentTeleVerificationIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"version":%d,"productId":%d,"requestedAmount":50000,"tenureMonths":12,
-                     "interestRate":2,"rateBasis":"MONTHLY","termsAccepted":true,
+                     "interestRate":null,"rateBasis":null,"monthlyIncome":25000,"yearsInBusiness":4,"termsAccepted":true,
                      "guarantors":[%s]}
-                    """.formatted(versionOf(appId), blStdId, guarantorJson("G Replaced", "9876500099", "920000000098"))))
+                    """.formatted(versionOf(appId), blStdId, guarantorJson("G Replaced", "9876500099", "666677778888"))))
             .andExpect(status().isOk());
         moveAppToStage(appId, "TELE_VERIFICATION", "PENDING");
 
@@ -700,7 +708,8 @@ class DocumentTeleVerificationIntegrationTest {
             PipelinePermissions.PIPELINE_APPLICATION_VIEW, DataScope.BRANCH));
         String payload = """
             {"customerId":%d,"branchId":%d,"productId":%d,"requestedAmount":50000,"tenureMonths":12,
-             "interestRate":2,"rateBasis":"MONTHLY","termsAccepted":true,"guarantors":[%s]}
+             "interestRate":null,"rateBasis":null,"monthlyIncome":25000,"yearsInBusiness":4,"termsAccepted":true,
+             "guarantors":[%s]}
             """.formatted(customerId, branch1.getId(), blStdId, String.join(",", guarantors));
         String body = mockMvc.perform(post("/api/business/applications")
                 .with(authentication(applyAuth))
@@ -719,16 +728,16 @@ class DocumentTeleVerificationIntegrationTest {
     }
 
     private long insertCustomerFile(Long customerId, String fileType) {
-        long n = SEQ.getAndIncrement();
+        String key = "customer_kyc/2026/12/" + java.util.UUID.randomUUID() + ".pdf";
         Timestamp now = Timestamp.from(Instant.parse("2026-12-23T06:00:00Z"));
         JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         migrateJdbc.update(
             "INSERT INTO sn_business.customer_file (customer_id, file_type, storage_key, file_name, content_type, "
                 + "size_bytes, original_size_bytes, sha256, uploaded_at, active, created_at, created_by) "
                 + "VALUES (?, ?, ?, 'doc.pdf', 'application/pdf', 100, 100, ?, ?, 1, ?, 1)",
-            customerId, fileType, "cust/key/" + n, "a".repeat(64), now, now);
+            customerId, fileType, key, "a".repeat(64), now, now);
         return migrateJdbc.queryForObject(
-            "SELECT id FROM sn_business.customer_file WHERE storage_key = ?", Long.class, "cust/key/" + n);
+            "SELECT id FROM sn_business.customer_file WHERE storage_key = ?", Long.class, key);
     }
 
     private long insertAppFile(Long appId, Long guarantorId, String fileType, boolean active) {
@@ -737,11 +746,13 @@ class DocumentTeleVerificationIntegrationTest {
         JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         migrateJdbc.update(
             "INSERT INTO sn_business.application_file (application_id, guarantor_id, applies_to, file_type, storage_key, "
-                + "file_name, content_type, size_bytes, original_size_bytes, sha256, uploaded_at, active, created_at, created_by) "
-                + "VALUES (?, ?, 'GUARANTOR', ?, ?, 'g.pdf', 'application/pdf', 100, 100, ?, ?, ?, ?, 1)",
-            appId, guarantorId, fileType, "app/key/" + n, "b".repeat(64), now, active ? 1 : 0, now);
+                + "file_name, content_type, size_bytes, original_size_bytes, sha256, uploaded_at, active, "
+                + "removed_at, removed_by, remove_reason, created_at, created_by) "
+                + "VALUES (?, ?, 'GUARANTOR', ?, ?, 'g.pdf', 'application/pdf', 100, 100, ?, ?, ?, ?, ?, ?, ?, 1)",
+            appId, guarantorId, fileType, "app/key/" + n + ".pdf", "b".repeat(64), now, active ? 1 : 0,
+            active ? null : now, active ? null : 1L, active ? null : "Removed in test", now);
         return migrateJdbc.queryForObject(
-            "SELECT id FROM sn_business.application_file WHERE storage_key = ?", Long.class, "app/key/" + n);
+            "SELECT id FROM sn_business.application_file WHERE storage_key = ?", Long.class, "app/key/" + n + ".pdf");
     }
 
     private static String buildChecksJson(List<Long> custFileIds, List<Long> appFileIds, String result) {
@@ -795,6 +806,9 @@ class DocumentTeleVerificationIntegrationTest {
         c.setAadhaarNumber(aadhaar);
         c.setBranchId(branchId);
         c.setStatus(status);
+        if (status != CustomerStatus.ACTIVE) {
+            c.setStatusReason("Blacklisted in test");
+        }
         c.setGender(Gender.MALE);
         c.setMaritalStatus(MaritalStatus.MARRIED);
         c.setDateOfBirth(LocalDate.of(1990, 1, 1));
