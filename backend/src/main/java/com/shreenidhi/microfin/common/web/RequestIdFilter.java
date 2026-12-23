@@ -1,5 +1,6 @@
 package com.shreenidhi.microfin.common.web;
 
+import io.opentelemetry.api.trace.Span;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,6 +34,7 @@ public class RequestIdFilter extends OncePerRequestFilter {
             ? incoming
             : UUID.randomUUID().toString();
         MDC.put(MDC_KEY, requestId);
+        Span.current().setAttribute("sn.request_id", requestId);
         response.setHeader(HEADER, requestId);
         try {
             filterChain.doFilter(request, response);
