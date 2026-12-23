@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | C. Business loans (C3) — `docs/order-of-work.md` |
 | Loan type | Business |
 | Branch | `feature/T-35-business-fee-shop-disbursement` (from `develop`) |
