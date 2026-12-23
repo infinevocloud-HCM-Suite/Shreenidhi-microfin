@@ -17,10 +17,16 @@ WHERE NOT EXISTS (
     SELECT 1 FROM sn_core.permission p WHERE p.code = 'pipeline.fee.waive'
 );
 
+INSERT INTO sn_core.permission (code, kind, parent_id, label, loan_type, sort_order, scope_applies, created_at, created_by)
+SELECT 'loan.override_terms', 'API', NULL, 'Override fee percent or disbursed amount', 'BOTH', 302, 0, @now, 1
+WHERE NOT EXISTS (
+    SELECT 1 FROM sn_core.permission p WHERE p.code = 'loan.override_terms'
+);
+
 INSERT INTO sn_core.role_permission (role_id, permission_id, scope, created_at, created_by)
 SELECT r.id, p.id, 'ALL', @now, 1
 FROM sn_core.roles r
-JOIN sn_core.permission p ON p.code = 'pipeline.fee.waive'
+JOIN sn_core.permission p ON p.code IN ('pipeline.fee.waive', 'loan.override_terms')
 WHERE r.code = 'ADMIN'
   AND NOT EXISTS (
       SELECT 1 FROM sn_core.role_permission rp WHERE rp.role_id = r.id AND rp.permission_id = p.id

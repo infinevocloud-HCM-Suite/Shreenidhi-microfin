@@ -50,6 +50,7 @@ public class ApplicationFileService {
 
     private static final Set<String> GUARANTOR_FILE_TYPES = Set.of("AADHAAR", "SIGNATURE", "PHOTO", "OTHER");
     private static final Set<String> SHOP_FILE_TYPES = Set.of("SHOP_FRONT", "SHOP_INSIDE", "OTHER");
+    private static final Set<String> DISBURSEMENT_FILE_TYPES = Set.of("DISBURSEMENT_PROOF", "OTHER");
 
     private final BusinessApplicationReadService applicationReadService;
     private final BusinessApplicationQueryService queryService;
@@ -236,6 +237,14 @@ public class ApplicationFileService {
             assertActionInScope(app, PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT);
             return;
         }
+        if ("DISBURSEMENT".equals(stage)) {
+            if (appliesTo != DocumentAppliesTo.DISBURSEMENT) {
+                throw new RuleViolationException(
+                    "STAGE_FILES_LOCKED", "Only DISBURSEMENT files may be modified at DISBURSEMENT");
+            }
+            assertActionInScope(app, PipelinePermissions.PIPELINE_DISBURSEMENT_ACT);
+            return;
+        }
         throw new RuleViolationException(
             "STAGE_FILES_LOCKED", "Files cannot be modified at stage " + stage);
     }
@@ -264,6 +273,7 @@ public class ApplicationFileService {
         boolean allowed = switch (appliesTo) {
             case GUARANTOR -> GUARANTOR_FILE_TYPES.contains(normalizedType);
             case SHOP -> SHOP_FILE_TYPES.contains(normalizedType);
+            case DISBURSEMENT -> DISBURSEMENT_FILE_TYPES.contains(normalizedType);
             default -> false;
         };
         if (!allowed || !lookupService.exists("FILE_TYPE", normalizedType)) {

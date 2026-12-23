@@ -72,6 +72,15 @@ public final class PipelinePermissions {
 
     @PermissionDef(
         kind = PermissionKind.API,
+        label = "Waive processing fee",
+        loanType = RoleLoanType.BOTH,
+        sortOrder = 645,
+        scopeApplies = true
+    )
+    public static final String PIPELINE_FEE_WAIVE = "pipeline.fee.waive";
+
+    @PermissionDef(
+        kind = PermissionKind.API,
         label = "Act on stage: Shop verification",
         loanType = RoleLoanType.BUSINESS,
         sortOrder = 650,

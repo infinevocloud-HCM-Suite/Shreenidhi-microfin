@@ -154,4 +154,47 @@ public final class PostingRules {
                 AccountCode.LOAN_RECEIVABLE, Direction.CREDIT, scaled, null, "Foreclosure interest rebate")
         );
     }
+
+    /** Posts a processing fee charge against fee receivable, fee income, and GST payable (T-35 rule 9). */
+    public static List<JournalLineRequest> feeChargeLines(BigDecimal feeAmount, BigDecimal gstAmount) {
+        BigDecimal fee = feeAmount == null ? BigDecimal.ZERO : Money.scale(feeAmount);
+        BigDecimal gst = gstAmount == null ? BigDecimal.ZERO : Money.scale(gstAmount);
+        BigDecimal total = Money.scale(fee.add(gst));
+        if (total.compareTo(BigDecimal.ZERO) <= 0) {
+            return List.of();
+        }
+        List<JournalLineRequest> lines = new ArrayList<>(3);
+        lines.add(new JournalLineRequest(
+            AccountCode.FEE_RECEIVABLE, Direction.DEBIT, total, null, "Processing fee charged"));
+        if (fee.compareTo(BigDecimal.ZERO) > 0) {
+            lines.add(new JournalLineRequest(
+                AccountCode.FEE_INCOME, Direction.CREDIT, fee, null, "Processing fee income"));
+        }
+        if (gst.compareTo(BigDecimal.ZERO) > 0) {
+            lines.add(new JournalLineRequest(
+                AccountCode.GST_PAYABLE, Direction.CREDIT, gst, null, "Processing fee GST"));
+        }
+        return List.copyOf(lines);
+    }
+
+    /** Posts a processing fee receipt clearing fee receivable (T-35 rule 9). */
+    public static List<JournalLineRequest> feeReceiptLines(
+        BigDecimal totalAmount,
+        PaymentMode mode,
+        Long collectedBy
+    ) {
+        if (totalAmount == null) {
+            return List.of();
+        }
+        BigDecimal total = Money.scale(totalAmount);
+        if (total.compareTo(BigDecimal.ZERO) <= 0) {
+            return List.of();
+        }
+        AccountCode debitAccount = mode == PaymentMode.CASH ? AccountCode.CASH_IN_HAND : AccountCode.BANK;
+        Long agentId = mode == PaymentMode.CASH ? collectedBy : null;
+        return List.of(
+            new JournalLineRequest(debitAccount, Direction.DEBIT, total, agentId, "Processing fee receipt"),
+            new JournalLineRequest(AccountCode.FEE_RECEIVABLE, Direction.CREDIT, total, null, "Processing fee settled")
+        );
+    }
 }
