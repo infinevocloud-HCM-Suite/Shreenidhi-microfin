@@ -153,35 +153,13 @@ public class ReceiptQueryService {
         Map<Long, String> staffNames = staffReadService.displayNames(staffIds);
         Map<String, String> modeLabels = PostingSupport.paymentModeLabels(lookupService);
 
-        BigDecimal zero = Money.scale(BigDecimal.ZERO);
-        return page.map(r -> {
-            Map<String, BigDecimal> sums = new HashMap<>();
-            for (LoanAllocationBase alloc : allocsByReceipt.getOrDefault(r.getId(), List.of())) {
-                sums.merge(alloc.getKind().name(), Money.scale(alloc.getAmount()), BigDecimal::add);
-            }
-            ReceiptStatus status = reversedIds.contains(r.getId()) ? ReceiptStatus.REVERSED : r.getStatus();
-            return new ReceiptSummary(
-                r.getId(),
-                r.getReceiptNumber(),
-                r.getReceiptDate(),
-                r.getRecordedAt(),
-                Money.scale(r.getAmount()),
-                r.getMode(),
-                PostingSupport.modeLabel(modeLabels, r.getMode()),
-                r.getReference(),
-                r.isEmiOnly(),
-                status,
-                r.getCollectedBy(),
-                staffNames.getOrDefault(r.getCollectedBy(), ""),
-                r.getRecordedBy(),
-                staffNames.getOrDefault(r.getRecordedBy(), ""),
-                Money.scale(sums.getOrDefault("PENALTY", zero)),
-                Money.scale(sums.getOrDefault("FEE", zero)),
-                Money.scale(sums.getOrDefault("INTEREST", zero)),
-                Money.scale(sums.getOrDefault("PRINCIPAL", zero)),
-                r.getReversesReceiptId() != null
-            );
-        });
+        return page.map(r -> PostingSupport.buildReceiptSummary(
+            r,
+            allocsByReceipt.getOrDefault(r.getId(), List.of()),
+            reversedIds.contains(r.getId()),
+            staffNames,
+            modeLabels
+        ));
     }
 
     @Transactional(readOnly = true)

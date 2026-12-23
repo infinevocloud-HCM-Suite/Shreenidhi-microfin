@@ -166,7 +166,7 @@ class BusinessApplicationIntegrationTest {
     }
 
     @Test // I1
-    void flywayV23SeedsPermissionAndTables() {
+    void flywayV24SeedsPermissionAndTables() {
         Integer permCount = appJdbc.queryForObject(
             "SELECT COUNT(*) FROM sn_core.permission WHERE code = 'pipeline.application.view'", Integer.class);
         assertThat(permCount).isEqualTo(1);

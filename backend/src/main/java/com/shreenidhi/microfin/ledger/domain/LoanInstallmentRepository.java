@@ -1,5 +1,6 @@
 package com.shreenidhi.microfin.ledger.domain;
 
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.repository.NoRepositoryBean;
@@ -11,6 +12,10 @@ public interface LoanInstallmentRepository<T extends LoanInstallmentBase> extend
     List<T> findByLoanIdOrderBySeqNo(Long loanId);
 
     List<T> findByLoanIdAndStatusNotOrderBySeqNo(Long loanId, InstallmentStatus status);
+
+    List<T> findByLoanIdInOrderByLoanIdAscSeqNoAsc(Collection<Long> loanIds);
+
+    List<T> findByLoanIdInAndStatusNotOrderByLoanIdAscSeqNoAsc(Collection<Long> loanIds, InstallmentStatus status);
 
     boolean existsByLoanId(Long loanId);
 }

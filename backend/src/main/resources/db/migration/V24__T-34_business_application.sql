@@ -1,4 +1,5 @@
--- backend/src/main/resources/db/migration/V23__T-34_business_application.sql
+-- backend/src/main/resources/db/migration/V24__T-34_business_application.sql
+-- Spec drafted this as V23; T-21 merged first and took V23, so this is V24 (owner review 2026-12-23).
 -- T-34: business loan applications, guarantors, guarantor lock rows, application files,
 -- loan_account.application_id FK, pipeline.application.view permission. created_by = 1 (system user, T-07).
 
