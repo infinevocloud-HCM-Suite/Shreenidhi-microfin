@@ -10,8 +10,10 @@
     "penaltyDue": "Penalty due",
     "totalDue": "Total due",
     "collectedToday": "Collected today",
-    "priorDayReversed": "Prior-day reversed",
-    "netMovement": "Net movement",
+    "priorDayReversed": "Earlier receipts reversed today",
+    "netMovement": "Net movement today",
+    "loadFailed": "Could not load the summary figures.",
+    "retry": "Retry",
     "cashByMeToday": "Cash collected by me today",
     "loansDueCount": "Due loans",
     "loansCollectedCount": "Collected today",
@@ -68,7 +70,6 @@
       "collectedBy": "Collected by",
       "allCollectors": "All collectors",
       "mode": "Mode",
-      "allModes": "All modes",
       "includeReversed": "Include reversed"
     },
     "columns": {

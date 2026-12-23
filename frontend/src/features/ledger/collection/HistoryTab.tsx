@@ -56,7 +56,7 @@ export function HistoryTab({
   canBranches,
   refreshTick,
 }: HistoryTabProps) {
-  const { t } = useTranslation(['collection', 'errors']);
+  const { t } = useTranslation(['collection', 'loans', 'errors']);
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down('md'));
   const [searchParams, setSearchParams] = useSearchParams();
@@ -281,7 +281,7 @@ export function HistoryTab({
                       <Chip
                         size="small"
                         color={statusChipColor(row.receipt.status)}
-                        label={row.receipt.status}
+                        label={t(`loans:receiptStatus.${row.receipt.status}`, { defaultValue: row.receipt.status })}
                       />
                     </Stack>
                     <Stack direction="row" justifyContent="space-between" alignItems="baseline">
@@ -360,7 +360,7 @@ export function HistoryTab({
                         size="small"
                         color={row.receipt.status === 'REVERSED' ? 'error' : 'success'}
                         variant="outlined"
-                        label={row.receipt.status}
+                        label={t(`loans:receiptStatus.${row.receipt.status}`, { defaultValue: row.receipt.status })}
                       />
                     </TableCell>
                   </TableRow>

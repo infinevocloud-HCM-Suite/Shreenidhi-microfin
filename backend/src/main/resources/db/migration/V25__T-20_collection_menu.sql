@@ -1,4 +1,4 @@
--- backend/src/main/resources/db/migration/V24__T-20_collection_menu.sql
+-- backend/src/main/resources/db/migration/V25__T-20_collection_menu.sql
 -- T-20: Collection screen menu entry under the Collection group (phone-bar eligible, sort 400 before Record receipt 401).
 -- created_by = 1 (system user, T-07).
 

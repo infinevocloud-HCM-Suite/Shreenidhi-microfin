@@ -297,6 +297,15 @@ test.describe('T-20 Collection Screen', () => {
     await expect(page.getByTestId('summary-loansCollectedCount')).toHaveText('1');
     await expect(page.getByTestId('summary-loansPendingCount')).toHaveText('1');
     expect(duesRequests[0]).not.toContain('status=');
+    expect(duesRequests[0]).not.toContain('sort=loanNumber');
+    // Reversal figures (rule 8) are on screen
+    await expect(page.getByTestId('summary-priorDayReversed')).toContainText('₹0');
+    await expect(page.getByTestId('summary-netMovement')).toContainText('₹500');
+    // Rows keep the server order (totalDue desc): 1,950 before 0
+    const dueRows = page.locator('[data-testid^="due-row-"]');
+    await expect(dueRows).toHaveCount(2);
+    await expect(dueRows.nth(0)).toHaveAttribute('data-testid', 'due-row-BL-OPEN-1');
+    await expect(dueRows.nth(1)).toHaveAttribute('data-testid', 'due-row-BL-CLOSED-2');
 
     const openRowLoc = page.getByTestId('due-row-BL-OPEN-1');
     await expect(openRowLoc.getByRole('button', { name: 'Collect' })).toBeVisible();
@@ -313,8 +322,27 @@ test.describe('T-20 Collection Screen', () => {
     await heldBySelect.click();
     await page.getByRole('option', { name: 'Arjun Agent' }).click();
     await expect(page).toHaveURL(/heldBy=7/);
+    // heldBy and branchId go on the Dues request itself, not only into the URL
+    await expect.poll(() => duesRequests.some((q) => q.includes('heldBy=7') && q.includes('branchId=1'))).toBe(true);
+    expect(duesRequests.some((q) => q.includes('collectedBy='))).toBe(false);
 
+    // Search
+    const search = page.getByLabel('Loan # / customer / phone');
+    await search.fill('asha');
+    await search.press('Enter');
+    await expect.poll(() => duesRequests.some((q) => q.includes('q=asha') && q.includes('heldBy=7'))).toBe(true);
+    await search.fill('');
+    await search.press('Enter');
+    await expect(page).not.toHaveURL(/q=asha/);
+
+    // Status = ALL, then DUE + OVERDUE
     await page.getByLabel('Status').click();
+    const allOpt = page.getByRole('option', { name: 'All statuses', exact: true });
+    await allOpt.click();
+    await expect(allOpt).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => duesRequests.some((q) => q.includes('status=ALL'))).toBe(true);
+    await allOpt.click();
+    await expect(allOpt).toHaveAttribute('aria-selected', 'false');
     const dueOpt = page.getByRole('option', { name: 'Due', exact: true });
     await dueOpt.click();
     await expect(dueOpt).toHaveAttribute('aria-selected', 'true');
@@ -324,6 +352,10 @@ test.describe('T-20 Collection Screen', () => {
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(/status=DUE/);
     await expect(page).toHaveURL(/status=OVERDUE/);
+    await expect.poll(() => {
+      const last = duesRequests[duesRequests.length - 1];
+      return last.includes('DUE') && last.includes('OVERDUE') && !last.includes('ALL') && last.includes('heldBy=7');
+    }).toBe(true);
 
     // Reload keeps filters in URL
     await page.reload();
@@ -573,12 +605,14 @@ test.describe('T-20 Collection Screen', () => {
     const waiveBtn = drawer.getByRole('button', { name: 'Waive', exact: true });
     await expect(waiveBtn).toBeVisible();
     const beforeWaiveDues = duesCalls;
+    const beforeWaiveSummary = summaryCalls;
     await waiveBtn.click();
     const reasonField = page.getByLabel(/Reason/i);
     await reasonField.fill('Customer paid full EMI on settlement promise');
     await page.getByRole('button', { name: /Confirm waive|Waive penalty|Submit/i }).click();
     await expect.poll(() => waivedCalled).toBe(true);
     await expect.poll(() => duesCalls).toBeGreaterThan(beforeWaiveDues);
+    await expect.poll(() => summaryCalls).toBeGreaterThan(beforeWaiveSummary);
     expect(errors).toEqual([]);
   });
 
@@ -643,6 +677,10 @@ test.describe('T-20 Collection Screen', () => {
     await page.goto('/app/collection');
     await expect(page.getByTestId('dues-card-list')).toBeVisible();
     await expect(page.getByTestId('dues-table')).toHaveCount(0);
+    // Rule 14: one compact summary strip, no taller than a single card row
+    const strip = page.getByTestId('collection-summary-strip');
+    await expect(strip).toBeVisible();
+    expect((await strip.boundingBox())!.height).toBeLessThan(80);
     await expect(page.getByLabel('Branch')).toHaveCount(0);
     await expect(page.getByLabel('Held by')).toHaveCount(0);
 
@@ -653,13 +691,18 @@ test.describe('T-20 Collection Screen', () => {
     // Full-screen collect sheet opens on phone
     await phoneCard.getByRole('button', { name: 'Collect' }).click();
     await expect(page.getByTestId('collect-sheet-dialog')).toBeVisible();
+    const sheetBox = await page.locator('.MuiDialog-paperFullScreen').boundingBox();
+    expect(sheetBox!.width).toBe(390);
+    expect(sheetBox!.height).toBe(844);
     await page.getByTestId('collect-sheet-dialog').getByRole('button', { name: 'Close' }).click();
 
     // History card list on phone, Collected by hidden for OWN
     await page.getByRole('tab', { name: 'History' }).click();
     await expect(page.getByTestId('history-card-list')).toBeVisible();
     await expect(page.getByTestId('history-table')).toHaveCount(0);
+    await expect(page.getByLabel('Branch')).toHaveCount(0);
     await expect(page.getByLabel('Collected by')).toHaveCount(0);
+    await expect(page.getByTestId('history-card-list').getByText('Posted')).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -709,5 +752,34 @@ test.describe('T-20 Collection Screen', () => {
     await page.goto('/app/collection');
     await expect(page).toHaveURL(/\/unauthorized/);
     expect(errors).toEqual([]);
+  });
+
+  test('Summary load failure shows an error with Retry instead of silent dashes', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await seedSession(page, ['home.view', 'collection.view', 'account.branches']);
+    await mockBranches(page, 'ALL');
+    let failing = true;
+    await page.route('**/api/collection/summary*', async (route) => {
+      if (failing) {
+        await route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: 'boom' } });
+      } else {
+        await route.fulfill({ json: makeSummary() });
+      }
+    });
+    await page.route('**/api/collection/dues*', async (route) =>
+      route.fulfill({ json: { content: [makeDueRow()], totalElements: 1, totalPages: 1, number: 0, size: 20 } }));
+    await page.route('**/api/collection/filters/collectors*', async (route) => route.fulfill({ json: [] }));
+
+    await page.goto('/app/collection');
+    const alert = page.getByTestId('collection-summary-error');
+    await expect(alert).toContainText('Could not load the summary figures.');
+    await expect(page.getByTestId('summary-totalDue')).toHaveText('—');
+    // The due list still works without the summary
+    await expect(page.getByTestId('due-row-BL-2026-101')).toBeVisible();
+
+    failing = false;
+    await alert.getByRole('button', { name: 'Retry' }).click();
+    await expect(alert).toHaveCount(0);
+    await expect(page.getByTestId('summary-totalDue')).toContainText('₹2,450');
   });
 });

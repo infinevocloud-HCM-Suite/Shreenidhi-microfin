@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
-/** Integration test (I1) verifying V24 seeds the collection-screen menu item without role_phone_bar pins. */
+/** Integration test (I1) verifying V25 seeds the collection-screen menu item without role_phone_bar pins. */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")

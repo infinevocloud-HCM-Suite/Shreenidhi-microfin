@@ -16,15 +16,24 @@ Branch: `feature/T-20-collection-screen` (stacked on `feature/T-21-loan-accounts
 | Frontend build | `VITE_API_BASE_URL=/api npm run build` | PASS | `tsc -b && vite build` clean (`16.77s`) |
 | Playwright E2E (`T-20`) | `npx playwright test e2e/T-20-collection-screen.spec.ts` | PASS | `4 passed (29.0s)` (`P1–P8`) |
 
-Full `node .claude/scripts/run-tests.js` has not yet been re-run on `feature/T-20-collection-screen` pending owner decision on the two blockers below.
+## Owner review — 2026-12-23 (branch merged with `develop`, after T-21 review fixes and T-34)
 
-## Open Spec Blockers (Awaiting Owner Decision)
+Full `node .claude/scripts/run-tests.js` on the merged branch:
 
-1. **`T-20` `I8` statement count (`11L` actual vs `<= 8L` in `spec.md` §11):**
-   - `CollectionControllerIntegrationTest.filtersHistoryByExactOwnHeldPeriodsAndBoundsStatementCountOn5000Receipts:492` fails `Expecting actual: 11L to be less than or equal to: 8L` (its `LoanReceipt` entity-load assertion `<= 20` passes).
-   - Executing `spec.md` §8.3 issues **11 constant SQL statements** per page regardless of the 5,000 branch receipts: `1` `heldPeriods` + `2` `findAll(spec, pageable)` (SELECT + COUNT) + `1` `loan_account` + `1` `loan_allocation` + `1` `findReversedReceiptIds` + `1` `BorrowerNamePort.detailsOf` + `1` `BranchReadService.namesOf` + `1` `StaffReadService.displayNames` + `2` `LookupService.values("PAYMENT_MODE")`. Because `ledger` cannot join `business` (`ArchitectureTest`) and `Specification` + `PostingSupport.buildReceiptSummary` require these lookups, 11 statements cannot fit into `<= 8` without adjusting `I8`'s bound in `spec.md` (e.g., to `<= 12` like `I3`).
-2. **Inherited from stacked `T-21` base:** `PreAuthorizeRulesTest` failure on `LoanAccountController` export handlers (`T-21/test-report.md`).
+| Suite | Result | Detail |
+|---|---|---|
+| Backend verify | PASS | 570 tests, 0 failed, 0 errors, 0 skipped |
+| Frontend lint | PASS | clean |
+| Frontend unit | PASS | 48 passed (48) |
+| Frontend build | PASS | `tsc -b && vite build` clean |
+| Playwright e2e | PASS on re-run | 163 passed, 1 failed in the full run: `T-25-shared-ui-files.spec.ts` P9 (click on the snackbar Close button timed out); the T-25 file re-run alone passed 24 of 24. Not a T-20 test; T-20 file 5 of 5 |
 
-## Deliberate Differences from `spec.md`
+Changes made in the review:
 
-1. **Flyway version (`V24` vs `V25`):** `backend/src/main/resources/db/migration/V24__T-20_collection_menu.sql` uses `V24` instead of `V25` (`spec.md` §5/§12/§14) because `feature/T-21-loan-accounts-statement` uses `V23` on this stacked base and `T-34` is not merged yet.
+1. **I8 bound amended by the owner to `<= 12`** (spec §11 and the test): the history page issues 11 constant statements, which spec §8.3 itself requires; the old bound of 8 could not be met.
+2. **Flyway `V25`**, as the spec says: T-21 took `V23` and T-34 took `V24` on `develop`.
+3. **`MenuIntegrationTest`** phone-bar options now include `collection-screen` (4 options).
+4. **Test fixtures** create a `loan_application` per loan (FK added by T-34 `V24`).
+5. **Added assertions:** I2 summary for `ALL` / `BRANCH`; `OWN` `branchId` narrowing on dues, summary and history; I3 parity on every row; I4 waiver, closed-today, foreclosed-today figures and per-row `paidToday` for both reversal cases; I5 `q` by loan number and customer number, `sort=overdueInstalments,desc`, `NOT_DUE`; I9 system user excluded; I10 `heldBy` empty, `q` loan number only, `borrowerPhone` null, empty `OWN` summary; P1 row order; P2 `q`, Status `ALL`, `heldBy` on the Dues request; P4 summary refresh; P5 full-screen sheet and compact summary strip.
+6. **Screen:** reversal figures shown (earlier receipts reversed today, net movement today); one compact summary strip on a phone; summary load error with Retry (new Playwright test); receipt status chips use `loans:receiptStatus` labels; 44 px status link on the phone card.
+7. **`docs/KNOWN_GAPS.md` 54:** dues figures are loaded in chunks of 500 loan ids.

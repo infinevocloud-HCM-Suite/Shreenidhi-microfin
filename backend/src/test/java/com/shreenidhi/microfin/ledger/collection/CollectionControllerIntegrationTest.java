@@ -11,6 +11,7 @@ import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignment;
 import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignmentRepository;
 import com.shreenidhi.microfin.business.agents.domain.AssignmentEndReason;
 import com.shreenidhi.microfin.business.agents.domain.AssignmentKind;
+import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
@@ -151,7 +152,6 @@ class CollectionControllerIntegrationTest {
     private User inactiveAgent;
     private Long bizProdId;
     private Long grpProdId;
-    private int loanSeq;
 
     @BeforeEach
     void setUp() {
@@ -159,7 +159,6 @@ class CollectionControllerIntegrationTest {
         cleanAll();
         JobActor.set(SystemUser.ID);
         today = AppTime.today(clock);
-        loanSeq = 1;
 
         State state = new State();
         state.setCode("KA");
@@ -188,6 +187,9 @@ class CollectionControllerIntegrationTest {
     @AfterEach
     void tearDown() {
         JobActor.clear();
+        // I9 gives the system user a role and a branch; other test classes share this database
+        jdbc.update("DELETE ur FROM sn_core.user_role ur JOIN sn_core.roles r ON r.id = ur.role_id WHERE r.code = 'T20_COLLECTOR'");
+        jdbc.update("DELETE FROM sn_core.user_branch WHERE user_id = ?", SystemUser.ID);
     }
 
     @Test // I2 + I3
@@ -239,6 +241,36 @@ class CollectionControllerIntegrationTest {
                 .with(authentication(branchAuth)))
             .andExpect(status().isForbidden());
 
+        // I2: summary follows the same scope (ALL = both branches, BRANCH = branch1, foreign branch -> 403)
+        mockMvc.perform(get("/api/collection/summary").with(authentication(allAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.loansDueCount").value(2))
+            .andExpect(jsonPath("$.totalDue").value(2600.00));
+        mockMvc.perform(get("/api/collection/summary").with(authentication(branchAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.loansDueCount").value(1))
+            .andExpect(jsonPath("$.totalDue").value(1850.00));
+        mockMvc.perform(get("/api/collection/summary").param("branchId", branch2.getId().toString())
+                .with(authentication(branchAuth)))
+            .andExpect(status().isForbidden());
+
+        // Rule 2: an OWN user's branchId only narrows the held set, never 403 (also for a branch outside branchIds())
+        mockMvc.perform(get("/api/collection/dues").param("branchId", branch2.getId().toString())
+                .with(authentication(ownAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.content[0].loanNumber").value("BL-102"));
+        mockMvc.perform(get("/api/collection/dues").param("branchId", branch1.getId().toString())
+                .with(authentication(ownAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.content[0].loanNumber").value("BL-101"));
+        mockMvc.perform(get("/api/collection/summary").param("branchId", branch2.getId().toString())
+                .with(authentication(ownAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.loansDueCount").value(1))
+            .andExpect(jsonPath("$.totalDue").value(750.00));
+
         // OWN holds-only sees l1 AND foreign-branch l2; cashCollectedByMeToday = 150.00 (excludes UPI)
         mockMvc.perform(get("/api/collection/summary").with(authentication(ownAuth)))
             .andExpect(status().isOk())
@@ -259,14 +291,19 @@ class CollectionControllerIntegrationTest {
         // I3: exact parity with GET /api/loans/{id}/dues
         Authentication duesAuth = auth(agent1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
             Map.of(CollectionPermissions.COLLECTION_RECORD, DataScope.ALL));
-        MvcResult singleDuesRes = mockMvc.perform(get("/api/loans/{id}/dues", l1.getId()).with(authentication(duesAuth)))
-            .andExpect(status().isOk())
-            .andReturn();
-        JsonNode rowJson = objectMapper.readTree(ownDuesRes.getResponse().getContentAsString()).get("content").get(0);
-        JsonNode singleJson = objectMapper.readTree(singleDuesRes.getResponse().getContentAsString());
-        assertThat(rowJson.get("totalDue").decimalValue()).isEqualByComparingTo(singleJson.get("totalDue").decimalValue());
-        assertThat(rowJson.get("maxCollectible").decimalValue())
-            .isEqualByComparingTo(singleJson.get("maxCollectible").decimalValue());
+        JsonNode ownRows = objectMapper.readTree(ownDuesRes.getResponse().getContentAsString()).get("content");
+        assertThat(ownRows.size()).isEqualTo(2);
+        for (JsonNode rowJson : ownRows) {
+            MvcResult singleDuesRes = mockMvc.perform(
+                    get("/api/loans/{id}/dues", rowJson.get("loanId").asLong()).with(authentication(duesAuth)))
+                .andExpect(status().isOk())
+                .andReturn();
+            JsonNode singleJson = objectMapper.readTree(singleDuesRes.getResponse().getContentAsString());
+            assertThat(rowJson.get("totalDue").decimalValue())
+                .isEqualByComparingTo(singleJson.get("totalDue").decimalValue());
+            assertThat(rowJson.get("maxCollectible").decimalValue())
+                .isEqualByComparingTo(singleJson.get("maxCollectible").decimalValue());
+        }
 
         // I3: 100-row page stays <= 12 prepared SQL statements
         seedBulkBusinessLoans(98, branch1.getId(), c1);
@@ -303,6 +340,9 @@ class CollectionControllerIntegrationTest {
         BusinessLoanAccount dueLoan = saveBizLoan("DU-001", cFormula, branch1.getId(), LoanStatus.ACTIVE, today.plusDays(30));
         saveInst(dueLoan.getId(), 1, today, "600.00", "0.00", InstallmentStatus.PENDING);
         saveReceipt(dueLoan.getId(), "RCP-BACK", "100.00", today.minusDays(2), PaymentMode.CASH, agent1.getId(), null);
+        // I4 waiver: a fully waived penalty (T-10 WAIVER row reversing it) leaves no penaltyDue, so the loan stays DUE
+        BusinessLoanCharge waived = saveCharge(dueLoan.getId(), ChargeType.PENALTY, "80.00", today.minusDays(1), null);
+        saveCharge(dueLoan.getId(), ChargeType.WAIVER, "-80.00", today, waived.getId());
 
         // 4. Fee-only DUE -> DUE, in default list
         BusinessLoanAccount feeOnly = saveBizLoan("FE-001", cFormula, branch1.getId(), LoanStatus.ACTIVE, today.plusDays(30));
@@ -370,8 +410,36 @@ class CollectionControllerIntegrationTest {
             .andExpect(jsonPath("$.content[0].loanNumber").value("OV-001")) // 900
             .andExpect(jsonPath("$.content[1].loanNumber").value("PA-001")) // 900
             .andExpect(jsonPath("$.content[?(@.loanNumber=='FE-001')].collectionStatus").value("DUE"))
+            // closed today by the final payment
+            .andExpect(jsonPath("$.content[?(@.loanNumber=='CL-001')].collectionStatus").value("PAID_TODAY"))
+            .andExpect(jsonPath("$.content[?(@.loanNumber=='CL-001')].totalDue").value(0.0))
+            .andExpect(jsonPath("$.content[?(@.loanNumber=='CL-001')].paidToday").value(500.0))
+            // foreclosed today: the rebate left on the rows is not shown as due
             .andExpect(jsonPath("$.content[?(@.loanNumber=='FC-001')].totalDue").value(0.0))
-            .andExpect(jsonPath("$.content[?(@.loanNumber=='FC-001')].collectionStatus").value("PAID_TODAY"));
+            .andExpect(jsonPath("$.content[?(@.loanNumber=='FC-001')].instalmentOutstanding").value(0.0))
+            .andExpect(jsonPath("$.content[?(@.loanNumber=='FC-001')].maxCollectible").value(0.0))
+            .andExpect(jsonPath("$.content[?(@.loanNumber=='FC-001')].collectionStatus").value("PAID_TODAY"))
+            // waived penalty: no penaltyDue, DUE (not OVERDUE); back-dated receipt is not paidToday
+            .andExpect(jsonPath("$.content[?(@.loanNumber=='DU-001')].penaltyDue").value(0.0))
+            .andExpect(jsonPath("$.content[?(@.loanNumber=='DU-001')].totalDue").value(600.0))
+            .andExpect(jsonPath("$.content[?(@.loanNumber=='DU-001')].paidToday").value(0.0))
+            .andExpect(jsonPath("$.content[?(@.loanNumber=='DU-001')].collectionStatus").value("DUE"))
+            // same-day reversal nets paidToday to 0 and restores totalDue
+            .andExpect(jsonPath("$.content[?(@.loanNumber=='OV-001')].paidToday").value(0.0))
+            .andExpect(jsonPath("$.content[?(@.loanNumber=='OV-001')].totalDue").value(900.0))
+            .andExpect(jsonPath("$.content[?(@.loanNumber=='OV-001')].collectionStatus").value("OVERDUE"))
+            // prior-day reversal today never makes paidToday negative
+            .andExpect(jsonPath("$.content[?(@.loanNumber=='PA-001')].paidToday").value(300.0))
+            .andExpect(jsonPath("$.content[?(@.loanNumber=='PA-001')].collectionStatus").value("PARTIAL"));
+
+        // I5: sort=overdueInstalments,desc puts the only loan with an overdue instalment first
+        mockMvc.perform(get("/api/collection/dues").param("sort", "overdueInstalments,desc")
+                .with(authentication(branchAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(6))
+            .andExpect(jsonPath("$.content[0].loanNumber").value("OV-001"))
+            .andExpect(jsonPath("$.content[0].overdueInstalments").value(1))
+            .andExpect(jsonPath("$.content[1].overdueInstalments").value(0));
 
         // status=ALL includes ADVANCE and NOT_DUE (fast path sort loanNumber,asc)
         mockMvc.perform(get("/api/collection/dues")
@@ -381,7 +449,27 @@ class CollectionControllerIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.totalElements").value(8))
             .andExpect(jsonPath("$.content[0].loanNumber").value("AD-001"))
-            .andExpect(jsonPath("$.content[0].collectionStatus").value("ADVANCE"));
+            .andExpect(jsonPath("$.content[0].collectionStatus").value("ADVANCE"))
+            .andExpect(jsonPath("$.content[?(@.loanNumber=='ND-001')].collectionStatus").value("NOT_DUE"));
+        mockMvc.perform(get("/api/collection/dues").param("status", "NOT_DUE").with(authentication(branchAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.content[0].loanNumber").value("ND-001"));
+
+        // I5: q by loan number and by customer number
+        mockMvc.perform(get("/api/collection/dues").param("status", "ALL").param("q", "nd-001")
+                .with(authentication(branchAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.content[0].loanNumber").value("ND-001"));
+        mockMvc.perform(get("/api/collection/dues").param("status", "ALL").param("q", "CUST-201")
+                .with(authentication(branchAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(8));
+        mockMvc.perform(get("/api/collection/dues").param("status", "ALL").param("q", "CUST-202")
+                .with(authentication(branchAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(0));
 
         // I5: q searches loanNumber, borrower name, phone prefix, custNo; invalid q -> 400
         mockMvc.perform(get("/api/collection/dues").param("status", "ALL").param("q", "9845123")
@@ -448,6 +536,23 @@ class CollectionControllerIntegrationTest {
             .andExpect(jsonPath("$.content[2].receipt.receiptNumber").value("HX-D4"))
             .andExpect(jsonPath("$.content[2].receipt.status").value("REVERSED"));
 
+        // Rule 2: an OWN user's branchId narrows history too, never 403 (branch2 is outside branchIds())
+        mockMvc.perform(get("/api/collection/history")
+                .param("from", today.minusDays(10).toString())
+                .param("to", today.toString())
+                .param("branchId", branch2.getId().toString())
+                .with(authentication(ownAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.content[0].receipt.receiptNumber").value("HX-OWN"));
+        mockMvc.perform(get("/api/collection/history")
+                .param("from", today.minusDays(10).toString())
+                .param("to", today.toString())
+                .param("branchId", branch1.getId().toString())
+                .with(authentication(ownAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(2));
+
         // includeReversed=false omits HX-D4 and HX-REV -> leaves only HX-OWN
         mockMvc.perform(get("/api/collection/history")
                 .param("includeReversed", "false")
@@ -473,7 +578,8 @@ class CollectionControllerIntegrationTest {
                 .with(authentication(branchAuth)))
             .andExpect(status().isForbidden());
 
-        // I8: 5,000 receipts across branch, 300 held loans with 400 held periods -> <= 8 statements & <= pageSize receipt entity loads
+        // I8: 5,000 receipts across branch, 300 held loans with 400 held periods -> <= 12 statements (owner 2026-12-23:
+        // spec §8.3 needs 11 constant statements per page) & <= pageSize receipt entity loads
         seedBulkHistory5000(branch1.getId(), c1, agent1.getId(), agent2.getId());
         Statistics stats = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         stats.setStatisticsEnabled(true);
@@ -489,7 +595,7 @@ class CollectionControllerIntegrationTest {
 
             long receiptLoads = stats.getEntityStatistics(BusinessLoanReceipt.class.getName()).getLoadCount();
             assertThat(receiptLoads).isLessThanOrEqualTo(20L);
-            assertThat(stats.getPrepareStatementCount()).isLessThanOrEqualTo(8L);
+            assertThat(stats.getPrepareStatementCount()).isLessThanOrEqualTo(12L);
         } finally {
             stats.setStatisticsEnabled(false);
         }
@@ -517,6 +623,14 @@ class CollectionControllerIntegrationTest {
         ur2.setUserId(inactiveAgent.getId());
         ur2.setRoleId(collectorRole.getId());
         userRoleRepository.saveAndFlush(ur2);
+
+        // The system user holds the same role in the same branch and must still be left out
+        jdbc.update("INSERT INTO sn_core.user_role (user_id, role_id, created_at, created_by) VALUES (?, ?, NOW(3), 1)",
+            SystemUser.ID, collectorRole.getId());
+        jdbc.update(
+            "INSERT INTO sn_core.user_branch (user_id, branch_id, primary_branch, created_at, created_by) "
+                + "VALUES (?, ?, 0, NOW(3), 1)",
+            SystemUser.ID, branch1.getId());
 
         // I9: BRANCH own branch -> agent1 only (excludes inactive & system); foreign -> 403; no branchId -> 400
         Authentication branchAuth = auth(agent1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
@@ -618,7 +732,27 @@ class CollectionControllerIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.content[0].loanNumber").value("GL-001"))
             .andExpect(jsonPath("$.content[0].borrowerName").doesNotExist())
+            .andExpect(jsonPath("$.content[0].borrowerPhone").doesNotExist())
             .andExpect(jsonPath("$.content[0].agentName").doesNotExist());
+        // I10: q matches the loan number only; heldBy returns nothing before T-42
+        mockMvc.perform(get("/api/collection/dues").param("q", "gl-001").with(authentication(grpBranch)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1));
+        mockMvc.perform(get("/api/collection/dues").param("q", "Meena").with(authentication(grpBranch)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(0));
+        mockMvc.perform(get("/api/collection/dues").param("heldBy", agent1.getId().toString())
+                .with(authentication(grpBranch)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(0));
+        mockMvc.perform(get("/api/collection/summary").param("heldBy", agent1.getId().toString())
+                .with(authentication(grpBranch)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.loansDueCount").value(0));
+        mockMvc.perform(get("/api/collection/summary").with(authentication(grpOwn)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.loansDueCount").value(0))
+            .andExpect(jsonPath("$.totalDue").value(0.0));
         mockMvc.perform(get("/api/collection/dues").with(authentication(grpOwn)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.totalElements").value(0));
@@ -641,17 +775,36 @@ class CollectionControllerIntegrationTest {
     }
 
     private void seedBulkBusinessLoans(int count, Long branchId, Long customerId) {
+        // loan_account.application_id has an FK to loan_application since T-34 (V24): one synthetic application per loan.
+        jdbc.batchUpdate(
+            "INSERT INTO sn_business.loan_application "
+                + "(application_number, customer_id, branch_id, product_id, requested_amount, sanctioned_amount, "
+                + "interest_rate, rate_basis, interest_method, repayment_frequency, tenure_months, "
+                + "terms_accepted, current_stage, stage_status, status, applied_on, created_at, created_by) "
+                + "VALUES (?, ?, ?, ?, 1000.00, 1000.00, 1.5000, 'MONTHLY', 'FLAT', 'MONTHLY', 3, "
+                + "1, 'DISBURSEMENT', 'DONE', 'DISBURSED', '2026-01-10', ?, 1)",
+            IntStream.range(0, count).boxed().toList(),
+            500,
+            (ps, i) -> {
+                ps.setString(1, String.format("T20-APP-%05d", i));
+                ps.setLong(2, customerId);
+                ps.setLong(3, branchId);
+                ps.setLong(4, bizProdId);
+                ps.setTimestamp(5, Timestamp.from(Instant.parse("2026-12-01T10:00:00Z")));
+            });
         jdbc.batchUpdate(
             "INSERT INTO sn_business.loan_account "
                 + "(application_id, loan_number, borrower_id, branch_id, product_id, principal, interest_rate, "
                 + "rate_basis, interest_method, tenure_months, repayment_frequency, total_interest, total_receivable, "
                 + "instalment_amount, instalment_count, disbursed_on, start_date, end_date, status, status_changed_at, "
-                + "created_at, created_by) VALUES (?, ?, ?, ?, ?, 1000.00, 1.5000, 'MONTHLY', 'FLAT', 3, 'MONTHLY', "
+                + "created_at, created_by) VALUES ("
+                + "(SELECT id FROM sn_business.loan_application WHERE application_number = ?), "
+                + "?, ?, ?, ?, 1000.00, 1.5000, 'MONTHLY', 'FLAT', 3, 'MONTHLY', "
                 + "0.00, 1000.00, 333.33, 3, ?, ?, ?, 'ACTIVE', ?, ?, 1)",
             IntStream.range(0, count).boxed().toList(),
             500,
             (ps, i) -> {
-                ps.setLong(1, 70000L + i);
+                ps.setString(1, String.format("T20-APP-%05d", i));
                 ps.setString(2, String.format("BLK-%05d", i));
                 ps.setLong(3, customerId);
                 ps.setLong(4, branchId);
@@ -734,7 +887,8 @@ class CollectionControllerIntegrationTest {
         String num, Long borrowerId, Long branchId, LoanStatus status, LocalDate endDate
     ) {
         BusinessLoanAccount l = new BusinessLoanAccount();
-        l.setApplicationId(90000L + loanSeq++);
+        // loan_account.application_id has an FK to loan_application since T-34 (V24).
+        l.setApplicationId(TestBusinessApplications.insert(jdbc, borrowerId, branchId, bizProdId));
         l.setLoanNumber(num);
         l.setBorrowerId(borrowerId);
         l.setBranchId(branchId);
@@ -932,12 +1086,16 @@ class CollectionControllerIntegrationTest {
             jdbc.update("DELETE FROM " + schema + ".loan_status_history");
             jdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        jdbc.update("DELETE FROM sn_business.application_file");
+        jdbc.update("DELETE FROM sn_business.guarantor");
+        jdbc.update("DELETE FROM sn_business.loan_application");
         jdbc.update("DELETE FROM sn_business.customer_file");
         jdbc.update("DELETE FROM sn_business.customer");
         jdbc.update("DELETE FROM sn_core.audit_log");
         jdbc.update("DELETE FROM sn_core.number_sequence");
         jdbc.update("DELETE FROM sn_core.user_branch");
         jdbc.update("DELETE FROM sn_core.user_role WHERE user_id > 1");
+        jdbc.update("DELETE ur FROM sn_core.user_role ur JOIN sn_core.roles r ON r.id = ur.role_id WHERE r.code = 'T20_COLLECTOR'");
         jdbc.update("DELETE rp FROM sn_core.role_permission rp JOIN sn_core.roles r ON r.id = rp.role_id WHERE r.code = 'T20_COLLECTOR'");
         jdbc.update("DELETE FROM sn_core.roles WHERE code = 'T20_COLLECTOR'");
         jdbc.update("DELETE FROM sn_core.users WHERE id > 1");

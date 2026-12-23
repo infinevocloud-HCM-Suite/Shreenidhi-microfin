@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Stack, Tab, Tabs, Typography } from '@mui/material';
+import { Alert, Button, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { useMyBranches } from '../../../shared/filters/useMyBranches';
@@ -33,6 +33,7 @@ export function CollectionPage() {
   );
   const [summary, setSummary] = useState<CollectionSummaryDto | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryFailed, setSummaryFailed] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
 
   const [collectRow, setCollectRow] = useState<DueLoanRow | null>(null);
@@ -49,10 +50,15 @@ export function CollectionPage() {
       .then((res) => {
         if (!active) return;
         setSummary(res);
+        setSummaryFailed(false);
         setSummaryLoading(false);
       })
       .catch(() => {
-        if (active) setSummaryLoading(false);
+        if (!active) return;
+        // Never leave figures from an earlier filter on screen as if they were current.
+        setSummary(null);
+        setSummaryFailed(true);
+        setSummaryLoading(false);
       });
     return () => {
       active = false;
@@ -86,6 +92,19 @@ export function CollectionPage() {
       </Typography>
 
       <CollectionSummaryCards summary={summary} loading={summaryLoading} />
+      {summaryFailed ? (
+        <Alert
+          severity="error"
+          data-testid="collection-summary-error"
+          action={
+            <Button color="inherit" size="small" onClick={triggerRefresh} sx={{ minHeight: 44 }}>
+              {t('collection:summary.retry')}
+            </Button>
+          }
+        >
+          {t('collection:summary.loadFailed')}
+        </Alert>
+      ) : null}
 
       <Tabs
         value={activeTab}

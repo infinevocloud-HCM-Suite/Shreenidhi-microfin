@@ -68,7 +68,15 @@ export function DueLoanCard({
                 <Box
                   component={RouterLink}
                   to={`/app/loans/status?loanId=${row.loanId}`}
-                  sx={{ textDecoration: 'none' }}
+                  data-testid={`due-card-status-link-${row.loanId}`}
+                  sx={{
+                    textDecoration: 'none',
+                    minWidth: 44,
+                    minHeight: 44,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'flex-end',
+                  }}
                 >
                   <LoanStatusChip status={row.loanStatus} />
                 </Box>
