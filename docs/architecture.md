@@ -217,6 +217,7 @@ One stage engine for both loan types; the stages are data, not code.
 - The stage list per loan type is a lookup table in `sn_core` (`send_back_barrier` guards money stages `FEE` and `DISBURSEMENT`). Moving a loan to the next stage, sending it back
   or rejecting it is done by `StageEngine`, which checks the stage permission and scope, writes insert-only `sn_core.stage_event`, publishes `StageMoved`, and writes the audit log.
 - Each loan module keeps its own stage records and supplies the form for each stage, plugging into `StageEngine` in `core` through `StageSubjectPort` (`core` never imports `business` or `group`). _(T-47)_
+- Business applications plug in through `BusinessStageSubjectPort`, the only writer of `current_stage`, `stage_status` and `status`. The interest rate of an application and of the T-09 quote both come from `ledger.schedule.RateResolver` (one rule order: override not allowed, product rate locked, rate required, out of range). Guarantee checks lock `sn_business.guarantor_lock` rows in ascending Aadhaar order before counting, and resubmit takes those locks before the application row. The customer profile reads applications through `CustomerApplicationsPort`, owned by `customers` and implemented in `applications`. _(T-34)_
 
 ## 8. Login and permissions
 
