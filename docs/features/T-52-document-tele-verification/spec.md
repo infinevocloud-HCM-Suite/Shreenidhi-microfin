@@ -11,6 +11,14 @@
 | Size | **L (6 days)** |
 | Approved by / date | Owner, 2026-12-22 |
 
+> **Changed by `T-54` (approved by the owner 2026-12-23).** The three tables
+> of this ticket (`document_verification`, `document_check`, `tele_verification`) are created by
+> `V27__T-54_remaining_target_tables.sql` with exactly the design in §5 below, and `T-54` adds them to
+> `AppGrantsFlywayCallback.IMMUTABLE_TABLES`. This ticket **depends on `T-54` (must be MERGED)**, and its own
+> Flyway file holds only the `pipeline.tele_max_attempts` setting (the `CREATE TABLE` statements in §5 are not
+> repeated in it). Rules, endpoints, service logic and tests are unchanged; test `I1` checks the setting and reads
+> the three tables from `T-54`. Rollback (§12) removes only the setting.
+
 ## 1. Requirement
 
 After an application is submitted (`T-34`) it sits at **Document verification**. A document verifier checks every
