@@ -12,6 +12,7 @@ import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignment;
 import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignmentRepository;
 import com.shreenidhi.microfin.business.agents.domain.AssignmentEndReason;
 import com.shreenidhi.microfin.business.agents.domain.AssignmentKind;
+import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
@@ -571,7 +572,7 @@ class LoanAccountsIntegrationTest {
     }
 
     private BusinessLoanAccount seedActiveLoan(Long customerId) {
-        BusinessLoanAccount l = saveBizAccount(1001L, "B001/26/001", customerId, branch1.getId(), bizProdId,
+        BusinessLoanAccount l = saveBizAccount("B001/26/001", customerId, branch1.getId(), bizProdId,
             LoanStatus.ACTIVE, today.minusDays(40), today.plusDays(60), null);
 
         BusinessLoanInstallment i1 = saveInst(l.getId(), 1, today.minusDays(10), "1000.00", "1000.00", InstallmentStatus.PAID);
@@ -602,7 +603,7 @@ class LoanAccountsIntegrationTest {
     }
 
     private BusinessLoanAccount seedWrittenOffLoan(Long customerId) {
-        BusinessLoanAccount l = saveBizAccount(1002L, "B001/26/002", customerId, branch1.getId(), bizProdId,
+        BusinessLoanAccount l = saveBizAccount("B001/26/002", customerId, branch1.getId(), bizProdId,
             LoanStatus.WRITTEN_OFF, today.minusDays(180), today.minusDays(60), today.minusDays(2));
         saveInst(l.getId(), 1, today.minusDays(90), "1500.00", "0.00", InstallmentStatus.OVERDUE);
         saveCharge(l.getId(), ChargeType.WRITE_OFF, null, "-1500.00", today.minusDays(2), null);
@@ -610,7 +611,7 @@ class LoanAccountsIntegrationTest {
     }
 
     private BusinessLoanAccount seedForeclosedLoan(Long customerId) {
-        BusinessLoanAccount l = saveBizAccount(1003L, "B001/26/003", customerId, branch1.getId(), bizProdId,
+        BusinessLoanAccount l = saveBizAccount("B001/26/003", customerId, branch1.getId(), bizProdId,
             LoanStatus.FORECLOSED, today.minusDays(90), today.plusDays(90), today.minusDays(1));
         saveInst(l.getId(), 1, today.plusDays(30), "2000.00", "1800.00", InstallmentStatus.PAID);
         BusinessLoanCharge rebate = saveCharge(l.getId(), ChargeType.REBATE, null, "-200.00", today.minusDays(1), null);
@@ -639,7 +640,7 @@ class LoanAccountsIntegrationTest {
     }
 
     private BusinessLoanAccount seedClosedLoanB2(Long customerId) {
-        return saveBizAccount(1004L, "B002/26/004", customerId, branch2.getId(), bizProdId,
+        return saveBizAccount("B002/26/004", customerId, branch2.getId(), bizProdId,
             LoanStatus.CLOSED, today.minusDays(200), today.minusDays(10), today.minusDays(10));
     }
 
@@ -669,11 +670,12 @@ class LoanAccountsIntegrationTest {
     }
 
     private BusinessLoanAccount saveBizAccount(
-        Long appId, String loanNumber, Long borrowerId, Long branchId, Long productId,
+        String loanNumber, Long borrowerId, Long branchId, Long productId,
         LoanStatus status, LocalDate disbursedOn, LocalDate endDate, LocalDate closedOn
     ) {
         BusinessLoanAccount l = new BusinessLoanAccount();
-        l.setApplicationId(appId);
+        // loan_account.application_id has an FK to loan_application since T-34 (V24).
+        l.setApplicationId(TestBusinessApplications.insert(jdbc, borrowerId, branchId, productId));
         l.setLoanNumber(loanNumber);
         l.setBorrowerId(borrowerId);
         l.setBranchId(branchId);
@@ -773,17 +775,37 @@ class LoanAccountsIntegrationTest {
 
     private void seedBulkBusinessLoans(int count, Long branchId, Long productId) {
         Long custId = insertCustomer("CUST-BULK", "Bulk Customer", "9111111111", branchId, 900);
+        List<Integer> seq = java.util.stream.IntStream.range(0, count).boxed().toList();
+        // loan_account.application_id has an FK to loan_application since T-34 (V24): one synthetic application per loan.
+        jdbc.batchUpdate(
+            "INSERT INTO sn_business.loan_application "
+                + "(application_number, customer_id, branch_id, product_id, requested_amount, sanctioned_amount, "
+                + "interest_rate, rate_basis, interest_method, repayment_frequency, tenure_months, "
+                + "terms_accepted, current_stage, stage_status, status, applied_on, created_at, created_by) "
+                + "VALUES (?, ?, ?, ?, 1000.00, 1000.00, 1.5000, 'MONTHLY', 'FLAT', 'MONTHLY', 3, "
+                + "1, 'DISBURSEMENT', 'DONE', 'DISBURSED', '2026-01-10', ?, 1)",
+            seq,
+            500,
+            (ps, i) -> {
+                ps.setString(1, String.format("BLK-APP-%05d", i));
+                ps.setLong(2, custId);
+                ps.setLong(3, branchId);
+                ps.setLong(4, productId);
+                ps.setTimestamp(5, Timestamp.from(Instant.parse("2026-12-01T10:00:00Z")));
+            });
         jdbc.batchUpdate(
             "INSERT INTO sn_business.loan_account "
                 + "(application_id, loan_number, borrower_id, branch_id, product_id, principal, interest_rate, "
                 + "rate_basis, interest_method, tenure_months, repayment_frequency, total_interest, total_receivable, "
                 + "instalment_amount, instalment_count, disbursed_on, start_date, end_date, status, status_changed_at, "
-                + "created_at, created_by) VALUES (?, ?, ?, ?, ?, 1000.00, 1.5000, 'MONTHLY', 'FLAT', 3, 'MONTHLY', "
+                + "created_at, created_by) VALUES ("
+                + "(SELECT id FROM sn_business.loan_application WHERE application_number = ?), "
+                + "?, ?, ?, ?, 1000.00, 1.5000, 'MONTHLY', 'FLAT', 3, 'MONTHLY', "
                 + "0.00, 1000.00, 333.33, 3, ?, ?, ?, 'ACTIVE', ?, ?, 1)",
-            java.util.stream.IntStream.range(0, count).boxed().toList(),
+            seq,
             500,
             (ps, i) -> {
-                ps.setLong(1, 50000L + i);
+                ps.setString(1, String.format("BLK-APP-%05d", i));
                 ps.setString(2, String.format("BLK-%05d", i));
                 ps.setLong(3, custId);
                 ps.setLong(4, branchId);
@@ -888,6 +910,9 @@ class LoanAccountsIntegrationTest {
             jdbc.update("DELETE FROM " + schema + ".loan_status_history");
             jdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        jdbc.update("DELETE FROM sn_business.application_file");
+        jdbc.update("DELETE FROM sn_business.guarantor");
+        jdbc.update("DELETE FROM sn_business.loan_application");
         jdbc.update("DELETE FROM sn_business.customer_file");
         jdbc.update("DELETE FROM sn_business.customer");
         jdbc.update("DELETE FROM sn_core.audit_log");

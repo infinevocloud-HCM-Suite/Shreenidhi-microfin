@@ -34,7 +34,17 @@ assertion failed. Those 11 classes were then re-run alone with
   `STAGE_FILES_LOCKED` at tele-verification, and a shop-verification user can remove and upload shop files.
 - Concurrency: a create and a resubmit that share a guarantor, run in parallel, both succeed (no deadlock).
 
+## Merge with develop after T-21 (2026-12-23)
+- T-21 merged first and took `V23`, so this ticket's migration is now `V24__T-34_business_application.sql`. Its
+  content is unchanged, and it doesn't overlap with T-21's migration.
+- T-21's new `LoanAccountsIntegrationTest` saved business loan accounts with made-up `application_id`s. That breaks
+  this ticket's FK to `loan_application`. The test now creates synthetic applications, the same way the other
+  ledger tests do.
+- Focused re-run after the merge: T-34, T-21 loan accounts, schema, endpoint security, menu and customer classes.
+  38 tests, 0 failures.
+
 ## Deliberate Differences from Spec
 | Spec | Built | Why |
 |---|---|---|
+| Flyway `V23` | `V24` | T-21 merged first and took `V23`. |
 | §8.2 lock order: customer, then application, then `guarantor_lock` | Resubmit (`PUT`) locks the customer, then `guarantor_lock` rows in ascending Aadhaar order, then the application row | A create and a resubmit sharing a guarantor deadlocked: create holds `guarantor_lock` and then reads the application rows in the guarantee count `FOR UPDATE`, while resubmit held the application row and waited on `guarantor_lock`. With `guarantor_lock` taken first on both paths, the two calls now run one after the other. Covered by `parallelCreateAndResubmitSharingAGuarantorBothSucceed`. |
