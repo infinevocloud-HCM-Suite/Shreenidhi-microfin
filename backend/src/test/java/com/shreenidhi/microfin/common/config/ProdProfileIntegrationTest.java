@@ -185,6 +185,14 @@ class ProdProfileIntegrationTest {
             assertThat(rs.next()).isTrue();
             assertThat(rs.getString(1)).isEqualTo("sn_migrate");
         }
+        // I3: the app context (sn_app) left the history untouched — every row was written by sn_migrate.
+        try (Connection conn = DriverManager.getConnection(jdbcUrl("sn_core", "REQUIRED"), "sn_report", REPORT_PW);
+             Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery(
+                 "SELECT COUNT(*) FROM sn_core.flyway_schema_history WHERE installed_by <> 'sn_migrate'")) {
+            assertThat(rs.next()).isTrue();
+            assertThat(rs.getInt(1)).isZero();
+        }
     }
 
     @Test

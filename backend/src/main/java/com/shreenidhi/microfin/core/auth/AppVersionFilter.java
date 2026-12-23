@@ -65,7 +65,20 @@ public class AppVersionFilter extends OncePerRequestFilter {
         pd.setProperty("downloadUrl", properties.getDownloadUrl());
         response.setStatus(HttpStatus.UPGRADE_REQUIRED.value());
         response.setContentType(ProblemDetails.PROBLEM_JSON.toString());
-        jsonMapper.writeValue(response.getOutputStream(), pd);
+        // Serialize with the properties flattened to top level, as Spring MVC's ProblemDetail mixin does
+        // for every other error response (T-00 format). Raw Jackson would nest them under "properties".
+        java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("type", pd.getType().toString());
+        body.put("title", pd.getTitle());
+        body.put("status", pd.getStatus());
+        body.put("detail", pd.getDetail());
+        if (pd.getInstance() != null) {
+            body.put("instance", pd.getInstance().toString());
+        }
+        if (pd.getProperties() != null) {
+            body.putAll(pd.getProperties());
+        }
+        jsonMapper.writeValue(response.getOutputStream(), body);
     }
 
     private static boolean atLeast(HttpServletRequest request, long min) {

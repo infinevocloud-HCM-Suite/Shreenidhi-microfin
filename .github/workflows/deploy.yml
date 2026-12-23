@@ -203,6 +203,7 @@ jobs:
           SHA7: ${{ needs.gate.outputs.sha7 }}
           VERSION_CODE: ${{ needs.gate.outputs.versionCode }}
         run: |
+          # shellcheck disable=SC2153  # LIVE_SHA7/SHA7 come from the step env above
           {
             echo "## Release summary: \`${LIVE_SHA7}\` -> \`${SHA7}\`"
             echo ""
@@ -215,7 +216,7 @@ jobs:
               echo "- **New migrations:**"
               migrations=$(git diff --name-only --diff-filter=A "${LIVE_SHA}..${SHA}" -- backend/src/main/resources/db/migration/ || true)
               if [ -n "$migrations" ]; then
-                echo "$migrations" | sed 's/^/  - /'
+                while IFS= read -r m; do echo "  - $m"; done <<< "$migrations"
               else
                 echo "  - (none)"
               fi

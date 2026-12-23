@@ -206,7 +206,8 @@ class MigrateProfileIntegrationTest {
                 "--CORS_ALLOWED_ORIGINS=https://app.example.test",
                 "--APP_DOWNLOAD_URL=https://app.example.test/downloads/shreenidhi-finance.apk",
                 "--FILE_STORE_SIGNING_KEY=" + UUID.randomUUID() + "-" + UUID.randomUUID(),
-                "--APP_JWT_SECRET=bWlncmF0ZS1qb2ItcGxhY2Vob2xkZXItbm8tdG9rZW5zLWlzc3VlZC1oZXJl",
+                "--APP_JWT_SECRET=" + java.util.Base64.getEncoder()
+                    .encodeToString("prod-profile-test-placeholder-no-tokens-issued-here".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
                 "--server.port=0")) {
             assertThat(ctx.isActive()).isTrue();
         } finally {

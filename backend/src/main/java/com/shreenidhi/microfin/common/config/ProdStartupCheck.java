@@ -52,16 +52,14 @@ public class ProdStartupCheck {
             }
         }
         // T-30 rule 23 (U4): the migration job runs without a download URL; the serving app never does.
-        if (!environment.acceptsProfiles(Profiles.of("migrate"))) {
-            String downloadUrl = appVersionProperties.getDownloadUrl();
-            if (downloadUrl == null || downloadUrl.isBlank()) {
-                throw new IllegalStateException(
-                    "APP_DOWNLOAD_URL must be set when prod profile is active");
-            }
-            if (!downloadUrl.startsWith("https://")) {
-                throw new IllegalStateException(
-                    "APP_DOWNLOAD_URL must use https://; invalid value: " + downloadUrl);
-            }
+        String downloadUrl = appVersionProperties.getDownloadUrl();
+        if (downloadUrl == null || downloadUrl.isBlank()) {
+            throw new IllegalStateException(
+                "APP_DOWNLOAD_URL must be set when prod profile is active");
+        }
+        if (!downloadUrl.startsWith("https://")) {
+            throw new IllegalStateException(
+                "APP_DOWNLOAD_URL must use https://; invalid value: " + downloadUrl);
         }
     }
 }

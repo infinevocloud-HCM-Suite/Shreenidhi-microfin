@@ -41,6 +41,12 @@ public class MigrationRunner implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
+        // The migrate profile ships placeholder auth defaults (application-migrate.yml) that are safe only
+        // because no request is ever served: refuse to run inside a web application context.
+        if (context instanceof org.springframework.web.context.WebApplicationContext) {
+            throw new IllegalStateException(
+                "migrate profile must not run with a web server: spring.main.web-application-type must stay 'none'");
+        }
         Flyway fw = flyway.getIfAvailable();
         if (fw == null) {
             throw new IllegalStateException("migrate profile is active but no Flyway bean exists");

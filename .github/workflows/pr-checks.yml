@@ -188,7 +188,7 @@ jobs:
             --collation-server=utf8mb4_0900_ai_ci \
             --lower-case-table-names=1 \
             --default-time-zone=+05:30
-          for i in $(seq 1 40); do
+          for _ in $(seq 1 40); do
             if docker exec sn-ci-mysql mysqladmin ping -h 127.0.0.1 --silent; then break; fi
             sleep 3
           done
@@ -209,7 +209,7 @@ jobs:
             -e APP_JWT_SECRET="$JWT_SECRET" \
             sn-api:ci
           ready=0
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             status=$(docker run --rm --network sn-ci-net curlimages/curl:8.11.1 -fsS http://sn-ci-api:8080/actuator/health/readiness || true)
             if echo "$status" | grep -q '"status":"UP"'; then
               ready=1
@@ -237,28 +237,33 @@ jobs:
           fi
       - name: Test flyway-verdict fixtures (C2)
         run: |
-          set +e
-          bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/a-applied.log
-          [ $? -eq 0 ] || { echo "Fixture (a) failed"; exit 1; }
+          if ! bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/a-applied.log; then
+            echo "Fixture (a) failed"; exit 1
+          fi
 
-          out_b=$(bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/b-no-migration-only.log 2>&1)
-          rc_b=$?
-          [ $rc_b -eq 1 ] && echo "$out_b" | grep -q "no-migrations-found" && echo "$out_b" | grep -q "no-current-version-line" \
-            || { echo "Fixture (b) failed: rc=$rc_b out=$out_b"; exit 1; }
+          rc_b=0
+          out_b=$(bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/b-no-migration-only.log 2>&1) || rc_b=$?
+          if [ "$rc_b" -ne 1 ] || ! echo "$out_b" | grep -q "no-migrations-found" || ! echo "$out_b" | grep -q "no-current-version-line"; then
+            echo "Fixture (b) failed: rc=$rc_b out=$out_b"; exit 1
+          fi
 
-          bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/c-validated-zero.log 2>/dev/null
-          [ $? -eq 1 ] || { echo "Fixture (c) failed"; exit 1; }
+          rc_c=0
+          bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/c-validated-zero.log 2>/dev/null || rc_c=$?
+          if [ "$rc_c" -ne 1 ]; then echo "Fixture (c) failed"; exit 1; fi
 
-          bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/d-empty-schema.log 2>/dev/null
-          [ $? -eq 1 ] || { echo "Fixture (d) failed"; exit 1; }
+          rc_d=0
+          bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/d-empty-schema.log 2>/dev/null || rc_d=$?
+          if [ "$rc_d" -ne 1 ]; then echo "Fixture (d) failed"; exit 1; fi
 
-          out_e=$(bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/e-up-to-date.log 2>&1)
-          rc_e=$?
-          [ $rc_e -eq 0 ] && echo "$out_e" | grep -q "APPLIED NOTHING" \
-            || { echo "Fixture (e) failed: rc=$rc_e out=$out_e"; exit 1; }
+          rc_e=0
+          out_e=$(bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/e-up-to-date.log 2>&1) || rc_e=$?
+          if [ "$rc_e" -ne 0 ] || ! echo "$out_e" | grep -q "APPLIED NOTHING"; then
+            echo "Fixture (e) failed: rc=$rc_e out=$out_e"; exit 1
+          fi
 
-          bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/f-failed-with-applied.log 2>/dev/null
-          [ $? -eq 1 ] || { echo "Fixture (f) failed"; exit 1; }
+          rc_f=0
+          bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/f-failed-with-applied.log 2>/dev/null || rc_f=$?
+          if [ "$rc_f" -ne 1 ]; then echo "Fixture (f) failed"; exit 1; fi
       - name: Repo hygiene and Flyway confinement checks (C3)
         run: |
           bad_keys=$(git ls-files '*.jks' '*.p12' '*.keystore' 'keystore.properties')

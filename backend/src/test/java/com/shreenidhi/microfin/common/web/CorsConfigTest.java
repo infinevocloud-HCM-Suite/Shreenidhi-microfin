@@ -40,7 +40,7 @@ class CorsConfigTest {
         mockMvc.perform(options("/api/auth/login")
                 .header("Origin", "https://localhost")
                 .header("Access-Control-Request-Method", "POST")
-                .header("Access-Control-Request-Headers", "x-client, x-app-version, authorization"))
+                .header("Access-Control-Request-Headers", "X-Client, X-App-Version, Authorization"))
             .andExpect(status().isOk())
             .andExpect(header().string("Access-Control-Allow-Origin", "https://localhost"))
             .andExpect(header().string("Access-Control-Allow-Headers", containsString("X-Client")))
