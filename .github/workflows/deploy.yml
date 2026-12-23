@@ -285,7 +285,7 @@ jobs:
           : > flyway.log
           for ((j = 1; j <= 6; j++)); do
             az containerapp job logs show -g rg-sn-prod -n caj-flyway-prod \
-              --execution "$exec_name" --tail 300 > flyway.log 2>/dev/null || true
+              --container caj-flyway-prod --execution "$exec_name" --tail 300 > flyway.log 2>/dev/null || true
             if [ -s flyway.log ]; then
               break
             fi
