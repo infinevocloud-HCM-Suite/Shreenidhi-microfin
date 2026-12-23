@@ -13,8 +13,8 @@ Working days count Monday to Saturday.
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 17 |
-| APPROVED | 8 |
+| NOT-STARTED | 15 |
+| APPROVED | 10 |
 | MERGED | 22 |
 | ABANDONED | 9 |
 | **Total** | **56** |
@@ -26,10 +26,10 @@ Progress: 160 of 368 estimated days merged (43%).
 | A. Foundation | 12 | 12 | 0 | 76 |
 | B. Money | 8 | 8 | 0 | 58 |
 | C. Business loans | 9 | 1 | 4 | 102 |
-| D. Migration and Azure | 6 | 1 | 4 | 62 |
+| D. Migration and Azure | 6 | 1 | 5 | 62 |
 | Dropped | 9 | 0 | 0 | 0 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
-| F. Group loans | 7 | 0 | 0 | 48 |
+| F. Group loans | 7 | 0 | 1 | 48 |
 | G. Later | 4 | 0 | 0 | 18 |
 <!-- summary:end -->
 
@@ -70,8 +70,8 @@ Progress: 160 of 368 estimated days merged (43%).
 | T-46 | Copy masters and people: branches, users, roles, customers | Both | High | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | merged into T-45 (owner 2026-12-23): masters and people are part of the combined migration spec |
 | T-13 | Copy business loans; replay through posting; loan-by-loan comparison | Business | High | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | merged into T-45 (owner 2026-12-23): business loans are part of the combined migration spec |
 | T-54 | Remaining target tables, schema first: 20 tables (reports, business fee / shop visit / disbursement and the T-52 tables, all group tables) in one Flyway file, so migration can be rehearsed on the real target | Both | High | D. Migration and Azure | M | 4 | T-34; T-07, T-32, T-33, T-47 | APPROVED |  |  | 2026-12-23 |  |  |  |  |  |  | new (owner 2026-12-23); spec [T-54](features/T-54-remaining-target-tables/spec.md) drafted 2026-12-23 against the approved, unmerged T-34; Flyway V27; no endpoint, no screen; also adds the two group loan_account links and updates the ledger test set-up; all 7 open questions answered by the owner 2026-12-23 |
-| T-28 | Azure for the new app, production only; Docker; Bicep; monitoring; temporary test environment | Both | Medium | D. Migration and Azure | XL | 18 | T-00; decisions 7, N1, E1, Q8-Q10, O5, A3, A5, A6 | MERGED | Mohit | S Banerjee (owner) | 2026-12-07 |  | #84 | 2026-12-23 | 2026-12-23 |  |  | new app only; spec [T-28](features/T-28-azure-production/spec.md) draft 2026-12-07; trial env moved to T-31a; developer Mohit (owner 2026-12-09); gitleaks fingerprints for rbac.bicep GUIDs added to .gitleaksignore (KNOWN_GAPS 8); spec amendment (live `rg-sn-prod` alignment, PR #72) approved by the owner 2026-12-22; owner 2026-12-23: MySQL stays B2s after go-live, read replica dropped  merged 2026-12-23 (PR #84, Mohit + owner review fixes); merged 2026-12-23 (PR #84, review fixes + live parity by owner session) |
-| T-29 | Customer files in private storage; copy legacy files | Both | Medium | D. Migration and Azure | L | 8 | T-28, T-33 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-28 | Azure for the new app, production only; Docker; Bicep; monitoring; temporary test environment | Both | Medium | D. Migration and Azure | XL | 18 | T-00; decisions 7, N1, E1, Q8-Q10, O5, A3, A5, A6 | MERGED | Mohit | S Banerjee (owner) | 2026-12-07 |  | #84 | 2026-12-23 | 2026-12-23 |  |  | new app only; spec [T-28](features/T-28-azure-production/spec.md) draft 2026-12-07; trial env moved to T-31a; developer Mohit (owner 2026-12-09); gitleaks fingerprints for rbac.bicep GUIDs added to .gitleaksignore (KNOWN_GAPS 8); spec amendment (live `rg-sn-prod` alignment, PR #72) approved by the owner 2026-12-22; owner 2026-12-23: MySQL stays B2s after go-live, read replica dropped; merged 2026-12-23 (PR #84, Mohit + owner review fixes and live parity by owner session) |
+| T-29 | Customer files in private storage; copy legacy files | Both | Medium | D. Migration and Azure | L | 8 | T-28, T-33; part B: T-34, T-45, T-54 (group files: T-14) | APPROVED | Mohit |  | 2026-12-23 |  |  |  |  |  |  | spec [T-29](features/T-29-private-file-storage/spec.md) drafted 2026-12-23; part A (Blob store) can start now, part B (copy of legacy files from Cloudinary) after T-45 part B; no Flyway, no endpoint; open questions answered by the owner 2026-12-23; developer Mohit (owner 2026-12-23) |
 | T-30 | Release pipeline with approval, backup, rollback; Flyway tests | Both | Medium | D. Migration and Azure | L | 8 | T-28 | APPROVED |  |  | 2026-12-07 |  |  |  |  |  |  | spec [T-30](features/T-30-release-pipeline/spec.md) drafted and approved 2026-12-07 against the approved T-28 spec; HCM deploy model (Flyway job, traffic shift); Capacitor APK with new key and automatic minimum version; open questions 1-5 answered 2026-12-07 |
 | T-31a | Business switch: trial, legacy read-only, final copy, checks, users move | Business | High | E. Business go-live | M | 4 | C and D complete; N4-N7 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
 | T-41 | Members and nominees: rules, validation, files, screens | Group | High | F. Group loans | L | 8 | T-33, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs; the group loan_account link to member is also in T-54, no ALTER needed here |
@@ -79,7 +79,7 @@ Progress: 160 of 368 estimated days merged (43%).
 | T-53 | Group centre collection sheet (B5): bulk collection per centre | Group | Medium | F. Group loans | L | 8 | T-42, T-20 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new (owner 2026-12-22, moved out of T-20) |
 | T-43 | Group application, documents, tele-verification with attempts | Group | High | F. Group loans | L | 8 | T-42, T-47 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs; the group loan_account link to the application is also in T-54, no ALTER needed here |
 | T-44 | Group fee and disbursement on meeting day; schedule by frequency | Group | High | F. Group loans | M | 4 | T-43, T-09, T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
-| T-14 | Copy group loans and members; comparison | Group | High | F. Group loans | L | 8 | T-45, T-42, T-44; decision 9 | NOT-STARTED |  |  |  |  |  |  |  |  |  | smaller: no nightly job; copies into the T-54 tables (schema first, owner 2026-12-23); copy order: members, applications, then loan accounts (links enforced by T-54) |
+| T-14 | Copy group loans and members; comparison | Group | High | F. Group loans | L | 8 | T-45, T-54; decision 9 | APPROVED | Mohit |  | 2026-12-23 |  |  |  |  |  |  | smaller: no nightly job; copies into the T-54 tables (schema first, owner 2026-12-23); copy order: members, applications, then loan accounts (links enforced by T-54); developer Mohit (owner 2026-12-23, first Aishwariya); depends on T-45 and T-54 only, since T-54 creates the group tables that T-42 and T-44 used to provide; spec [T-14](features/T-14-group-migration/spec.md) drafted 2026-12-23 against the approved, unmerged T-45 and T-54; no Flyway, no endpoint; open questions answered by the owner 2026-12-23 |
 | T-31b | Group switch | Group | High | F. Group loans | M | 4 | T-41 to T-14 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
 | T-40 | Forgot password by email link | Both | Low | G. Later | S | 2 | T-01 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-48 | Receipt to customer by SMS or WhatsApp via outbox | Both | Low | G. Later | M | 4 | T-08, T-26 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
@@ -118,7 +118,7 @@ are not counted against the developer. Read the figures with the ticket mix in m
 | Aishwariya | 0 | 3 | 16 | 7 | 229% | 0.3 | 1.3 | 0 | 0 |
 | Biren | 0 | 5 | 24 | 13 | 185% | 0.2 | 1.4 | 0 | 0 |
 | Krushna Sonalkar | 0 | 1 | 4 | 2 | 200% | 1.0 | 2.0 | 0 | 0 |
-| Mohit | 0 | 0 | 0 | - | - | - | - | 0 | 0 |
+| Mohit | 2 | 0 | 0 | - | - | - | - | 0 | 0 |
 | Sarthak | 0 | 8 | 66 | 13 | 508% | 0.4 | 1.5 | 0 | 0 |
 | Sayeed | 0 | 4 | 32 | 4 | 800% | 0.0 | 1.0 | 0 | 0 |
 <!-- perf:end -->
