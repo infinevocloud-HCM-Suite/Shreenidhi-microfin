@@ -33,6 +33,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Slf4j
 @Component
+// T-30 rule 19: the Flyway migration job only migrates; it must not write users (and its sn_migrate
+// datasource user is not meant for application writes).
+@org.springframework.context.annotation.Profile("!migrate")
 @RequiredArgsConstructor
 public class FirstAdminBootstrap implements ApplicationRunner {
 

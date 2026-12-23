@@ -109,7 +109,11 @@ class ProdProfileIntegrationTest {
         usersInitialized = true;
     }
 
-    /** Applies every Flyway script as sn_migrate, as the migration job does (T-30 rule 19). */
+    /**
+     * Applies every Flyway script as sn_migrate, as the migration job does (T-30 rule 19), including the
+     * afterMigrate grants callback that gives sn_app its per-table privileges (app.db.app-user in
+     * application-migrate.yml plays the same role in the real job).
+     */
     private static void migrateAsSnMigrate() {
         org.flywaydb.core.Flyway.configure()
             .dataSource(jdbcUrl("sn_core", "REQUIRED"), "sn_migrate", MIGRATE_PW)
@@ -117,6 +121,8 @@ class ProdProfileIntegrationTest {
             .defaultSchema("sn_core")
             .createSchemas(true)
             .locations("classpath:db/migration")
+            .callbacks(new com.shreenidhi.microfin.common.persistence.AppGrantsFlywayCallback(
+                null, "sn_app", "%", false))
             .load()
             .migrate();
     }

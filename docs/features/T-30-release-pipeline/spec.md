@@ -160,7 +160,12 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
       `app.migrate.exit-jvm=false` (tests only) keeps the JVM alive (amended 2026-12-23). It also refuses to run
       inside a web application context, because `application-migrate.yml` ships placeholder auth defaults that are
       safe only while no request is served. T-00's scheduling config is `@Profile("!migrate")`, so no
-      job starts in the migration job.
+      job starts in the migration job; T-01's `FirstAdminBootstrap` is `@Profile("!migrate")` too
+      (amended 2026-12-23: the job must not write users, and sn_migrate is not an application writer).
+    - `AppGrantsFlywayCallback` (T-28) grants per-table privileges to the *runtime datasource user*, which in
+      this job is sn_migrate itself. Amended 2026-12-23: new property `app.db.app-user` (set to
+      `${APP_GRANTS_USER:sn_app}` in `application-migrate.yml`) names the serving user to grant, so the
+      callback keeps granting sn_app and the same-user guard still protects every other profile.
     - `application.yml`: `spring.flyway.ignore-migration-patterns: "*:future"` (Flyway's default, written down because
       rollback relies on it), `out-of-order: false`, `validate-on-migrate: true`. Local development is unchanged: the
       app migrates at start.

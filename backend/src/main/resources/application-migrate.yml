@@ -10,6 +10,10 @@ logging:
   level:
     org.flywaydb: INFO
 app:
+  db:
+    # The job's own datasource user is sn_migrate, so the serving user that receives the per-table
+    # grants (AppGrantsFlywayCallback) must be named here instead of being read from the datasource.
+    app-user: ${APP_GRANTS_USER:sn_app}
   auth:
     token:
       # Placeholder, not a secret: the migration job serves no requests and issues no tokens, but the

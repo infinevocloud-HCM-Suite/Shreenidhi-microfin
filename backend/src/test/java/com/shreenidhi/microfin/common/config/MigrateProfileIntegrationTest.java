@@ -2,9 +2,6 @@ package com.shreenidhi.microfin.common.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import com.shreenidhi.microfin.MicrofinApplication;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -23,7 +20,9 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
-import org.slf4j.LoggerFactory;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.testcontainers.junit.jupiter.Container;
@@ -37,6 +36,7 @@ import org.testcontainers.utility.DockerImageName;
  * profile tolerates a future migration row (rollback case).
  */
 @Testcontainers
+@ExtendWith(OutputCaptureExtension.class)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class MigrateProfileIntegrationTest {
 
@@ -127,32 +127,19 @@ class MigrateProfileIntegrationTest {
                 "--app.migrate.exit-jvm=false");
     }
 
-    private static List<String> withCapturedLogs(Runnable action) {
-        Logger root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
-        ListAppender<ILoggingEvent> appender = new ListAppender<>();
-        appender.start();
-        root.addAppender(appender);
-        try {
-            action.run();
-        } finally {
-            root.detachAppender(appender);
-        }
-        return appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
-    }
-
     @Test
     @Order(1)
-    void i1MigrateJobAppliesAllScriptsWithoutWebOrJobs() throws Exception {
-        ConfigurableApplicationContext[] holder = new ConfigurableApplicationContext[1];
-        List<String> logs = withCapturedLogs(() -> holder[0] = runMigrateJob());
+    void i1MigrateJobAppliesAllScriptsWithoutWebOrJobs(CapturedOutput output) throws Exception {
+        // Boot re-initialises Logback, so stdout capture (not a logback appender) is the reliable tap.
+        ConfigurableApplicationContext ctx = runMigrateJob();
 
         // MigrationRunner closed the context (exit code path); no web server existed
-        assertThat(holder[0].isActive()).isFalse();
-        assertThat(logs).noneSatisfy(m -> assertThat(m).contains("Tomcat started on port"));
+        assertThat(ctx.isActive()).isFalse();
+        assertThat(output.getAll()).doesNotContain("Tomcat started on port");
 
         // the pipeline's verdict evidence (rule 10.5 case A)
-        assertThat(logs).anySatisfy(m -> assertThat(m).contains("Successfully applied"));
-        assertThat(logs).anySatisfy(m -> assertThat(m).contains("Current version of schema"));
+        assertThat(output.getAll()).contains("Successfully applied");
+        assertThat(output.getAll()).contains("Current version of schema");
 
         try (Connection conn = DriverManager.getConnection(jdbcUrl("sn_core", "REQUIRED"), "sn_report", REPORT_PW);
              Statement st = conn.createStatement()) {
@@ -172,13 +159,12 @@ class MigrateProfileIntegrationTest {
 
     @Test
     @Order(2)
-    void i2SecondRunValidatesAndReportsUpToDate() {
-        List<String> logs = withCapturedLogs(MigrateProfileIntegrationTest::runMigrateJob);
+    void i2SecondRunValidatesAndReportsUpToDate(CapturedOutput output) {
+        runMigrateJob();
 
-        assertThat(logs).anySatisfy(m -> assertThat(m).contains("Successfully validated"));
-        assertThat(logs).anySatisfy(m ->
-            assertThat(m).containsAnyOf("is up to date", "No migration necessary"));
-        assertThat(logs).anySatisfy(m -> assertThat(m).contains("Current version of schema"));
+        assertThat(output.getAll()).contains("Successfully validated");
+        assertThat(output.getAll()).containsAnyOf("is up to date", "No migration necessary");
+        assertThat(output.getAll()).contains("Current version of schema");
     }
 
     @Test
