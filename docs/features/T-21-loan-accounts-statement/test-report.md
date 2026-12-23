@@ -15,7 +15,9 @@ Command: `node .claude/scripts/run-tests.js` (`Logs: .claude\results\2026-12-22T
 | Frontend build | PASS   | built in 15.48s                          | 48s   |
 | Playwright e2e | PASS   | 144 passed, 0 failed                     | 319s  |
 
-## Root-Cause Blocker (1 Failing Backend Core Security Test — Awaits Owner Decision)
+## Root-Cause Blocker (1 Failing Backend Core Security Test) — resolved
+
+**Owner decision 2026-12-23 (review): option 2.** Export handlers keep the spec's single `@PreAuthorize("hasAuthority('loan.account.export')")`; the service resolves the `loan.account.view` scope (403 without it). `EndpointSecurityTest` now also grants the parent of a `BUTTON` code with `scopeApplies = false` to the allowed user. `PreAuthorizeRulesTest` is unchanged.
 
 - **Symptom:** `PreAuthorizeRulesTest.everyMainHandlerHasValidActionPreAuthorizeInCatalogue:81` failed:
   `Expression 'hasAuthority('loan.account.export') and hasAuthority('loan.account.view')' on exportList must match hasAuthority/hasAnyAuthority grammar`.
@@ -50,6 +52,6 @@ Command: `node .claude/scripts/run-tests.js` (`Logs: .claude\results\2026-12-22T
 
 1. **Flyway version (`V23` vs `V24`):** `backend/src/main/resources/db/migration/V23__T-21_loan_accounts_statement.sql` uses `V23` instead of `V24` (`spec.md` §5/§12/§14) because `origin/develop` is at `V22__T-12_foreclosure.sql` (`T-34` is not merged yet).
 2. **Integration test class suffixes (`*IntegrationTest` vs `*IT`):** Named `BusinessLoanOwnershipHoldersOfIntegrationTest` (`I10`) and `CustomerBorrowerNamePortIntegrationTest` (`I11`) instead of `*IT` (`spec.md` §11) because `backend/pom.xml` configures only `maven-surefire-plugin` (`**/*Test.java`) and no Failsafe plugin.
-3. **`@PreAuthorize` on export handlers:** `LoanAccountController` export endpoints declare `hasAuthority('loan.account.export') and hasAuthority('loan.account.view')` so `EndpointSecurityTest` grants both (currently blocked on `PreAuthorizeRulesTest` pending owner decision above).
+3. **`@PreAuthorize` on export handlers:** withdrawn at review; the handlers match the spec (`hasAuthority('loan.account.export')`), see the owner decision above.
 4. **List row charge-allocation query omitted:** `LoanAccountsQueryService` passes `Map.of()` instead of calling `allocations().findByChargeIdIn` when building `LoanAccountRow`, because `LoanAccountRow` exposes no per-charge charged/paid fields; open charge balances still come from `PostingSupport.loadOpenChargesByLoan`, saving 1 SQL query per page with identical output (`LoanStatementQueryService` still queries `findByReceiptIdIn` for full charge paid breakdown).
 5. **Statement `Summary` Excel sheet layout:** Uses 4 typed columns (`Field [TEXT]`, `Value [TEXT]`, `Date [DATE]`, `Amount [MONEY]`) so exported Excel dates (`dd-MM-yyyy`) and currency amounts (`#,##,##0.00`) remain typed while fitting `A4` portrait PDF layout.

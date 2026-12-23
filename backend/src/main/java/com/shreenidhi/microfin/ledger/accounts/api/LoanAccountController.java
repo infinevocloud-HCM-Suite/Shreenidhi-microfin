@@ -59,8 +59,7 @@ public class LoanAccountController {
     }
 
     @GetMapping("/export")
-    @PreAuthorize("hasAuthority('" + LoanAccountPermissions.LOAN_ACCOUNT_EXPORT + "')"
-        + " and hasAuthority('" + LoanAccountPermissions.LOAN_ACCOUNT_VIEW + "')")
+    @PreAuthorize("hasAuthority('" + LoanAccountPermissions.LOAN_ACCOUNT_EXPORT + "')")
     public void exportList(
         @RequestParam(required = false) String format,
         @RequestParam(required = false) String q,
@@ -87,8 +86,7 @@ public class LoanAccountController {
     }
 
     @GetMapping("/{loanId}/statement/export")
-    @PreAuthorize("hasAuthority('" + LoanAccountPermissions.LOAN_ACCOUNT_EXPORT + "')"
-        + " and hasAuthority('" + LoanAccountPermissions.LOAN_ACCOUNT_VIEW + "')")
+    @PreAuthorize("hasAuthority('" + LoanAccountPermissions.LOAN_ACCOUNT_EXPORT + "')")
     public void exportStatement(
         @PathVariable Long loanId,
         @RequestParam(required = false) String format,
