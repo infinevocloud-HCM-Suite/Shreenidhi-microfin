@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD (`feature/T-52-document-tele-verification`) |
 | Phase | C. Business loans (C2) — `docs/order-of-work.md` (split out of `T-34`, owner 2026-12-22, decision D4) |
 | Loan type | Business |
 | Branch | `feature/T-52-document-tele-verification` (from `develop`) |
