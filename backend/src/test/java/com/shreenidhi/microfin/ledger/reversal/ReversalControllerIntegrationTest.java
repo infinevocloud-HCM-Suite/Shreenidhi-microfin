@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.shreenidhi.microfin.TestcontainersConfiguration;
 import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
+import com.shreenidhi.microfin.group.applications.TestGroupApplications;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
@@ -223,6 +224,9 @@ class ReversalControllerIntegrationTest {
         migrateJdbc.update("DELETE FROM sn_business.loan_application");
         migrateJdbc.update("DELETE FROM sn_business.customer_file");
         migrateJdbc.update("DELETE FROM sn_business.customer");
+        migrateJdbc.update("DELETE FROM sn_group.member_loan_application");
+        migrateJdbc.update("DELETE FROM sn_group.centre");
+        migrateJdbc.update("DELETE FROM sn_group.member");
         migrateJdbc.update("DELETE FROM sn_core.audit_log");
         migrateJdbc.update("DELETE FROM sn_core.number_sequence");
         migrateJdbc.update("DELETE FROM sn_core.user_branch");
@@ -907,10 +911,12 @@ class ReversalControllerIntegrationTest {
             InterestMethod.FLAT, 12, RepaymentFrequency.WEEKLY,
             DISBURSED_ON, LocalDate.of(2026, 1, 22), false, false, d -> false);
 
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        long memberId = TestGroupApplications.insertMember(migrateJdbc, bId);
         GroupLoanAccount loan = new GroupLoanAccount();
-        loan.setApplicationId(appId);
+        loan.setApplicationId(TestGroupApplications.insert(migrateJdbc, memberId, bId, glStdId));
         loan.setLoanNumber(loanNumber);
-        loan.setBorrowerId(503L);
+        loan.setBorrowerId(memberId);
         loan.setBranchId(bId);
         loan.setProductId(glStdId);
         loan.setPrincipal(new BigDecimal("25000.00"));

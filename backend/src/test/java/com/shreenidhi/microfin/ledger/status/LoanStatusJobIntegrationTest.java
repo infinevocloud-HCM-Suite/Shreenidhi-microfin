@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.shreenidhi.microfin.TestcontainersConfiguration;
 import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
+import com.shreenidhi.microfin.group.applications.TestGroupApplications;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.jobs.JobRunLog;
 import com.shreenidhi.microfin.common.jobs.JobRunLogRepository;
@@ -528,6 +529,9 @@ class LoanStatusJobIntegrationTest {
         rootJdbc.update("DELETE FROM sn_business.loan_application");
         rootJdbc.update("DELETE FROM sn_business.customer_file");
         rootJdbc.update("DELETE FROM sn_business.customer");
+        rootJdbc.update("DELETE FROM sn_group.member_loan_application");
+        rootJdbc.update("DELETE FROM sn_group.centre");
+        rootJdbc.update("DELETE FROM sn_group.member");
         rootJdbc.update("DELETE FROM sn_core.job_run_log WHERE job_name = 'loan-status'");
         rootJdbc.update("DELETE FROM sn_core.audit_log WHERE table_name IN ('loan_account', 'loan_charge')");
     }
@@ -619,10 +623,12 @@ class LoanStatusJobIntegrationTest {
     private GroupLoanAccount saveGroupLoan(
         String number, Long productId, LoanStatus status, String cachedOutstanding
     ) {
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        long memberId = TestGroupApplications.insertMember(migrateJdbc, branch.getId());
         GroupLoanAccount a = new GroupLoanAccount();
-        a.setApplicationId(Math.abs(UUID.randomUUID().getMostSignificantBits()));
+        a.setApplicationId(TestGroupApplications.insert(migrateJdbc, memberId, branch.getId(), productId));
         a.setLoanNumber(number);
-        a.setBorrowerId(1L);
+        a.setBorrowerId(memberId);
         a.setBranchId(branch.getId());
         a.setProductId(productId);
         a.setPrincipal(new BigDecimal("200.00"));

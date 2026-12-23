@@ -65,6 +65,7 @@ import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanInstallment;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanInstallmentRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceipt;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceiptRepository;
+import com.shreenidhi.microfin.group.applications.TestGroupApplications;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAccount;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAccountRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanInstallment;
@@ -669,10 +670,13 @@ class CollectionControllerIntegrationTest {
             .andExpect(jsonPath("$.length()").value(0));
 
         // I9 + I10: GROUP workspace collectors + GROUP dues/history BRANCH vs OWN
+        // T-54: a group loan needs a real member and application (fk_loan_account_borrower / _application)
+        long grpMemberId = TestGroupApplications.insertMember(jdbc, branch1.getId());
+        long grpAppId = TestGroupApplications.insert(jdbc, grpMemberId, branch1.getId(), grpProdId);
         GroupLoanAccount grpLoan = new GroupLoanAccount();
-        grpLoan.setApplicationId(7001L);
+        grpLoan.setApplicationId(grpAppId);
         grpLoan.setLoanNumber("GL-001");
-        grpLoan.setBorrowerId(801L);
+        grpLoan.setBorrowerId(grpMemberId);
         grpLoan.setBranchId(branch1.getId());
         grpLoan.setProductId(grpProdId);
         grpLoan.setPrincipal(new BigDecimal("5000.00"));
@@ -1086,6 +1090,9 @@ class CollectionControllerIntegrationTest {
             jdbc.update("DELETE FROM " + schema + ".loan_status_history");
             jdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        jdbc.update("DELETE FROM sn_group.member_loan_application");
+        jdbc.update("DELETE FROM sn_group.centre");
+        jdbc.update("DELETE FROM sn_group.member");
         jdbc.update("DELETE FROM sn_business.application_file");
         jdbc.update("DELETE FROM sn_business.guarantor");
         jdbc.update("DELETE FROM sn_business.loan_application");

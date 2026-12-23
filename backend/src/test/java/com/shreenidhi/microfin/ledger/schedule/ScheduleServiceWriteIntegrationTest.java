@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.shreenidhi.microfin.TestcontainersConfiguration;
 import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
+import com.shreenidhi.microfin.group.applications.TestGroupApplications;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.error.ConflictException;
 import com.shreenidhi.microfin.common.security.JobActor;
@@ -79,6 +80,9 @@ class ScheduleServiceWriteIntegrationTest {
         jdbc.update("DELETE FROM sn_business.customer");
         jdbc.update("DELETE i FROM sn_group.loan_installment i JOIN sn_group.loan_account a ON a.id = i.loan_id WHERE a.loan_number = ?", GROUP_LOAN);
         jdbc.update("DELETE FROM sn_group.loan_account WHERE loan_number = ?", GROUP_LOAN);
+        jdbc.update("DELETE FROM sn_group.member_loan_application");
+        jdbc.update("DELETE FROM sn_group.centre");
+        jdbc.update("DELETE FROM sn_group.member");
     }
 
     @Test // I10, I11
@@ -187,10 +191,10 @@ class ScheduleServiceWriteIntegrationTest {
         JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         long borrowerId = account instanceof BusinessLoanAccount
             ? TestCustomers.insert(migrateJdbc, 1L)
-            : 11L;
+            : TestGroupApplications.insertMember(migrateJdbc, 1L);
         long effectiveAppId = account instanceof BusinessLoanAccount
             ? TestBusinessApplications.insert(migrateJdbc, borrowerId, 1L)
-            : appId;
+            : TestGroupApplications.insert(migrateJdbc, borrowerId, 1L, 1L);
         account.setApplicationId(effectiveAppId);
         account.setLoanNumber(loanNumber);
         account.setBorrowerId(borrowerId);

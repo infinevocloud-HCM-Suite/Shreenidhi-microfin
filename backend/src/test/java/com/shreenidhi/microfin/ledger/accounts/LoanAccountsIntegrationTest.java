@@ -13,6 +13,7 @@ import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignmentReposit
 import com.shreenidhi.microfin.business.agents.domain.AssignmentEndReason;
 import com.shreenidhi.microfin.business.agents.domain.AssignmentKind;
 import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
+import com.shreenidhi.microfin.group.applications.TestGroupApplications;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
@@ -645,10 +646,12 @@ class LoanAccountsIntegrationTest {
     }
 
     private GroupLoanAccount seedGroupLoan() {
+        long memberId = TestGroupApplications.insertMember(jdbc, branch1.getId());
+        long appId = TestGroupApplications.insert(jdbc, memberId, branch1.getId(), grpProdId);
         GroupLoanAccount g = new GroupLoanAccount();
-        g.setApplicationId(2001L);
+        g.setApplicationId(appId);
         g.setLoanNumber("G001/26/001");
-        g.setBorrowerId(999L);
+        g.setBorrowerId(memberId);
         g.setBranchId(branch1.getId());
         g.setProductId(grpProdId);
         g.setPrincipal(new BigDecimal("15000.00"));
@@ -915,6 +918,9 @@ class LoanAccountsIntegrationTest {
         jdbc.update("DELETE FROM sn_business.loan_application");
         jdbc.update("DELETE FROM sn_business.customer_file");
         jdbc.update("DELETE FROM sn_business.customer");
+        jdbc.update("DELETE FROM sn_group.member_loan_application");
+        jdbc.update("DELETE FROM sn_group.centre");
+        jdbc.update("DELETE FROM sn_group.member");
         jdbc.update("DELETE FROM sn_core.audit_log");
         jdbc.update("DELETE FROM sn_core.number_sequence");
         jdbc.update("DELETE FROM sn_core.loan_product WHERE code LIKE 'T21-%'");

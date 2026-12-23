@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.shreenidhi.microfin.TestcontainersConfiguration;
 import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
+import com.shreenidhi.microfin.group.applications.TestGroupApplications;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -56,6 +57,9 @@ class DatabasePrivilegesIntegrationTest {
         migrateJdbc.update("DELETE FROM sn_business.loan_application");
         migrateJdbc.update("DELETE FROM sn_business.customer_file");
         migrateJdbc.update("DELETE FROM sn_business.customer");
+        migrateJdbc.update("DELETE FROM sn_group.member_loan_application");
+        migrateJdbc.update("DELETE FROM sn_group.centre");
+        migrateJdbc.update("DELETE FROM sn_group.member");
         migrateJdbc.update("DELETE FROM sn_core.notification_outbox");
         migrateJdbc.update("DELETE FROM sn_core.stage_event");
         migrateJdbc.update("DELETE FROM sn_core.audit_log");
@@ -105,10 +109,12 @@ class DatabasePrivilegesIntegrationTest {
 
         // 4..13/13: loan_charge, loan_receipt, loan_allocation, journal_entry, journal_line in both sn_business and sn_group
         for (String schema : List.of("sn_business", "sn_group")) {
-            long borrowerId = schema.equals("sn_business") ? TestCustomers.insert(appJdbc, 1L) : 1L;
+            long borrowerId = schema.equals("sn_business")
+                ? TestCustomers.insert(appJdbc, 1L)
+                : TestGroupApplications.insertMember(appJdbc, 1L);
             long appId = schema.equals("sn_business")
                 ? TestBusinessApplications.insert(appJdbc, borrowerId, 1L)
-                : 3002L;
+                : TestGroupApplications.insert(appJdbc, borrowerId, 1L, 1L);
             String prefix = schema.equals("sn_business") ? "B001" : "G001";
 
             Integer legacyChargeCols = appJdbc.queryForObject(

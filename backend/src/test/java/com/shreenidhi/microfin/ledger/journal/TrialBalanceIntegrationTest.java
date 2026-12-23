@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.shreenidhi.microfin.TestcontainersConfiguration;
 import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
+import com.shreenidhi.microfin.group.applications.TestGroupApplications;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
@@ -189,6 +190,9 @@ class TrialBalanceIntegrationTest {
         jdbc.update("DELETE FROM sn_business.loan_application");
         jdbc.update("DELETE FROM sn_business.customer_file");
         jdbc.update("DELETE FROM sn_business.customer");
+        jdbc.update("DELETE FROM sn_group.member_loan_application");
+        jdbc.update("DELETE FROM sn_group.centre");
+        jdbc.update("DELETE FROM sn_group.member");
         jdbc.update("DELETE FROM sn_core.audit_log");
         jdbc.update("DELETE FROM sn_core.number_sequence");
         jdbc.update("DELETE FROM sn_core.user_branch");
@@ -233,10 +237,11 @@ class TrialBalanceIntegrationTest {
             new BigDecimal("100000.00"), new BigDecimal("1.5"), RateBasis.MONTHLY, InterestMethod.FLAT,
             12, RepaymentFrequency.DAILY, disbursed, null, false, false, d -> false));
 
+        long memberId = TestGroupApplications.insertMember(appJdbc, branch.getId());
         GroupLoanAccount grp = new GroupLoanAccount();
-        grp.setApplicationId(8202L);
+        grp.setApplicationId(TestGroupApplications.insert(appJdbc, memberId, branch.getId(), glProd));
         grp.setLoanNumber("G001/25-26/00301");
-        grp.setBorrowerId(2L);
+        grp.setBorrowerId(memberId);
         grp.setBranchId(branch.getId());
         grp.setProductId(glProd);
         grp.setPrincipal(new BigDecimal("25000.00"));

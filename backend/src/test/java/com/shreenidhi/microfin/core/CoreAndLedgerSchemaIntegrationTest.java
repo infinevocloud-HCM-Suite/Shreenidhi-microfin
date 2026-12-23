@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.shreenidhi.microfin.TestcontainersConfiguration;
 import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
+import com.shreenidhi.microfin.group.applications.TestGroupApplications;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.CurrentUser;
 import com.shreenidhi.microfin.common.security.JobActor;
@@ -163,6 +164,9 @@ class CoreAndLedgerSchemaIntegrationTest {
         migrateJdbc.update("DELETE FROM sn_business.loan_application");
         migrateJdbc.update("DELETE FROM sn_business.customer_file");
         migrateJdbc.update("DELETE FROM sn_business.customer");
+        migrateJdbc.update("DELETE FROM sn_group.member_loan_application");
+        migrateJdbc.update("DELETE FROM sn_group.centre");
+        migrateJdbc.update("DELETE FROM sn_group.member");
         migrateJdbc.update("DELETE FROM sn_core.notification_outbox");
         migrateJdbc.update("DELETE FROM sn_core.audit_log");
         migrateJdbc.update("DELETE FROM sn_core.number_sequence");
@@ -190,10 +194,10 @@ class CoreAndLedgerSchemaIntegrationTest {
             String.class);
         assertThat(installedBy).hasSizeGreaterThanOrEqualTo(2).containsOnly(TestcontainersConfiguration.MIGRATE_USER);
 
-        // 16 T-07 + V1 job_run_log + flyway_schema_history + V4 stage_event + 10 T-32 + 2 T-06 + V12 ledger_account = 32 in sn_core; 9 each in loan schemas + V16 agent_loan_assignment + V19 customer + customer_file + V24 4 application tables (sn_business) + V20 receipt_reversal_request (both) + V22 foreclosure (both); V21 T-37 alters only.
-        assertThat(tableCount("sn_core")).isEqualTo(32);
-        assertThat(tableCount("sn_business")).isEqualTo(18);
-        assertThat(tableCount("sn_group")).isEqualTo(11);
+        // V1..V25: 32 in sn_core + V26 2 = 34; 18 in sn_business + V26 6 = 24; 11 in sn_group + V26 12 = 23.
+        assertThat(tableCount("sn_core")).isEqualTo(34);
+        assertThat(tableCount("sn_business")).isEqualTo(24);
+        assertThat(tableCount("sn_group")).isEqualTo(23);
 
         List<String> bizCols = columnSignatures("sn_business");
         List<String> grpCols = columnSignatures("sn_group");
@@ -363,10 +367,12 @@ class CoreAndLedgerSchemaIntegrationTest {
 
     @Test // I10
     void isolatesGroupLoanAccountsIntoGroupSchemaCatalogOnly() {
+        long memberId = TestGroupApplications.insertMember(jdbcTemplate, 1L);
+        long appId = TestGroupApplications.insert(jdbcTemplate, memberId, 1L, 1L);
         GroupLoanAccount groupLoan = new GroupLoanAccount();
-        groupLoan.setApplicationId(2001L);
+        groupLoan.setApplicationId(appId);
         groupLoan.setLoanNumber("G001/25-26/00001");
-        groupLoan.setBorrowerId(11L);
+        groupLoan.setBorrowerId(memberId);
         groupLoan.setBranchId(1L);
         groupLoan.setProductId(1L);
         groupLoan.setPrincipal(new BigDecimal("25000.00"));
@@ -456,12 +462,17 @@ class CoreAndLedgerSchemaIntegrationTest {
             schema);
     }
 
+    private static final String SHARED_MONEY_TABLES =
+        "('loan_account','loan_installment','loan_charge','cash_handover',"
+            + "'loan_receipt','loan_allocation','loan_status_history','journal_entry','journal_line',"
+            + "'receipt_reversal_request','foreclosure')";
+
     private List<String> columnSignatures(String schema) {
         return jdbcTemplate.query(
             "SELECT CONCAT(table_name, '.', column_name, ':', column_type, ':', is_nullable, ':', "
                 + "COALESCE(column_default, '<null>')) "
                 + "FROM information_schema.columns "
-                + "WHERE table_schema = ? AND table_name NOT IN ('agent_loan_assignment', 'customer', 'customer_file', 'loan_application', 'guarantor', 'guarantor_lock', 'application_file') "  // business-only tables (T-36, T-33, T-34)
+                + "WHERE table_schema = ? AND table_name IN " + SHARED_MONEY_TABLES + " "
                 + "ORDER BY table_name, ordinal_position",
             (rs, i) -> rs.getString(1),
             schema);
@@ -471,7 +482,7 @@ class CoreAndLedgerSchemaIntegrationTest {
         return jdbcTemplate.query(
             "SELECT CONCAT(table_name, '.', index_name, ':', non_unique, ':', seq_in_index, ':', column_name) "
                 + "FROM information_schema.statistics "
-                + "WHERE table_schema = ? AND table_name NOT IN ('agent_loan_assignment', 'customer', 'customer_file', 'loan_application', 'guarantor', 'guarantor_lock', 'application_file') AND index_name <> 'fk_loan_account_application' "  // business-only tables (T-36, T-33, T-34)
+                + "WHERE table_schema = ? AND table_name IN " + SHARED_MONEY_TABLES + " "
                 + "ORDER BY table_name, index_name, seq_in_index",
             (rs, i) -> rs.getString(1),
             schema);

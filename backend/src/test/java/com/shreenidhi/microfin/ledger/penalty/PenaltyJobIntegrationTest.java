@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shreenidhi.microfin.TestcontainersConfiguration;
 import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
+import com.shreenidhi.microfin.group.applications.TestGroupApplications;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.jobs.JobResult;
 import com.shreenidhi.microfin.common.jobs.JobRunLog;
@@ -228,6 +229,9 @@ class PenaltyJobIntegrationTest {
         rootJdbc.update("DELETE FROM sn_business.loan_application");
         rootJdbc.update("DELETE FROM sn_business.customer_file");
         rootJdbc.update("DELETE FROM sn_business.customer");
+        rootJdbc.update("DELETE FROM sn_group.member_loan_application");
+        rootJdbc.update("DELETE FROM sn_group.centre");
+        rootJdbc.update("DELETE FROM sn_group.member");
         rootJdbc.update("DELETE FROM sn_core.job_run_log WHERE job_name = 'penalty-charge'");
         rootJdbc.update("DELETE FROM sn_core.audit_log WHERE table_name = 'loan_charge'");
     }
@@ -311,10 +315,12 @@ class PenaltyJobIntegrationTest {
             12, RepaymentFrequency.WEEKLY, disbursed, firstDue, false, false, null);
         ScheduleResult sched = ScheduleGenerator.generate(req);
 
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        long memberId = TestGroupApplications.insertMember(migrateJdbc, branch.getId());
         GroupLoanAccount acc = new GroupLoanAccount();
-        acc.setApplicationId(2001L);
+        acc.setApplicationId(TestGroupApplications.insert(migrateJdbc, memberId, branch.getId(), groupProductId));
         acc.setLoanNumber("GL-T10-" + UUID.randomUUID().toString().substring(0, 6));
-        acc.setBorrowerId(2L);
+        acc.setBorrowerId(memberId);
         acc.setBranchId(branch.getId());
         acc.setProductId(groupProductId);
         acc.setPrincipal(new BigDecimal("30000.00"));
