@@ -15,6 +15,8 @@ public interface ProductCatalog {
 
     ProductTerms termsOf(Long productId);
 
+    List<ProductTerms> productsFor(LoanType loanType);
+
     List<Integer> tenuresFor(Long productId, BigDecimal amount);
 
     PenaltyRuleView penaltyRuleOf(Long productId);

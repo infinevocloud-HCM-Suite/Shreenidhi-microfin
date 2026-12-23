@@ -15,6 +15,8 @@ import { AgentAllocationPage } from '../features/business/agentAllocation/AgentA
 import { CustomerProfilePage } from '../features/business/customers/CustomerProfilePage';
 import { CustomersPage } from '../features/business/customers/CustomersPage';
 import { PenaltiesPage } from '../features/ledger/penalties/PenaltiesPage';
+import { LoanAccountsPage } from '../features/ledger/accounts/LoanAccountsPage';
+import { LoanStatementPage } from '../features/ledger/accounts/LoanStatementPage';
 import { LoanStatusPage } from '../features/ledger/status/LoanStatusPage';
 import { TrialBalancePage } from '../features/ledger/journal/TrialBalancePage';
 import { ReceiptPage } from '../features/ledger/receipts/ReceiptPage';
@@ -56,6 +58,8 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/business/customers/:id': <CustomerProfilePage />,
   '/app/penalties': <PenaltiesPage />,
   '/app/loans/status': <LoanStatusPage />,
+  '/app/loans': <LoanAccountsPage />,
+  '/app/loans/:loanId': <LoanStatementPage />,
   '/app/receipts/:id': <ReceiptPage />,
   '/app/ledger/trial-balance': <TrialBalancePage />,
   ...(import.meta.env.DEV || import.meta.env.VITE_E2E === '1'

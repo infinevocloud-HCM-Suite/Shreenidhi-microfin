@@ -201,6 +201,17 @@ class ArchitectureTest {
         .because("posting and journal stay schema-agnostic across loan types (T-08 U16)")
         .allowEmptyShould(true);
 
+    @ArchTest // T-21 I9
+    static final ArchRule reportsExportIsGeneric = noClasses()
+        .that().resideInAPackage("..microfin.reports.export..")
+        .should().dependOnClassesThat().resideInAnyPackage(
+            "..microfin.ledger..",
+            "..microfin.business..",
+            "..microfin.group..",
+            "..microfin.core..")
+        .because("reports.export must remain domain-agnostic so ledger and reports can depend on it without cycles (T-21 §6.2)")
+        .allowEmptyShould(true);
+
     @ArchTest // T-08 U16
     static final ArchRule paidAmountOnlyWrittenByPosting = noClasses()
         .that().resideOutsideOfPackage("..microfin.ledger.posting..")

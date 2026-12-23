@@ -28,11 +28,14 @@ import com.shreenidhi.microfin.ledger.domain.ReceiptStatus;
 import com.shreenidhi.microfin.ledger.posting.api.ReceiptResponse;
 import com.shreenidhi.microfin.ledger.posting.api.ReceiptResponse.AllocationItem;
 import com.shreenidhi.microfin.ledger.posting.api.ReceiptResponse.ReversalOptions;
+import com.shreenidhi.microfin.ledger.posting.api.ReceiptSummary;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -127,6 +130,73 @@ public final class PostingSupport {
         return List.copyOf(result);
     }
 
+    public static Map<Long, List<ChargeBalance>> loadOpenChargesByLoan(
+        LedgerRepositorySet repos,
+        Collection<Long> loanIds
+    ) {
+        if (loanIds == null || loanIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, List<ChargeBalance>> grouped = new LinkedHashMap<>();
+        for (Long loanId : loanIds) {
+            if (loanId != null) {
+                grouped.putIfAbsent(loanId, new ArrayList<>());
+            }
+        }
+        if (grouped.isEmpty()) {
+            return Map.of();
+        }
+        Set<Long> uniqueIds = grouped.keySet();
+        List<? extends LoanChargeBase> positiveCharges = repos.charges()
+            .findByLoanIdInAndAmountGreaterThanOrderByLoanIdAscChargedOnAscIdAsc(uniqueIds, BigDecimal.ZERO);
+        if (positiveCharges.isEmpty()) {
+            return unmodifiableChargeMap(grouped);
+        }
+        Set<Long> reversedIds = new HashSet<>(repos.charges().findReversedChargeIdsByLoanIdIn(uniqueIds));
+        List<LoanChargeBase> activeCharges = new ArrayList<>();
+        List<Long> activeIds = new ArrayList<>();
+        for (LoanChargeBase charge : positiveCharges) {
+            if (!reversedIds.contains(charge.getId())) {
+                activeCharges.add(charge);
+                activeIds.add(charge.getId());
+            }
+        }
+        if (activeCharges.isEmpty()) {
+            return unmodifiableChargeMap(grouped);
+        }
+        Map<Long, BigDecimal> paidByCharge = new HashMap<>();
+        for (LoanAllocationBase alloc : repos.allocations().findByChargeIdIn(activeIds)) {
+            if (alloc.getChargeId() != null) {
+                paidByCharge.merge(alloc.getChargeId(), Money.scale(alloc.getAmount()), BigDecimal::add);
+            }
+        }
+        BigDecimal zero = Money.scale(BigDecimal.ZERO);
+        for (LoanChargeBase charge : activeCharges) {
+            BigDecimal amount = Money.scale(charge.getAmount());
+            BigDecimal paid = Money.scale(paidByCharge.getOrDefault(charge.getId(), zero));
+            BigDecimal balance = Money.scale(amount.subtract(paid));
+            if (balance.compareTo(zero) > 0) {
+                grouped.computeIfAbsent(charge.getLoanId(), ignored -> new ArrayList<>())
+                    .add(new ChargeBalance(
+                        charge.getId(),
+                        charge.getChargeType(),
+                        charge.getChargedOn(),
+                        amount,
+                        paid,
+                        balance));
+            }
+        }
+        return unmodifiableChargeMap(grouped);
+    }
+
+    private static Map<Long, List<ChargeBalance>> unmodifiableChargeMap(Map<Long, List<ChargeBalance>> source) {
+        Map<Long, List<ChargeBalance>> out = new LinkedHashMap<>(source.size());
+        for (Map.Entry<Long, List<ChargeBalance>> entry : source.entrySet()) {
+            out.put(entry.getKey(), List.copyOf(entry.getValue()));
+        }
+        return Map.copyOf(out);
+    }
+
     public static Dues computeCurrentDues(LedgerRepositorySet repos, Long loanId, LocalDate asOf) {
         List<? extends LoanInstallmentBase> openInstallments = repos.installments()
             .findByLoanIdAndStatusNotOrderBySeqNo(loanId, InstallmentStatus.PAID);
@@ -134,7 +204,7 @@ public final class PostingSupport {
         return DuesCalculator.compute(openInstallments, openCharges, asOf);
     }
 
-    static Map<String, String> paymentModeLabels(LookupService lookupService) {
+    public static Map<String, String> paymentModeLabels(LookupService lookupService) {
         try {
             return lookupService.values("PAYMENT_MODE", true).stream()
                 .collect(Collectors.toMap(LookupValueDto::code, LookupValueDto::label, (a, b) -> a));
@@ -145,6 +215,76 @@ public final class PostingSupport {
 
     static String modeLabel(Map<String, String> labels, PaymentMode mode) {
         return labels.getOrDefault(mode.name(), mode.name());
+    }
+
+    public static ReceiptSummary buildReceiptSummary(
+        LoanReceiptBase receipt,
+        List<? extends LoanAllocationBase> allocations,
+        boolean reversed,
+        Map<Long, String> staffNames,
+        Map<String, String> modeLabels
+    ) {
+        BigDecimal zero = Money.scale(BigDecimal.ZERO);
+        Map<String, BigDecimal> sums = new HashMap<>();
+        if (allocations != null) {
+            for (LoanAllocationBase alloc : allocations) {
+                sums.merge(alloc.getKind().name(), Money.scale(alloc.getAmount()), BigDecimal::add);
+            }
+        }
+        ReceiptStatus status = reversed ? ReceiptStatus.REVERSED : receipt.getStatus();
+        return new ReceiptSummary(
+            receipt.getId(),
+            receipt.getReceiptNumber(),
+            receipt.getReceiptDate(),
+            receipt.getRecordedAt(),
+            Money.scale(receipt.getAmount()),
+            receipt.getMode(),
+            modeLabel(modeLabels, receipt.getMode()),
+            receipt.getReference(),
+            receipt.isEmiOnly(),
+            status,
+            receipt.getCollectedBy(),
+            staffNames.getOrDefault(receipt.getCollectedBy(), ""),
+            receipt.getRecordedBy(),
+            staffNames.getOrDefault(receipt.getRecordedBy(), ""),
+            Money.scale(sums.getOrDefault("PENALTY", zero)),
+            Money.scale(sums.getOrDefault("FEE", zero)),
+            Money.scale(sums.getOrDefault("INTEREST", zero)),
+            Money.scale(sums.getOrDefault("PRINCIPAL", zero)),
+            receipt.getReversesReceiptId() != null
+        );
+    }
+
+    public static List<AllocationItem> toAllocationItems(
+        List<? extends LoanAllocationBase> allocations,
+        Map<Long, ? extends LoanInstallmentBase> installmentsById,
+        Map<Long, ? extends LoanChargeBase> chargesById
+    ) {
+        if (allocations == null || allocations.isEmpty()) {
+            return List.of();
+        }
+        List<AllocationItem> items = new ArrayList<>(allocations.size());
+        for (LoanAllocationBase alloc : allocations) {
+            Integer seq = null;
+            LocalDate dueDate = null;
+            ChargeType chargeType = null;
+            if (alloc.getInstallmentId() != null) {
+                LoanInstallmentBase inst = installmentsById.get(alloc.getInstallmentId());
+                if (inst != null) {
+                    seq = inst.getSeqNo();
+                    dueDate = inst.getDueDate();
+                }
+            }
+            if (alloc.getChargeId() != null) {
+                LoanChargeBase charge = chargesById.get(alloc.getChargeId());
+                if (charge != null) {
+                    chargeType = charge.getChargeType();
+                }
+            }
+            items.add(new AllocationItem(
+                alloc.getKind(), seq, dueDate, chargeType, Money.scale(alloc.getAmount())));
+        }
+        return items;
     }
 
     static ReceiptResponse buildReceiptResponse(
@@ -195,27 +335,7 @@ public final class PostingSupport {
             : repos.charges().findAllById(chargeIds).stream()
                 .collect(Collectors.toMap(LoanChargeBase::getId, c -> c));
 
-        List<AllocationItem> items = new ArrayList<>(allocations.size());
-        for (LoanAllocationBase alloc : allocations) {
-            Integer seq = null;
-            LocalDate dueDate = null;
-            ChargeType chargeType = null;
-            if (alloc.getInstallmentId() != null) {
-                LoanInstallmentBase inst = instById.get(alloc.getInstallmentId());
-                if (inst != null) {
-                    seq = inst.getSeqNo();
-                    dueDate = inst.getDueDate();
-                }
-            }
-            if (alloc.getChargeId() != null) {
-                LoanChargeBase charge = chargeById.get(alloc.getChargeId());
-                if (charge != null) {
-                    chargeType = charge.getChargeType();
-                }
-            }
-            items.add(new AllocationItem(
-                alloc.getKind(), seq, dueDate, chargeType, Money.scale(alloc.getAmount())));
-        }
+        List<AllocationItem> items = toAllocationItems(allocations, instById, chargeById);
 
         Long resolvedJournalId = journalEntryId;
         if (resolvedJournalId == null) {

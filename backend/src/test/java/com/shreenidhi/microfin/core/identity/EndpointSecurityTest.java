@@ -14,6 +14,7 @@ import com.shreenidhi.microfin.common.security.AccessClaims;
 import com.shreenidhi.microfin.common.security.DataScope;
 import com.shreenidhi.microfin.common.security.PermissionCatalogueScanner;
 import com.shreenidhi.microfin.common.security.PermissionCatalogueScanner.PermissionSpec;
+import com.shreenidhi.microfin.common.security.PermissionKind;
 import com.shreenidhi.microfin.common.security.PublicEndpoints;
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.common.security.WithCurrentUser;
@@ -92,10 +93,23 @@ class EndpointSecurityTest {
 
         assertThat(mainMappings).isNotEmpty();
 
+        // A BUTTON code without its own scope (scopeApplies = false) borrows its parent's data scope in the service
+        // (e.g. loan.account.export resolves the loan.account.view scope, T-21 rule 3), so the allowed user also holds
+        // that parent; the denied user is unchanged (every code except the annotated ones).
+        Map<String, String> scopeParentOf = PermissionCatalogueScanner.scanMainPackage("com.shreenidhi.microfin").stream()
+            .filter(spec -> spec.kind() == PermissionKind.BUTTON && !spec.scopeApplies() && !spec.parent().isEmpty())
+            .collect(Collectors.toMap(PermissionSpec::code, PermissionSpec::parent));
+
         for (var entry : mainMappings) {
             RequestMappingInfo info = entry.getKey();
             HandlerMethod hm = entry.getValue();
             Set<String> handlerCodes = extractHandlerCodes(hm);
+            Set<String> allowedCodes = new LinkedHashSet<>(handlerCodes);
+            for (String code : handlerCodes) {
+                if (scopeParentOf.containsKey(code)) {
+                    allowedCodes.add(scopeParentOf.get(code));
+                }
+            }
 
             for (String pattern : info.getPatternValues()) {
                 if (PublicEndpoints.PATHS.contains(pattern)) {
@@ -126,9 +140,9 @@ class EndpointSecurityTest {
                         .andExpect(status().isForbidden())
                         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
-                    // I6: authenticated holding handler codes -> neither 401 nor 403
+                    // I6: authenticated holding handler codes (+ scope parent of a scopeless BUTTON) -> neither 401 nor 403
                     Map<String, DataScope> withHandlerCodes = new LinkedHashMap<>();
-                    for (String code : handlerCodes) {
+                    for (String code : allowedCodes) {
                         withHandlerCodes.put(code, DataScope.ALL);
                     }
                     Authentication allowedAuth = AccessAuthentications.from(
