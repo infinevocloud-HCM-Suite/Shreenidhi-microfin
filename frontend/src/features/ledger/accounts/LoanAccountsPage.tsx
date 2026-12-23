@@ -56,6 +56,7 @@ export function LoanAccountsPage() {
 
   const { scope } = useMyBranches('loan.account.view', true);
   const [options, setOptions] = useState<LoanFilterOptionsDto | null>(null);
+  const [optionsFailed, setOptionsFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -64,7 +65,7 @@ export function LoanAccountsPage() {
         if (active) setOptions(res);
       })
       .catch(() => {
-        // Handled cleanly if page query also errors
+        if (active) setOptionsFailed(true);
       });
     return () => {
       active = false;
@@ -259,6 +260,9 @@ export function LoanAccountsPage() {
         </FormControl>
       </Stack>
 
+      {optionsFailed ? (
+        <Alert severity="warning" data-testid="filter-options-error-alert">{t('loans:list.filterOptionsError')}</Alert>
+      ) : null}
       {exportError ? <Alert severity="error" data-testid="export-error-alert">{exportError}</Alert> : null}
       {error ? <Alert severity="error">{error}</Alert> : null}
       {loading ? <LinearProgress /> : null}

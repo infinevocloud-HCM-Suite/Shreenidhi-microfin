@@ -4,3 +4,8 @@
 # T-28: Azure built-in role definition GUIDs in rbac.bicep (public Microsoft constants, not secrets; owner 2026-12-09)
 5821998f753aa0dfa80fe5bc377813aa656c7d97:infra/azure/modules/rbac.bicep:generic-api-key:40
 5821998f753aa0dfa80fe5bc377813aa656c7d97:infra/azure/modules/rbac.bicep:generic-api-key:41
+2f2f425dd81b0569265f807b16c1d66074e74beb:infra/azure/modules/rbac.bicep:generic-api-key:50
+# T-30: test CLI arg carried the same public base64 placeholder as application-migrate.yml
+# (decodes to "migrate-job-placeholder-no-tokens-issued-here"; never a real secret; owner session 2026-12-23).
+# The literal was replaced by a runtime-encoded value in the next commit; this covers the pushed history.
+b897b22cbb120bb13c7a1458c763bb75e5666025:backend/src/test/java/com/shreenidhi/microfin/common/config/MigrateProfileIntegrationTest.java:generic-api-key:209

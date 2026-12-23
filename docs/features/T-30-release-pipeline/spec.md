@@ -2,14 +2,14 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | D. Migration and Azure (D6 in `docs/order-of-work.md`) |
 | Loan type | Core (delivery; serves both loan types) |
 | Branch | `feature/T-30-release-pipeline` (from `develop`) |
 | PR | #… |
 | Depends on | **T-28** (Azure production: spec APPROVED and on `main`; the pipeline deploys into what T-28 builds, so `/deliver T-30` needs T-28's `infra/azure/` merged). Uses the approved specs of T-00 (problem body, request id, job scheduler, shell), T-01 (login), T-04 (`X-Client`). Decisions **Q8, Q10, N2, A5, E1**: all DECIDED (Q10 wording changes, section 4 row 3) |
 | Approved by / date | Owner, 2026-12-07 |
-| Amended | **2026-12-14 (owner):** shared registry `crinfinevo` (image `shreenidhi/sn-api`, P-4) and a second federated credential for the new GitHub organisation `Infinevo-Platform` (P-6); rules 6, 11, 28, section 4 rows 13–14, one-time set-up |
+| Amended | **2026-12-14 (owner):** second federated credential for the new GitHub organisation `Infinevo-Platform` (P-6). **2026-12-18 (hybrid separate VNet + isolated registry alignment):** Shreenidhi keeps its own **`acrsnprod`** (Basic, `rg-sn-prod`, `sn-api:<tag>`) instead of shared `crinfinevo` (Front Door in `T-51` is the only shared resource); `id-sn-github-prod` uses in-RG `AcrPush` + `Contributor` on `acrsnprod`; `wait-revision.sh` checks control-plane states only once Front Door ingress IP restrictions are active (rules 6, 11–12, 28). **2026-12-22:** Key Vault updated to `kv-sn-prodd` (`kv-sn-prod` globally taken) **2026-12-22 (owner, live Azure):** `ca-sn-api-prod` was created with revision mode **Multiple** and `caj-flyway-prod` already exists in `rg-sn-prod` (hand-built, image `sn-api:<sha>`, manual trigger, `id-sn-github-prod` Contributor on it): rule 26 brings the job into Bicep to match it, rule 27 no longer changes the revision mode. |
 
 ## 1. Requirement
 
@@ -68,10 +68,10 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
 5. No release windows (owner, 2026-12-07): the owner chooses when to approve.
 
 **Build job** (before approval; changes nothing in production)
-6. **Backend image, once ever:** if `az acr manifest show --registry crinfinevo --name shreenidhi/sn-api:<tag>` succeeds, skip the
-   build; else `az acr build --registry crinfinevo --image shreenidhi/sn-api:<tag> --platform linux/amd64 backend/`, then lock it:
-   `az acr repository update --name crinfinevo --image shreenidhi/sn-api:<tag> --write-enabled false --delete-enabled false`
-   (shared registry, P-4; Shreenidhi writes only under `shreenidhi/`)
+6. **Backend image, once ever:** if `az acr manifest show --registry acrsnprod --name sn-api:<tag>` succeeds, skip the
+   build; else `az acr build --registry acrsnprod --image sn-api:<tag> --platform linux/amd64 backend/`, then lock it:
+   `az acr repository update --name acrsnprod --image sn-api:<tag> --write-enabled false --delete-enabled false`
+   (isolated registry `acrsnprod` in `rg-sn-prod`, P-4)
    (every released image stays available for rollback). Log in again to Azure after the build (HCM's note: the OIDC
    assertion expires after 5 minutes).
 7. **Frontend, twice** (no Azure): web build to `dist/` and app build to `dist-app/` → Capacitor → **unsigned** release
@@ -87,7 +87,7 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
     1. **Backup:** `az mysql flexible-server backup create -g rg-sn-prod -n mysql-sn-prod --backup-name
        pre-<sha7>-<yyyyMMddHHmm>` (IST). Kept with the other backups (35 days, T-28 rule 12).
     2. **Pin the job image:** `az containerapp job update -g rg-sn-prod -n caj-flyway-prod --image
-       crinfinevo.azurecr.io/shreenidhi/sn-api:<tag>`, then read it back; a different image fails the job.
+       acrsnprod.azurecr.io/sn-api:<tag>`, then read it back; a different image fails the job.
     3. **Start** `caj-flyway-prod` (`az containerapp job start`, keep the execution name); poll its status every 15 s up
        to 20 minutes until `Succeeded`, `Failed` or `Degraded`. A failed status query is retried, never read as a result.
     4. **Log:** `az containerapp job logs show … --tail 300` (the CLI maximum), retried up to 6 times 20 s apart until
@@ -103,13 +103,15 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
 **Release, health, shift, verify** (log in as `id-sn-github-prod`, no environment, as HCM)
 11. **Release:** check `sn-api:<tag>` is in ACR; record the revision now serving traffic (`ingress.traffic[?weight>0]`,
     else the newest active one; none → fail "no rollback target") as `prev`; create revision
-    `ca-sn-api-prod--<sfx>` with `az containerapp update … --image crinfinevo.azurecr.io/shreenidhi/sn-api:<tag>
+    `ca-sn-api-prod--<sfx>` with `az containerapp update … --image acrsnprod.azurecr.io/sn-api:<tag>
     --revision-suffix <sfx> --set-env-vars APP_VERSION=<sha> APP_MIN_VERSION_CODE=<versionCode>`, with traffic pinned
     first so the new revision gets **0 %** (`ingress traffic set --revision-weight <prev>=100`). Revision mode
     **Multiple** (rule 22).
 12. **Health:** poll revision `<sfx>` **by name** every 15 s, up to 10 minutes, until `healthState=Healthy` and
-    `runningState=Running`, then `GET https://<revision FQDN>/actuator/health/readiness` = 200. Failure → deactivate
-    the new revision; `prev` still has 100 %.
+    `runningState=Running` (derived from the container's `/actuator/health/readiness` probe). Direct runner
+    HTTP checks to `<revision FQDN>` are skipped whenever Front Door IP restrictions (T-51) are active on ingress,
+    because the ingress rejects non-Front Door callers with 403; `verify` (rule 14) still validates HTTP readiness
+    through `<apiHost>`. Failure → deactivate the new revision; `prev` still has 100 %.
 13. **Shift:** one call, `az containerapp ingress traffic set --revision-weight <sfx>=100 <prev>=0`. Any failure in
     this job shifts back to `<prev>=100` from inside the job (HCM: `verify` never runs if `shift` fails).
 14. **Verify:** the revision with 100 % is `<sfx>`, its image is `sn-api:<tag>`, and `GET
@@ -154,8 +156,16 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
       `spring.main.web-application-type: none`, `logging.level.org.flywaydb: INFO`. Hibernate `validate` still runs
       after Flyway, which also checks the new code against the new schema.
     - New `MigrationRunner` (`@Profile("migrate")`, `ApplicationRunner`): logs the Flyway `info()` current version and
-      exits with `SpringApplication.exit` (0 on success). T-00's scheduling config is `@Profile("!migrate")`, so no
-      job starts in the migration job.
+      exits with `SpringApplication.exit` (0 on success), then `System.exit` so the container job's replica stops;
+      `app.migrate.exit-jvm=false` (tests only) keeps the JVM alive (amended 2026-12-23). It also refuses to run
+      inside a web application context, because `application-migrate.yml` ships placeholder auth defaults that are
+      safe only while no request is served. T-00's scheduling config is `@Profile("!migrate")`, so no
+      job starts in the migration job; T-01's `FirstAdminBootstrap` is `@Profile("!migrate")` too
+      (amended 2026-12-23: the job must not write users, and sn_migrate is not an application writer).
+    - `AppGrantsFlywayCallback` (T-28) grants per-table privileges to the *runtime datasource user*, which in
+      this job is sn_migrate itself. Amended 2026-12-23: new property `app.db.app-user` (set to
+      `${APP_GRANTS_USER:sn_app}` in `application-migrate.yml`) names the serving user to grant, so the
+      callback keeps granting sn_app and the same-user guard still protects every other profile.
     - `application.yml`: `spring.flyway.ignore-migration-patterns: "*:future"` (Flyway's default, written down because
       rollback relies on it), `out-of-order: false`, `validate-on-migrate: true`. Local development is unchanged: the
       app migrates at start.
@@ -183,7 +193,7 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
     install over the legacy app; each agent uninstalls the legacy app once, planned in T-31a. One-time
     `infra/azure/scripts/seed-android-keystore.sh` (HCM admin): generates a PKCS12 key with `keytool` (RSA 4096,
     validity 30 years, alias from `ANDROID_KEY_ALIAS`), stores `android-keystore` (base64), `android-keystore-password`,
-    `android-key-password` in `kv-sn-prod`; refuses if they exist; prints only the certificate SHA-256, which goes into
+    `android-key-password` in `kv-sn-prodd`; refuses if they exist; prints only the certificate SHA-256, which goes into
     repository variable `ANDROID_CERT_SHA256`.
     **Signing** (publish job): secrets read with `az keyvault secret show`, masked; keystore written to `$RUNNER_TEMP`
     and deleted in an `always()` step; `zipalign -p 4`; `apksigner sign`; `apksigner verify --print-certs` must show
@@ -215,25 +225,29 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
 
 **Azure changes** (Bicep in `infra/azure/`, applied by an HCM admin with what-if, T-28 rule 24)
 26. New module `modules/flyway-job.bicep`: Container Apps job **`caj-flyway-prod`** in `cae-sn-prod`, trigger
-    `Manual`, parallelism 1, replica timeout 1200 s, retry limit 0, 1 vCPU / 2 GiB, image = `apiImage`, identity
+    `Manual`, parallelism 1, replica timeout 1200 s, retry limit 0, **0.5 vCPU / 1 GiB** (amended 2026-12-23: the
+    live hand-built `caj-flyway-prod` runs 0.5/1Gi and Bicep must match it so an admin what-if shows no change;
+    the original 1 vCPU / 2 GiB figure was never deployed), image = `apiImage`, identity
     `id-sn-app-prod` (AcrPull and Key Vault references, as T-28). Env: `SPRING_PROFILES_ACTIVE=prod,migrate`,
     `TZ=Asia/Kolkata`, `DB_HOST`, `DB_USER=sn_migrate`, `DB_PASSWORD` and `FLYWAY_PASSWORD` = secretref
-    `db-migrate-password`, `FLYWAY_USER=sn_migrate`, `APPLICATIONINSIGHTS_CONNECTION_STRING`.
-27. `modules/containerapps.bicep` (T-28 rule 17 changed): `activeRevisionsMode: 'Multiple'`; `FLYWAY_USER` /
+    `db-migrate-password`, `FLYWAY_USER=sn_migrate`, `APPLICATIONINSIGHTS_CONNECTION_STRING`,
+    `APPLICATIONINSIGHTS_ROLE_NAME=sn-migrate` (matches live).
+27. `modules/containerapps.bicep` (T-28 rule 17 changed; revision mode is already `Multiple` since T-28): `FLYWAY_USER` /
     `FLYWAY_PASSWORD` **removed** from `ca-sn-api-prod` (the app no longer migrates); env adds `APP_VERSION`
     (= tag of `apiImage`), `APP_MIN_VERSION_CODE` (param `appMinVersionCode`, default `0`), `APP_DOWNLOAD_URL` =
     `https://<webHost>/downloads/shreenidhi-finance.apk`; `CORS_ALLOWED_ORIGINS` = `https://<webHost>,https://localhost`.
-    Traffic is not written by Bicep (the pipeline owns it). `main.bicepparam` reads `apiImage` from `API_IMAGE` and
-    `appMinVersionCode` from `APP_MIN_VERSION_CODE`; `scripts/live-image.sh` prints both live values, so an admin's
+    Traffic is not written by Bicep (the pipeline owns it). `main.bicepparam` reads `apiImage` from `SN_API_IMAGE` and
+    `appMinVersionCode` from `SN_APP_MIN_VERSION_CODE` (amended 2026-12-23: `SN_` prefix matches T-28's
+    deploy-time variable convention); `scripts/live-image.sh` prints both live values, so an admin's
     infra deploy never changes the running version (README: export them before what-if).
 28. Roles (`modules/identity.bicep`, `modules/rbac.bicep`), resource scope only:
 
     | Identity | Change | Scope |
     |---|---|---|
     | `id-sn-github-prod` | + federated credential subjects `repo:infinevocloud-HCM-Suite/Shreenidhi-microfin:ref:refs/heads/main` **and** `repo:Infinevo-Platform/Shreenidhi-microfin:ref:refs/heads/main` (jobs after `migrate` have no environment, as HCM; two organisations until the move is done, P-6) | — |
-    | `id-sn-github-prod` | + Contributor (for `az acr build` and the tag lock); keeps AcrPush. Registry scope in `rg-infinevo-shared`, so it is granted by a subscription *User Access Administrator* via `shared-roles.sh` (T-28 rule 21), not by this repo's Bicep. It can build and lock images of the other apps too; accepted under P-4 (CI only, repo `main` + owner approval) | `crinfinevo` |
+    | `id-sn-github-prod` | + Contributor on `acrsnprod` (for `az acr build` and the tag lock); keeps `AcrPush` from T-28 (`modules/rbac.bicep`, `rg-sn-prod` only, P-4) | `acrsnprod` |
     | `id-sn-github-prod` | + Contributor | `caj-flyway-prod` |
-    | `id-sn-github-prod` | + Key Vault Secrets User, **per secret** | `kv-sn-prod/secrets/android-keystore`, `…/android-keystore-password`, `…/android-key-password` |
+    | `id-sn-github-prod` | + Key Vault Secrets User, **per secret** | `kv-sn-prodd/secrets/android-keystore`, `…/android-keystore-password`, `…/android-key-password` |
 
     Secret-scope roles need the secrets to exist: README order is seed keystore, then deploy.
 29. **Observability (A5):** `backend/appinsights/applicationinsights.json` adds `"customDimensions": { "app_version":
@@ -283,7 +297,7 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
 | 10 | T-28 rule 8 CORS headers | + `X-Client`, `X-App-Version` | T-04 sends `X-Client`; T-28 missed it |
 | 11 | T-28: `id-sn-github-prod` only federated to environment `production` | Also federated to `ref:refs/heads/main` | As HCM: jobs after `migrate` carry no environment, so the owner approves once |
 | 12 | Review page: approver "two named people" | **Owner only** | Owner, 2026-12-07 |
-| 13 | T-28 (2026-12-07): own registry `acrsnprod`, image `sn-api` | Shared `crinfinevo`, image `shreenidhi/sn-api` | P-4 (owner, 2026-12-14) |
+| 13 | T-28 (2026-12-07) / Manager 26-row table (2026-12-18): own registry `acrsnprod`, image `sn-api` | Kept (`acrsnprod` in `rg-sn-prod`, image `sn-api:<tag>`, Front Door is the only shared resource) | P-4 (amended 2026-12-18) |
 | 14 | One GitHub organisation in the federated credentials | Old and new organisation (`Infinevo-Platform`) until the repo move is complete | P-6 (owner, 2026-12-14) |
 
 ## 5. Database
@@ -318,6 +332,11 @@ Data from legacy: **N/A** — nothing copied. Legacy app installs are replaced, 
 | `version-file.mjs` | `frontend/scripts/` | New | Rule 25 |
 | `staticwebapp.config.template.json` | `frontend/swa/` | Changed (T-28) | Rule 25 |
 | `package.json` | `frontend/` | Changed | `@capacitor/core`, `@capacitor/android`, `@capacitor/cli` 8.x pinned; scripts `build:web` = `vite build && node scripts/version-file.mjs && node scripts/swa-config.mjs`, `build:app` = `vite build --outDir dist-app && cap sync android` |
+
+Layering note (amended 2026-12-23): `SecurityConfig` and `ProdStartupCheck` (`common`) import `AppVersionFilter` /
+`AppVersionProperties` from `core.auth` — the first `common` → `core` dependency in main sources. Accepted for now
+because this spec itself places the filter in `core.auth` and wires it in `common`; no module-boundary rule
+(`business` ↔ `group`) is affected. Moving the two classes to `common` is a candidate cleanup for a later ticket.
 
 426 problem body (T-00 format):
 
@@ -354,7 +373,7 @@ infra/azure/modules/flyway-job.bicep   # rule 26
 infra/azure/modules/containerapps.bicep, identity.bicep, rbac.bicep, main.bicep, main.bicepparam   # rules 27–28
 infra/azure/scripts/live-image.sh      # rule 27
 infra/azure/scripts/seed-android-keystore.sh  # rule 22
-infra/azure/README.md                  # release set-up; infra deploy with API_IMAGE / APP_MIN_VERSION_CODE
+infra/azure/README.md                  # release set-up; infra deploy with SN_API_IMAGE / SN_APP_MIN_VERSION_CODE
 docs/runbooks/release.md               # approve, read the summary, rollback, what each failure means
 docs/runbooks/release-recovery.md      # a Flyway script failed half-way: fix forward; last resort restore pre-<sha7>
 ```
@@ -366,7 +385,7 @@ docs/runbooks/release-recovery.md      # a Flyway script failed half-way: fix fo
 
 **One-time set-up (README), HCM admin and repo admin:**
 1. `seed-android-keystore.sh`; put the printed SHA-256 in `ANDROID_CERT_SHA256`.
-2. `export API_IMAGE APP_MIN_VERSION_CODE` from `live-image.sh`; what-if; deploy (rules 26–28).
+2. `export SN_API_IMAGE SN_APP_MIN_VERSION_CODE` from `live-image.sh`; what-if; deploy (rules 26–28).
 3. Repo settings: environment `production` → required reviewer the owner, branches `main`; repository variables
    `AZURE_CLIENT_ID` (`id-sn-github-prod`), `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `API_HOST`, `WEB_HOST`,
    `ANDROID_KEY_ALIAS`, `ANDROID_CERT_SHA256`. Identifiers only; **no GitHub secrets** (T-28 rule 16). The ids survive the
@@ -435,7 +454,7 @@ reads the summary and approves → `migrate` … `publish` (~15 min) → release
 | I3 | Start with profile `prod` (as `sn_app`, no `FLYWAY_*`) on the migrated database | — | starts; readiness UP; `flyway_schema_history` unchanged |
 | I4 | Start `prod` on a database whose history has an extra applied `V999` not on the classpath, with `spring.flyway.enabled=true` | — | context starts (future migration ignored, rule 19) |
 | I5 | `POST /api/auth/login`, `X-Client: APP`, `X-App-Version: 1041`, `Origin: https://localhost`, `APP_MIN_VERSION_CODE=1042` | anonymous | 426 body as section 6; `Access-Control-Allow-Origin: https://localhost`; no `login_audit` row |
-| I6 | Same with `X-App-Version: 1042` | person | 200 as T-01/T-04 |
+| I6 | Same with `X-App-Version: 1042` | person | passes the version filter: 401 `BAD_CREDENTIALS` for an unseeded user, not 426 (amended 2026-12-23: proves the filter lets a current version through to the login flow; the full 200 login is already covered by T-01's `AuthIntegrationTest`) |
 | I7 | `GET` a T-00 test endpoint with token, `X-Client: APP`, version 1041 | user with the action | 426 (filter before authorisation) |
 
 **CI / pipeline checks**

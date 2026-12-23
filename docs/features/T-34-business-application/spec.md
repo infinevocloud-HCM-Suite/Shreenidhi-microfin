@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | C. Business loans (C2) — `docs/order-of-work.md` |
 | Loan type | Business |
 | Branch | `feature/T-34-business-application` (from `develop`) |
-| PR | #… |
+| PR | #90 (merged 2026-12-23) |
 | Depends on | `T-33` (MERGED #68), `T-47` (MERGED #28), `T-32` (MERGED #29), `T-07` (MERGED #24), `T-03` (MERGED), `T-25` (MERGED #61), `T-09` (MERGED #45); decisions `D-08`, `D-01`, `D-07`, `3`, `A4` (**DECIDED**); open questions `I2`, `I4`, `I5`, `I8`, `P7`, `DB4` (**decided by the owner 2026-12-22**, §15) |
 | Size | **L (8 days)** — was XL / 18 before the split (owner 2026-12-22, D4): document and tele-verification moved to `T-52`, the four stage forms moved to `T-19` |
 | Approved by / date | Owner, 2026-12-22 |

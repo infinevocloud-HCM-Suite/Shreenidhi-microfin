@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [develop, main]
   push:
-    branches: [develop]
+    branches: [develop, main]
 
 permissions:
   contents: read
@@ -86,3 +86,215 @@ jobs:
           fetch-depth: 0
       - name: gitleaks
         run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 detect --source /repo --redact --no-banner
+
+  bicep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check infra/azure changes
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags origin "${{ github.base_ref }}"
+            changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- infra/azure/)
+          else
+            changed=$(git diff-tree --no-commit-id --name-only -r HEAD -- infra/azure/)
+          fi
+          echo "run=$([ -n "$changed" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.changes.outputs.run == 'true'
+        name: Bicep build and lint
+        run: |
+          az bicep version
+          for f in infra/azure/main.bicep infra/azure/modules/*.bicep; do
+            az bicep build --file "$f" --stdout >/dev/null
+            sarif=$(az bicep lint --file "$f" --diagnostics-format sarif)
+            count=$(printf '%s\n' "$sarif" | jq '[.runs[0].results[] | select(.level == "error" or .level == "warning")] | length')
+            if [ "$count" -ne 0 ]; then
+              printf '%s\n' "$sarif" | jq '.runs[0].results'
+              exit 1
+            fi
+          done
+          SN_MONTHLY_BUDGET=500 \
+          SN_ALERT_EMAILS=ci-placeholder \
+          SN_ADMIN_GROUP_OBJECT_ID=00000000-0000-0000-0000-000000000000 \
+            az bicep build-params --file infra/azure/main.bicepparam --stdout >/dev/null
+      - if: steps.changes.outputs.run == 'true'
+        name: Guard against emails, password literals, and non-RBAC GUIDs
+        run: |
+          if grep -rnE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' infra/azure/; then
+            echo "::error::Email literal found under infra/azure/"
+            exit 1
+          fi
+          if grep -rnEi 'password\s*=\s*["'\'']?[^$\s"'\'']' infra/azure/; then
+            echo "::error::Password literal assignment found under infra/azure/"
+            exit 1
+          fi
+          if grep -rnE '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}' infra/azure/ --exclude=rbac.bicep; then
+            echo "::error::GUID literal found outside infra/azure/modules/rbac.bicep"
+            exit 1
+          fi
+      - if: steps.changes.outputs.run == 'true'
+        name: ShellCheck and firewall trap check
+        run: |
+          shellcheck infra/azure/scripts/*.sh
+          grep -qE 'trap .*EXIT' infra/azure/scripts/db-firewall.sh
+          grep -qE 'trap .*INT' infra/azure/scripts/db-firewall.sh
+
+  docker-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check backend changes
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags origin "${{ github.base_ref }}"
+            changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- backend/)
+          else
+            changed=$(git diff-tree --no-commit-id --name-only -r HEAD -- backend/)
+          fi
+          echo "run=$([ -n "$changed" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.changes.outputs.run == 'true'
+        name: Build backend Docker image
+        run: docker build -t sn-api:ci backend
+      - if: steps.changes.outputs.run == 'true'
+        name: Verify uid 10001, IST timezone, Java 21, and excluded files
+        run: |
+          test "$(docker run --rm --entrypoint id sn-api:ci -u)" = "10001"
+          test "$(docker run --rm --entrypoint date sn-api:ci +%Z)" = "IST"
+          docker run --rm --entrypoint java sn-api:ci -version 2>&1 | grep -q '"21\.'
+          leaked=$(docker run --rm --entrypoint sh sn-api:ci -c 'find /app /opt -maxdepth 4 \( -name ".env*" -o -name "*.pem" -o -name "*.key" -o -path "*/src/test*" \)')
+          test -z "$leaked"
+      - if: steps.changes.outputs.run == 'true'
+        name: Verify container readiness in prod profile against MySQL 8.4
+        run: |
+          docker network create sn-ci-net
+          MYSQL_ROOT_PW=$(openssl rand -hex 16)
+          MIGRATE_PW=$(openssl rand -hex 16)
+          APP_PW=$(openssl rand -hex 16)
+          REPORT_PW=$(openssl rand -hex 16)
+          SIGNING_KEY=$(openssl rand -hex 24)
+          JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
+          trap 'docker rm -f sn-ci-api sn-ci-mysql >/dev/null 2>&1 || true; docker network rm sn-ci-net >/dev/null 2>&1 || true' EXIT
+          docker run -d --name sn-ci-mysql --network sn-ci-net \
+            -e MYSQL_ROOT_PASSWORD="$MYSQL_ROOT_PW" \
+            -e TZ=Asia/Kolkata \
+            mysql:8.4 \
+            --character-set-server=utf8mb4 \
+            --collation-server=utf8mb4_0900_ai_ci \
+            --lower-case-table-names=1 \
+            --default-time-zone=+05:30
+          for _ in $(seq 1 40); do
+            if docker exec sn-ci-mysql mysqladmin ping -h 127.0.0.1 --silent; then break; fi
+            sleep 3
+          done
+          {
+            printf "SET @migrate_pw='%s'; SET @app_pw='%s'; SET @report_pw='%s';\n" "$MIGRATE_PW" "$APP_PW" "$REPORT_PW"
+            cat infra/azure/sql/db-users.sql
+          } | docker exec -i sn-ci-mysql mysql -uroot "-p${MYSQL_ROOT_PW}"
+          # T-30 rule 19: the serving app no longer migrates (spring.flyway.enabled=false in prod).
+          # Run the migration job first with the same image, exactly as caj-flyway-prod does.
+          docker run --rm --name sn-ci-migrate --network sn-ci-net \
+            -e SPRING_PROFILES_ACTIVE=prod,migrate \
+            -e TZ=Asia/Kolkata \
+            -e DB_HOST=sn-ci-mysql \
+            -e DB_SSL_MODE=REQUIRED \
+            -e DB_USER=sn_migrate \
+            -e DB_PASSWORD="$MIGRATE_PW" \
+            -e FLYWAY_USER=sn_migrate \
+            -e FLYWAY_PASSWORD="$MIGRATE_PW" \
+            sn-api:ci
+          docker run -d --name sn-ci-api --network sn-ci-net \
+            -e SPRING_PROFILES_ACTIVE=prod \
+            -e DB_HOST=sn-ci-mysql \
+            -e DB_SSL_MODE=REQUIRED \
+            -e DB_USER=sn_app \
+            -e DB_PASSWORD="$APP_PW" \
+            -e CORS_ALLOWED_ORIGINS=https://app.example.test \
+            -e APP_DOWNLOAD_URL=https://app.example.test/downloads/shreenidhi-finance.apk \
+            -e FILE_STORE_SIGNING_KEY="$SIGNING_KEY" \
+            -e APP_JWT_SECRET="$JWT_SECRET" \
+            sn-api:ci
+          ready=0
+          for _ in $(seq 1 60); do
+            status=$(docker run --rm --network sn-ci-net curlimages/curl:8.11.1 -fsS http://sn-ci-api:8080/actuator/health/readiness || true)
+            if echo "$status" | grep -q '"status":"UP"'; then
+              ready=1
+              break
+            fi
+            sleep 3
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker logs sn-ci-api
+            exit 1
+          fi
+
+  release-scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Lint workflows (actionlint)
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7
+      - name: Lint shell scripts (shellcheck)
+        run: |
+          shopt -s nullglob
+          scripts=(scripts/ci/*.sh infra/azure/scripts/*.sh)
+          if [ ${#scripts[@]} -gt 0 ]; then
+            shellcheck "${scripts[@]}"
+          fi
+      - name: Test flyway-verdict fixtures (C2)
+        run: |
+          if ! bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/a-applied.log; then
+            echo "Fixture (a) failed"; exit 1
+          fi
+
+          rc_b=0
+          out_b=$(bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/b-no-migration-only.log 2>&1) || rc_b=$?
+          if [ "$rc_b" -ne 1 ] || ! echo "$out_b" | grep -q "no-migrations-found" || ! echo "$out_b" | grep -q "no-current-version-line"; then
+            echo "Fixture (b) failed: rc=$rc_b out=$out_b"; exit 1
+          fi
+
+          rc_c=0
+          bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/c-validated-zero.log 2>/dev/null || rc_c=$?
+          if [ "$rc_c" -ne 1 ]; then echo "Fixture (c) failed"; exit 1; fi
+
+          rc_d=0
+          bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/d-empty-schema.log 2>/dev/null || rc_d=$?
+          if [ "$rc_d" -ne 1 ]; then echo "Fixture (d) failed"; exit 1; fi
+
+          rc_e=0
+          out_e=$(bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/e-up-to-date.log 2>&1) || rc_e=$?
+          if [ "$rc_e" -ne 0 ] || ! echo "$out_e" | grep -q "APPLIED NOTHING"; then
+            echo "Fixture (e) failed: rc=$rc_e out=$out_e"; exit 1
+          fi
+
+          rc_f=0
+          bash scripts/ci/flyway-verdict.sh scripts/ci/fixtures/flyway/f-failed-with-applied.log 2>/dev/null || rc_f=$?
+          if [ "$rc_f" -ne 1 ]; then echo "Fixture (f) failed"; exit 1; fi
+      - name: Repo hygiene and Flyway confinement checks (C3)
+        run: |
+          bad_keys=$(git ls-files '*.jks' '*.p12' '*.keystore' 'keystore.properties')
+          if [ -n "$bad_keys" ]; then
+            echo "::error::Keystore files must not be committed: $bad_keys" >&2
+            exit 1
+          fi
+          if [ -f frontend/android/app/src/main/AndroidManifest.xml ]; then
+            grep -q 'android:usesCleartextTraffic="false"' frontend/android/app/src/main/AndroidManifest.xml \
+              || { echo "::error::AndroidManifest.xml must set usesCleartextTraffic=\"false\"" >&2; exit 1; }
+          fi
+          if [ -f frontend/capacitor.config.ts ]; then
+            if grep -qi 'cleartext' frontend/capacitor.config.ts; then
+              echo "::error::capacitor.config.ts must not enable cleartext" >&2
+              exit 1
+            fi
+            grep -q "com.ashtsiddhi.shreenidhifinance" frontend/capacitor.config.ts \
+              || { echo "::error::capacitor.config.ts must use legacy appId" >&2; exit 1; }
+          fi
+          if [ -f backend/src/main/resources/application-prod.yml ]; then
+            grep -Eq 'enabled:[[:space:]]*false' backend/src/main/resources/application-prod.yml \
+              || { echo "::error::application-prod.yml must set spring.flyway.enabled: false" >&2; exit 1; }
+          fi

@@ -27,6 +27,11 @@ spring:
     locations: classpath:db/migration
     user: ${FLYWAY_USER}
     password: ${FLYWAY_PASSWORD}
+    # Flyway defaults, written down because rollback relies on them (T-30 rule 19): a rolled-back
+    # revision tolerates history rows from newer releases, and nothing applies out of order.
+    ignore-migration-patterns: "*:future"
+    out-of-order: false
+    validate-on-migrate: true
 server:
   port: 8080
   forward-headers-strategy: framework
@@ -65,6 +70,11 @@ app:
     from-name: ${MAIL_FROM_NAME:Shreenidhi Finance}
   jobs:
     stale-after: ${JOB_STALE_AFTER:PT6H}
+  android:
+    # 0 (local default) disables the minimum-version check; each release sets APP_MIN_VERSION_CODE
+    # on the revision, so a rollback brings that release's minimum back with it (T-30 rule 23).
+    min-version-code: ${APP_MIN_VERSION_CODE:0}
+    download-url: ${APP_DOWNLOAD_URL:}
   auth:
     token:
       secret: ${APP_JWT_SECRET:}

@@ -23,13 +23,42 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
     },
-  ],
-  webServer: {
-    command: 'npm run dev -- --host 127.0.0.1 --port 5173',
-    url: 'http://127.0.0.1:5173',
-    reuseExistingServer: !process.env.CI,
-    env: {
-      VITE_API_BASE_URL: 'http://localhost:8080/api',
+    {
+      // App flavor (T-30): VITE_CLIENT_KIND=APP with a version code, served on 5175.
+      name: 'app',
+      testMatch: /T-30-app-release/,
+      use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:5175' },
     },
-  },
+  ],
+  webServer: [
+    {
+      command: 'npm run dev -- --host 127.0.0.1 --port 5173',
+      url: 'http://127.0.0.1:5173',
+      reuseExistingServer: !process.env.CI,
+      env: {
+        VITE_API_BASE_URL: 'http://localhost:8080/api',
+      },
+    },
+    {
+      // Web flavor with the APK download link (T-30 test P1).
+      command: 'npm run dev -- --host 127.0.0.1 --port 5174',
+      url: 'http://127.0.0.1:5174',
+      reuseExistingServer: !process.env.CI,
+      env: {
+        VITE_API_BASE_URL: 'http://localhost:8080/api',
+        VITE_SHOW_APK_LINK: '1',
+      },
+    },
+    {
+      // App flavor (T-30 tests P3–P5).
+      command: 'npm run dev -- --host 127.0.0.1 --port 5175',
+      url: 'http://127.0.0.1:5175',
+      reuseExistingServer: !process.env.CI,
+      env: {
+        VITE_API_BASE_URL: 'http://localhost:8080/api',
+        VITE_CLIENT_KIND: 'APP',
+        VITE_APP_VERSION_CODE: '1042',
+      },
+    },
+  ],
 });

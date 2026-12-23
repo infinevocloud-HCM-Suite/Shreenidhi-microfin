@@ -6,12 +6,17 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:web": "tsc -b && vite build && node scripts/version-file.mjs && node scripts/swa-config.mjs",
+    "build:app": "tsc -b && vite build --outDir dist-app && cap sync android",
+    "build:swa": "vite build && node scripts/swa-config.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/core": "8.7.2",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.0",
     "@fontsource/roboto": "^5.2.5",
@@ -29,6 +34,7 @@
     "react-router": "^7.5.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.7.2",
     "@eslint/js": "^9.25.0",
     "@playwright/test": "^1.52.0",
     "@types/node": "^22.15.0",

@@ -16,6 +16,7 @@ public class ScheduleException extends RuleViolationException {
     public static final String FIRST_DUE_INVALID = "FIRST_DUE_INVALID";
     public static final String RATE_OUT_OF_RANGE = "RATE_OUT_OF_RANGE";
     public static final String RATE_REQUIRED = "RATE_REQUIRED";
+    public static final String PRODUCT_RATE_LOCKED = "PRODUCT_RATE_LOCKED";
     public static final String SCHEDULE_EMPTY = "SCHEDULE_EMPTY";
     public static final String SCHEDULE_TOO_SMALL = "SCHEDULE_TOO_SMALL";
 

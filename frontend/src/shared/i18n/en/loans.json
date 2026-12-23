@@ -51,7 +51,8 @@
       "endDateDesc": "End date (latest)",
       "closedOnDesc": "Closed date (newest)",
       "closedOnAsc": "Closed date (oldest)"
-    }
+    },
+    "filterOptionsError": "Could not load the product filter. Other filters still work; reload the page to try again."
   },
   "statement": {
     "backToList": "Back to Loan Accounts",
@@ -126,7 +127,8 @@
       "receiptNo": "Receipt",
       "receiptDate": "Date",
       "kind": "Kind",
-      "amount": "Amount"
+      "amount": "Amount",
+      "chargeAllocation": "↳ {{receipt}} · {{date}} · {{amount}}"
     },
     "receipts": {
       "empty": "No receipts recorded for this loan.",
@@ -139,7 +141,8 @@
       "outstandingAfter": "Outstanding after (at posting)",
       "details": "Notes",
       "reverses": "Reverses {{num}}",
-      "reversedBy": "Reversed by {{num}}"
+      "reversedBy": "Reversed by {{num}}",
+      "reversalReason": "Reason: {{reason}}"
     },
     "charges": {
       "empty": "No charges or adjustments recorded.",
@@ -197,6 +200,9 @@
   },
   "errors": {
     "EXPORT_LIMIT_EXCEEDED": "More than 5,000 loans match your filters. Please narrow your filters before exporting."
+  },
+  "receiptStatus": {
+    "POSTED": "Posted",
+    "REVERSED": "Reversed"
   }
 }
-

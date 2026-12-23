@@ -2,7 +2,9 @@ package com.shreenidhi.microfin.business.customers;
 
 import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignment;
 import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignmentRepository;
+import com.shreenidhi.microfin.business.customers.api.CustomerApplicationRow;
 import com.shreenidhi.microfin.business.customers.api.CustomerFileResponse;
+import com.shreenidhi.microfin.business.customers.api.CustomerGuaranteeRow;
 import com.shreenidhi.microfin.business.customers.api.CustomerListRow;
 import com.shreenidhi.microfin.business.customers.api.CustomerLoanRow;
 import com.shreenidhi.microfin.business.customers.api.CustomerLookupResponse;
@@ -21,6 +23,7 @@ import com.shreenidhi.microfin.common.security.ScopeSpecifications;
 import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.core.identity.StaffReadService;
 import com.shreenidhi.microfin.core.masters.BranchReadService;
+import com.shreenidhi.microfin.core.pipeline.PipelinePermissions;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccount;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccountRepository;
 import com.shreenidhi.microfin.ledger.posting.PostingService;
@@ -52,6 +55,7 @@ public class CustomerQueryService {
     private final CustomerRepository customerRepository;
     private final BusinessLoanAccountRepository loanAccountRepository;
     private final AgentLoanAssignmentRepository assignmentRepository;
+    private final CustomerApplicationsPort customerApplicationsPort;
     private final BranchReadService branchReadService;
     private final StaffReadService staffReadService;
     private final PostingService postingService;
@@ -197,9 +201,17 @@ public class CustomerQueryService {
         Customer customer = customerService.loadInViewScope(id);
         CustomerResponse customerDto = mapper.toResponse(customer);
         List<CustomerFileResponse> files = customerFileService.list(id, false);
+        boolean canViewApps = CurrentUsers.require().hasAction(PipelinePermissions.PIPELINE_APPLICATION_VIEW);
+        List<CustomerApplicationRow> applications = canViewApps
+            ? customerApplicationsPort.applicationsOf(id)
+            : List.of();
+        List<CustomerGuaranteeRow> guarantees = canViewApps && customer.getAadhaarNumber() != null
+            ? customerApplicationsPort.guaranteesOf(customer.getAadhaarNumber())
+            : List.of();
+
         List<BusinessLoanAccount> loans = loanAccountRepository.findByBorrowerIdOrderByDisbursedOnDescIdDesc(id);
         if (loans.isEmpty()) {
-            return new CustomerProfileResponse(customerDto, files, List.of());
+            return new CustomerProfileResponse(customerDto, files, List.of(), applications, guarantees);
         }
 
         List<Long> loanIds = loans.stream().map(BusinessLoanAccount::getId).toList();
@@ -233,7 +245,7 @@ public class CustomerQueryService {
             );
         }).toList();
 
-        return new CustomerProfileResponse(customerDto, files, loanRows);
+        return new CustomerProfileResponse(customerDto, files, loanRows, applications, guarantees);
     }
 
     private static Specification<Customer> searchSpec(String q) {

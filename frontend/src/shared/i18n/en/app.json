@@ -1,0 +1,8 @@
+{
+  "update": {
+    "title": "Update required",
+    "body": "A new version of the app is available. Download and install it to continue.",
+    "download": "Download the update",
+    "stillOld": "If the downloaded version is still refused, try again in a few minutes."
+  }
+}
