@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | D. Migration and Azure (D6 in `docs/order-of-work.md`) |
 | Loan type | Core (delivery; serves both loan types) |
 | Branch | `feature/T-30-release-pipeline` (from `develop`) |
-| PR | #… |
+| PR | #87 (merged 2026-12-23) |
 | Depends on | **T-28** (Azure production: spec APPROVED and on `main`; the pipeline deploys into what T-28 builds, so `/deliver T-30` needs T-28's `infra/azure/` merged). Uses the approved specs of T-00 (problem body, request id, job scheduler, shell), T-01 (login), T-04 (`X-Client`). Decisions **Q8, Q10, N2, A5, E1**: all DECIDED (Q10 wording changes, section 4 row 3) |
 | Approved by / date | Owner, 2026-12-07 |
 | Amended | **2026-12-14 (owner):** second federated credential for the new GitHub organisation `Infinevo-Platform` (P-6). **2026-12-18 (hybrid separate VNet + isolated registry alignment):** Shreenidhi keeps its own **`acrsnprod`** (Basic, `rg-sn-prod`, `sn-api:<tag>`) instead of shared `crinfinevo` (Front Door in `T-51` is the only shared resource); `id-sn-github-prod` uses in-RG `AcrPush` + `Contributor` on `acrsnprod`; `wait-revision.sh` checks control-plane states only once Front Door ingress IP restrictions are active (rules 6, 11–12, 28). **2026-12-22:** Key Vault updated to `kv-sn-prodd` (`kv-sn-prod` globally taken) **2026-12-22 (owner, live Azure):** `ca-sn-api-prod` was created with revision mode **Multiple** and `caj-flyway-prod` already exists in `rg-sn-prod` (hand-built, image `sn-api:<sha>`, manual trigger, `id-sn-github-prod` Contributor on it): rule 26 brings the job into Bicep to match it, rule 27 no longer changes the revision mode. |
