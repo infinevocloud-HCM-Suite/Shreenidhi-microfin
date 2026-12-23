@@ -228,14 +228,7 @@ public class LoanAccountExportService {
                         alloc.receiptReversed() ? "REVERSED" : "POSTED")));
                 }
                 for (ChargeRow ch : row.charges()) {
-                    sink.accept(new ExportRow(1, Arrays.asList(
-                        "Charge #" + ch.chargeId(),
-                        ch.chargedOn(),
-                        ch.chargeType().name(),
-                        ch.amount(),
-                        ch.paidAmount(),
-                        ch.balance(),
-                        ch.derivedStatus())));
+                    chargeWithAllocations(sink, ch);
                 }
             }
             List<ChargeRow> loanLevel = statement.charges().stream()
@@ -245,17 +238,32 @@ public class LoanAccountExportService {
                 sink.accept(new ExportRow(0, Arrays.asList(
                     "Loan-level charges & adjustments", null, "", null, null, null, "")));
                 for (ChargeRow ch : loanLevel) {
-                    sink.accept(new ExportRow(1, Arrays.asList(
-                        "Charge #" + ch.chargeId(),
-                        ch.chargedOn(),
-                        ch.chargeType().name(),
-                        ch.amount(),
-                        ch.paidAmount(),
-                        ch.balance(),
-                        ch.derivedStatus())));
+                    chargeWithAllocations(sink, ch);
                 }
             }
         }, null);
+    }
+
+    /** A charge sub-row followed by the receipts allocated to it (rule 7.2: each charge with its own allocations). */
+    private static void chargeWithAllocations(Consumer<ExportRow> sink, ChargeRow ch) {
+        sink.accept(new ExportRow(1, Arrays.asList(
+            "Charge #" + ch.chargeId(),
+            ch.chargedOn(),
+            ch.chargeType().name(),
+            ch.amount(),
+            ch.paidAmount(),
+            ch.balance(),
+            ch.derivedStatus())));
+        for (ScheduleAllocation alloc : ch.allocations()) {
+            sink.accept(new ExportRow(1, Arrays.asList(
+                "  \u21b3 " + alloc.receiptNumber(),
+                alloc.receiptDate(),
+                alloc.kind().name(),
+                null,
+                alloc.amount(),
+                null,
+                alloc.receiptReversed() ? "REVERSED" : "POSTED")));
+        }
     }
 
     private static ExportSheet receiptsSheet(List<StatementReceiptItem> receipts) {
@@ -266,7 +274,7 @@ public class LoanAccountExportService {
             new ExportColumn("Amount", ColumnKind.MONEY, 12),
             new ExportColumn("Status", ColumnKind.TEXT, 11),
             new ExportColumn("Collected By", ColumnKind.TEXT, 16),
-            new ExportColumn("Outstanding After", ColumnKind.MONEY, 14),
+            new ExportColumn("Outstanding After (at posting)", ColumnKind.MONEY, 14),
             new ExportColumn("Notes", ColumnKind.TEXT, 22));
         return new ExportSheet("Receipts", cols, sink -> {
             for (StatementReceiptItem item : receipts) {
@@ -282,6 +290,10 @@ public class LoanAccountExportService {
                 if (item.reversedByReceiptNumber() != null) {
                     if (!note.isEmpty()) note.append("; ");
                     note.append("Reversed by ").append(item.reversedByReceiptNumber());
+                }
+                if (item.reversalReason() != null && !item.reversalReason().isBlank()) {
+                    if (!note.isEmpty()) note.append("; ");
+                    note.append("Reason: ").append(item.reversalReason());
                 }
                 sink.accept(new ExportRow(0, Arrays.asList(
                     r.receiptNumber(),

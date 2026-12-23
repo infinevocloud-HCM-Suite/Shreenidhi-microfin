@@ -192,6 +192,35 @@ function makeStatement(overrides: {
         settlement: null,
         allocations: [],
       },
+      {
+        receipt: {
+          id: 902,
+          receiptNumber: 'RCP-2026-00902',
+          receiptDate: '2026-11-10',
+          recordedAt: '2026-11-10T10:00:00',
+          amount: 300,
+          mode: 'CASH',
+          modeLabel: 'Cash',
+          reference: null,
+          emiOnly: false,
+          status: 'REVERSED',
+          collectedBy: 7,
+          collectedByName: 'Arjun Agent',
+          recordedBy: 1,
+          recordedByName: 'Admin',
+          penaltyApplied: 0,
+          feeApplied: 0,
+          interestApplied: 0,
+          principalApplied: 300,
+          reversal: false,
+        },
+        outstandingAfter: 5450,
+        reversesReceiptNumber: null,
+        reversedByReceiptNumber: 'RCP-2026-00903',
+        reversalReason: 'Wrong loan selected',
+        settlement: null,
+        allocations: [],
+      },
     ],
     charges: overrides.charges ?? [
       {
@@ -224,7 +253,16 @@ function makeStatement(overrides: {
         reason: 'Cheque bounce',
         approvedByName: 'Manager One',
         reversesChargeId: null,
-        allocations: [],
+        allocations: [
+          {
+            receiptId: 905,
+            receiptNumber: 'RCP-2026-00905',
+            receiptDate: '2026-11-26',
+            kind: 'PENALTY',
+            amount: 250,
+            receiptReversed: false,
+          },
+        ],
       },
     ],
     statusHistory: overrides.statusHistory ?? [
@@ -312,7 +350,7 @@ async function mockBranches(page: Page, scope: 'ALL' | 'BRANCH' | 'OWN') {
 }
 
 test.describe('T-21 Loan Accounts & Statement', () => {
-  test('P1 & P2: desktop list renders formatting, filter-options, filters in URL, and reset', async ({ page }) => {
+  test('P1, P2: desktop list renders formatting, filter-options, filters in URL, and reset', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await seedSession(page, ['home.view', 'loan.account.view', 'loan.account.export']);
     await mockBranches(page, 'ALL');
@@ -378,6 +416,11 @@ test.describe('T-21 Loan Accounts & Statement', () => {
     await expect(page).toHaveURL(/disbursedFrom=2026-10-01/);
     await expect(page).toHaveURL(/disbursedTo=2026-12-31/);
 
+    await page.getByLabel('Closed from').fill('01-11-2026');
+    await page.getByLabel('Closed to').fill('30-11-2026');
+    await expect(page).toHaveURL(/closedFrom=2026-11-01/);
+    await expect(page).toHaveURL(/closedTo=2026-11-30/);
+
     await expect.poll(() =>
       requestedQueries.some(
         (u) =>
@@ -386,7 +429,9 @@ test.describe('T-21 Loan Accounts & Statement', () => {
           u.includes('branchId=1') &&
           u.includes('productId=5') &&
           u.includes('disbursedFrom=2026-10-01') &&
-          u.includes('disbursedTo=2026-12-31'),
+          u.includes('disbursedTo=2026-12-31') &&
+          u.includes('closedFrom=2026-11-01') &&
+          u.includes('closedTo=2026-11-30'),
       ),
     ).toBe(true);
 
@@ -396,6 +441,7 @@ test.describe('T-21 Loan Accounts & Statement', () => {
     await expect(page).not.toHaveURL(/branchId=1/);
     await expect(page).not.toHaveURL(/productId=5/);
     await expect(page).not.toHaveURL(/disbursedFrom=/);
+    await expect(page).not.toHaveURL(/closedFrom=/);
   });
 
   test('P3: list export downloads blob and shows alert on 400 EXPORT_LIMIT_EXCEEDED', async ({ page }) => {
@@ -484,6 +530,9 @@ test.describe('T-21 Loan Accounts & Statement', () => {
     await expect(page.getByTestId('kpi-total-due')).toContainText('Overdue: ₹2,000.00');
     await expect(page.getByTestId('kpi-total-due')).toContainText('Not yet due: ₹3,000.00');
     await expect(page.getByTestId('loan-level-charges-block')).toContainText('Cheque Bounce');
+    // Rule 7.2: a charge's own allocations are listed under it
+    await expect(page.getByTestId('charge-allocations-702')).toContainText('RCP-2026-00905');
+    await expect(page.getByTestId('charge-allocations-702')).toContainText('₹250.00');
 
     // Expand instalment row #1
     await page.getByTestId('expand-inst-1').click();
@@ -495,6 +544,10 @@ test.describe('T-21 Loan Accounts & Statement', () => {
     // Tabs + receipt link
     await page.getByTestId('tab-receipts').click();
     await expect(page.getByTestId('receipt-link-901')).toBeVisible();
+    await expect(page.getByTestId('statement-receipts-table')).toContainText('Posted');
+    await expect(page.getByTestId('statement-receipts-table')).toContainText('Reversed');
+    await expect(page.getByTestId('statement-receipts-table')).not.toContainText('POSTED');
+    await expect(page.getByTestId('reversal-reason-902')).toContainText('Wrong loan selected');
     await page.getByTestId('tab-charges').click();
     await expect(page.getByTestId('statement-charges-table')).toContainText('Cheque bounce');
     await page.getByTestId('tab-status-history').click();
@@ -613,6 +666,7 @@ test.describe('T-21 Loan Accounts & Statement', () => {
     await expect(page.getByTestId('statement-penalties-btn')).toHaveCount(0);
     await expect(page.getByTestId('statement-status-btn')).toHaveCount(0);
     await expect(page.getByTestId('statement-export-xlsx-btn')).toHaveCount(0);
+    await expect(page.getByTestId('statement-export-pdf-btn')).toHaveCount(0);
 
     await page.getByTestId('tab-receipts').click();
     await expect(page.getByTestId('receipt-link-901')).toHaveCount(0);
@@ -652,15 +706,17 @@ test.describe('T-21 Loan Accounts & Statement', () => {
     await expect(page.getByTestId('inst-detail-1')).toBeVisible();
   });
 
-  test('P7 & P8 & P9: unauthorized redirect, non-numeric /not-found without API call, and WRITTEN_OFF statement', async ({ page }) => {
+  test('P7: user without loan.account.view is redirected to /unauthorized', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await seedSession(page, ['home.view']);
     await page.goto('/app/loans');
     await expect(page).toHaveURL(/\/unauthorized/);
     await page.goto('/app/loans/1');
     await expect(page).toHaveURL(/\/unauthorized/);
+  });
 
-    // P8: view user visiting /app/loans/abc redirects to /not-found with zero API calls
+  test('P8: non-numeric loan id goes to /not-found without calling the statement API', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
     await seedSession(page, ['home.view', 'loan.account.view']);
     let statementCalls = 0;
     await page.route('**/api/loans/*/statement', async (route) => {
@@ -670,9 +726,11 @@ test.describe('T-21 Loan Accounts & Statement', () => {
     await page.goto('/app/loans/abc');
     await expect(page).toHaveURL(/\/not-found/);
     expect(statementCalls).toBe(0);
+  });
 
-    // P9: WRITTEN_OFF loan shows ₹0.00 outstanding, Written off badge, and schedule rows marked Written off
-    await page.unroute('**/api/loans/*/statement');
+  test('P9: WRITTEN_OFF statement shows ₹0.00 outstanding, Written off badge and rows', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await seedSession(page, ['home.view', 'loan.account.view']);
     await page.route('**/api/loans/202/statement', async (route) => {
       await route.fulfill({
         json: makeStatement({
@@ -715,5 +773,22 @@ test.describe('T-21 Loan Accounts & Statement', () => {
     await expect(page.getByTestId('written-off-badge')).toContainText('Written off: ₹400.00');
     await expect(page.getByTestId('schedule-row-1')).toContainText('Written off');
   });
-});
 
+  test('filter-options failure shows a warning and the list still loads', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await seedSession(page, ['home.view', 'loan.account.view']);
+    await mockBranches(page, 'ALL');
+    await page.route('**/api/loans/filter-options', async (route) => {
+      await route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR' } });
+    });
+    await page.route('**/api/loans?*', async (route) => {
+      await route.fulfill({
+        json: { content: [makeLoanRow()], totalElements: 1, totalPages: 1, number: 0, size: 20 },
+      });
+    });
+
+    await page.goto('/app/loans');
+    await expect(page.getByTestId('filter-options-error-alert')).toBeVisible();
+    await expect(page.getByTestId('loan-row-101')).toContainText('B001/26/00101');
+  });
+});

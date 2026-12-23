@@ -33,6 +33,7 @@ import com.shreenidhi.microfin.ledger.posting.LoanOwnership;
 import com.shreenidhi.microfin.ledger.posting.LoanOwnership.LoanHolder;
 import com.shreenidhi.microfin.ledger.posting.PostingSupport;
 import com.shreenidhi.microfin.ledger.status.LoanStatusEvaluator;
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Predicate;
@@ -74,6 +75,7 @@ public class LoanAccountsQueryService {
         "disbursedOn", "loanNumber", "principal", "endDate", "closedOn");
 
     private final LedgerRepositories ledgerRepositories;
+    private final EntityManager entityManager;
     private final LoanScopeGuard loanScopeGuard;
     private final ProductCatalog productCatalog;
     private final BorrowerNamePort borrowerNamePort;
@@ -179,6 +181,8 @@ public class LoanAccountsQueryService {
                 rowConsumer.accept(row);
             }
             seen += slice.getNumberOfElements();
+            // Rows are plain DTOs by now: detach this chunk's entities so a 5,000-loan export stays bounded in memory.
+            entityManager.clear();
             if (!slice.hasNext()) {
                 break;
             }

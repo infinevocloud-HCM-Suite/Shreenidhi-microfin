@@ -247,6 +247,14 @@ class LoanAccountsIntegrationTest {
         assertThat(content).extracting(n -> n.get("loanId").asLong())
             .containsExactlyInAnyOrder(activeLoan.getId(), writtenOffLoan.getId(), closedLoanB2.getId());
 
+        // OWN for agent2: only the loan held today; the ended (MOVED) assignment on activeLoan does not count
+        mockMvc.perform(get("/api/loans")
+                .with(authentication(auth(agent2.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
+                    Map.of(LoanAccountPermissions.LOAN_ACCOUNT_VIEW, DataScope.OWN)))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.content[0].loanId").value(foreclosedLoan.getId()));
+
         // I6: Statement & statement export scope agree with list: held b2 loan -> 200; unheld / group -> 404
         mockMvc.perform(get("/api/loans/{id}/statement", closedLoanB2.getId()).with(authentication(ownAuth)))
             .andExpect(status().isOk())
@@ -336,6 +344,10 @@ class LoanAccountsIntegrationTest {
 
         // closedOn sort puts open loans (closedOn IS NULL) last
         mockMvc.perform(get("/api/loans").param("sort", "closedOn,desc").with(authentication(allBiz)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content[3].loanId").value(activeLoan.getId()));
+        // ...also ascending, where MySQL alone would put NULL first (rule 6: open loans always last)
+        mockMvc.perform(get("/api/loans").param("sort", "closedOn,asc").with(authentication(allBiz)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.content[3].loanId").value(activeLoan.getId()));
 

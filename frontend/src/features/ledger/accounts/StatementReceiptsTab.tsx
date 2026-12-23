@@ -66,7 +66,7 @@ export function StatementReceiptsTab({ receipts }: StatementReceiptsTabProps) {
                 <TableCell>
                   <Chip
                     size="small"
-                    label={r.status}
+                    label={t(`loans:receiptStatus.${r.status}`, { defaultValue: r.status })}
                     color={r.status === 'REVERSED' ? 'error' : statusChipColor(r.status)}
                     variant="outlined"
                   />
@@ -95,6 +95,11 @@ export function StatementReceiptsTab({ receipts }: StatementReceiptsTabProps) {
                     {item.reversedByReceiptNumber ? (
                       <Typography variant="caption" color="error.main">
                         {t('loans:statement.receipts.reversedBy', { num: item.reversedByReceiptNumber })}
+                      </Typography>
+                    ) : null}
+                    {item.reversalReason ? (
+                      <Typography variant="caption" color="text.secondary" data-testid={`reversal-reason-${r.id}`}>
+                        {t('loans:statement.receipts.reversalReason', { reason: item.reversalReason })}
                       </Typography>
                     ) : null}
                   </Stack>

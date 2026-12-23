@@ -24,6 +24,7 @@ import com.shreenidhi.microfin.ledger.LoanScopeGuard;
 import com.shreenidhi.microfin.ledger.posting.BorrowerNamePort;
 import com.shreenidhi.microfin.ledger.posting.LoanOwnership;
 import com.shreenidhi.microfin.reports.export.ExportFormat;
+import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -53,7 +54,8 @@ class LoanAccountsValidationTest {
         LoanOwnership loanOwnership = mock(LoanOwnership.class);
 
         service = new LoanAccountsQueryService(
-            repos, scopeGuard, productCatalog, borrowerNamePort, branchReadService, loanOwnership, FIXED_CLOCK);
+            repos, mock(EntityManager.class), scopeGuard, productCatalog, borrowerNamePort, branchReadService,
+            loanOwnership, FIXED_CLOCK);
 
         businessUser = new CurrentUser(
             10L, "staff", "Staff User", LoanType.BUSINESS, Set.of(1L),

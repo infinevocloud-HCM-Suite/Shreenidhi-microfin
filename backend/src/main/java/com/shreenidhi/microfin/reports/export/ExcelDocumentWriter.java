@@ -121,6 +121,7 @@ final class ExcelDocumentWriter {
                 if (val instanceof LocalDate ld) {
                     cell.setCellValue(ld);
                 } else if (val instanceof LocalDateTime ldt) {
+                    cell.setCellStyle(styles.dateTime());
                     cell.setCellValue(ldt);
                 } else if (val != null) {
                     cell.setCellValue(CellSanitizer.text(val.toString()));
@@ -200,12 +201,14 @@ final class ExcelDocumentWriter {
         CellStyle dateFooter = wb.createCellStyle();
         dateFooter.setDataFormat(dateFmt);
         dateFooter.setFont(bold);
+        CellStyle dateTime = wb.createCellStyle();
+        dateTime.setDataFormat(format.getFormat("dd-MM-yyyy hh:mm"));
 
         return new Styles(
             header, text, textIndented, textFooter,
             money, moneyIndented, moneyFooter,
             integer, intIndented, intFooter,
-            date, dateIndented, dateFooter);
+            date, dateIndented, dateFooter, dateTime);
     }
 
     private record Styles(
@@ -221,7 +224,8 @@ final class ExcelDocumentWriter {
         CellStyle intFooter,
         CellStyle date,
         CellStyle dateIndented,
-        CellStyle dateFooter
+        CellStyle dateFooter,
+        CellStyle dateTime
     ) {
     }
 }

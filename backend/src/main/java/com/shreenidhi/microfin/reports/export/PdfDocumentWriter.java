@@ -28,6 +28,7 @@ import org.springframework.core.io.ClassPathResource;
 final class PdfDocumentWriter {
 
     private static final String FONT_PATH = "fonts/NotoSans-Regular.ttf";
+    private static final int FLUSH_ROWS = 200;
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd-MM-yyyy");
     private static final DateTimeFormatter GENERATED_FMT = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
     private static final byte[] FONT_BYTES = loadFontBytes();
@@ -86,18 +87,37 @@ final class PdfDocumentWriter {
                     table.addCell(cell);
                 }
 
-                sheet.rows().forEach(row -> addRow(table, columns, row, false, bodyFont, subFont));
+                // Incomplete table: every FLUSH_ROWS rows the finished rows are written to the stream and dropped,
+                // so a large list is streamed instead of held in memory (rule 8).
+                table.setComplete(false);
+                int[] pending = {0};
+                sheet.rows().forEach(row -> {
+                    addRow(table, columns, row, false, bodyFont, subFont);
+                    if (++pending[0] >= FLUSH_ROWS) {
+                        flush(pdfDoc, table);
+                        pending[0] = 0;
+                    }
+                });
 
                 if (sheet.footer() != null) {
                     addRow(table, columns, sheet.footer(), true, footerFont, footerFont);
                 }
 
+                table.setComplete(true);
                 pdfDoc.add(table);
             }
 
             pdfDoc.close();
         } catch (DocumentException ex) {
             throw new IOException("Failed to write PDF export", ex);
+        }
+    }
+
+    private static void flush(Document pdfDoc, PdfPTable table) {
+        try {
+            pdfDoc.add(table);
+        } catch (DocumentException ex) {
+            throw new IllegalStateException("Failed to write PDF export rows", ex);
         }
     }
 

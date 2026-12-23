@@ -172,7 +172,7 @@ export function StatementScheduleTab({ schedule, charges }: StatementScheduleTab
                                     </TableRow>
                                   </TableHead>
                                   <TableBody>
-                                    {row.charges.map((ch) => (
+                                    {row.charges.flatMap((ch) => [
                                       <TableRow key={ch.chargeId}>
                                         <TableCell>{t(`loans:chargeType.${ch.chargeType}`, { defaultValue: ch.chargeType })}</TableCell>
                                         <TableCell>{formatDate(ch.chargedOn)}</TableCell>
@@ -187,8 +187,9 @@ export function StatementScheduleTab({ schedule, charges }: StatementScheduleTab
                                             variant="outlined"
                                           />
                                         </TableCell>
-                                      </TableRow>
-                                    ))}
+                                      </TableRow>,
+                                      <ChargeAllocationsRow key={`${ch.chargeId}-alloc`} charge={ch} colSpan={6} />,
+                                    ])}
                                   </TableBody>
                                 </Table>
                               )}
@@ -228,7 +229,7 @@ export function StatementScheduleTab({ schedule, charges }: StatementScheduleTab
                 </TableRow>
               </TableHead>
               <TableBody>
-                {loanLevelCharges.map((ch) => (
+                {loanLevelCharges.flatMap((ch) => [
                   <TableRow key={ch.chargeId}>
                     <TableCell>{t(`loans:chargeType.${ch.chargeType}`, { defaultValue: ch.chargeType })}</TableCell>
                     <TableCell>{formatDate(ch.chargedOn)}</TableCell>
@@ -244,13 +245,38 @@ export function StatementScheduleTab({ schedule, charges }: StatementScheduleTab
                       />
                     </TableCell>
                     <TableCell>{ch.reason || '—'}</TableCell>
-                  </TableRow>
-                ))}
+                  </TableRow>,
+                  <ChargeAllocationsRow key={`${ch.chargeId}-alloc`} charge={ch} colSpan={7} />,
+                ])}
               </TableBody>
             </Table>
           </TableContainer>
         )}
       </Paper>
     </Stack>
+  );
+}
+
+/** The receipts allocated to one charge, shown under its row (spec rule 7.2: each charge with its own allocations). */
+function ChargeAllocationsRow({ charge, colSpan }: { charge: ChargeRow; colSpan: number }) {
+  const { t } = useTranslation(['loans']);
+  if (charge.allocations.length === 0) {
+    return null;
+  }
+  return (
+    <TableRow data-testid={`charge-allocations-${charge.chargeId}`}>
+      <TableCell colSpan={colSpan} sx={{ pl: 4, py: 0.5 }}>
+        {charge.allocations.map((alloc, idx) => (
+          <Typography key={`${alloc.receiptId}-${idx}`} variant="caption" display="block" color="text.secondary">
+            {t('loans:statement.schedule.chargeAllocation', {
+              receipt: alloc.receiptNumber,
+              date: formatDate(alloc.receiptDate),
+              amount: formatMoney(alloc.amount, { paise: 'always' }),
+            })}
+            {alloc.receiptReversed ? ` (${t('loans:receiptStatus.REVERSED')})` : ''}
+          </Typography>
+        ))}
+      </TableCell>
+    </TableRow>
   );
 }
