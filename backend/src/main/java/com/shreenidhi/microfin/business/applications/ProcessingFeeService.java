@@ -97,6 +97,17 @@ public class ProcessingFeeService {
         BusinessApplication app = applicationReadService.lock(applicationId);
         assertScope(PipelinePermissions.PIPELINE_FEE_ACT, app);
 
+        if (req == null || req.version() == null || req.action() == null) {
+            throw new FieldValidationException(List.of(
+                new FieldValidationError("request", "VALIDATION_FAILED", "version and action are required")));
+        }
+        if (req.feePercent() != null
+            && (req.feePercent().compareTo(BigDecimal.ZERO) < 0
+                || req.feePercent().compareTo(new BigDecimal("100")) > 0)) {
+            throw new FieldValidationException(List.of(
+                new FieldValidationError("feePercent", "OUT_OF_RANGE", "feePercent must be between 0 and 100")));
+        }
+
         if (app.getStatus() != ApplicationStatus.IN_PROGRESS
             || !STAGE_FEE.equals(app.getCurrentStage())
             || (app.getStageStatus() != StageStatus.PENDING && app.getStageStatus() != StageStatus.SENT_BACK)) {

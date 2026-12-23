@@ -69,6 +69,17 @@ public class ShopVerificationService {
         BusinessApplication app = applicationReadService.lock(applicationId);
         assertScope(PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT, app);
 
+        if (req == null || req.version() == null || req.result() == null
+            || req.addressVerified() == null || req.activityVerified() == null || req.existenceVerified() == null) {
+            throw new FieldValidationException(List.of(
+                new FieldValidationError("request", "VALIDATION_FAILED", "Missing required shop verification fields")));
+        }
+        String rawRemarks = req.remarks() == null ? "" : req.remarks().trim();
+        if (rawRemarks.length() < 5 || rawRemarks.length() > 500) {
+            throw new FieldValidationException(List.of(
+                new FieldValidationError("remarks", "REMARKS_LENGTH", "Remarks must be between 5 and 500 characters")));
+        }
+
         if (app.getStatus() != ApplicationStatus.IN_PROGRESS
             || !STAGE_SHOP.equals(app.getCurrentStage())
             || (app.getStageStatus() != StageStatus.PENDING && app.getStageStatus() != StageStatus.SENT_BACK)) {
@@ -93,7 +104,9 @@ public class ShopVerificationService {
                 throw new FieldValidationException(List.of(
                     new FieldValidationError("rejectCause", "INVALID_CAUSE", "rejectCause must be null when APPROVED")));
             }
-            if (!req.addressVerified() || !req.activityVerified() || !req.existenceVerified()) {
+            if (!Boolean.TRUE.equals(req.addressVerified())
+                || !Boolean.TRUE.equals(req.activityVerified())
+                || !Boolean.TRUE.equals(req.existenceVerified())) {
                 throw new RuleViolationException(
                     "SHOP_CHECKS_INCOMPLETE",
                     "All shop verification checks (address, activity, existence) must be verified to approve");

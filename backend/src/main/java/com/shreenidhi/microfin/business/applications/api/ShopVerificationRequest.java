@@ -12,9 +12,9 @@ import java.time.LocalDate;
 public record ShopVerificationRequest(
     @NotNull Long version,
     LocalDate visitDate,
-    boolean addressVerified,
-    boolean activityVerified,
-    boolean existenceVerified,
+    @NotNull Boolean addressVerified,
+    @NotNull Boolean activityVerified,
+    @NotNull Boolean existenceVerified,
     @NotNull ShopVerificationResult result,
     ShopRejectCause rejectCause,
     @NotBlank @Size(min = 5, max = 500) String remarks,

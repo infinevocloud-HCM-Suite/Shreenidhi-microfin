@@ -30,9 +30,11 @@ import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.core.audit.AuditEvent;
 import com.shreenidhi.microfin.core.audit.AuditLogService;
 import com.shreenidhi.microfin.core.audit.domain.AuditAction;
-import com.shreenidhi.microfin.core.calendar.CollectionCalendarService;
+import com.shreenidhi.microfin.core.settings.CalendarService;
 import com.shreenidhi.microfin.core.masters.domain.Branch;
 import com.shreenidhi.microfin.core.masters.domain.BranchRepository;
+import com.shreenidhi.microfin.core.masters.domain.Region;
+import com.shreenidhi.microfin.core.masters.domain.RegionRepository;
 import com.shreenidhi.microfin.core.numbers.NumberGenerator;
 import com.shreenidhi.microfin.core.numbers.domain.NumberKind;
 import com.shreenidhi.microfin.core.pipeline.ApplicationStatus;
@@ -98,7 +100,8 @@ public class DisbursementService {
     private final ProductCatalog productCatalog;
     private final LookupService lookupService;
     private final BranchRepository branchRepository;
-    private final CollectionCalendarService calendarService;
+    private final RegionRepository regionRepository;
+    private final CalendarService calendarService;
     private final NumberGenerator numberGenerator;
     private final BusinessLoanAccountRepository loanAccountRepository;
     private final BusinessLoanChargeRepository loanChargeRepository;
@@ -167,12 +170,20 @@ public class DisbursementService {
         BusinessApplication app = applicationReadService.lock(applicationId);
         assertScope(PipelinePermissions.PIPELINE_DISBURSEMENT_ACT, app);
 
-        if (app.getStatus() != ApplicationStatus.IN_PROGRESS
+        if (req == null || req.version() == null || req.disbursedAmount() == null
+            || req.disbursedAmount().compareTo(BigDecimal.ZERO) <= 0
+            || req.disbursedOn() == null || req.mode() == null || req.mode().isBlank()
+            || req.collectionAgentUserId() == null) {
+            throw new FieldValidationException(List.of(
+                new FieldValidationError("request", "VALIDATION_FAILED", "Missing required disbursement fields")));
+        }
+
+        if ((app.getStatus() != ApplicationStatus.APPROVED && app.getStatus() != ApplicationStatus.IN_PROGRESS)
             || !STAGE_DISBURSEMENT.equals(app.getCurrentStage())
             || (app.getStageStatus() != StageStatus.PENDING && app.getStageStatus() != StageStatus.SENT_BACK)) {
             throw new ConflictException(
                 "INVALID_STAGE",
-                "Disbursement can only be performed at stage DISBURSEMENT when IN_PROGRESS");
+                "Disbursement can only be performed at stage DISBURSEMENT");
         }
         if (!req.version().equals(app.getVersion())) {
             throw new ConflictException("STALE_VERSION", "Application has been modified; refresh and retry");
@@ -237,6 +248,8 @@ public class DisbursementService {
 
         Branch branch = branchRepository.findById(app.getBranchId())
             .orElseThrow(() -> new NotFoundException("Branch", app.getBranchId()));
+        Region region = regionRepository.findById(branch.getRegionId())
+            .orElseThrow(() -> new NotFoundException("Region", branch.getRegionId()));
 
         String loanNumber = numberGenerator.next(NumberKind.LOAN, LoanType.BUSINESS, app.getBranchId(), req.disbursedOn());
 
@@ -274,7 +287,7 @@ public class DisbursementService {
                 null,
                 terms.skipSundays(),
                 terms.skipHolidays(),
-                new CalendarServiceCollectionCalendar(calendarService, branch.getStateId())
+                new CalendarServiceCollectionCalendar(calendarService, region.getStateId())
             )
         );
 
@@ -290,13 +303,14 @@ public class DisbursementService {
         journalService.post(
             LoanType.BUSINESS,
             new JournalEntryRequest(
-                savedAccount.getId(),
-                app.getBranchId(),
-                req.disbursedOn(),
                 JournalEntryType.DISBURSEMENT,
+                req.disbursedOn(),
+                savedAccount.getId(),
                 "sn_business.loan_account",
                 savedAccount.getId(),
                 "Loan disbursement " + loanNumber,
+                "disb-" + applicationId,
+                null,
                 PostingRules.disbursementLines(disbursedAmount, schedule.interest().totalInterest(), paymentMode)
             )
         );
@@ -387,13 +401,14 @@ public class DisbursementService {
         journalService.post(
             LoanType.BUSINESS,
             new JournalEntryRequest(
-                account.getId(),
-                app.getBranchId(),
-                receiptDate,
                 JournalEntryType.CHARGE,
+                receiptDate,
+                account.getId(),
                 "sn_business.loan_charge",
                 savedCharge.getId(),
                 "Processing fee charge",
+                "fee-chg-" + app.getId(),
+                null,
                 PostingRules.feeChargeLines(fee.getFeeAmount(), fee.getGstAmount())
             )
         );
@@ -417,6 +432,7 @@ public class DisbursementService {
         receipt.setStatus(ReceiptStatus.POSTED);
         receipt.setOutstandingAfter(account.getCachedOutstanding());
         receipt.setInstalmentDueAfter(Money.scale(BigDecimal.ZERO));
+        receipt.setChargesDueAfter(Money.scale(BigDecimal.ZERO));
         BusinessLoanReceipt savedReceipt = loanReceiptRepository.saveAndFlush(receipt);
 
         BusinessLoanAllocation allocation = new BusinessLoanAllocation();
@@ -429,13 +445,14 @@ public class DisbursementService {
         journalService.post(
             LoanType.BUSINESS,
             new JournalEntryRequest(
-                account.getId(),
-                app.getBranchId(),
-                receiptDate,
                 JournalEntryType.RECEIPT,
+                receiptDate,
+                account.getId(),
                 "sn_business.loan_receipt",
                 savedReceipt.getId(),
                 "Processing fee receipt " + receiptNumber,
+                savedReceipt.getRequestId(),
+                null,
                 PostingRules.feeReceiptLines(totalFee, feeMode, fee.getCollectedBy())
             )
         );

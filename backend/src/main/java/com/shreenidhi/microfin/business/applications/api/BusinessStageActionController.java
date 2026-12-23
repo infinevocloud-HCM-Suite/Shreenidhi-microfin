@@ -32,7 +32,7 @@ public class BusinessStageActionController {
 
     @PostMapping("/fee")
     @PreAuthorize("hasAuthority('" + PipelinePermissions.PIPELINE_FEE_ACT + "')")
-    public FeeView actOnFee(@PathVariable Long id, @Valid @RequestBody FeeActionRequest request) {
+    public FeeView actOnFee(@PathVariable Long id, @RequestBody FeeActionRequest request) {
         return processingFeeService.act(id, request);
     }
 
@@ -46,7 +46,7 @@ public class BusinessStageActionController {
     @PreAuthorize("hasAuthority('" + PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT + "')")
     public ShopVerificationView recordShopVerification(
         @PathVariable Long id,
-        @Valid @RequestBody ShopVerificationRequest request
+        @RequestBody ShopVerificationRequest request
     ) {
         return shopVerificationService.record(id, request);
     }
@@ -61,7 +61,7 @@ public class BusinessStageActionController {
     @PreAuthorize("hasAuthority('" + PipelinePermissions.PIPELINE_DISBURSEMENT_ACT + "')")
     public DisbursementResponse disburse(
         @PathVariable Long id,
-        @Valid @RequestBody DisbursementRequest request
+        @RequestBody DisbursementRequest request
     ) {
         return disbursementService.disburse(id, request);
     }

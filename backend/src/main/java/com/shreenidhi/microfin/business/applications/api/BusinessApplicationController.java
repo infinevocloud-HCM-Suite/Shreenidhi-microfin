@@ -105,7 +105,8 @@ public class BusinessApplicationController {
     @PostMapping("/{id}/files")
     @PreAuthorize("hasAnyAuthority('" + PipelinePermissions.PIPELINE_APPLY_ACT + "', '"
         + PipelinePermissions.PIPELINE_DOCUMENTS_ACT + "', '"
-        + PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT + "')")
+        + PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT + "', '"
+        + PipelinePermissions.PIPELINE_DISBURSEMENT_ACT + "')")
     public ResponseEntity<ApplicationFileView> uploadFile(
         @PathVariable Long id,
         @RequestParam(required = false) DocumentAppliesTo appliesTo,
@@ -131,7 +132,8 @@ public class BusinessApplicationController {
     @PostMapping("/{id}/files/{fileId}/remove")
     @PreAuthorize("hasAnyAuthority('" + PipelinePermissions.PIPELINE_APPLY_ACT + "', '"
         + PipelinePermissions.PIPELINE_DOCUMENTS_ACT + "', '"
-        + PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT + "')")
+        + PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT + "', '"
+        + PipelinePermissions.PIPELINE_DISBURSEMENT_ACT + "')")
     public ApplicationFileView removeFile(
         @PathVariable Long id,
         @PathVariable Long fileId,

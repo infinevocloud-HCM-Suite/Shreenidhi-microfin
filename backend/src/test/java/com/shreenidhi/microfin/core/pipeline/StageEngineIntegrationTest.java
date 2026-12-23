@@ -196,7 +196,7 @@ class StageEngineIntegrationTest {
         List<Permission> pipelinePerms = permissionRepository.findAll().stream()
             .filter(p -> p.getCode().startsWith("pipeline."))
             .toList();
-        assertThat(pipelinePerms).hasSize(9);
+        assertThat(pipelinePerms).hasSize(10);
 
         Role admin = roleRepository.findByCode("ADMIN").orElseThrow();
         Map<Long, DataScope> adminScopes = rolePermissionRepository.findByRoleId(admin.getId()).stream()
