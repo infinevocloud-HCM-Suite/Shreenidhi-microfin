@@ -6,7 +6,9 @@ import com.shreenidhi.microfin.common.error.ForbiddenException;
 import com.shreenidhi.microfin.common.error.NotFoundException;
 import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.common.security.CurrentUser;
+import com.shreenidhi.microfin.common.security.JobActor;
 import com.shreenidhi.microfin.common.security.ScopeFilter;
+import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.core.accounts.api.AccountCode;
 import com.shreenidhi.microfin.core.identity.StaffReadService;
@@ -102,32 +104,16 @@ public class PenaltyService {
             if (penaltyRepositories.penaltyExists(loanType, loanId, pc.periodKey(), pc.installmentId())) {
                 continue;
             }
-            LoanChargeBase charge = newCharge(loanType);
-            charge.setLoanId(loanId);
-            charge.setChargeType(ChargeType.PENALTY);
-            charge.setInstallmentId(pc.installmentId());
-            charge.setPeriodKey(pc.periodKey());
-            charge.setAmount(Money.scale(pc.amount()));
-            charge.setChargedOn(pc.chargedOn());
-            charge.setReason(pc.reason());
-            charge.setApprovedBy(null);
-
-            LoanChargeBase saved = saveAndFlushCharge(repos, charge);
-
-            journalService.post(loanType, new JournalEntryRequest(
-                JournalEntryType.CHARGE,
-                pc.chargedOn(),
+            LoanChargeBase saved = writeChargeAndJournal(
+                repos,
+                loanType,
                 loanId,
-                "loan_charge",
-                saved.getId(),
-                pc.reason(),
-                null,
-                null,
-                List.of(
-                    new JournalLineRequest(AccountCode.PENALTY_RECEIVABLE, Direction.DEBIT, pc.amount(), null, pc.reason()),
-                    new JournalLineRequest(AccountCode.PENALTY_INCOME, Direction.CREDIT, pc.amount(), null, pc.reason())
-                )
-            ));
+                pc.installmentId(),
+                pc.periodKey(),
+                pc.amount(),
+                pc.chargedOn(),
+                pc.reason()
+            );
 
             publisher.publishEvent(new PenaltyCharged(
                 loanType,
@@ -142,6 +128,74 @@ public class PenaltyService {
             written++;
         }
         return written;
+    }
+
+    /**
+     * Replays one historical legacy penalty charge during migration without planner or role checks (T-45 rule 17).
+     * Idempotent by {@code legacyId} (stored in the reason tag because {@code loan_charge} has no
+     * {@code migrated_from} column and T-45 adds no Flyway file).
+     */
+    @Transactional
+    public LoanChargeBase replayCharge(LoanType loanType, MigrationPenaltyCommand cmd) {
+        Objects.requireNonNull(loanType, "loanType must not be null");
+        Objects.requireNonNull(cmd, "command must not be null");
+        if (cmd.loanId() == null) {
+            throw new IllegalArgumentException("loanId is required for penalty replay");
+        }
+        if (cmd.amount() == null || cmd.amount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Penalty amount must be positive");
+        }
+        if (cmd.chargedOn() == null) {
+            throw new IllegalArgumentException("chargedOn is required for penalty replay");
+        }
+        String legacyId = requireLegacyId(cmd.legacyId());
+        String tag = migrationTag(legacyId);
+
+        boolean setActor = false;
+        if (JobActor.get().isEmpty()) {
+            JobActor.set(SystemUser.ID);
+            setActor = true;
+        }
+        try {
+            LedgerRepositorySet repos = penaltyRepositories.forType(loanType);
+            LoanAccountBase loan = repos.accounts().lockById(cmd.loanId())
+                .orElseThrow(() -> new NotFoundException("Loan", cmd.loanId()));
+
+            List<? extends LoanChargeBase> existingCharges = repos.charges()
+                .findByLoanIdOrderByChargedOnAscIdAsc(cmd.loanId());
+            for (LoanChargeBase existing : existingCharges) {
+                if (existing.getChargeType() == ChargeType.PENALTY && hasMigrationTag(existing.getReason(), tag)) {
+                    return existing;
+                }
+            }
+
+            if (!PenaltyPlanner.OPEN_STATUSES.contains(loan.getStatus())) {
+                throw new ConflictException(PenaltyException.LOAN_NOT_OPEN,
+                    "Penalties cannot be replayed on a loan with status " + loan.getStatus());
+            }
+
+            String periodKey = normalizePeriodKey(cmd.periodKey(), legacyId);
+            BigDecimal amount = Money.scale(cmd.amount());
+            String reason = appendMigrationTag(cmd.reason(), "Legacy penalty", tag);
+            LoanChargeBase saved = writeChargeAndJournal(
+                repos, loanType, cmd.loanId(), null, periodKey, amount, cmd.chargedOn(), reason);
+
+            publisher.publishEvent(new PenaltyCharged(
+                loanType,
+                cmd.loanId(),
+                saved.getId(),
+                null,
+                periodKey,
+                amount,
+                0L,
+                PenaltyRuleType.NONE
+            ));
+            return saved;
+        } finally {
+            if (setActor) {
+                JobActor.clear();
+            }
+        }
     }
 
     /** Waives the full open balance of one {@code PENALTY} charge within the caller's role limit. */
@@ -198,21 +252,174 @@ public class PenaltyService {
                 "Waive reason must be between 5 and 200 characters");
         }
 
+        WaiverPosted posted = writeWaiverAndJournal(
+            repos, loanType, loanId, charge, balance, today, reason, user.userId());
+
+        BigDecimal unpaidTotalAfter = computeUnpaidTotalAfter(allCharges, paidByCharge, chargeId, balance, zero);
+        String approvedByName = staffReadService.displayNames(List.of(user.userId())).get(user.userId());
+
+        return new WaiverResponse(
+            posted.waiver().getId(),
+            chargeId,
+            balance,
+            reason,
+            user.userId(),
+            approvedByName,
+            today,
+            posted.journalEntry().getId(),
+            unpaidTotalAfter
+        );
+    }
+
+    /**
+     * Replays one historical legacy penalty waiver during migration without scope or role-limit checks
+     * (T-45 rule 17). Idempotent by {@code legacyId} on the target penalty charge.
+     */
+    @Transactional
+    public LoanChargeBase replayWaiver(LoanType loanType, MigrationWaiverCommand cmd) {
+        Objects.requireNonNull(loanType, "loanType must not be null");
+        Objects.requireNonNull(cmd, "command must not be null");
+        if (cmd.loanId() == null || cmd.penaltyChargeId() == null) {
+            throw new IllegalArgumentException("loanId and penaltyChargeId are required for waiver replay");
+        }
+        if (cmd.waivedOn() == null) {
+            throw new IllegalArgumentException("waivedOn is required for waiver replay");
+        }
+        String legacyId = requireLegacyId(cmd.legacyId());
+        String tag = migrationTag(legacyId);
+
+        boolean setActor = false;
+        if (JobActor.get().isEmpty()) {
+            JobActor.set(SystemUser.ID);
+            setActor = true;
+        }
+        try {
+            LedgerRepositorySet repos = penaltyRepositories.forType(loanType);
+            LoanAccountBase loan = repos.accounts().lockById(cmd.loanId())
+                .orElseThrow(() -> new NotFoundException("Loan", cmd.loanId()));
+
+            List<? extends LoanChargeBase> allCharges = repos.charges()
+                .findByLoanIdOrderByChargedOnAscIdAsc(cmd.loanId());
+            for (LoanChargeBase existing : allCharges) {
+                if (existing.getChargeType() == ChargeType.WAIVER
+                    && Objects.equals(existing.getReversesChargeId(), cmd.penaltyChargeId())
+                    && hasMigrationTag(existing.getReason(), tag)) {
+                    return existing;
+                }
+            }
+
+            if (!PenaltyPlanner.OPEN_STATUSES.contains(loan.getStatus())) {
+                throw new ConflictException(PenaltyException.LOAN_NOT_OPEN,
+                    "Penalties cannot be waived on a loan with status " + loan.getStatus());
+            }
+
+            LoanChargeBase penalty = allCharges.stream()
+                .filter(c -> Objects.equals(c.getId(), cmd.penaltyChargeId()))
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("Penalty", cmd.penaltyChargeId()));
+            if (penalty.getChargeType() != ChargeType.PENALTY) {
+                throw new ConflictException(PenaltyException.NOT_A_PENALTY,
+                    "Charge " + cmd.penaltyChargeId() + " is not a penalty");
+            }
+
+            Map<Long, BigDecimal> paidByCharge = penaltyRepositories.paidByCharge(loanType, cmd.loanId());
+            BigDecimal zero = Money.scale(BigDecimal.ZERO);
+            BigDecimal waivedSoFar = allCharges.stream()
+                .filter(c -> c.getChargeType() == ChargeType.WAIVER
+                    && Objects.equals(c.getReversesChargeId(), cmd.penaltyChargeId()))
+                .map(c -> c.getAmount().abs())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal paid = paidByCharge.getOrDefault(cmd.penaltyChargeId(), zero);
+            BigDecimal openBalance = Money.scale(Money.scale(penalty.getAmount()).subtract(paid).subtract(waivedSoFar));
+            if (openBalance.compareTo(zero) <= 0) {
+                throw new ConflictException(PenaltyException.PENALTY_NOT_OPEN,
+                    "Penalty " + cmd.penaltyChargeId() + " has no open balance");
+            }
+
+            BigDecimal waiverAmount = cmd.amount() == null ? openBalance : Money.scale(cmd.amount());
+            if (waiverAmount.compareTo(zero) <= 0 || waiverAmount.compareTo(openBalance) > 0) {
+                throw new ConflictException(PenaltyException.PENALTY_NOT_OPEN,
+                    "Waiver amount " + waiverAmount + " exceeds open balance " + openBalance);
+            }
+
+            Long approverId = cmd.approvedBy() != null ? cmd.approvedBy() : SystemUser.ID;
+            String reason = appendMigrationTag(cmd.reason(), "Legacy waiver", tag);
+            return writeWaiverAndJournal(
+                repos, loanType, cmd.loanId(), penalty, waiverAmount, cmd.waivedOn(), reason, approverId
+            ).waiver();
+        } finally {
+            if (setActor) {
+                JobActor.clear();
+            }
+        }
+    }
+
+    private LoanChargeBase writeChargeAndJournal(
+        LedgerRepositorySet repos,
+        LoanType loanType,
+        Long loanId,
+        Long installmentId,
+        String periodKey,
+        BigDecimal amount,
+        LocalDate chargedOn,
+        String reason
+    ) {
+        BigDecimal scaled = Money.scale(amount);
+        LoanChargeBase charge = newCharge(loanType);
+        charge.setLoanId(loanId);
+        charge.setChargeType(ChargeType.PENALTY);
+        charge.setInstallmentId(installmentId);
+        charge.setPeriodKey(periodKey);
+        charge.setAmount(scaled);
+        charge.setChargedOn(chargedOn);
+        charge.setReason(reason);
+        charge.setApprovedBy(null);
+
+        LoanChargeBase saved = saveAndFlushCharge(repos, charge);
+
+        journalService.post(loanType, new JournalEntryRequest(
+            JournalEntryType.CHARGE,
+            chargedOn,
+            loanId,
+            "loan_charge",
+            saved.getId(),
+            reason,
+            null,
+            null,
+            List.of(
+                new JournalLineRequest(AccountCode.PENALTY_RECEIVABLE, Direction.DEBIT, scaled, null, reason),
+                new JournalLineRequest(AccountCode.PENALTY_INCOME, Direction.CREDIT, scaled, null, reason)
+            )
+        ));
+        return saved;
+    }
+
+    private WaiverPosted writeWaiverAndJournal(
+        LedgerRepositorySet repos,
+        LoanType loanType,
+        Long loanId,
+        LoanChargeBase penalty,
+        BigDecimal waiverAmount,
+        LocalDate waivedOn,
+        String reason,
+        Long approvedBy
+    ) {
+        BigDecimal scaled = Money.scale(waiverAmount);
         LoanChargeBase waiver = newCharge(loanType);
         waiver.setLoanId(loanId);
         waiver.setChargeType(ChargeType.WAIVER);
-        waiver.setInstallmentId(charge.getInstallmentId());
-        waiver.setPeriodKey(charge.getPeriodKey());
-        waiver.setAmount(Money.scale(balance.negate()));
-        waiver.setReversesChargeId(chargeId);
+        waiver.setInstallmentId(penalty.getInstallmentId());
+        waiver.setPeriodKey(penalty.getPeriodKey());
+        waiver.setAmount(Money.scale(scaled.negate()));
+        waiver.setReversesChargeId(penalty.getId());
         waiver.setReason(reason);
-        waiver.setApprovedBy(user.userId());
-        waiver.setChargedOn(today);
+        waiver.setApprovedBy(approvedBy);
+        waiver.setChargedOn(waivedOn);
         LoanChargeBase savedWaiver = saveAndFlushCharge(repos, waiver);
 
         JournalEntryBase journalEntry = journalService.post(loanType, new JournalEntryRequest(
             JournalEntryType.WAIVER,
-            today,
+            waivedOn,
             loanId,
             "loan_charge",
             savedWaiver.getId(),
@@ -220,35 +427,54 @@ public class PenaltyService {
             null,
             null,
             List.of(
-                new JournalLineRequest(AccountCode.PENALTY_INCOME, Direction.DEBIT, balance, null, reason),
-                new JournalLineRequest(AccountCode.PENALTY_RECEIVABLE, Direction.CREDIT, balance, null, reason)
+                new JournalLineRequest(AccountCode.PENALTY_INCOME, Direction.DEBIT, scaled, null, reason),
+                new JournalLineRequest(AccountCode.PENALTY_RECEIVABLE, Direction.CREDIT, scaled, null, reason)
             )
         ));
 
         publisher.publishEvent(new PenaltyWaived(
             loanType,
             loanId,
-            chargeId,
+            penalty.getId(),
             savedWaiver.getId(),
-            balance,
+            scaled,
             reason,
-            user.userId()
+            approvedBy
         ));
+        return new WaiverPosted(savedWaiver, journalEntry);
+    }
 
-        BigDecimal unpaidTotalAfter = computeUnpaidTotalAfter(allCharges, paidByCharge, chargeId, balance, zero);
-        String approvedByName = staffReadService.displayNames(List.of(user.userId())).get(user.userId());
+    private static String requireLegacyId(String legacyId) {
+        if (legacyId == null || legacyId.isBlank()) {
+            throw new IllegalArgumentException("legacyId is required for penalty migration replay");
+        }
+        return legacyId.trim();
+    }
 
-        return new WaiverResponse(
-            savedWaiver.getId(),
-            chargeId,
-            balance,
-            reason,
-            user.userId(),
-            approvedByName,
-            today,
-            journalEntry.getId(),
-            unpaidTotalAfter
-        );
+    private static String migrationTag(String legacyId) {
+        return "[MIG:" + legacyId + "]";
+    }
+
+    private static boolean hasMigrationTag(String reason, String tag) {
+        return reason != null && reason.contains(tag);
+    }
+
+    private static String appendMigrationTag(String rawReason, String fallback, String tag) {
+        String base = (rawReason == null || rawReason.isBlank()) ? fallback : rawReason.trim();
+        if (base.contains(tag)) {
+            return base.length() <= 500 ? base : base.substring(0, 500);
+        }
+        int maxBaseLen = Math.max(0, 500 - tag.length() - 1);
+        String clipped = base.length() <= maxBaseLen ? base : base.substring(0, maxBaseLen);
+        return clipped.isEmpty() ? tag : clipped + " " + tag;
+    }
+
+    private static String normalizePeriodKey(String rawPeriod, String legacyId) {
+        String val = (rawPeriod == null || rawPeriod.isBlank()) ? "MIG-" + legacyId : rawPeriod.trim();
+        return val.length() <= 20 ? val : val.substring(0, 20);
+    }
+
+    private record WaiverPosted(LoanChargeBase waiver, JournalEntryBase journalEntry) {
     }
 
     private static BigDecimal computeUnpaidTotalAfter(
