@@ -317,8 +317,13 @@ decides to add one. Consequences, each still open:
 | Monitoring | Application Insights; alerts for down, errors, slow APIs, database space; a monthly cost alert |
 | Set-up as code | Bicep templates kept in this repo under `infra/azure/` (**Proposed**; the review page suggested a separate repo) |
 
-**Today** only the pull-request checks exist (build and tests, module rules, frozen migrations, secret scan).
-The Docker file, templates and deploy pipeline are tickets T-28 and T-30.
+The Docker file and Bicep templates are T-28 _(T-28)_. The deploy pipeline is T-30 _(T-30)_:
+`deploy.yml` (manual, owner-approved `production` environment) backs up the database, runs Flyway as the
+Container Apps job `caj-flyway-prod` (user `sn_migrate`; the serving app never migrates — `spring.flyway.enabled`
+is false in prod), starts the new revision beside the old with no traffic, health-checks it, then shifts traffic;
+`rollback.yml` shifts traffic back to the previous revision. The Android APK (Capacitor, same app id as legacy)
+is built in the same run and published for download; the API refuses older app versions with
+`426 APP_UPDATE_REQUIRED` (`X-Client: APP` + `X-App-Version` below `SN_APP_MIN_VERSION_CODE`).
 
 ## 12. Moving from the legacy app
 
