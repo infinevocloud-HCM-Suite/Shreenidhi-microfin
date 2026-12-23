@@ -196,15 +196,26 @@ jobs:
             printf "SET @migrate_pw='%s'; SET @app_pw='%s'; SET @report_pw='%s';\n" "$MIGRATE_PW" "$APP_PW" "$REPORT_PW"
             cat infra/azure/sql/db-users.sql
           } | docker exec -i sn-ci-mysql mysql -uroot "-p${MYSQL_ROOT_PW}"
+          # T-30 rule 19: the serving app no longer migrates (spring.flyway.enabled=false in prod).
+          # Run the migration job first with the same image, exactly as caj-flyway-prod does.
+          docker run --rm --name sn-ci-migrate --network sn-ci-net \
+            -e SPRING_PROFILES_ACTIVE=prod,migrate \
+            -e TZ=Asia/Kolkata \
+            -e DB_HOST=sn-ci-mysql \
+            -e DB_SSL_MODE=REQUIRED \
+            -e DB_USER=sn_migrate \
+            -e DB_PASSWORD="$MIGRATE_PW" \
+            -e FLYWAY_USER=sn_migrate \
+            -e FLYWAY_PASSWORD="$MIGRATE_PW" \
+            sn-api:ci
           docker run -d --name sn-ci-api --network sn-ci-net \
             -e SPRING_PROFILES_ACTIVE=prod \
             -e DB_HOST=sn-ci-mysql \
             -e DB_SSL_MODE=REQUIRED \
             -e DB_USER=sn_app \
             -e DB_PASSWORD="$APP_PW" \
-            -e FLYWAY_USER=sn_migrate \
-            -e FLYWAY_PASSWORD="$MIGRATE_PW" \
             -e CORS_ALLOWED_ORIGINS=https://app.example.test \
+            -e APP_DOWNLOAD_URL=https://app.example.test/downloads/shreenidhi-finance.apk \
             -e FILE_STORE_SIGNING_KEY="$SIGNING_KEY" \
             -e APP_JWT_SECRET="$JWT_SECRET" \
             sn-api:ci
