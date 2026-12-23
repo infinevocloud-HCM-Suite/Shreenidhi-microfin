@@ -29,11 +29,11 @@ Derived from `Dump20261218.sql` DDL and `document-2026-12-02T14-14-33-490Z.md`:
 
 | Legacy group (58 tables in 1 schema) | Legacy tables | Target & owning ticket |
 |---|---|---|
-| **Settings & calendar** | `loan_settings` (manual PK `id`, `UNIQUE(loan_type)`), `loan_amount_range`, `loan_amount_range_tenure`, `loan_settings_history` | **T-45** (`03-trial-masters`) → `sn_core.loan_product` (`BL-STD`/`GL-STD`), `loan_product_range`, `penalty_rule`, `app_setting` (`golive.*`), `audit_log` |
-| **Locations** | `states`, `region`, `branch` (`region_id` **nullable**) | **T-45** (trial sample) / **T-46** (full) → `sn_core.state`, `region`, `branch` |
-| **Identity & RBAC** | `users` (`user_id = '10000+id'`), `roles`, `actions`, `role_action_mapping`, `user_role_mapping`, `user_branch_mapping` | **T-46** → `sn_core.user_login`, `users`, `roles`, `role_permission`, `user_role`, `user_branch` |
-| **Business customers & pipeline** | `customer`, `loan_applications`, `guarantors`, `televerification_records`, `processing_fee_records`, `shop_verification_records`, `disbursement_records`, `agent_customer_assignments` | **T-46** (`customer`) & **T-13** → `sn_business.*` |
-| **Business money (rebuilt/replayed)** | `loan_schedule`, `payment_collection`, `loan_transaction`, `penalty`, `penalty_payment`, `penalty_history` | **T-13** → `sn_business.loan_account`, `loan_installment` (rebuilt), `loan_receipt` + `loan_allocation` (replayed), `loan_charge` |
+| **Settings & calendar** | `loan_settings` (manual PK `id`, `UNIQUE(loan_type)`), `loan_amount_range`, `loan_amount_range_tenure`, `loan_settings_history` | **T-45 Part A** (`03-masters` / `03-trial-masters`) → `sn_core.loan_product` (`BL-STD`/`GL-STD`), `loan_product_range`, `penalty_rule`, `app_setting` (`golive.*`), `audit_log` |
+| **Locations** | `states`, `region`, `branch` (`region_id` **nullable**) | **T-45 Part A** → `sn_core.state`, `region`, `branch` |
+| **Identity & RBAC** | `users` (`user_id = '10000+id'`), `roles`, `actions`, `role_action_mapping`, `user_role_mapping`, `user_branch_mapping` | **T-45 Part A** → `sn_core.user_login`, `users`, `roles`, `role_permission`, `user_role`, `user_branch` |
+| **Business customers & pipeline** | `customer`, `loan_applications`, `guarantors`, `televerification_records`, `processing_fee_records`, `shop_verification_records`, `disbursement_records`, `agent_customer_assignments` | **T-45 Part A** (`customer`) & **T-45 Part B** (after `T-34`/`T-54`) → `sn_business.*` |
+| **Business money (rebuilt/replayed)** | `loan_schedule`, `payment_collection`, `loan_transaction`, `penalty`, `penalty_payment`, `penalty_history` | **T-45 Part B** (after `T-34`/`T-54`) → `sn_business.loan_account`, `loan_installment` (rebuilt), `loan_receipt` + `loan_allocation` (replayed), `loan_charge` |
 | **Group members, centres & pipeline** | `members` ↔ `nominees` (**circular FK**), `center`, `center_member_mapping`, `center_size_request`, `member_loans`, `loan_documents`, `loan_televerification`, `loan_processing_fee`, `loan_disbursement` | **T-14** → `sn_group.*` |
 | **Group money (rebuilt/replayed)** | `loan_emi`, `loan_collection`, `loan_collection_receipt`, `loan_penalty`, `loan_foreclosure` *(note: prod `loan_collection` holds history while `loan_collection_receipt` is near-empty)* | **T-14** → `sn_group.loan_account`, `loan_installment`, `loan_receipt`, `loan_allocation`, `loan_charge`, `foreclosure` |
 | **Customer files** | `loan_files`, `shop_verification_files`, `disbursement_files`, `member_files`, `nominee_files`, `loan_documents` | **T-29** → private Blob `FileStore` + file tables |
@@ -58,18 +58,18 @@ Run via **`migration-runner`** (`node tools/migration/migrate.js ...`). Stop on 
    - Recreate `sn_legacy` (`utf8mb4_0900_ai_ci`) and stream `<path>` with `FOREIGN_KEY_CHECKS=0` (required for `members` ↔ `nominees`).
    - Apply `tools/migration/sql/00_staging_tables.sql` (`migration_run`, `migration_diff`, `migration_decision`, `migration_id_map`) and restore `decisions.json`.
 2. **`02-preflight`:**
-   - Verify target `sn_core.flyway_schema_history` baseline and `BL-STD`/`GL-STD` seed presence.
+   - Verify target `sn_core.flyway_schema_history` version, `BL-STD`/`GL-STD` seed presence, and report missing Part B tables (`T-34` / `T-54`; pass `--require-part-b` to stop if any are missing).
    - Run hygiene & orphan checks across physical FKs, unconstrained `VARCHAR`/ID tables, `users` duplicates, and `customer` hygiene; output counts and non-PII keys only.
    - **Gate:** If blocking duplicates or unmapped orphans exist in `full` mode, stop and list them for owner cleanup before copying.
-3. **`03-trial-masters` (`T-45`, `--mode trial`) / `03-masters` (`T-46`, `--mode full`):**
-   - `T-45` (`--mode trial`): Overwrite `BL-STD`/`GL-STD`, `loan_product_range`, `penalty_rule`, and `app_setting` (`golive.*`) from `sn_legacy.loan_settings` / `loan_amount_range*`; write 1 `sn_core.audit_log` row (`action = 'SETTING'`, `user_id = 1`, snapshot includes `penalty_job_start_month`); copy up to `--sample-limit` (default `5`) `states` → `region` → `branch`.
-   - `T-46` (`--mode full`): Copy all `states` → `region` → `branch` (respecting `BRANCH_REGION` decisions or `R000` `'Unassigned'`), `roles` → `role_permission` (crosswalk checked against `permission` and `T-05` fit, `ADMIN` preserved), merged `user_login` (`password_hash = '!'`, `must_reset_password = 1`) + `users` + `user_role` + `user_branch`, and `sn_business.customer` (deriving `branch_id` from `loan_applications`, quarantining dirty/duplicate keys into `migration_diff`), recording non-PII mappings in `sn_legacy.migration_id_map`.
-4. **`04-loans-replay` (`T-13` active for business in `--mode full`; `T-14` group loans pending):**
-   - `--mode trial`: Logs `SKIPPED` cleanly (`T-45`).
-   - `--mode full`: Invokes the offline `@Profile("migration")` Java runner (`BusinessLoanMigrationRunner`, zero web endpoints) using `ScheduleService.write` (`T-09`), `JournalService.postDisbursement`, and `PostingService.replay` (`T-08`), quarantining invalid loans per-loan into `sn_legacy.migration_diff`.
+3. **`03-trial-masters` (`--mode trial`) / `03-masters` (`--mode full`, T-45 Part A):**
+   - `--mode trial`: Overwrite `BL-STD`/`GL-STD`, `loan_product_range`, `penalty_rule`, and `app_setting` (`golive.*`) from `sn_legacy.loan_settings` / `loan_amount_range*`; write 1 `sn_core.audit_log` row (`action = 'SETTING'`, `user_id = 1`, snapshot includes `penalty_job_start_month`); copy up to `--sample-limit` (default `5`) `states` → `region` → `branch`.
+   - `--mode full`: Copy all `states` → `region` → `branch` (respecting `BRANCH_REGION` decisions or `R000` `'Unassigned'`), `roles` → `role_permission` (crosswalk checked against `permission` and `T-05` fit, `ADMIN` preserved, agent roles flagged single-branch and listed), merged `user_login` (`password_hash = '!'`, `must_reset_password = 1`) + `users` + `user_role` + `user_branch` (merged groups listed by coded key), and `sn_business.customer` (deriving `branch_id` from `loan_applications`, skipping dirty/duplicate/no-application rows into `migration_diff`), recording non-PII mappings in `sn_legacy.migration_id_map`.
+4. **`04-loans-replay` (T-45 Part B, after `T-34`/`T-54`; `T-14` group loans separate):**
+   - `--mode trial`: Logs `SKIPPED` cleanly.
+   - `--mode full`: Stops cleanly if `T-34`/`T-54` target tables are missing. Otherwise invokes the offline `@Profile("migration")` Java runner (`BusinessLoanMigrationRunner`, zero web endpoints) using `ScheduleService.write` (`T-09`), `JournalService.postDisbursement`, and ledger replay methods, skipping/rolling back invalid loans per-loan into `sn_legacy.migration_diff`.
    - `T-14` (future): Replays `sn_group` members, centres, and group loans.
 5. **`05-compare`:**
-   - Compare `sn_legacy` settings, counts, and (in `T-13`/`T-14`) loan-by-loan figures against `sn_core`/`sn_business`/`sn_group`.
+   - Compare `sn_legacy` settings, table counts (states, regions, branches, roles, users, customers), and (once `04-loans-replay` has run) loan-by-loan figures against `sn_core`/`sn_business`/`sn_group`.
    - Write discrepancies to `sn_legacy.migration_diff`; auto-resolve rows matching `sn_legacy.migration_decision`.
    - **Gate (Decision 9):** If `OPEN` rows remain in `migration_diff`, stop and present the non-PII difference list to the owner; record choices via `node tools/migration/decide.js` and re-run `05-compare` (or full pipeline) until clean.
 

@@ -86,3 +86,236 @@ jobs:
           fetch-depth: 0
       - name: gitleaks
         run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 detect --source /repo --redact --no-banner
+
+  bicep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check infra/azure changes
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags origin "${{ github.base_ref }}"
+            changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- infra/azure/)
+          else
+            changed=$(git diff-tree --no-commit-id --name-only -r HEAD -- infra/azure/)
+          fi
+          echo "run=$([ -n "$changed" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.changes.outputs.run == 'true'
+        name: Bicep build and lint
+        run: |
+          az bicep version
+          for f in infra/azure/main.bicep infra/azure/modules/*.bicep; do
+            az bicep build --file "$f" --stdout >/dev/null
+            sarif=$(az bicep lint --file "$f" --diagnostics-format sarif)
+            count=$(printf '%s\n' "$sarif" | jq '[.runs[0].results[] | select(.level == "error" or .level == "warning")] | length')
+            if [ "$count" -ne 0 ]; then
+              printf '%s\n' "$sarif" | jq '.runs[0].results'
+              exit 1
+            fi
+          done
+          SN_MONTHLY_BUDGET=500 \
+          SN_ALERT_EMAILS=ci-placeholder \
+          SN_ADMIN_GROUP_OBJECT_ID=00000000-0000-0000-0000-000000000000 \
+            az bicep build-params --file infra/azure/main.bicepparam --stdout >/dev/null
+      - if: steps.changes.outputs.run == 'true'
+        name: Guard against emails, password literals, and non-RBAC GUIDs
+        run: |
+          if grep -rnE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' infra/azure/; then
+            echo "::error::Email literal found under infra/azure/"
+            exit 1
+          fi
+          if grep -rnEi 'password\s*=\s*["'\'']?[^$\s"'\'']' infra/azure/; then
+            echo "::error::Password literal assignment found under infra/azure/"
+            exit 1
+          fi
+          if grep -rnE '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}' infra/azure/ --exclude=rbac.bicep; then
+            echo "::error::GUID literal found outside infra/azure/modules/rbac.bicep"
+            exit 1
+          fi
+      - if: steps.changes.outputs.run == 'true'
+        name: ShellCheck and firewall trap check
+        run: |
+          shellcheck infra/azure/scripts/*.sh
+          grep -qE 'trap .*EXIT' infra/azure/scripts/db-firewall.sh
+          grep -qE 'trap .*INT' infra/azure/scripts/db-firewall.sh
+
+  docker-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check backend changes
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags origin "${{ github.base_ref }}"
+            changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- backend/)
+          else
+            changed=$(git diff-tree --no-commit-id --name-only -r HEAD -- backend/)
+          fi
+          echo "run=$([ -n "$changed" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.changes.outputs.run == 'true'
+        name: Build backend Docker image
+        run: docker build -t sn-api:ci backend
+      - if: steps.changes.outputs.run == 'true'
+        name: Verify uid 10001, IST timezone, Java 21, and excluded files
+        run: |
+          test "$(docker run --rm --entrypoint id sn-api:ci -u)" = "10001"
+          test "$(docker run --rm --entrypoint date sn-api:ci +%Z)" = "IST"
+          docker run --rm --entrypoint java sn-api:ci -version 2>&1 | grep -q '"21\.'
+          leaked=$(docker run --rm --entrypoint sh sn-api:ci -c 'find /app /opt -maxdepth 4 \( -name ".env*" -o -name "*.pem" -o -name "*.key" -o -path "*/src/test*" \)')
+          test -z "$leaked"
+      - if: steps.changes.outputs.run == 'true'
+        name: Verify container readiness in prod profile against MySQL 8.4
+        run: |
+          docker network create sn-ci-net
+          MYSQL_ROOT_PW=$(openssl rand -hex 16)
+          MIGRATE_PW=$(openssl rand -hex 16)
+          APP_PW=$(openssl rand -hex 16)
+          REPORT_PW=$(openssl rand -hex 16)
+          SIGNING_KEY=$(openssl rand -hex 24)
+          JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
+          trap 'docker rm -f sn-ci-api sn-ci-mysql >/dev/null 2>&1 || true; docker network rm sn-ci-net >/dev/null 2>&1 || true' EXIT
+          docker run -d --name sn-ci-mysql --network sn-ci-net \
+            -e MYSQL_ROOT_PASSWORD="$MYSQL_ROOT_PW" \
+            -e TZ=Asia/Kolkata \
+            mysql:8.4 \
+            --character-set-server=utf8mb4 \
+            --collation-server=utf8mb4_0900_ai_ci \
+            --lower-case-table-names=1 \
+            --default-time-zone=+05:30
+          for i in $(seq 1 40); do
+            if docker exec sn-ci-mysql mysqladmin ping -h 127.0.0.1 --silent; then break; fi
+            sleep 3
+          done
+          {
+            printf "SET @migrate_pw='%s'; SET @app_pw='%s'; SET @report_pw='%s';\n" "$MIGRATE_PW" "$APP_PW" "$REPORT_PW"
+            cat infra/azure/sql/db-users.sql
+          } | docker exec -i sn-ci-mysql mysql -uroot "-p${MYSQL_ROOT_PW}"
+          docker run -d --name sn-ci-api --network sn-ci-net \
+            -e SPRING_PROFILES_ACTIVE=prod \
+            -e DB_HOST=sn-ci-mysql \
+            -e DB_SSL_MODE=REQUIRED \
+            -e DB_USER=sn_app \
+            -e DB_PASSWORD="$APP_PW" \
+            -e FLYWAY_USER=sn_migrate \
+            -e FLYWAY_PASSWORD="$MIGRATE_PW" \
+            -e CORS_ALLOWED_ORIGINS=https://app.example.test \
+            -e FILE_STORE_SIGNING_KEY="$SIGNING_KEY" \
+            -e APP_JWT_SECRET="$JWT_SECRET" \
+            sn-api:ci
+          ready=0
+          for i in $(seq 1 60); do
+            status=$(docker run --rm --network sn-ci-net curlimages/curl:8.11.1 -fsS http://sn-ci-api:8080/actuator/health/readiness || true)
+            if echo "$status" | grep -q '"status":"UP"'; then
+              ready=1
+              break
+            fi
+            sleep 3
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker logs sn-ci-api
+            exit 1
+          fi
+
+  migration-tooling:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tools/migration/package-lock.json
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Start MySQL 8.4 and run Flyway baseline
+        run: |
+          MYSQL_ROOT_PW=$(openssl rand -hex 16)
+          MIGRATE_PW=$(openssl rand -hex 16)
+          APP_PW=$(openssl rand -hex 16)
+          REPORT_PW=$(openssl rand -hex 16)
+          SIGNING_KEY=$(openssl rand -hex 24)
+          JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
+          echo "::add-mask::$MYSQL_ROOT_PW"
+          echo "::add-mask::$MIGRATE_PW"
+          echo "::add-mask::$APP_PW"
+          echo "::add-mask::$REPORT_PW"
+          echo "::add-mask::$SIGNING_KEY"
+          echo "::add-mask::$JWT_SECRET"
+          echo "MYSQL_ROOT_PW=$MYSQL_ROOT_PW" >> "$GITHUB_ENV"
+          echo "MIGRATE_PW=$MIGRATE_PW" >> "$GITHUB_ENV"
+          echo "APP_PW=$APP_PW" >> "$GITHUB_ENV"
+          echo "REPORT_PW=$REPORT_PW" >> "$GITHUB_ENV"
+          echo "SIGNING_KEY=$SIGNING_KEY" >> "$GITHUB_ENV"
+          echo "JWT_SECRET=$JWT_SECRET" >> "$GITHUB_ENV"
+          docker run -d --name sn-mysql -p 127.0.0.1:3306:3306 \
+            -e MYSQL_ROOT_PASSWORD="$MYSQL_ROOT_PW" \
+            -e TZ=Asia/Kolkata \
+            mysql:8.4 \
+            --character-set-server=utf8mb4 \
+            --collation-server=utf8mb4_0900_ai_ci \
+            --lower-case-table-names=1 \
+            --default-time-zone=+05:30
+          for i in $(seq 1 40); do
+            if docker exec sn-mysql mysqladmin ping -h 127.0.0.1 --silent; then break; fi
+            sleep 3
+          done
+          {
+            printf "SET @migrate_pw='%s'; SET @app_pw='%s'; SET @report_pw='%s';\n" "$MIGRATE_PW" "$APP_PW" "$REPORT_PW"
+            cat infra/azure/sql/db-users.sql
+            printf "CREATE DATABASE IF NOT EXISTS sn_legacy CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;\n"
+            printf "GRANT ALL PRIVILEGES ON sn_legacy.* TO 'sn_migrate'@'%%';\n"
+            printf "FLUSH PRIVILEGES;\n"
+          } | docker exec -i sn-mysql mysql -uroot "-p${MYSQL_ROOT_PW}"
+          (cd backend && ./mvnw -B -DskipTests package)
+          JAR=$(ls backend/target/microfin-*.jar | head -n 1)
+          DB_HOST=127.0.0.1 \
+          DB_PORT=3306 \
+          DB_SSL_MODE=REQUIRED \
+          DB_USER=sn_app \
+          DB_PASSWORD="$APP_PW" \
+          FLYWAY_USER=sn_migrate \
+          FLYWAY_PASSWORD="$MIGRATE_PW" \
+          CORS_ALLOWED_ORIGINS=https://app.example.test \
+          FILE_STORE_SIGNING_KEY="$SIGNING_KEY" \
+          APP_JWT_SECRET="$JWT_SECRET" \
+          SPRING_PROFILES_ACTIVE=prod \
+          java -jar "$JAR" > /tmp/sn-api-mig.log 2>&1 &
+          API_PID=$!
+          ready=0
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/actuator/health/readiness | grep -q '"status":"UP"'; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          kill "$API_PID" >/dev/null 2>&1 || true
+          wait "$API_PID" >/dev/null 2>&1 || true
+          if [ "$ready" -ne 1 ]; then
+            cat /tmp/sn-api-mig.log
+            exit 1
+          fi
+      - name: Run migration tooling tests (M1-M7)
+        working-directory: tools/migration
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_USER: sn_app
+          FLYWAY_USER: sn_migrate
+          FLYWAY_PASSWORD: ${{ env.MIGRATE_PW }}
+          MYSQL_ROOT_PASSWORD: ${{ env.MYSQL_ROOT_PW }}
+        run: |
+          npm ci
+          npm test
+      - name: Clean up MySQL container
+        if: always()
+        run: docker rm -f sn-mysql >/dev/null 2>&1 || true

@@ -214,9 +214,13 @@ async function copyLocations(conn, pool, runId, { sampleLimit = null, recordIdMa
   let regionsCopied = 0;
 
   for (const r of regions) {
-    const targetStateId = stateIdMap.get(Number(r.state_id));
-    if (!targetStateId) continue;
     const code = formatLocationCode(r.region_id, 'R', r.id, 3);
+    const targetStateId = stateIdMap.get(Number(r.state_id));
+    if (!targetStateId) {
+      const { status } = await recordDiff(pool, runId, 'CORE', 'REGION_CONFLICT', code, 'state_id', String(r.state_id ?? 'NULL'), 'SKIPPED', 'MISSING_STATE');
+      if (status === 'OPEN') conflicts++;
+      continue;
+    }
     const name = String(r.region_name).trim();
     const [dup] = await conn.query(
       `SELECT id, code FROM sn_core.region WHERE state_id = ? AND LOWER(TRIM(name)) = LOWER(?) AND code <> ?`,
@@ -264,7 +268,11 @@ async function copyLocations(conn, pool, runId, { sampleLimit = null, recordIdMa
         targetRegionId = regionCodeToId.get(chosenCode);
         branchRegionOverridden++;
       } else {
-        if (!firstTargetStateId) continue;
+        if (!firstTargetStateId) {
+          const { status } = await recordDiff(pool, runId, 'CORE', 'BRANCH_CONFLICT', code, 'region_id', 'NULL', 'SKIPPED', 'MISSING_STATE');
+          if (status === 'OPEN') conflicts++;
+          continue;
+        }
         await conn.execute(
           `INSERT INTO sn_core.region (state_id, code, name, active, created_at, created_by)
            VALUES (?, 'R000', 'Unassigned', 1, NOW(3), 1)
@@ -276,7 +284,11 @@ async function copyLocations(conn, pool, runId, { sampleLimit = null, recordIdMa
         unassignedRegionCreated = true;
       }
     }
-    if (!targetRegionId) continue;
+    if (!targetRegionId) {
+      const { status } = await recordDiff(pool, runId, 'CORE', 'BRANCH_CONFLICT', code, 'region_id', String(b.region_id ?? 'NULL'), 'SKIPPED', 'MISSING_REGION');
+      if (status === 'OPEN') conflicts++;
+      continue;
+    }
 
     const name = String(b.branch_name || code).trim();
     const loanType = String(b.loan_type || 'GROUP').trim().toUpperCase();

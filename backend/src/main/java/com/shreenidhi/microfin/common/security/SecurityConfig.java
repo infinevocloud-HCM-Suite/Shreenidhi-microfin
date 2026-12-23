@@ -4,11 +4,11 @@ import com.shreenidhi.microfin.common.security.token.AccessTokenCodec;
 import com.shreenidhi.microfin.common.security.token.AccessTokenFilter;
 import com.shreenidhi.microfin.common.security.token.SessionGuard;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -22,7 +22,6 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
  */
 @Configuration
 @EnableMethodSecurity
-@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class SecurityConfig {
 
     @Bean
@@ -36,6 +35,7 @@ public class SecurityConfig {
         AccessTokenFilter accessTokenFilter = new AccessTokenFilter(
             accessTokenCodec, authEntryPoint, sessionGuardProvider.getIfAvailable());
         http
+            .cors(Customizer.withDefaults())
             .csrf(csrf -> csrf.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .httpBasic(b -> b.disable())

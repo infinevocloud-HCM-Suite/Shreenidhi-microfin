@@ -164,7 +164,9 @@ Removed from legacy: `loan_emi`, `loan_collection`, `loan_collection_receipt`, `
 ## Migration staging (local only, never on production or in the repo)
 
 `sn_legacy`: a restored dump of the legacy database, read-only, on the machine that runs the `/migrate` skill.
-Each migrated row keeps the legacy id in `migrated_from` (and in `sn_legacy.migration_id_map`, non-PII `(entity_kind, legacy_id -> target_id)`) so the loan-by-loan comparison and downstream steps can join back. Run telemetry and conflict tracking live in `sn_legacy.migration_run`, `sn_legacy.migration_diff`, and `sn_legacy.migration_decision`; the `migration-runner` agent reads only these non-PII summary tables and never exposes customer names or identity numbers.
+Each migrated row keeps the legacy id in `migrated_from` so the loan-by-loan comparison can join back. The
+comparison output is a table `sn_legacy.migration_diff` (loan, figure, legacy value, new value, difference) that
+the `migration-runner` agent reads; it holds no names or identity numbers.
 
 ---
 

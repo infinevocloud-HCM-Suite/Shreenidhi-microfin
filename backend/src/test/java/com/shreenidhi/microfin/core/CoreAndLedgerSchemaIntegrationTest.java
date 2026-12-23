@@ -185,12 +185,10 @@ class CoreAndLedgerSchemaIntegrationTest {
             String.class);
         assertThat(installedBy).hasSizeGreaterThanOrEqualTo(2).containsOnly(TestcontainersConfiguration.MIGRATE_USER);
 
-        // 32 in sn_core (V1..V22) + V23 report_schedule + report_download_log = 34;
-        // 14 in sn_business (V1..V22) + 9 remaining in V23 = 23;
-        // 11 in sn_group (V1..V22) + 12 remaining in V23 = 23.
-        assertThat(tableCount("sn_core")).isEqualTo(34);
-        assertThat(tableCount("sn_business")).isEqualTo(23);
-        assertThat(tableCount("sn_group")).isEqualTo(23);
+        // 16 T-07 + V1 job_run_log + flyway_schema_history + V4 stage_event + 10 T-32 + 2 T-06 + V12 ledger_account = 32 in sn_core; 9 each in loan schemas + V16 agent_loan_assignment + V19 customer + customer_file (sn_business) + V20 receipt_reversal_request (both) + V22 foreclosure (both); V21 T-37 alters only.
+        assertThat(tableCount("sn_core")).isEqualTo(32);
+        assertThat(tableCount("sn_business")).isEqualTo(14);
+        assertThat(tableCount("sn_group")).isEqualTo(11);
 
         List<String> bizCols = columnSignatures("sn_business");
         List<String> grpCols = columnSignatures("sn_group");
@@ -458,10 +456,7 @@ class CoreAndLedgerSchemaIntegrationTest {
             "SELECT CONCAT(table_name, '.', column_name, ':', column_type, ':', is_nullable, ':', "
                 + "COALESCE(column_default, '<null>')) "
                 + "FROM information_schema.columns "
-                + "WHERE table_schema = ? "
-                + "AND table_name IN ('loan_account','loan_installment','loan_charge','cash_handover',"
-                + "'loan_receipt','loan_allocation','loan_status_history','journal_entry','journal_line',"
-                + "'receipt_reversal_request','foreclosure') "
+                + "WHERE table_schema = ? AND table_name NOT IN ('agent_loan_assignment', 'customer', 'customer_file') "  // business-only tables (T-36, T-33)
                 + "ORDER BY table_name, ordinal_position",
             (rs, i) -> rs.getString(1),
             schema);
@@ -471,10 +466,7 @@ class CoreAndLedgerSchemaIntegrationTest {
         return jdbcTemplate.query(
             "SELECT CONCAT(table_name, '.', index_name, ':', non_unique, ':', seq_in_index, ':', column_name) "
                 + "FROM information_schema.statistics "
-                + "WHERE table_schema = ? "
-                + "AND table_name IN ('loan_account','loan_installment','loan_charge','cash_handover',"
-                + "'loan_receipt','loan_allocation','loan_status_history','journal_entry','journal_line',"
-                + "'receipt_reversal_request','foreclosure') "
+                + "WHERE table_schema = ? AND table_name NOT IN ('agent_loan_assignment', 'customer', 'customer_file') "  // business-only tables (T-36, T-33)
                 + "ORDER BY table_name, index_name, seq_in_index",
             (rs, i) -> rs.getString(1),
             schema);

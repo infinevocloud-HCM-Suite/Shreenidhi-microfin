@@ -2,6 +2,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { REPO_ROOT, startRun, finishRun } = require('../lib/db');
+const { findMissingPartBTables } = require('./02_preflight');
 
 function runMvnStreaming(mvnCmd, mvnArgs, cwd, env) {
   return new Promise((resolve, reject) => {
@@ -54,7 +55,13 @@ async function run({ pool, cfg, opts }) {
     return { runId, status: 'SKIPPED', counts };
   }
 
-  // Verify prerequisite T-46 master mappings exist
+  // Verify Part B target tables (T-34 / T-54) exist before invoking the Java runner
+  const missingPartBTables = await findMissingPartBTables(pool);
+  if (missingPartBTables.length > 0) {
+    throw new Error(`04-loans-replay requires T-34 / T-54 target tables; missing: ${missingPartBTables.join(', ')}`);
+  }
+
+  // Verify prerequisite T-45 Part A master mappings exist
   const [prereqRows] = await pool.query(
     `SELECT SUM(entity_kind = 'BRANCH') AS branches,
             SUM(entity_kind = 'CUSTOMER') AS customers

@@ -42,6 +42,7 @@ function parseCliArgs(argv) {
     dump: null,
     sampleLimit: 5,
     confirmBackup: null,
+    requirePartB: false,
     help: false
   };
   for (let i = 0; i < argv.length; i++) {
@@ -53,6 +54,7 @@ function parseCliArgs(argv) {
     else if (arg === '--dump') opts.dump = argv[++i] || null;
     else if (arg === '--sample-limit') opts.sampleLimit = Number(argv[++i]);
     else if (arg === '--confirm-backup') opts.confirmBackup = argv[++i] || null;
+    else if (arg === '--require-part-b') opts.requirePartB = true;
     else throw new GuardError(`Unknown argument: ${arg}`);
   }
   if (!['trial', 'full'].includes(opts.mode)) {

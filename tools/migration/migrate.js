@@ -31,6 +31,7 @@ function printHelp() {
   --dump <path/to/dump.sql>       (required for 01-restore / all)
   --sample-limit <N>              (default: 5; trial mode only)
   --confirm-backup <backup-id>    (required when --target prod)
+  --require-part-b                (fail 02-preflight if T-34/T-54 tables are missing)
 `);
 }
 

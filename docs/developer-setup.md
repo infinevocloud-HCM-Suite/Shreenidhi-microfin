@@ -72,6 +72,26 @@ Run the tests once to confirm Docker and Testcontainers work:
 
 Stop the DB with `docker compose -f infra/docker-compose.yml down` (data stays in the `sn-mysql-data` volume).
 
+### Local migration rehearsal (T-45 Part A)
+
+Migration scripts live in `tools/migration/` and never connect as `sn_app`. They require `FLYWAY_USER` and
+`FLYWAY_PASSWORD` (the migration DB owner, e.g. `sn_migrate`) plus `MYSQL_ROOT_PASSWORD` for creating/recreating
+the local `sn_legacy` staging schema (unless `FLYWAY_USER` already has `ALL PRIVILEGES ON sn_legacy.*`).
+No dump files, exports, or customer/staff data may be committed or pasted into logs/PRs.
+
+```bash
+cd tools/migration
+npm ci
+node migrate.js --step 01-restore --mode full --dump /path/to/local-dump.sql
+node migrate.js --step 02-preflight --mode full
+node migrate.js --step 03-masters --mode full
+node migrate.js --step 05-compare --mode full
+npm test    # M1-M7; integration tests run when FLYWAY_USER/FLYWAY_PASSWORD are set
+```
+
+Non-local `DB_HOST` values are refused unless `--target prod --mode full --confirm-backup <backup-id>` is passed
+(go-live `T-31a` only). Part B (`04-loans-replay`) checks for the `T-34` / `T-54` tables and stops if missing.
+
 ## 4a. Frontend _(T-00)_
 
 ```bash

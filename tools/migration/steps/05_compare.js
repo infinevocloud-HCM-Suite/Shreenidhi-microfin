@@ -43,6 +43,13 @@ async function compareLocationsAndSettings(pool, runId, opts, bump) {
     if (!found.length) bump((await recordDiff(pool, runId, 'CORE', 'STATE', code, 'present', '1', '0')).status);
   }
 
+  const [regions] = await pool.query(`SELECT id, region_id FROM sn_legacy.region ORDER BY id${limitSql}`, limitArgs);
+  for (const r of regions) {
+    const code = formatLocationCode(r.region_id, 'R', r.id, 3);
+    const [found] = await pool.query(`SELECT id FROM sn_core.region WHERE code = ?`, [code]);
+    if (!found.length) bump((await recordDiff(pool, runId, 'CORE', 'REGION', code, 'present', '1', '0')).status);
+  }
+
   const [branches] = await pool.query(`SELECT id, branch_id FROM sn_legacy.branch ORDER BY id${limitSql}`, limitArgs);
   for (const b of branches) {
     const code = formatLocationCode(b.branch_id, 'B', b.id, 3);
@@ -53,11 +60,19 @@ async function compareLocationsAndSettings(pool, runId, opts, bump) {
   return {
     settingsChecked: legacySettings.length,
     sampleStatesChecked: states.length,
+    sampleRegionsChecked: regions.length,
     sampleBranchesChecked: branches.length
   };
 }
 
 async function compareFullMastersAndPeople(pool, runId, bump) {
+  const [stateLegacy] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_legacy.states`);
+  const [stateMapped] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_legacy.migration_id_map WHERE entity_kind = 'STATE'`);
+  const [regionLegacy] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_legacy.region`);
+  const [regionMapped] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_legacy.migration_id_map WHERE entity_kind = 'REGION'`);
+  const [branchLegacy] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_legacy.branch`);
+  const [branchMapped] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_legacy.migration_id_map WHERE entity_kind = 'BRANCH'`);
+
   const [roleRows] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_legacy.roles`);
   const [mappedRoles] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_legacy.migration_id_map WHERE entity_kind = 'ROLE'`);
   if (Number(roleRows[0].cnt) !== Number(mappedRoles[0].cnt)) {
@@ -88,6 +103,12 @@ async function compareFullMastersAndPeople(pool, runId, bump) {
   }
 
   return {
+    statesLegacy: Number(stateLegacy[0].cnt),
+    statesMapped: Number(stateMapped[0].cnt),
+    regionsLegacy: Number(regionLegacy[0].cnt),
+    regionsMapped: Number(regionMapped[0].cnt),
+    branchesLegacy: Number(branchLegacy[0].cnt),
+    branchesMapped: Number(branchMapped[0].cnt),
     rolesChecked: Number(roleRows[0].cnt),
     rolesMapped: Number(mappedRoles[0].cnt),
     legacyUsersChecked: Number(userRows[0].cnt),
@@ -225,7 +246,21 @@ async function run({ pool, opts }) {
 
     const locCounts = await compareLocationsAndSettings(pool, runId, opts, bump);
     const fullCounts = opts.mode === 'full' ? await compareFullMastersAndPeople(pool, runId, bump) : {};
-    const loanCounts = opts.mode === 'full' ? await compareBusinessLoans(pool, runId, bump) : {};
+    let loanCounts = {};
+    if (opts.mode === 'full') {
+      const [replayRunRows] = await pool.query(
+        `SELECT COUNT(*) AS cnt
+           FROM sn_legacy.migration_run
+          WHERE step_name = '04-loans-replay'
+            AND status = 'SUCCESS'
+            AND JSON_EXTRACT(counts_json, '$.message') IS NULL`
+      );
+      if (Number(replayRunRows[0].cnt) > 0) {
+        loanCounts = await compareBusinessLoans(pool, runId, bump);
+      } else {
+        loanCounts = { businessLoansSkipped: '04-loans-replay not run yet (Part A)' };
+      }
+    }
 
     const stepNames = opts.mode === 'full'
       ? `('03-masters', '04-loans-replay')`

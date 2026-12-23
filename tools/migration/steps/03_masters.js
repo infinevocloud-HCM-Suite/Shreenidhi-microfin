@@ -50,6 +50,7 @@ async function copyRolesAndGrants(conn, pool, runId) {
   const roleIdMap = new Map();
   let rolesCopied = 0;
   let adminMapped = 0;
+  const agentRoles = [];
 
   for (const r of legacyRoles) {
     const loanType = normalizeLoanType(r.loan_type);
@@ -101,6 +102,7 @@ async function copyRolesAndGrants(conn, pool, runId) {
     }
 
     roleIdMap.set(Number(r.id), { id: targetId, code, loanType, systemRole: isSystemRole, singleBranch });
+    if (singleBranch === 1 && !isSystemRole) agentRoles.push(code);
     await upsertIdMap(conn, 'ROLE', r.id, code, 'sn_core', 'roles', targetId);
     rolesCopied++;
   }
@@ -165,6 +167,7 @@ async function copyRolesAndGrants(conn, pool, runId) {
     counts: {
       rolesCopied,
       adminMapped,
+      agentRoles,
       grantsUpserted,
       unmappedRoleGrants,
       pendingPermissionSeedGrants,
@@ -264,6 +267,7 @@ async function copyUsersAndLinks(conn, pool, runId, branchIdMap, roleIdMap) {
 
   let usersCopied = 0;
   let mergedPeople = 0;
+  const mergedUserGroups = [];
   let userConflicts = 0;
   let userRolesLinked = 0;
   let userBranchesLinked = 0;
@@ -370,7 +374,10 @@ async function copyUsersAndLinks(conn, pool, runId, branchIdMap, roleIdMap) {
     }
 
     usersCopied++;
-    if (cluster.length > 1) mergedPeople++;
+    if (cluster.length > 1) {
+      mergedPeople++;
+      mergedUserGroups.push(legacyIds.map((id) => `USR-${id}`).join('+'));
+    }
 
     // Gather union of roles and branches across all merged legacy rows
     const userKeys = [...new Set(cluster.flatMap((u) => [u.user_id, String(u.id)]).filter(Boolean).map((k) => String(k).trim()))];
@@ -470,6 +477,7 @@ async function copyUsersAndLinks(conn, pool, runId, branchIdMap, roleIdMap) {
   return {
     usersCopied,
     mergedPeople,
+    mergedUserGroups,
     usersInvalidPhones,
     userConflicts,
     userRolesLinked,

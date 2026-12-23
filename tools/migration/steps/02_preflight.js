@@ -13,6 +13,22 @@ async function tableSet(pool, schema) {
   return new Set(rows.map((r) => String(r.tbl ?? r.TABLE_NAME ?? r.table_name).toLowerCase()));
 }
 
+const PART_B_TABLES = [
+  'loan_application',
+  'guarantor',
+  'tele_verification',
+  'processing_fee',
+  'shop_verification',
+  'disbursement',
+  'document_verification',
+  'agent_loan_assignment'
+];
+
+async function findMissingPartBTables(pool) {
+  const businessTables = await tableSet(pool, 'sn_business');
+  return PART_B_TABLES.filter((t) => !businessTables.has(t)).map((t) => `sn_business.${t}`);
+}
+
 async function run({ pool, opts }) {
   const runId = await startRun(pool, '02-preflight', opts.mode);
   try {
@@ -20,6 +36,10 @@ async function run({ pool, opts }) {
     if (!coreTables.has('flyway_schema_history') || !coreTables.has('loan_product') || !coreTables.has('branch')) {
       throw new Error('Target schema sn_core is missing Flyway baseline tables (flyway_schema_history, loan_product, branch).');
     }
+    const [fwRows] = await pool.query(
+      `SELECT version FROM sn_core.flyway_schema_history WHERE success = 1 ORDER BY installed_rank DESC LIMIT 1`
+    );
+    const flywayVersion = fwRows.length ? String(fwRows[0].version) : 'NONE';
     const productsPresent = await safeCount(
       pool,
       `SELECT COUNT(*) FROM sn_core.loan_product WHERE code IN ('BL-STD', 'GL-STD')`
@@ -28,8 +48,16 @@ async function run({ pool, opts }) {
       throw new Error(`Expected seeded BL-STD and GL-STD in sn_core.loan_product, found ${productsPresent}.`);
     }
 
+    const missingPartBTables = await findMissingPartBTables(pool);
+    if (opts.requirePartB && missingPartBTables.length > 0) {
+      throw new Error(`Target schema is missing Part B tables (T-34 / T-54): ${missingPartBTables.join(', ')}`);
+    }
+
     const legacyTables = await tableSet(pool, 'sn_legacy');
     const counts = {
+      flywayVersion,
+      partBReady: missingPartBTables.length === 0,
+      missingPartBTables,
       legacyTableCount: [...legacyTables].filter((t) => !t.startsWith('migration_')).length,
       businessSettingsPresent: legacyTables.has('loan_settings')
         ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.loan_settings WHERE loan_type = 'business'`)
@@ -122,4 +150,4 @@ async function run({ pool, opts }) {
   }
 }
 
-module.exports = { run };
+module.exports = { run, findMissingPartBTables, PART_B_TABLES };
