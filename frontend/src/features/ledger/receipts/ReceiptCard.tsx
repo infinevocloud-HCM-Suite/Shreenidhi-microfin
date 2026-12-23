@@ -65,6 +65,21 @@ export function ReceiptCard({ receipt }: ReceiptCardProps) {
               })}
             </Typography>
           ) : null}
+          {receipt.foreclosure ? (
+            <Box
+              sx={{ p: 1.25, bgcolor: 'success.50', border: '1px solid', borderColor: 'success.main', borderRadius: 1 }}
+              data-testid="receipt-foreclosure-line"
+            >
+              <Typography variant="body2" fontWeight={600} color="success.dark">
+                {t('foreclosure.receiptSettlementLine', {
+                  rebate: formatMoney(receipt.foreclosure.rebateAmount, { paise: 'always' }),
+                })}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {t('foreclosure.receiptLoanClosedLine')}
+              </Typography>
+            </Box>
+          ) : null}
 
           <Grid container spacing={1.5}>
             <Grid size={{ xs: 6 }}>

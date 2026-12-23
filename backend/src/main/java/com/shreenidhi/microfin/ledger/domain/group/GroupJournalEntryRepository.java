@@ -18,4 +18,14 @@ public interface GroupJournalEntryRepository extends JournalEntryRepository<Grou
         GROUP BY l.accountId, l.direction
         """)
     List<AccountDirectionTotal> trialBalance(@Param("asOf") LocalDate asOf);
+
+    @Override
+    @Query("""
+        SELECT l.accountId AS accountId, l.direction AS direction, SUM(l.amount) AS total
+        FROM GroupJournalLine l
+        JOIN GroupJournalEntry e ON e.id = l.entryId
+        WHERE e.loanId = :loanId
+        GROUP BY l.accountId, l.direction
+        """)
+    List<AccountDirectionTotal> loanTotals(@Param("loanId") Long loanId);
 }

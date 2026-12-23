@@ -14,6 +14,7 @@ import com.shreenidhi.microfin.core.settings.api.LookupValueDto;
 import com.shreenidhi.microfin.ledger.LedgerRepositorySet;
 import com.shreenidhi.microfin.ledger.domain.AllocationKind;
 import com.shreenidhi.microfin.ledger.domain.ChargeType;
+import com.shreenidhi.microfin.ledger.domain.ForeclosureBase;
 import com.shreenidhi.microfin.ledger.domain.InstallmentStatus;
 import com.shreenidhi.microfin.ledger.domain.JournalEntryBase;
 import com.shreenidhi.microfin.ledger.domain.JournalEntryType;
@@ -249,6 +250,11 @@ public final class PostingSupport {
         BigDecimal outstandingAfter = Money.scale(receipt.getOutstandingAfter());
         BigDecimal instalmentDueAfter = Money.scale(receipt.getInstalmentDueAfter());
         BigDecimal chargesDueAfter = Money.scale(receipt.getChargesDueAfter());
+        ReceiptResponse.ForeclosureInfo foreclosureInfo = repos.foreclosures() == null
+            ? null
+            : repos.foreclosures().findByReceiptId(receipt.getId())
+                .map(f -> new ReceiptResponse.ForeclosureInfo(f.getId(), Money.scale(f.getRebateAmount())))
+                .orElse(null);
 
         return new ReceiptResponse(
             receipt.getId(),
@@ -288,7 +294,8 @@ public final class PostingSupport {
             reversedByReceipt != null ? reversedByReceipt.getReversalReason() : null,
             reversedByReceipt != null ? reversedByReceipt.getRecordedBy() : null,
             reversedByReceipt != null ? staffNames.getOrDefault(reversedByReceipt.getRecordedBy(), "") : null,
-            reversalOptions
+            reversalOptions,
+            foreclosureInfo
         );
     }
 

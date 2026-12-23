@@ -9,26 +9,26 @@ Status values: NOT-STARTED · SPEC-DRAFT · APPROVED · IN-BUILD · PR-OPEN · M
 Working days count Monday to Saturday.
 
 <!-- summary:start -->
-## Summary _(generated 2026-12-18)_
+## Summary _(generated 2026-12-22)_
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 22 |
-| APPROVED | 6 |
-| MERGED | 18 |
+| NOT-STARTED | 20 |
+| APPROVED | 7 |
+| MERGED | 21 |
 | ABANDONED | 7 |
-| **Total** | **53** |
+| **Total** | **55** |
 
-Progress: 130 of 358 estimated days merged (36%).
+Progress: 142 of 364 estimated days merged (39%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
 | A. Foundation | 12 | 12 | 0 | 76 |
-| B. Money | 8 | 5 | 3 | 58 |
-| C. Business loans | 8 | 1 | 0 | 104 |
+| B. Money | 8 | 8 | 0 | 58 |
+| C. Business loans | 9 | 1 | 4 | 102 |
 | D. Migration and Azure | 7 | 0 | 3 | 58 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
-| F. Group loans | 6 | 0 | 0 | 40 |
+| F. Group loans | 7 | 0 | 0 | 48 |
 | G. Later | 4 | 0 | 0 | 18 |
 | Dropped | 7 | 0 | 0 | 0 |
 <!-- summary:end -->
@@ -54,26 +54,28 @@ Progress: 130 of 358 estimated days merged (36%).
 | T-10 | Penalty job from the product rule; waive with limit | Both | High | B. Money | L | 8 | T-08, T-32; decision 1 | MERGED | Sarthak | S Banerjee (owner) | 2026-12-11 | 2026-12-14 | #56 | 2026-12-15 | 2026-12-15 | 1 | 2 | spec [T-10](features/T-10-penalty-job-waive/spec.md) drafted and approved 2026-12-11 against the approved (unmerged) T-08 spec on the owner's word; Flyway V15; adds roles.penalty_waive_limit and penalty.view / penalty.waive; resolves KNOWN_GAPS 6 (idempotent job body); assigned to Sarthak 2026-12-11 (free after T-06; built the T-07 ledger tables); deliver only after T-08 merges; open questions 1-5 answered by the owner 2026-12-11 (penalty-rule grace, panel grouped per instalment, ADMIN-only waive, charged_on = month end, cap base = instalment amount); merged 2026-12-15 via #56: review round 1 sent back (test gaps, 403 vs 400), developer fixed all 18 items; round 2 owner fixed waive lock order (lock before any loan read) and 5 test / UI items |
 | T-11 | Overdue and NPA job; auto-close; write-off admin only; status history | Both | High | B. Money | M | 4 | T-08; decision 6 | MERGED | Sarthak | S Banerjee (owner) | 2026-12-16 | 2026-12-17 | #66 | 2026-12-17 | 2026-12-17 | 0 | 1 | grown: write-off; spec [T-11](features/T-11-loan-status-write-off/spec.md) drafted and approved 2026-12-16; Flyway V18 (renumbered from V17 after T-25 merged; permissions + menu only, no table changes); open questions 1-5 answered by the owner 2026-12-16 (suggestions taken; Q4: T-36 adds WRITTEN_OFF to its closed-loan sweep); built by Sarthak (git sarthak-infinevo) on a side branch; owner review 2026-12-17: 0 LARGE, SMALL fixed in the session (I8-I23 assertions incl. write-off journal lines and receivables net 0, `currentTotal` on the 409, missing `expectedTotal` 400 after the action check, PII-safe job log, translated chips, V18 docs); merged 2026-12-17 via #66; adds KNOWN_GAPS 36 |
 | T-36 | Agent-to-loan assignment with temporary cover, history, own-scope join, nightly end job | Business | High | B. Money | L | 8 | T-07, T-03; Q7-Q9 | MERGED | Sarthak | S Banerjee (owner) | 2026-12-14 | 2026-12-16 | #59 | 2026-12-16 | 2026-12-16 | 0 | 2 | new; spec before T-20; spec [T-36](features/T-36-agent-loan-assignment/spec.md) drafted and approved 2026-12-14; Flyway V16; open questions 1-4 answered by the owner 2026-12-14 (suggestions taken); assigned to Biren 2026-12-14 (Sayeed on leave); built by Sarthak (git sarthak-infinevo), not Biren as assigned; review round 1 (owner) sent back 6 LARGE items (cover job on closed loans, stale read in the worker, test gaps); developer fixed them; round 2 owner fixed small items in the session (lock-first re-read, 403 before 400, 4 older tests aligned with the spec, audit / view-only / suggestAgent / Playwright tests, test-context cache cap for CI); merged 2026-12-16 via #59; resolves KNOWN_GAPS 18, 21, 27; adds 29-32 |
-| T-37 | Cash handover: agent daily cash vs receipts, branch confirmation, limit | Both | Medium | B. Money | M | 4 | T-08 | APPROVED |  |  | 2026-12-17 |  |  |  |  |  |  | new; spec [T-37](features/T-37-cash-handover/spec.md) drafted and approved 2026-12-17; Flyway **V21** (T-38 took V20, merged 2026-12-18; the T-37 spec still says V20, renumber at build); cash in hand from the journal, HANDOVER entry, account 1030, limit check in PostingService; open questions 1-5 answered by the owner 2026-12-17 (suggestions taken) |
+| T-37 | Cash handover: agent daily cash vs receipts, branch confirmation, limit | Both | Medium | B. Money | M | 4 | T-08 | MERGED | Biren | S Banerjee (owner) | 2026-12-17 | 2026-12-17 | #75 | 2026-12-18 | 2026-12-21 | 0 | 2 | new; spec [T-37](features/T-37-cash-handover/spec.md) drafted and approved 2026-12-17; open questions 1-5 answered by the owner 2026-12-17 (suggestions taken); built by Biren (git BirenGit) on a side branch; Flyway V21 (renumbered from V19 at build: T-33 took V19, T-38 V20); owner review 2026-12-18 (row creation by INSERT … ON DUPLICATE KEY UPDATE); owner review 2026-12-21: 0 LARGE, SMALL fixed in the session (OWN confirm 403, cut-over skips agents without receipts, counts-only log, I22 reversal-after-handover test, client error-properties test, V21 refs); full suite green with Docker (backend 470, Playwright 134); merged 2026-12-21 (PR #75); T-12 branch also uses V21 → renumber to V22 |
 | T-38 | Receipt reversal with approval and window; cheque bounce | Both | Medium | B. Money | M | 4 | T-08 | MERGED | Krushna Sonalkar | S Banerjee (owner) | 2026-12-17 | 2026-12-17 | #73 | 2026-12-18 | 2026-12-18 | 1 | 2 | new; spec [T-38](features/T-38-receipt-reversal-bounce/spec.md) drafted and approved 2026-12-17 (owner's word, T-11 still IN-BUILD); Flyway V20 (after T-33's V19); deliver only after T-11 merges (changes its status service/listener); open questions 1-6 answered by the owner 2026-12-17 (self-approve at scope ALL, no window by default, auto-suffix reused references, global bounce charge, legacy reversals in T-13, no notifications) |
-| T-12 | Foreclosure for both loan types: preview, approval, settlement receipt, rebate charge | Both | High | B. Money | M | 4 | T-08; decision 2 | APPROVED |  |  | 2026-12-18 |  |  |  |  |  |  | now both loan types; spec [T-12](features/T-12-foreclosure-settlement/spec.md) drafted and approved 2026-12-18; Flyway V22 (V19-V21 claimed by T-33, T-38, T-37; renumber at build); maker-checker, settlement receipt via PostingService + REBATE charge, product rebate cap; size may grow to L; open questions 1-5 answered by the owner 2026-12-18 (suggestions taken: T-10 waiver first, same-day approval, pro-rata running period, per-product cap lower-only, separate foreclosure.settle) |
+| T-12 | Foreclosure for both loan types: preview, approval, settlement receipt, rebate charge | Both | High | B. Money | M | 4 | T-08; decision 2 | MERGED | Biren | S Banerjee (owner) | 2026-12-18 | 2026-12-18 | #77 | 2026-12-21 | 2026-12-21 | 0 | 1 | now both loan types; spec [T-12](features/T-12-foreclosure-settlement/spec.md) drafted and approved 2026-12-18; open questions 1-5 answered by the owner 2026-12-18 (suggestions taken: T-10 waiver first, same-day approval, pro-rata running period, per-product cap lower-only, separate foreclosure.settle); built by Biren (git BirenGit) on a side branch; owner review 2026-12-21: 1 LARGE (replay, logged as KNOWN_GAPS 46 for T-13), SMALL fixed in the session (audit and sn_group settle assertions, I10 settle, guard-rule tests, rule order, override reason code, cap kept on product update, paise math, P2/P8); owner decision: preview in request or approve scope; merged with develop after T-37: Flyway V22, permission sort 580–584, menu 406; full suite green with Docker (backend 492, Playwright 138); merged 2026-12-21 (PR #77); adds KNOWN_GAPS 46-48 |
 | T-33 | Business customer master and profile; files; Customers screen | Business | High | C. Business loans | L | 8 | T-07, T-25, T-32 | MERGED | Sarthak | S Banerjee (owner) | 2026-12-17 | 2026-12-17 | #68 | 2026-12-17 | 2026-12-18 | 0 | 2 | new; spec [T-33](features/T-33-business-customer-master/spec.md) drafted and approved 2026-12-17 (owner answers: email optional, PAN unique, full ID view ADMIN only, blacklisted cannot guarantee); assigned to Sarthak 2026-12-17; Flyway V19 (V18 is T-11); adds FK `loan_account.borrower_id` → customer, so 11 ledger/agent integration tests gain a customer row |
-| T-34 | Business application, guarantors, documents, tele-verification: rules and stage forms | Business | High | C. Business loans | XL | 18 | T-33, T-47 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-34 | Business application, guarantors, application files; customer profile applications and guarantees | Business | High | C. Business loans | L | 8 | T-33, T-47, T-09 | APPROVED |  |  | 2026-12-22 |  |  |  |  |  |  | split per owner 2026-12-22: document and tele-verification moved to T-52, stage forms to T-19; spec [T-34](features/T-34-business-application/spec.md) revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; Flyway V23; shared RateResolver changes the T-09 quote (explicit 403/400) |
+| T-52 | Business document verification and tele-verification (rules, attempts, stage-only reject/send-back) | Business | High | C. Business loans | L | 6 | T-34, T-47, T-33 | APPROVED |  |  | 2026-12-22 |  |  |  |  |  |  | new (split from T-34, owner 2026-12-22); spec [T-52](features/T-52-document-tele-verification/spec.md) drafted 2026-12-22; Flyway V26; no screen (forms in T-19) |
 | T-35 | Business fee, shop verification, disbursement creating the loan account | Business | High | C. Business loans | L | 8 | T-34, T-09, T-08, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
-| T-19 | Loan Pipeline screen with a tab per stage | Both | Medium | C. Business loans | XL | 18 | T-47, T-34, T-35, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
-| T-20 | Collection screen with scope, receipts, penalty list; phone layout | Both | Medium | C. Business loans | XL | 18 | T-08, T-10, T-36, T-06 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
-| T-21 | Loan Accounts list and loan statement | Both | Medium | C. Business loans | L | 8 | T-08, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-19 | Loan Pipeline screen with a tab per stage | Both | Medium | C. Business loans | XL | 18 | T-47, T-34, T-52, T-35, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  | gains the four business stage forms (apply, documents, tele-verification, shop) from T-34/T-52, owner 2026-12-22; re-check estimate at /design |
+| T-20 | Collection screen with scope, receipts, penalty list; phone layout | Both | Medium | C. Business loans | XL | 16 | T-08, T-10, T-11, T-21, T-25, T-33, T-36, T-37, T-38, T-06 | APPROVED |  |  | 2026-12-22 |  |  |  |  |  |  | spec [T-20](features/T-20-collection-screen/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; Flyway V25; build after T-21 (shared pieces); B5 centre sheet moved to T-53, period due lists to T-26 |
+| T-21 | Loan Accounts list and loan statement (per-instalment rows, Excel, PDF); shared exporter in reports | Both | Medium | C. Business loans | XL | 12 | T-08, T-10, T-11, T-12, T-25, T-33, T-36, T-38 | APPROVED |  |  | 2026-12-22 |  |  |  |  |  |  | spec [T-21](features/T-21-loan-accounts-statement/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; resized L to XL; Flyway V24; builds the shared pieces T-20 uses and the reports exporter T-26 extends |
 | T-22 | Dashboard | Both | Low | C. Business loans | L | 8 | T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-26 | Reports, Report Schedules, download log, branded exports, mail via outbox | Both | Medium | C. Business loans | XL | 18 | T-08, T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-45 | Migration tooling: /migrate skill, migration-runner agent, scripts, comparison report, trial sample (owner's session, local) | Both | High | D. Migration and Azure | L | 8 | T-07 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; replaces nightly rebuild |
 | T-46 | Copy masters and people: branches, users, roles, customers | Both | High | D. Migration and Azure | M | 4 | T-45, T-33 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-13 | Copy business loans; replay through posting; loan-by-loan comparison | Business | High | D. Migration and Azure | L | 8 | T-46, T-36; decision 9 | NOT-STARTED |  |  |  |  |  |  |  |  |  | smaller: no nightly job |
-| T-28 | Azure for the new app, production only; Docker; Bicep; monitoring; temporary test environment | Both | Medium | D. Migration and Azure | XL | 18 | T-00; decisions 7, N1, E1, Q8-Q10, O5, A3, A5, A6 | APPROVED | Mohit |  | 2026-12-07 |  |  |  |  |  |  | new app only; spec [T-28](features/T-28-azure-production/spec.md) draft 2026-12-07; trial env moved to T-31a; developer Mohit (owner 2026-12-09); gitleaks fingerprints for rbac.bicep GUIDs added to .gitleaksignore (KNOWN_GAPS 8) |
+| T-28 | Azure for the new app, production only; Docker; Bicep; monitoring; temporary test environment | Both | Medium | D. Migration and Azure | XL | 18 | T-00; decisions 7, N1, E1, Q8-Q10, O5, A3, A5, A6 | APPROVED | Mohit |  | 2026-12-07 |  |  |  |  |  |  | new app only; spec [T-28](features/T-28-azure-production/spec.md) draft 2026-12-07; trial env moved to T-31a; developer Mohit (owner 2026-12-09); gitleaks fingerprints for rbac.bicep GUIDs added to .gitleaksignore (KNOWN_GAPS 8); spec amendment (live `rg-sn-prod` alignment, PR #72) approved by the owner 2026-12-22 |
 | T-29 | Customer files in private storage; copy legacy files | Both | Medium | D. Migration and Azure | L | 8 | T-28, T-33 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-30 | Release pipeline with approval, backup, rollback; Flyway tests | Both | Medium | D. Migration and Azure | L | 8 | T-28 | APPROVED |  |  | 2026-12-07 |  |  |  |  |  |  | spec [T-30](features/T-30-release-pipeline/spec.md) drafted and approved 2026-12-07 against the approved T-28 spec; HCM deploy model (Flyway job, traffic shift); Capacitor APK with new key and automatic minimum version; open questions 1-5 answered 2026-12-07 |
 | T-31a | Business switch: trial, legacy read-only, final copy, checks, users move | Business | High | E. Business go-live | M | 4 | C and D complete; N4-N7 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
 | T-41 | Members and nominees: rules, validation, files, screens | Group | High | F. Group loans | L | 8 | T-33, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-42 | Centres: meeting day, agent history, members, leader, size requests | Group | High | F. Group loans | L | 8 | T-41, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-53 | Group centre collection sheet (B5): bulk collection per centre | Group | Medium | F. Group loans | L | 8 | T-42, T-20 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new (owner 2026-12-22, moved out of T-20) |
 | T-43 | Group application, documents, tele-verification with attempts | Group | High | F. Group loans | L | 8 | T-42, T-47 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-44 | Group fee and disbursement on meeting day; schedule by frequency | Group | High | F. Group loans | M | 4 | T-43, T-09, T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-14 | Copy group loans and members; comparison | Group | High | F. Group loans | L | 8 | T-45, T-42, T-44; decision 9 | NOT-STARTED |  |  |  |  |  |  |  |  |  | smaller: no nightly job |
@@ -104,7 +106,7 @@ Bugs found in a ticket after its PR was merged (UAT, another ticket, production)
 | --- | --- | --- | --- | --- | --- | --- |
 
 <!-- perf:start -->
-## Developer performance _(generated 2026-12-18)_
+## Developer performance _(generated 2026-12-22)_
 
 Counts only merged tickets for delivery figures. Actual days = working days from Build start to Merged, minus blocked
 days. On-estimate = estimated ÷ actual (100% = as estimated, above 100% = faster). Blocked days are shown separately and
@@ -113,7 +115,8 @@ are not counted against the developer. Read the figures with the ticket mix in m
 | Developer | In progress | Merged | Est. days delivered | Actual days | On-estimate | Avg fix loops | Avg review rounds | Defects after merge | Blocked days |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Aishwariya | 0 | 3 | 16 | 7 | 229% | 0.3 | 1.3 | 0 | 0 |
-| Biren | 0 | 3 | 16 | 6 | 267% | 0.3 | 1.3 | 0 | 0 |
+| Biren | 0 | 5 | 24 | 13 | 185% | 0.2 | 1.4 | 0 | 0 |
+| Krushna Sonalkar | 0 | 1 | 4 | 2 | 200% | 1.0 | 2.0 | 0 | 0 |
 | Mohit | 1 | 0 | 0 | - | - | - | - | 0 | 0 |
 | Sarthak | 0 | 8 | 66 | 13 | 508% | 0.4 | 1.5 | 0 | 0 |
 | Sayeed | 0 | 4 | 32 | 4 | 800% | 0.0 | 1.0 | 0 | 0 |

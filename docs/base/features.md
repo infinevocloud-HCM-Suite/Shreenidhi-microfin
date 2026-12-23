@@ -115,8 +115,8 @@ have no ticket because the legacy app already had them. In a new build each one 
 | H8 | Overdue and NPA status after the days set on the product | Both | None | New | T-11 |
 | H9 | Close a loan: automatic when the balance is zero (decision 6) | Both | BL by hand (`/loan-schedule/{id}/close`); GL `/member-loans/{id}/close` | Changed | T-11 |
 | H9a | Write-off: close a loan with money still owed; admin only, with a comment; shortfall recorded as a charge; status WRITTEN_OFF | Both | BL close has no balance check and no permission (`LoanScheduleController.java:68`) | New (decided 2026-12-03) | T-11 |
-| H10 | Foreclosure: preview, approve, settle, rebate | GL | `be-gl C/groupLoans/LoanForeclosureController.java:14` | Changed: a receipt plus a rebate charge | T-12 |
-| H11 | Foreclosure for business loans | BL | None (status exists, no feature) | **Decide:** build or leave out (question Q3) | — |
+| H10 | Foreclosure: preview, approve, settle, rebate | GL | `be-gl C/groupLoans/LoanForeclosureController.java:14` | Changed: a receipt plus a rebate charge. Built _(T-12)_ | T-12 |
+| H11 | Foreclosure for business loans | BL | None (status exists, no feature) | Built with T-12 for both loan types (Q3) _(T-12)_ | T-12 |
 | H12 | Due list: instalments due today or in a period | Both | GL: `be-gl C/groupLoans/LoanEmiController.java:17` | Changed: part of the Collection screen | T-20 |
 | H13 | Cash handover: an agent's cash receipts for a day are handed to the branch and confirmed; totals must match; cash-in-hand limit from settings; shortfall list | Both | None | New (decided 2026-12-03). Table with T-07; screen later | **NEW** |
 | H14 | Schedule rounding: instalments to paise, last instalment carries the difference so rows sum to the total | Both | Daily EMI = total ÷ days, remainder uncollected (`be-gl util/EmiCalculator.java:52`) | Changed | T-09 |

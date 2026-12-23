@@ -88,6 +88,19 @@ public final class PostingRules {
         return List.copyOf(lines);
     }
 
+    public static List<JournalLineRequest> handoverLines(BigDecimal amount, Long agentUserId) {
+        java.util.Objects.requireNonNull(amount, "amount must not be null");
+        java.util.Objects.requireNonNull(agentUserId, "agentUserId must not be null");
+        BigDecimal scaled = Money.scale(amount);
+        if (scaled.compareTo(BigDecimal.ZERO) <= 0) {
+            return List.of();
+        }
+        return List.of(
+            new JournalLineRequest(AccountCode.CASH_AT_BRANCH, Direction.DEBIT, scaled, null, "Cash handover"),
+            new JournalLineRequest(AccountCode.CASH_IN_HAND, Direction.CREDIT, scaled, agentUserId, "Cash handover")
+        );
+    }
+
     /** Mirrors every line of an existing journal entry with its direction swapped (T-38 rule 16). */
     public static List<JournalLineRequest> reversalLines(
         List<? extends JournalLineBase> original,
@@ -122,6 +135,23 @@ public final class PostingRules {
                 AccountCode.PENALTY_RECEIVABLE, Direction.DEBIT, scaled, null, "Cheque bounce charge"),
             new JournalLineRequest(
                 AccountCode.PENALTY_INCOME, Direction.CREDIT, scaled, null, "Cheque bounce charge")
+        );
+    }
+
+    /** Clears unearned interest and loan receivable for a foreclosure rebate (T-12 rule 22). */
+    public static List<JournalLineRequest> rebateLines(BigDecimal rebate) {
+        if (rebate == null) {
+            return List.of();
+        }
+        BigDecimal scaled = Money.scale(rebate);
+        if (scaled.compareTo(BigDecimal.ZERO) <= 0) {
+            return List.of();
+        }
+        return List.of(
+            new JournalLineRequest(
+                AccountCode.UNEARNED_INTEREST, Direction.DEBIT, scaled, null, "Foreclosure interest rebate"),
+            new JournalLineRequest(
+                AccountCode.LOAN_RECEIVABLE, Direction.CREDIT, scaled, null, "Foreclosure interest rebate")
         );
     }
 }
