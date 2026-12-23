@@ -1,0 +1,5 @@
+Status: Succeeded
+Flyway Community Edition 10.20.1 by Redgate
+Successfully validated 5 migrations (execution time 00:00.025s)
+Current version of schema `sn_core`: << Empty Schema >>
+Schema `sn_core` is up to date.

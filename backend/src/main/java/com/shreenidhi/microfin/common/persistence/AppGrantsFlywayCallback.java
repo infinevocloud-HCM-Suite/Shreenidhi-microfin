@@ -58,14 +58,19 @@ public class AppGrantsFlywayCallback implements Callback {
         """;
 
     private final JdbcConnectionDetails jdbcConnectionDetails;
+    private final String appUserOverride;
     private final String granteeHost;
     private final boolean allowSameUser;
 
     public AppGrantsFlywayCallback(
         JdbcConnectionDetails jdbcConnectionDetails,
+        // T-30: the migration job's own datasource user is sn_migrate, so the serving user to grant
+        // must be named explicitly there (application-migrate.yml). Blank = the runtime datasource user.
+        @Value("${app.db.app-user:}") String appUserOverride,
         @Value("${app.db.grantee-host:%}") String granteeHost,
         @Value("${app.db.allow-same-user:false}") boolean allowSameUser) {
         this.jdbcConnectionDetails = jdbcConnectionDetails;
+        this.appUserOverride = appUserOverride;
         this.granteeHost = granteeHost;
         this.allowSameUser = allowSameUser;
     }
@@ -82,7 +87,9 @@ public class AppGrantsFlywayCallback implements Callback {
 
     @Override
     public void handle(Event event, Context context) {
-        String appUser = jdbcConnectionDetails.getUsername();
+        String appUser = (appUserOverride != null && !appUserOverride.isBlank())
+            ? appUserOverride.trim()
+            : jdbcConnectionDetails.getUsername();
         if (appUser == null || appUser.isBlank() || !SAFE_USER.matcher(appUser).matches()) {
             throw new IllegalStateException("Configured datasource username is missing or invalid: " + appUser);
         }
