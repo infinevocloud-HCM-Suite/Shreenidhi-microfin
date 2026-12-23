@@ -3,6 +3,7 @@ package com.shreenidhi.microfin.ledger.penalty;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.jobs.JobResult;
@@ -221,6 +222,10 @@ class PenaltyJobIntegrationTest {
             rootJdbc.update("DELETE FROM " + schema + ".loan_status_history");
             rootJdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        rootJdbc.update("DELETE FROM sn_business.application_file");
+        rootJdbc.update("DELETE FROM sn_business.guarantor");
+        rootJdbc.update("DELETE FROM sn_business.guarantor_lock");
+        rootJdbc.update("DELETE FROM sn_business.loan_application");
         rootJdbc.update("DELETE FROM sn_business.customer_file");
         rootJdbc.update("DELETE FROM sn_business.customer");
         rootJdbc.update("DELETE FROM sn_core.job_run_log WHERE job_name = 'penalty-charge'");
@@ -262,10 +267,11 @@ class PenaltyJobIntegrationTest {
         ScheduleResult sched = ScheduleGenerator.generate(req);
 
         BusinessLoanAccount acc = new BusinessLoanAccount();
-        acc.setApplicationId(1001L);
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        long borrowerId = TestCustomers.insert(migrateJdbc, branch.getId());
+        acc.setApplicationId(TestBusinessApplications.insert(migrateJdbc, borrowerId, branch.getId()));
         acc.setLoanNumber("BL-T10-" + UUID.randomUUID().toString().substring(0, 6));
-        acc.setBorrowerId(TestCustomers.insert(
-            TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer), branch.getId()));
+        acc.setBorrowerId(borrowerId);
         acc.setBranchId(branch.getId());
         acc.setProductId(businessProductId);
         acc.setPrincipal(new BigDecimal("100000.00"));

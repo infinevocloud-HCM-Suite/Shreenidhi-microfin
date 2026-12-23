@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | D. Migration and Azure (D6 in `docs/order-of-work.md`) |
 | Loan type | Core (delivery; serves both loan types) |
 | Branch | `feature/T-30-release-pipeline` (from `develop`) |
@@ -156,8 +156,16 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
       `spring.main.web-application-type: none`, `logging.level.org.flywaydb: INFO`. Hibernate `validate` still runs
       after Flyway, which also checks the new code against the new schema.
     - New `MigrationRunner` (`@Profile("migrate")`, `ApplicationRunner`): logs the Flyway `info()` current version and
-      exits with `SpringApplication.exit` (0 on success). T-00's scheduling config is `@Profile("!migrate")`, so no
-      job starts in the migration job.
+      exits with `SpringApplication.exit` (0 on success), then `System.exit` so the container job's replica stops;
+      `app.migrate.exit-jvm=false` (tests only) keeps the JVM alive (amended 2026-12-23). It also refuses to run
+      inside a web application context, because `application-migrate.yml` ships placeholder auth defaults that are
+      safe only while no request is served. T-00's scheduling config is `@Profile("!migrate")`, so no
+      job starts in the migration job; T-01's `FirstAdminBootstrap` is `@Profile("!migrate")` too
+      (amended 2026-12-23: the job must not write users, and sn_migrate is not an application writer).
+    - `AppGrantsFlywayCallback` (T-28) grants per-table privileges to the *runtime datasource user*, which in
+      this job is sn_migrate itself. Amended 2026-12-23: new property `app.db.app-user` (set to
+      `${APP_GRANTS_USER:sn_app}` in `application-migrate.yml`) names the serving user to grant, so the
+      callback keeps granting sn_app and the same-user guard still protects every other profile.
     - `application.yml`: `spring.flyway.ignore-migration-patterns: "*:future"` (Flyway's default, written down because
       rollback relies on it), `out-of-order: false`, `validate-on-migrate: true`. Local development is unchanged: the
       app migrates at start.
@@ -217,16 +225,20 @@ Names: `<sha>` full commit id, `<sha7>` its first 7 characters, `<tag>` = `git-<
 
 **Azure changes** (Bicep in `infra/azure/`, applied by an HCM admin with what-if, T-28 rule 24)
 26. New module `modules/flyway-job.bicep`: Container Apps job **`caj-flyway-prod`** in `cae-sn-prod`, trigger
-    `Manual`, parallelism 1, replica timeout 1200 s, retry limit 0, 1 vCPU / 2 GiB, image = `apiImage`, identity
+    `Manual`, parallelism 1, replica timeout 1200 s, retry limit 0, **0.5 vCPU / 1 GiB** (amended 2026-12-23: the
+    live hand-built `caj-flyway-prod` runs 0.5/1Gi and Bicep must match it so an admin what-if shows no change;
+    the original 1 vCPU / 2 GiB figure was never deployed), image = `apiImage`, identity
     `id-sn-app-prod` (AcrPull and Key Vault references, as T-28). Env: `SPRING_PROFILES_ACTIVE=prod,migrate`,
     `TZ=Asia/Kolkata`, `DB_HOST`, `DB_USER=sn_migrate`, `DB_PASSWORD` and `FLYWAY_PASSWORD` = secretref
-    `db-migrate-password`, `FLYWAY_USER=sn_migrate`, `APPLICATIONINSIGHTS_CONNECTION_STRING`.
+    `db-migrate-password`, `FLYWAY_USER=sn_migrate`, `APPLICATIONINSIGHTS_CONNECTION_STRING`,
+    `APPLICATIONINSIGHTS_ROLE_NAME=sn-migrate` (matches live).
 27. `modules/containerapps.bicep` (T-28 rule 17 changed; revision mode is already `Multiple` since T-28): `FLYWAY_USER` /
     `FLYWAY_PASSWORD` **removed** from `ca-sn-api-prod` (the app no longer migrates); env adds `APP_VERSION`
     (= tag of `apiImage`), `APP_MIN_VERSION_CODE` (param `appMinVersionCode`, default `0`), `APP_DOWNLOAD_URL` =
     `https://<webHost>/downloads/shreenidhi-finance.apk`; `CORS_ALLOWED_ORIGINS` = `https://<webHost>,https://localhost`.
-    Traffic is not written by Bicep (the pipeline owns it). `main.bicepparam` reads `apiImage` from `API_IMAGE` and
-    `appMinVersionCode` from `APP_MIN_VERSION_CODE`; `scripts/live-image.sh` prints both live values, so an admin's
+    Traffic is not written by Bicep (the pipeline owns it). `main.bicepparam` reads `apiImage` from `SN_API_IMAGE` and
+    `appMinVersionCode` from `SN_APP_MIN_VERSION_CODE` (amended 2026-12-23: `SN_` prefix matches T-28's
+    deploy-time variable convention); `scripts/live-image.sh` prints both live values, so an admin's
     infra deploy never changes the running version (README: export them before what-if).
 28. Roles (`modules/identity.bicep`, `modules/rbac.bicep`), resource scope only:
 
@@ -321,6 +333,11 @@ Data from legacy: **N/A** — nothing copied. Legacy app installs are replaced, 
 | `staticwebapp.config.template.json` | `frontend/swa/` | Changed (T-28) | Rule 25 |
 | `package.json` | `frontend/` | Changed | `@capacitor/core`, `@capacitor/android`, `@capacitor/cli` 8.x pinned; scripts `build:web` = `vite build && node scripts/version-file.mjs && node scripts/swa-config.mjs`, `build:app` = `vite build --outDir dist-app && cap sync android` |
 
+Layering note (amended 2026-12-23): `SecurityConfig` and `ProdStartupCheck` (`common`) import `AppVersionFilter` /
+`AppVersionProperties` from `core.auth` — the first `common` → `core` dependency in main sources. Accepted for now
+because this spec itself places the filter in `core.auth` and wires it in `common`; no module-boundary rule
+(`business` ↔ `group`) is affected. Moving the two classes to `common` is a candidate cleanup for a later ticket.
+
 426 problem body (T-00 format):
 
 ```json
@@ -356,7 +373,7 @@ infra/azure/modules/flyway-job.bicep   # rule 26
 infra/azure/modules/containerapps.bicep, identity.bicep, rbac.bicep, main.bicep, main.bicepparam   # rules 27–28
 infra/azure/scripts/live-image.sh      # rule 27
 infra/azure/scripts/seed-android-keystore.sh  # rule 22
-infra/azure/README.md                  # release set-up; infra deploy with API_IMAGE / APP_MIN_VERSION_CODE
+infra/azure/README.md                  # release set-up; infra deploy with SN_API_IMAGE / SN_APP_MIN_VERSION_CODE
 docs/runbooks/release.md               # approve, read the summary, rollback, what each failure means
 docs/runbooks/release-recovery.md      # a Flyway script failed half-way: fix forward; last resort restore pre-<sha7>
 ```
@@ -368,7 +385,7 @@ docs/runbooks/release-recovery.md      # a Flyway script failed half-way: fix fo
 
 **One-time set-up (README), HCM admin and repo admin:**
 1. `seed-android-keystore.sh`; put the printed SHA-256 in `ANDROID_CERT_SHA256`.
-2. `export API_IMAGE APP_MIN_VERSION_CODE` from `live-image.sh`; what-if; deploy (rules 26–28).
+2. `export SN_API_IMAGE SN_APP_MIN_VERSION_CODE` from `live-image.sh`; what-if; deploy (rules 26–28).
 3. Repo settings: environment `production` → required reviewer the owner, branches `main`; repository variables
    `AZURE_CLIENT_ID` (`id-sn-github-prod`), `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `API_HOST`, `WEB_HOST`,
    `ANDROID_KEY_ALIAS`, `ANDROID_CERT_SHA256`. Identifiers only; **no GitHub secrets** (T-28 rule 16). The ids survive the
@@ -437,7 +454,7 @@ reads the summary and approves → `migrate` … `publish` (~15 min) → release
 | I3 | Start with profile `prod` (as `sn_app`, no `FLYWAY_*`) on the migrated database | — | starts; readiness UP; `flyway_schema_history` unchanged |
 | I4 | Start `prod` on a database whose history has an extra applied `V999` not on the classpath, with `spring.flyway.enabled=true` | — | context starts (future migration ignored, rule 19) |
 | I5 | `POST /api/auth/login`, `X-Client: APP`, `X-App-Version: 1041`, `Origin: https://localhost`, `APP_MIN_VERSION_CODE=1042` | anonymous | 426 body as section 6; `Access-Control-Allow-Origin: https://localhost`; no `login_audit` row |
-| I6 | Same with `X-App-Version: 1042` | person | 200 as T-01/T-04 |
+| I6 | Same with `X-App-Version: 1042` | person | passes the version filter: 401 `BAD_CREDENTIALS` for an unseeded user, not 426 (amended 2026-12-23: proves the filter lets a current version through to the login flow; the full 200 login is already covered by T-01's `AuthIntegrationTest`) |
 | I7 | `GET` a T-00 test endpoint with token, `X-Client: APP`, version 1041 | user with the action | 426 (filter before authorisation) |
 
 **CI / pipeline checks**

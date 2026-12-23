@@ -101,7 +101,27 @@
     "tabs": {
       "details": "Details",
       "documents": "Documents",
-      "loans": "Loans"
+      "loans": "Loans",
+      "applications": "Applications"
+    },
+    "applicationsTitle": "Loan applications",
+    "guaranteesTitle": "Guarantor for",
+    "noApplications": "No loan applications yet",
+    "noGuarantees": "Not a guarantor on any application",
+    "applicationColumns": {
+      "applicationNumber": "Application #",
+      "product": "Product",
+      "amount": "Amount",
+      "stage": "Stage",
+      "stageStatus": "Stage status",
+      "status": "Status",
+      "appliedOn": "Applied on"
+    },
+    "guaranteeColumns": {
+      "applicationNumber": "Application #",
+      "borrower": "Borrower",
+      "status": "Status",
+      "appliedOn": "Applied on"
     },
     "showRemoved": "Show removed files",
     "noFiles": "No KYC documents uploaded yet",

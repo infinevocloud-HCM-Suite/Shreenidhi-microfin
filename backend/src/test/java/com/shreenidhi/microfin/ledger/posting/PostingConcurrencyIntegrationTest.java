@@ -3,6 +3,7 @@ package com.shreenidhi.microfin.ledger.posting;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.CurrentUser;
@@ -152,11 +153,12 @@ class PostingConcurrencyIntegrationTest {
             .filter(p -> "BL-STD".equals(p.getCode()))
             .findFirst().orElseThrow().getId();
 
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        long borrowerId = TestCustomers.insert(migrateJdbc, branch.getId());
         loan = new BusinessLoanAccount();
-        loan.setApplicationId(8101L);
+        loan.setApplicationId(TestBusinessApplications.insert(migrateJdbc, borrowerId, branch.getId(), productId));
         loan.setLoanNumber("B001/25-26/00201");
-        loan.setBorrowerId(TestCustomers.insert(
-            TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer), branch.getId()));
+        loan.setBorrowerId(borrowerId);
         loan.setBranchId(branch.getId());
         loan.setProductId(productId);
         loan.setPrincipal(new BigDecimal("10000.00"));
@@ -189,6 +191,10 @@ class PostingConcurrencyIntegrationTest {
             jdbc.update("DELETE FROM " + schema + ".loan_status_history");
             jdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        jdbc.update("DELETE FROM sn_business.application_file");
+        jdbc.update("DELETE FROM sn_business.guarantor");
+        jdbc.update("DELETE FROM sn_business.guarantor_lock");
+        jdbc.update("DELETE FROM sn_business.loan_application");
         jdbc.update("DELETE FROM sn_business.customer_file");
         jdbc.update("DELETE FROM sn_business.customer");
         jdbc.update("DELETE FROM sn_core.audit_log");

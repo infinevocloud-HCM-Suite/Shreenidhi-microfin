@@ -92,7 +92,7 @@ public class ScheduleService {
                 "Frequency " + frequency + " is not allowed on product " + terms.code());
         }
 
-        EffectiveRate effectiveRate = resolveRate(req, terms, user);
+        EffectiveRate effectiveRate = RateResolver.resolve(terms, req.interestRate(), req.rateBasis(), user);
 
         LocalDate today = AppTime.today(clock);
         LocalDate disbursedOn = req.disbursedOn() != null ? req.disbursedOn() : today;
@@ -188,41 +188,5 @@ public class ScheduleService {
         entity.setAmountDue(row.amountDue());
         entity.setStatus(InstallmentStatus.PENDING);
         return entity;
-    }
-
-    private static EffectiveRate resolveRate(QuoteRequestDto req, ProductTerms terms, CurrentUser user) {
-        BigDecimal productRate = terms.interestRate();
-        RateBasis productBasis = LedgerEnums.of(terms.rateBasis());
-        boolean canOverride = terms.allowRateOverride() && user.hasAction(LoanPermissions.LOAN_RATE_OVERRIDE);
-        if (!canOverride || (req.interestRate() == null && req.rateBasis() == null)) {
-            return new EffectiveRate(productRate, productBasis, RateSource.PRODUCT);
-        }
-
-        if (req.interestRate() == null) {
-            if (req.rateBasis() != null && req.rateBasis() != productBasis) {
-                throw new ScheduleException(
-                    ScheduleException.RATE_REQUIRED,
-                    "interestRate",
-                    "Interest rate is required when overriding rate basis");
-            }
-            return new EffectiveRate(productRate, productBasis, RateSource.PRODUCT);
-        }
-
-        RateBasis effectiveBasis = req.rateBasis() != null ? req.rateBasis() : productBasis;
-        BigDecimal maxRate = effectiveBasis == RateBasis.MONTHLY ? MAX_MONTHLY_RATE : MAX_ANNUAL_RATE;
-        BigDecimal candidateRate = req.interestRate();
-        if (candidateRate.compareTo(BigDecimal.ZERO) <= 0 || candidateRate.compareTo(maxRate) > 0) {
-            throw new ScheduleException(
-                ScheduleException.RATE_OUT_OF_RANGE,
-                "interestRate",
-                "Interest rate must be > 0 and <= " + maxRate + " for " + effectiveBasis + " basis");
-        }
-
-        boolean differsFromProduct = candidateRate.compareTo(productRate) != 0 || effectiveBasis != productBasis;
-        RateSource source = differsFromProduct ? RateSource.OVERRIDE : RateSource.PRODUCT;
-        return new EffectiveRate(candidateRate, effectiveBasis, source);
-    }
-
-    private record EffectiveRate(BigDecimal rate, RateBasis basis, RateSource source) {
     }
 }

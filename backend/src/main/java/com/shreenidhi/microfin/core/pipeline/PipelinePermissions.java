@@ -18,6 +18,15 @@ public final class PipelinePermissions {
 
     @PermissionDef(
         kind = PermissionKind.API,
+        label = "Applications: list and read",
+        loanType = RoleLoanType.BOTH,
+        sortOrder = 602,
+        scopeApplies = true
+    )
+    public static final String PIPELINE_APPLICATION_VIEW = "pipeline.application.view";
+
+    @PermissionDef(
+        kind = PermissionKind.API,
         label = "Read an application's stage history",
         loanType = RoleLoanType.BOTH,
         sortOrder = 605,

@@ -1,7 +1,10 @@
 {
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/assets/*"]
+    "exclude": ["/assets/*", "/downloads/*", "/version.json"]
+  },
+  "mimeTypes": {
+    ".apk": "application/vnd.android.package-archive"
   },
   "routes": [
     {
@@ -14,6 +17,19 @@
       "route": "/assets/*",
       "headers": {
         "Cache-Control": "public, max-age=31536000, immutable"
+      }
+    },
+    {
+      "route": "/downloads/*",
+      "headers": {
+        "Cache-Control": "no-cache",
+        "Content-Disposition": "attachment"
+      }
+    },
+    {
+      "route": "/version.json",
+      "headers": {
+        "Cache-Control": "no-cache"
       }
     }
   ],

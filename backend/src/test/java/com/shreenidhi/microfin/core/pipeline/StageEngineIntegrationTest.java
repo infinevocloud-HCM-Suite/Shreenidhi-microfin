@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.applications.BusinessStageSubjectPort;
+import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.error.ConflictException;
 import com.shreenidhi.microfin.common.error.ForbiddenException;
@@ -77,11 +79,6 @@ class StageEngineIntegrationTest {
     @TestConfiguration
     static class TestPortsConfig {
         @Bean
-        InMemoryStageSubjectPort businessStagePort() {
-            return new InMemoryStageSubjectPort(LoanType.BUSINESS, "sn_business", "loan_application");
-        }
-
-        @Bean
         InMemoryStageSubjectPort groupStagePort() {
             return new InMemoryStageSubjectPort(LoanType.GROUP, "sn_group", "member_loan_application");
         }
@@ -97,7 +94,7 @@ class StageEngineIntegrationTest {
     @Autowired RoleRepository roleRepository;
     @Autowired RolePermissionRepository rolePermissionRepository;
     @Autowired StageEngine stageEngine;
-    @Autowired InMemoryStageSubjectPort businessStagePort;
+    @Autowired BusinessStageSubjectPort businessStagePort;
     @Autowired InMemoryStageSubjectPort groupStagePort;
 
     private Long actorUserId;
@@ -105,7 +102,6 @@ class StageEngineIntegrationTest {
 
     @BeforeEach
     void setup() {
-        businessStagePort.clear();
         groupStagePort.clear();
         cleanDb();
 
@@ -142,13 +138,41 @@ class StageEngineIntegrationTest {
     @AfterEach
     void cleanup() {
         SecurityContextHolder.clearContext();
-        businessStagePort.clear();
         groupStagePort.clear();
         cleanDb();
     }
 
+    private void seedBusinessApp(
+        long id,
+        String currentStage,
+        StageStatus stageStatus,
+        ApplicationStatus status,
+        long branchId,
+        long createdBy
+    ) {
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        long customerId = TestCustomers.insert(migrateJdbc, branchId);
+        StageStatus effStageStatus = stageStatus != null ? stageStatus : StageStatus.PENDING;
+        ApplicationStatus effStatus = status != null ? status : ApplicationStatus.IN_PROGRESS;
+        migrateJdbc.update(
+            "INSERT INTO sn_business.loan_application "
+                + "(id, application_number, customer_id, branch_id, product_id, requested_amount, sanctioned_amount, "
+                + "interest_rate, rate_basis, interest_method, repayment_frequency, tenure_months, "
+                + "terms_accepted, current_stage, stage_status, status, applied_on, created_at, created_by) "
+                + "VALUES (?, ?, ?, ?, 1, 50000.00, 50000.00, 1.5000, 'MONTHLY', 'FLAT', 'DAILY', 12, "
+                + "1, ?, ?, ?, '2026-01-10', NOW(3), ?)",
+            id, "B01/26-27/S" + id, customerId, branchId, currentStage, effStageStatus.name(), effStatus.name(),
+            createdBy);
+    }
+
     private void cleanDb() {
         JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        migrateJdbc.update("DELETE FROM sn_business.application_file");
+        migrateJdbc.update("DELETE FROM sn_business.guarantor");
+        migrateJdbc.update("DELETE FROM sn_business.guarantor_lock");
+        migrateJdbc.update("DELETE FROM sn_business.loan_application");
+        migrateJdbc.update("DELETE FROM sn_business.customer_file");
+        migrateJdbc.update("DELETE FROM sn_business.customer");
         migrateJdbc.update("DELETE FROM sn_core.stage_event");
         migrateJdbc.update("DELETE FROM sn_core.audit_log");
         migrateJdbc.update("DELETE FROM sn_core.user_branch");
@@ -172,7 +196,7 @@ class StageEngineIntegrationTest {
         List<Permission> pipelinePerms = permissionRepository.findAll().stream()
             .filter(p -> p.getCode().startsWith("pipeline."))
             .toList();
-        assertThat(pipelinePerms).hasSize(8);
+        assertThat(pipelinePerms).hasSize(9);
 
         Role admin = roleRepository.findByCode("ADMIN").orElseThrow();
         Map<Long, DataScope> adminScopes = rolePermissionRepository.findByRoleId(admin.getId()).stream()
@@ -192,7 +216,7 @@ class StageEngineIntegrationTest {
     @Test // I2
     void businessHappyPathWritesSixStageEventsAndAuditLogs() {
         setAuth(actorUserId, LoanType.BUSINESS, Set.of(10L), ALL_STAGE_ACT_CODES, DataScope.BRANCH);
-        businessStagePort.seed(101L, null, null, null, 10L, actorUserId);
+        seedBusinessApp(101L, null, null, null, 10L, actorUserId);
 
         StageRef ref = new StageRef(LoanType.BUSINESS, 101L);
         StageView started = stageEngine.start(ref);
@@ -250,7 +274,7 @@ class StageEngineIntegrationTest {
 
     @Test // I4, I5, I6
     void completeEnforcesActionPermissionBranchScopeAndOwnScope() {
-        businessStagePort.seed(301L, "DOCUMENTS", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS, 10L, actorUserId);
+        seedBusinessApp(301L, "DOCUMENTS", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS, 10L, actorUserId);
         StageRef ref = new StageRef(LoanType.BUSINESS, 301L);
 
         // I4: lacks pipeline.documents.act
@@ -282,7 +306,7 @@ class StageEngineIntegrationTest {
             DataScope.BRANCH);
 
         // I7: sendBack TELE_VERIFICATION -> DOCUMENTS, then complete(DOCUMENTS) -> TELE_VERIFICATION
-        businessStagePort.seed(401L, "TELE_VERIFICATION", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS, 10L, actorUserId);
+        seedBusinessApp(401L, "TELE_VERIFICATION", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS, 10L, actorUserId);
         mockMvc.perform(post("/api/pipeline/applications/401/send-back")
                 .with(authentication(teleAuth))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -314,7 +338,7 @@ class StageEngineIntegrationTest {
             .hasSize(beforeCount);
 
         // I10: holding only pipeline.fee.act while app is at DOCUMENTS -> 403
-        businessStagePort.seed(402L, "DOCUMENTS", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS, 10L, actorUserId);
+        seedBusinessApp(402L, "DOCUMENTS", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS, 10L, actorUserId);
         Authentication feeOnly = authFor(actorUserId, LoanType.BUSINESS, Set.of(10L),
             Set.of(PipelinePermissions.PIPELINE_FEE_ACT), DataScope.ALL);
         mockMvc.perform(post("/api/pipeline/applications/402/reject")
@@ -335,7 +359,9 @@ class StageEngineIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.stageStatus").value("FAILED"))
             .andExpect(jsonPath("$.status").value("REJECTED"));
-        assertThat(businessStagePort.rejectionReason(402L)).contains("Forged KYC");
+        assertThat(appJdbc.queryForObject(
+            "SELECT rejection_reason FROM sn_business.loan_application WHERE id = 402", String.class))
+            .isEqualTo("Forged KYC");
 
         mockMvc.perform(post("/api/pipeline/applications/402/send-back")
                 .with(authentication(teleAuth))
@@ -427,7 +453,7 @@ class StageEngineIntegrationTest {
 
         // I13: create 2 events for app 501 on branch 10
         setAuth(actorUserId, LoanType.BUSINESS, Set.of(10L), ALL_STAGE_ACT_CODES, DataScope.BRANCH);
-        businessStagePort.seed(501L, null, null, null, 10L, actorUserId);
+        seedBusinessApp(501L, null, null, null, 10L, actorUserId);
         stageEngine.start(new StageRef(LoanType.BUSINESS, 501L));
         stageEngine.complete(new StageRef(LoanType.BUSINESS, 501L), "DOCUMENTS", "Verified");
 
@@ -453,7 +479,7 @@ class StageEngineIntegrationTest {
 
     @Test // I14
     void concurrentCompleteAllowsOnlyOneWinnerAndThrowsConflictForSecond() throws Exception {
-        businessStagePort.seed(601L, "DOCUMENTS", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS, 10L, actorUserId);
+        seedBusinessApp(601L, "DOCUMENTS", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS, 10L, actorUserId);
         StageRef ref = new StageRef(LoanType.BUSINESS, 601L);
 
         CountDownLatch ready = new CountDownLatch(2);
@@ -497,7 +523,7 @@ class StageEngineIntegrationTest {
 
     @Test // rule 11 before rule 10 (spec §8 steps 3-4): stale screen without the current stage's code -> 403
     void staleScreenChecksCurrentStagePermissionBeforeConflict() throws Exception {
-        businessStagePort.seed(611L, "TELE_VERIFICATION", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS,
+        seedBusinessApp(611L, "TELE_VERIFICATION", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS,
             10L, actorUserId);
 
         Authentication docsOnly = authFor(actorUserId, LoanType.BUSINESS, Set.of(10L),
@@ -542,7 +568,7 @@ class StageEngineIntegrationTest {
     void sendBackAndCompleteRejectBadTargetsAndLongRemarks() throws Exception {
         Authentication teleAuth = authFor(actorUserId, LoanType.BUSINESS, Set.of(10L),
             Set.of(PipelinePermissions.PIPELINE_TELE_VERIFICATION_ACT), DataScope.ALL);
-        businessStagePort.seed(621L, "TELE_VERIFICATION", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS,
+        seedBusinessApp(621L, "TELE_VERIFICATION", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS,
             10L, actorUserId);
 
         for (String target : List.of("TELE_VERIFICATION", "FEE")) {
@@ -597,7 +623,7 @@ class StageEngineIntegrationTest {
     @Test // rule 14: audit before-state is the locked row's state, not derived from the stage list
     void auditBeforeStateComesFromTheLockedApplication() {
         // Unusual (e.g. migrated) row: APPROVED while still at TELE_VERIFICATION.
-        businessStagePort.seed(631L, "TELE_VERIFICATION", StageStatus.SENT_BACK, ApplicationStatus.APPROVED,
+        seedBusinessApp(631L, "TELE_VERIFICATION", StageStatus.SENT_BACK, ApplicationStatus.APPROVED,
             10L, actorUserId);
         setAuth(actorUserId, LoanType.BUSINESS, Set.of(10L),
             Set.of(PipelinePermissions.PIPELINE_TELE_VERIFICATION_ACT), DataScope.ALL);
@@ -618,7 +644,7 @@ class StageEngineIntegrationTest {
     @Test // I17
     void moduleRollbackRevertsStageEventAuditLogAndPortState() {
         setAuth(actorUserId, LoanType.BUSINESS, Set.of(10L), ALL_STAGE_ACT_CODES, DataScope.ALL);
-        businessStagePort.seed(701L, "DOCUMENTS", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS, 10L, actorUserId);
+        seedBusinessApp(701L, "DOCUMENTS", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS, 10L, actorUserId);
 
         assertThatThrownBy(() -> transactionTemplate.executeWithoutResult(status -> {
             stageEngine.complete(new StageRef(LoanType.BUSINESS, 701L), "DOCUMENTS", "Will rollback");

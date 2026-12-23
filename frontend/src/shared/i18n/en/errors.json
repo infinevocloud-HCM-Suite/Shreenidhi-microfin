@@ -138,6 +138,9 @@
   "HANDOVER_EXCEEDS_EXPECTED": "Cash handed exceeds expected cash in hand. Record missing receipts first.",
   "CASH_LIMIT_EXCEEDED": "Cash limit reached. Hand over cash at the branch, or take this payment by UPI / bank transfer.",
   "HANDOVER_SELF_CONFIRM": "You cannot confirm your own cash handover.",
+  "INVALID_FILTER": "One or more filter or sort options are invalid.",
+  "INVALID_PAGE_SIZE": "Page size must be between 1 and 100.",
+  "EXPORT_LIMIT_EXCEEDED": "More than 5,000 loans match your filters. Please narrow your filters before exporting.",
   "NETWORK": "Unable to reach the server. Check your connection and try again.",
   "UNKNOWN": "Request failed. Please try again."
 }

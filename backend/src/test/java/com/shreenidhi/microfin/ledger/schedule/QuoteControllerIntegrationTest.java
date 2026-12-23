@@ -193,10 +193,8 @@ class QuoteControllerIntegrationTest {
                 .with(authentication(auth(LoanType.BUSINESS, LoanPermissions.LOAN_QUOTE)))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.rateSource").value("PRODUCT"))
-            .andExpect(jsonPath("$.interestRate").value(1.5))
-            .andExpect(jsonPath("$.totalInterest").value(18000.0));
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("RATE_OVERRIDE_NOT_ALLOWED"));
 
         mockMvc.perform(post("/api/loans/quote")
                 .with(authentication(auth(LoanType.BUSINESS, LoanPermissions.LOAN_QUOTE, LoanPermissions.LOAN_RATE_OVERRIDE)))

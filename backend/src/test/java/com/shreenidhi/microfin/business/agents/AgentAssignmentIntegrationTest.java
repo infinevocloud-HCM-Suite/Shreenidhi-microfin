@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignment;
 import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignmentRepository;
@@ -781,6 +782,10 @@ class AgentAssignmentIntegrationTest {
         migrateJdbc.update("DELETE FROM sn_business.loan_installment");
         migrateJdbc.update("DELETE FROM sn_business.loan_status_history");
         migrateJdbc.update("DELETE FROM sn_business.loan_account");
+        migrateJdbc.update("DELETE FROM sn_business.application_file");
+        migrateJdbc.update("DELETE FROM sn_business.guarantor");
+        migrateJdbc.update("DELETE FROM sn_business.guarantor_lock");
+        migrateJdbc.update("DELETE FROM sn_business.loan_application");
         migrateJdbc.update("DELETE FROM sn_business.customer_file");
         migrateJdbc.update("DELETE FROM sn_business.customer");
         migrateJdbc.update("DELETE FROM sn_core.audit_log");
@@ -859,10 +864,11 @@ class AgentAssignmentIntegrationTest {
     }
 
     private BusinessLoanAccount saveLoan(String number, Long branchId, LoanStatus status) {
+        long borrowerId = TestCustomers.insert(appJdbc, branchId);
         BusinessLoanAccount l = new BusinessLoanAccount();
-        l.setApplicationId(Math.abs(UUID.randomUUID().getMostSignificantBits()));
+        l.setApplicationId(TestBusinessApplications.insert(appJdbc, borrowerId, branchId, productId));
         l.setLoanNumber(number);
-        l.setBorrowerId(TestCustomers.insert(appJdbc, branchId));
+        l.setBorrowerId(borrowerId);
         l.setBranchId(branchId);
         l.setProductId(productId);
         l.setPrincipal(new BigDecimal("10000.00"));

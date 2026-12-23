@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | C. Business loans (C2) — `docs/order-of-work.md` |
 | Loan type | Business |
 | Branch | `feature/T-34-business-application` (from `develop`) |

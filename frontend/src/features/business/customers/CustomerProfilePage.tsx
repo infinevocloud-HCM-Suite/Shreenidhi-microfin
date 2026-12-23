@@ -23,6 +23,7 @@ import { useNavigate, useParams } from 'react-router';
 import { useNotify } from '../../../shared/feedback/useNotify';
 import { formatDate, formatMoney } from '../../../shared/format';
 import { Can } from '../../core/auth/Can';
+import { useCan } from '../../core/auth/useCan';
 import { CustomerDialog } from './CustomerDialog';
 import { CustomerFilesPanel } from './CustomerFilesPanel';
 import { CustomerIdentityDialog } from './CustomerIdentityDialog';
@@ -46,6 +47,7 @@ export function CustomerProfilePage() {
   const customerId = Number(id);
   const navigate = useNavigate();
   const { t } = useTranslation(['customers', 'common']);
+  const canViewApplications = useCan('pipeline.application.view');
   const notify = useNotify();
 
   const [profile, setProfile] = useState<CustomerProfileResponse | null>(null);
@@ -169,6 +171,7 @@ export function CustomerProfilePage() {
         <Tab label={t('customers:profile.tabs.details')} />
         <Tab label={t('customers:profile.tabs.documents')} />
         <Tab label={t('customers:profile.tabs.loans')} />
+        {canViewApplications && <Tab label={t('customers:profile.tabs.applications')} />}
       </Tabs>
 
       {tab === 0 && (
@@ -283,6 +286,96 @@ export function CustomerProfilePage() {
             </Table>
           </TableContainer>
         </Paper>
+      )}
+
+      {tab === 3 && (
+        <Can action="pipeline.application.view">
+          <Stack spacing={2.5}>
+            <Paper variant="outlined">
+              <Box sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+                <Typography variant="subtitle2">{t('customers:profile.applicationsTitle')}</Typography>
+              </Box>
+              <TableContainer>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>{t('customers:profile.applicationColumns.applicationNumber')}</TableCell>
+                      <TableCell>{t('customers:profile.applicationColumns.product')}</TableCell>
+                      <TableCell align="right">{t('customers:profile.applicationColumns.amount')}</TableCell>
+                      <TableCell>{t('customers:profile.applicationColumns.stage')}</TableCell>
+                      <TableCell>{t('customers:profile.applicationColumns.stageStatus')}</TableCell>
+                      <TableCell>{t('customers:profile.applicationColumns.status')}</TableCell>
+                      <TableCell>{t('customers:profile.applicationColumns.appliedOn')}</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {(profile.applications ?? []).length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} align="center" sx={{ py: 3 }}>
+                          <Typography color="text.secondary">{t('customers:profile.noApplications')}</Typography>
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      profile.applications.map((app) => (
+                        <TableRow key={app.id}>
+                          <TableCell>{app.applicationNumber}</TableCell>
+                          <TableCell>{app.productName}</TableCell>
+                          <TableCell align="right">{formatMoney(app.requestedAmount)}</TableCell>
+                          <TableCell>
+                            <Chip size="small" label={app.currentStage ?? '—'} variant="outlined" />
+                          </TableCell>
+                          <TableCell>{app.stageStatus}</TableCell>
+                          <TableCell>
+                            <Chip size="small" label={app.status} />
+                          </TableCell>
+                          <TableCell>{formatDate(app.appliedOn)}</TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </Paper>
+
+            <Paper variant="outlined">
+              <Box sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+                <Typography variant="subtitle2">{t('customers:profile.guaranteesTitle')}</Typography>
+              </Box>
+              <TableContainer>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>{t('customers:profile.guaranteeColumns.applicationNumber')}</TableCell>
+                      <TableCell>{t('customers:profile.guaranteeColumns.borrower')}</TableCell>
+                      <TableCell>{t('customers:profile.guaranteeColumns.status')}</TableCell>
+                      <TableCell>{t('customers:profile.guaranteeColumns.appliedOn')}</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {(profile.guarantees ?? []).length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={4} align="center" sx={{ py: 3 }}>
+                          <Typography color="text.secondary">{t('customers:profile.noGuarantees')}</Typography>
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      profile.guarantees.map((g) => (
+                        <TableRow key={`${g.applicationId}-${g.seqNo}`}>
+                          <TableCell>{g.applicationNumber}</TableCell>
+                          <TableCell>{g.borrowerName}</TableCell>
+                          <TableCell>
+                            <Chip size="small" label={g.status} />
+                          </TableCell>
+                          <TableCell>{formatDate(g.appliedOn)}</TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </Paper>
+          </Stack>
+        </Can>
       )}
 
       <CustomerDialog
