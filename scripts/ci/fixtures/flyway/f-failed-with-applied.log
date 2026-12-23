@@ -1,0 +1,4 @@
+Status: Failed
+Flyway Community Edition 10.20.1 by Redgate
+Successfully applied 1 migration to schema `sn_core`, now at version v13
+ERROR: Migration V14__broken.sql failed

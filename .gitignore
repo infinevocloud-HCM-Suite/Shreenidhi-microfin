@@ -8,6 +8,7 @@
 backend/target/
 *.class
 *.log
+!scripts/ci/fixtures/flyway/*.log
 
 # frontend
 frontend/node_modules/
@@ -29,3 +30,6 @@ Thumbs.db
 # Local FileStore (FILE_STORE_DIR default ./data/files)
 data/
 backend/data/
+
+# Frontend app build output and Capacitor build artifacts (T-30)
+frontend/dist-app/

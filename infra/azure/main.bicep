@@ -30,6 +30,12 @@ param apiImage string = 'mcr.microsoft.com/k8se/quickstart:latest'
 @description('Bootstrap mode disables probes before first real API image')
 param bootstrap bool = true
 
+@description('Minimum accepted Android app versionCode; admins pass the live value from live-image.sh (T-30 rule 27)')
+param appMinVersionCode string = '0'
+
+@description('Android signing secrets are seeded in Key Vault (enables per-secret roles, T-30 rule 28)')
+param androidSecretsSeeded bool = false
+
 @description('Deploy Key Vault first so secrets can be seeded before MySQL reads mysql-admin-password')
 @allowed([
   'keyvault'
@@ -199,7 +205,26 @@ module containerapps 'modules/containerapps.bicep' = if (isAll) {
     dbHost: isAll ? mysql!.outputs.primaryFqdn : ''
     reportDbHost: isAll ? (deployReplica ? mysql!.outputs.replicaFqdn : mysql!.outputs.primaryFqdn) : ''
     corsAllowedOrigins: isAll ? 'https://${empty(webHost) ? staticweb!.outputs.defaultHostname : webHost},https://localhost' : ''
+    appMinVersionCode: appMinVersionCode
+    appDownloadUrl: isAll ? 'https://${empty(webHost) ? staticweb!.outputs.defaultHostname : webHost}/downloads/shreenidhi-finance.apk' : ''
     caeSubnetId: isAll ? vnet!.outputs.caeSubnetId : ''
+    tags: tags
+  }
+}
+
+// T-30 rule 26: Flyway migration job, pinned and started by the deploy pipeline.
+module flywayJob 'modules/flyway-job.bicep' = if (isAll) {
+  name: 'deploy-flyway-job-${env}'
+  params: {
+    location: location
+    env: env
+    containerAppEnvId: isAll ? containerapps!.outputs.environmentId : ''
+    acrLoginServer: isAll ? registry!.outputs.loginServer : ''
+    keyVaultUri: keyvault.outputs.keyVaultUri
+    appIdentityId: isAll ? identity!.outputs.appIdentityId : ''
+    apiImage: apiImage
+    dbHost: isAll ? mysql!.outputs.primaryFqdn : ''
+    appInsightsConnectionString: isAll ? monitoring!.outputs.appInsightsConnectionString : ''
     tags: tags
   }
 }
@@ -248,6 +273,8 @@ module rbac 'modules/rbac.bicep' = {
     deployReplica: deployReplica
     mysqlReplicaName: isAll ? mysql!.outputs.replicaName : ''
     staticWebName: isAll ? staticweb!.outputs.staticWebName : ''
+    flywayJobName: isAll ? flywayJob!.outputs.jobName : ''
+    androidSecretsSeeded: androidSecretsSeeded
   }
 }
 

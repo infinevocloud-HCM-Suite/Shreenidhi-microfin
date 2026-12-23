@@ -28,6 +28,7 @@ import { UserFormPage } from '../features/core/users/UserFormPage';
 import { UsersPage } from '../features/core/users/UsersPage';
 import { NotFoundPage } from '../shared/pages/NotFoundPage';
 import { UnauthorizedPage } from '../shared/pages/UnauthorizedPage';
+import { UpdateRequiredPage } from '../features/core/app/UpdateRequiredPage';
 import { APP_ROUTES } from './appRoutes';
 import { AppLayout } from './layout/AppLayout';
 import { AppIndexRedirect } from './routing/AppIndexRedirect';
@@ -105,6 +106,10 @@ export const router = createBrowserRouter([
   {
     path: '/unauthorized',
     element: <UnauthorizedPage />,
+  },
+  {
+    path: '/update-required',
+    element: <UpdateRequiredPage />,
   },
   {
     path: '/not-found',

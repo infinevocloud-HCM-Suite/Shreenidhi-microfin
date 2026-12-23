@@ -1,0 +1,112 @@
+name: Rollback production
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to roll back to (must match release-*)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    environment: production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Validate release tag and download release assets
+        id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.inputs.release_tag }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^release- ]]; then
+            echo "::error::release_tag must match release-* (got '$RELEASE_TAG')." >&2
+            exit 1
+          fi
+
+          sha=$(gh api "repos/${{ github.repository }}/git/ref/tags/${RELEASE_TAG}" --jq '.object.sha')
+          sha7="${sha:0:7}"
+          mkdir -p rollback-assets
+          gh release download "$RELEASE_TAG" \
+            --repo "${{ github.repository }}" \
+            --pattern "web-${sha7}.zip" \
+            --dir rollback-assets
+
+          {
+            echo "sha=${sha}"
+            echo "sha7=${sha7}"
+            echo "tag=git-${sha}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Restore backend revision and shift traffic
+        env:
+          SHA: ${{ steps.rel.outputs.sha }}
+          SHA7: ${{ steps.rel.outputs.sha7 }}
+          TAG: ${{ steps.rel.outputs.tag }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          curr=$(az containerapp ingress traffic show -g rg-sn-prod -n ca-sn-api-prod \
+            --query "[?weight>0].revisionName | [0]" -o tsv || true)
+
+          target=$(az containerapp revision list -g rg-sn-prod -n ca-sn-api-prod \
+            --query "sort_by([?ends_with(name, '-${SHA7}')], &properties.createdTime)[-1].name" -o tsv || true)
+
+          if [ -n "$target" ]; then
+            echo "Activating existing revision $target..."
+            az containerapp revision activate -g rg-sn-prod -n ca-sn-api-prod --revision "$target"
+          else
+            rb_sfx="rb${RUN_NUMBER}-${SHA7}"
+            target="ca-sn-api-prod--${rb_sfx}"
+            echo "Previous revision not found; creating $target from image sn-api:${TAG}..."
+            az containerapp update -g rg-sn-prod -n ca-sn-api-prod \
+              --image "acrsnprod.azurecr.io/sn-api:${TAG}" \
+              --revision-suffix "$rb_sfx"
+            if [ -n "$curr" ]; then
+              az containerapp ingress traffic set -g rg-sn-prod -n ca-sn-api-prod --revision-weight "${curr}=100"
+            fi
+          fi
+
+          bash scripts/ci/wait-revision.sh rg-sn-prod ca-sn-api-prod "$target"
+
+          if [ -n "$curr" ] && [ "$curr" != "$target" ]; then
+            if ! az containerapp ingress traffic set -g rg-sn-prod -n ca-sn-api-prod \
+              --revision-weight "${target}=100" "${curr}=0"; then
+              echo "::error::Traffic shift failed; restoring ${curr}=100." >&2
+              az containerapp ingress traffic set -g rg-sn-prod -n ca-sn-api-prod --revision-weight "${curr}=100" || true
+              exit 1
+            fi
+          else
+            az containerapp ingress traffic set -g rg-sn-prod -n ca-sn-api-prod --revision-weight "${target}=100"
+          fi
+
+      - name: Restore Static Web App and smoke test
+        env:
+          SHA: ${{ steps.rel.outputs.sha }}
+          SHA7: ${{ steps.rel.outputs.sha7 }}
+        run: |
+          mkdir -p dist-rollback
+          unzip -q "rollback-assets/web-${SHA7}.zip" -d dist-rollback
+          swa_token=$(az staticwebapp secrets list -n swa-sn-web-prod --query "properties.apiKey" -o tsv)
+          echo "::add-mask::${swa_token}"
+          npx --yes @azure/static-web-apps-cli deploy dist-rollback \
+            --deployment-token "$swa_token" \
+            --env production
+
+          bash scripts/ci/smoke.sh "${{ vars.WEB_HOST }}" "$SHA"

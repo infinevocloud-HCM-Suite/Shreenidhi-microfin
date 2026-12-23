@@ -1,6 +1,10 @@
 # application-prod.yml — Azure production. Every value comes from the environment
 # (Container App env vars; secrets via Key Vault references). Nothing secret here.
 spring:
+  flyway:
+    # The app never migrates in production (T-30 rule 19): Flyway runs only in caj-flyway-prod
+    # with SPRING_PROFILES_ACTIVE=prod,migrate, where application-migrate.yml re-enables it.
+    enabled: false
   datasource:
     url: jdbc:mysql://${DB_HOST}:3306/sn_core?sslMode=${DB_SSL_MODE:VERIFY_IDENTITY}&serverTimezone=Asia/Kolkata
     username: ${DB_USER}

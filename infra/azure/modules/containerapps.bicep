@@ -43,6 +43,12 @@ param reportDbHost string
 @description('Comma-separated allowed CORS origins (empty before DNS setup)')
 param corsAllowedOrigins string = ''
 
+@description('Minimum accepted Android app versionCode; the pipeline raises it per release and an admin deploy passes the live value (T-30 rules 23, 27)')
+param appMinVersionCode string = '0'
+
+@description('Where the app build downloads the current APK (empty before DNS setup)')
+param appDownloadUrl string = ''
+
 @description('Container Apps Environment subnet resource id inside vnet-sn-prod')
 param caeSubnetId string
 
@@ -161,11 +167,6 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
           identity: appIdentityId
         }
         {
-          name: 'db-migrate-password'
-          keyVaultUrl: '${kvBase}/db-migrate-password'
-          identity: appIdentityId
-        }
-        {
           name: 'db-report-password'
           keyVaultUrl: '${kvBase}/db-report-password'
           identity: appIdentityId
@@ -197,8 +198,8 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'DB_HOST', value: dbHost }
             { name: 'DB_USER', value: 'sn_app' }
             { name: 'DB_PASSWORD', secretRef: 'db-app-password' }
-            { name: 'FLYWAY_USER', value: 'sn_migrate' }
-            { name: 'FLYWAY_PASSWORD', secretRef: 'db-migrate-password' }
+            // FLYWAY_* removed (T-30 rule 27): the app never migrates in production; only
+            // caj-flyway-prod (modules/flyway-job.bicep) holds the sn_migrate credentials.
             { name: 'REPORT_DB_HOST', value: reportDbHost }
             { name: 'REPORT_DB_USER', value: 'sn_report' }
             { name: 'REPORT_DB_PASSWORD', secretRef: 'db-report-password' }
@@ -207,6 +208,11 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'FILE_STORE_DIR', value: '/tmp/files' }
             { name: 'MAIL_PROVIDER', value: 'log' }
             { name: 'CORS_ALLOWED_ORIGINS', value: corsAllowedOrigins }
+            // T-30 rules 23, 27, 29: version marker, minimum app version and download link live on
+            // the revision, so a rollback brings that release's values back with it.
+            { name: 'APP_VERSION', value: contains(apiImage, ':') ? last(split(apiImage, ':')) : apiImage }
+            { name: 'APP_MIN_VERSION_CODE', value: appMinVersionCode }
+            { name: 'APP_DOWNLOAD_URL', value: appDownloadUrl }
             { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsightsConnectionString }
           ]
           probes: probes
