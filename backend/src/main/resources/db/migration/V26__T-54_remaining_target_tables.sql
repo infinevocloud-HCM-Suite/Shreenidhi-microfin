@@ -1,5 +1,5 @@
--- backend/src/main/resources/db/migration/V25__T-54_remaining_target_tables.sql
--- Spec drafted this as V27; T-21 took V23 and T-34 took V24 on develop, so this is V25.
+-- backend/src/main/resources/db/migration/V26__T-54_remaining_target_tables.sql
+-- Spec drafted this as V27; T-21 took V23, T-34 took V24 and T-20 took V25 on develop, so this is V26.
 -- T-54: the 20 target tables not created by earlier tickets (2 sn_core, 6 sn_business, 12 sn_group).
 -- Tables only: no permission, menu or setting rows. Needs V24 (T-34: loan_application, guarantor,
 -- application_file). No cross-schema foreign keys (database.md).

@@ -23,7 +23,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.mysql.MySQLContainer;
 
-/** Integration tests I2, I3, I5–I16, I18, I20 for T-54 (V25 remaining target tables). */
+/** Integration tests I1 (version applied), I2, I3, I5–I18, I20 for T-54 (V26 remaining target tables). */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
@@ -169,16 +169,27 @@ class RemainingTargetTablesSchemaIntegrationTest {
         }
     }
 
+    @Test // I1 (V26 applied), I17 (the context of this class started with ddl-auto=validate after V26)
+    void v26IsAppliedAndTheContextStartsOnIt() {
+        Integer applied = migrateJdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.flyway_schema_history WHERE version = '26' AND success = 1 "
+                + "AND script = 'V26__T-54_remaining_target_tables.sql'", Integer.class);
+        assertThat(applied).isEqualTo(1);
+        assertThat(appJdbc.queryForObject("SELECT 1", Integer.class)).isEqualTo(1);
+    }
+
     @Test // I5
     void appUserGrantsMatchInsertOnlyVsMutableAllowlists() {
         for (String qualified : ALL_20_TABLES) {
             if (INSERT_ONLY_6.contains(qualified)) {
                 assertThatThrownBy(() -> appJdbc.update("UPDATE " + qualified + " SET updated_by = 1 WHERE id = -1"))
                     .as("UPDATE must be denied on %s", qualified)
-                    .isInstanceOf(DataAccessException.class);
+                    .isInstanceOf(DataAccessException.class)
+                    .hasStackTraceContaining("UPDATE command denied");
                 assertThatThrownBy(() -> appJdbc.update("DELETE FROM " + qualified + " WHERE id = -1"))
                     .as("DELETE must be denied on %s", qualified)
-                    .isInstanceOf(DataAccessException.class);
+                    .isInstanceOf(DataAccessException.class)
+                    .hasStackTraceContaining("DELETE command denied");
             } else {
                 assertThat(appJdbc.update("UPDATE " + qualified + " SET updated_by = 1 WHERE id = -1"))
                     .as("UPDATE must be allowed on %s", qualified).isZero();
@@ -335,7 +346,8 @@ class RemainingTargetTablesSchemaIntegrationTest {
                 + "VALUES ('RPT', 'BUSINESS', NULL, 'ops@example.test', 'WEEKLY', '09:00:00', 'TUE', NOW(3), NOW(3), 1)"))
             .isInstanceOf(DuplicateKeyException.class);
 
-        // I16: duplicate migrated_from rejected (sample across schemas; centre already has 'leg-c1')
+        // I16: duplicate migrated_from rejected. One real duplicate insert (centre already has 'leg-c1'); for
+        // all 15 tables a unique index on migrated_from alone, which is what makes MySQL refuse a duplicate.
         assertThatThrownBy(() -> migrateJdbc.update(
             "INSERT INTO sn_group.centre (centre_number, name, branch_id, meeting_day, migrated_from, created_at, created_by) VALUES ('C3', 'Centre 3', ?, 'MON', 'leg-c1', NOW(3), 1)", branchId))
             .isInstanceOf(DuplicateKeyException.class);
@@ -351,10 +363,13 @@ class RemainingTargetTablesSchemaIntegrationTest {
         for (String t : migratedTables) {
             String[] p = t.split("\\.");
             Integer uks = migrateJdbc.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.statistics "
-                    + "WHERE table_schema = ? AND table_name = ? AND column_name = 'migrated_from' AND non_unique = 0",
+                "SELECT COUNT(*) FROM information_schema.statistics s "
+                    + "WHERE s.table_schema = ? AND s.table_name = ? AND s.column_name = 'migrated_from' "
+                    + "AND s.non_unique = 0 AND s.seq_in_index = 1 "
+                    + "AND (SELECT COUNT(*) FROM information_schema.statistics s2 WHERE s2.table_schema = s.table_schema "
+                    + "AND s2.table_name = s.table_name AND s2.index_name = s.index_name) = 1",
                 Integer.class, p[0], p[1]);
-            assertThat(uks).as("unique key on migrated_from for %s", t).isGreaterThanOrEqualTo(1);
+            assertThat(uks).as("single-column unique key on migrated_from for %s", t).isGreaterThanOrEqualTo(1);
         }
 
         // I18: group loan_account FKs to member and member_loan_application
@@ -362,10 +377,12 @@ class RemainingTargetTablesSchemaIntegrationTest {
         assertThatThrownBy(() -> migrateJdbc.update(
             "INSERT INTO sn_group.loan_account (application_id, loan_number, borrower_id, branch_id, product_id, principal, interest_rate, rate_basis, interest_method, tenure_months, repayment_frequency, total_interest, total_receivable, instalment_amount, instalment_count, disbursed_on, start_date, end_date, status, status_changed_at, created_at, created_by) "
                 + "VALUES (?, 'GL-BAD-M', 999999, ?, 1, 1000.00, 1.5000, 'MONTHLY', 'FLAT', 12, 'WEEKLY', 180.00, 1180.00, 22.69, 52, '2026-01-10', '2026-01-17', '2027-01-09', 'ACTIVE', NOW(3), NOW(3), 1)", gaId, branchId))
-            .isInstanceOf(DataIntegrityViolationException.class);
+            .isInstanceOf(DataIntegrityViolationException.class)
+            .hasStackTraceContaining("fk_loan_account_borrower");
         assertThatThrownBy(() -> migrateJdbc.update(
             "INSERT INTO sn_group.loan_account (application_id, loan_number, borrower_id, branch_id, product_id, principal, interest_rate, rate_basis, interest_method, tenure_months, repayment_frequency, total_interest, total_receivable, instalment_amount, instalment_count, disbursed_on, start_date, end_date, status, status_changed_at, created_at, created_by) "
                 + "VALUES (999999, 'GL-BAD-A', ?, ?, 1, 1000.00, 1.5000, 'MONTHLY', 'FLAT', 12, 'WEEKLY', 180.00, 1180.00, 22.69, 52, '2026-01-10', '2026-01-17', '2027-01-09', 'ACTIVE', NOW(3), NOW(3), 1)", m1, branchId))
-            .isInstanceOf(DataIntegrityViolationException.class);
+            .isInstanceOf(DataIntegrityViolationException.class)
+            .hasStackTraceContaining("fk_loan_account_application");
     }
 }

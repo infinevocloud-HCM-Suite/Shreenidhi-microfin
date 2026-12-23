@@ -194,7 +194,7 @@ class CoreAndLedgerSchemaIntegrationTest {
             String.class);
         assertThat(installedBy).hasSizeGreaterThanOrEqualTo(2).containsOnly(TestcontainersConfiguration.MIGRATE_USER);
 
-        // V1..V24: 32 in sn_core + V25 2 = 34; 18 in sn_business + V25 6 = 24; 11 in sn_group + V25 12 = 23.
+        // V1..V25: 32 in sn_core + V26 2 = 34; 18 in sn_business + V26 6 = 24; 11 in sn_group + V26 12 = 23.
         assertThat(tableCount("sn_core")).isEqualTo(34);
         assertThat(tableCount("sn_business")).isEqualTo(24);
         assertThat(tableCount("sn_group")).isEqualTo(23);
