@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -49,6 +50,10 @@ class DatabasePrivilegesIntegrationTest {
             migrateJdbc.update("DELETE FROM " + schema + ".loan_status_history");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        migrateJdbc.update("DELETE FROM sn_business.application_file");
+        migrateJdbc.update("DELETE FROM sn_business.guarantor");
+        migrateJdbc.update("DELETE FROM sn_business.guarantor_lock");
+        migrateJdbc.update("DELETE FROM sn_business.loan_application");
         migrateJdbc.update("DELETE FROM sn_business.customer_file");
         migrateJdbc.update("DELETE FROM sn_business.customer");
         migrateJdbc.update("DELETE FROM sn_core.notification_outbox");
@@ -100,7 +105,10 @@ class DatabasePrivilegesIntegrationTest {
 
         // 4..13/13: loan_charge, loan_receipt, loan_allocation, journal_entry, journal_line in both sn_business and sn_group
         for (String schema : List.of("sn_business", "sn_group")) {
-            long appId = schema.equals("sn_business") ? 3001L : 3002L;
+            long borrowerId = schema.equals("sn_business") ? TestCustomers.insert(appJdbc, 1L) : 1L;
+            long appId = schema.equals("sn_business")
+                ? TestBusinessApplications.insert(appJdbc, borrowerId, 1L)
+                : 3002L;
             String prefix = schema.equals("sn_business") ? "B001" : "G001";
 
             Integer legacyChargeCols = appJdbc.queryForObject(
@@ -109,7 +117,6 @@ class DatabasePrivilegesIntegrationTest {
                 Integer.class, schema);
             assertThat(legacyChargeCols).isZero();
 
-            long borrowerId = schema.equals("sn_business") ? TestCustomers.insert(appJdbc, 1L) : 1L;
             appJdbc.update(
                 "INSERT INTO " + schema + ".loan_account (application_id, loan_number, borrower_id, branch_id, product_id, "
                     + "principal, interest_rate, rate_basis, tenure_months, repayment_frequency, total_interest, total_receivable, "

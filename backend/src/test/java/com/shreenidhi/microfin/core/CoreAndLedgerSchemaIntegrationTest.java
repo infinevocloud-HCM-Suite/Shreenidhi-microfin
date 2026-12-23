@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.CurrentUser;
@@ -156,6 +157,10 @@ class CoreAndLedgerSchemaIntegrationTest {
             migrateJdbc.update("DELETE FROM " + schema + ".loan_status_history");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        migrateJdbc.update("DELETE FROM sn_business.application_file");
+        migrateJdbc.update("DELETE FROM sn_business.guarantor");
+        migrateJdbc.update("DELETE FROM sn_business.guarantor_lock");
+        migrateJdbc.update("DELETE FROM sn_business.loan_application");
         migrateJdbc.update("DELETE FROM sn_business.customer_file");
         migrateJdbc.update("DELETE FROM sn_business.customer");
         migrateJdbc.update("DELETE FROM sn_core.notification_outbox");
@@ -185,9 +190,9 @@ class CoreAndLedgerSchemaIntegrationTest {
             String.class);
         assertThat(installedBy).hasSizeGreaterThanOrEqualTo(2).containsOnly(TestcontainersConfiguration.MIGRATE_USER);
 
-        // 16 T-07 + V1 job_run_log + flyway_schema_history + V4 stage_event + 10 T-32 + 2 T-06 + V12 ledger_account = 32 in sn_core; 9 each in loan schemas + V16 agent_loan_assignment + V19 customer + customer_file (sn_business) + V20 receipt_reversal_request (both) + V22 foreclosure (both); V21 T-37 alters only.
+        // 16 T-07 + V1 job_run_log + flyway_schema_history + V4 stage_event + 10 T-32 + 2 T-06 + V12 ledger_account = 32 in sn_core; 9 each in loan schemas + V16 agent_loan_assignment + V19 customer + customer_file + V24 4 application tables (sn_business) + V20 receipt_reversal_request (both) + V22 foreclosure (both); V21 T-37 alters only.
         assertThat(tableCount("sn_core")).isEqualTo(32);
-        assertThat(tableCount("sn_business")).isEqualTo(14);
+        assertThat(tableCount("sn_business")).isEqualTo(18);
         assertThat(tableCount("sn_group")).isEqualTo(11);
 
         List<String> bizCols = columnSignatures("sn_business");
@@ -456,7 +461,7 @@ class CoreAndLedgerSchemaIntegrationTest {
             "SELECT CONCAT(table_name, '.', column_name, ':', column_type, ':', is_nullable, ':', "
                 + "COALESCE(column_default, '<null>')) "
                 + "FROM information_schema.columns "
-                + "WHERE table_schema = ? AND table_name NOT IN ('agent_loan_assignment', 'customer', 'customer_file') "  // business-only tables (T-36, T-33)
+                + "WHERE table_schema = ? AND table_name NOT IN ('agent_loan_assignment', 'customer', 'customer_file', 'loan_application', 'guarantor', 'guarantor_lock', 'application_file') "  // business-only tables (T-36, T-33, T-34)
                 + "ORDER BY table_name, ordinal_position",
             (rs, i) -> rs.getString(1),
             schema);
@@ -466,7 +471,7 @@ class CoreAndLedgerSchemaIntegrationTest {
         return jdbcTemplate.query(
             "SELECT CONCAT(table_name, '.', index_name, ':', non_unique, ':', seq_in_index, ':', column_name) "
                 + "FROM information_schema.statistics "
-                + "WHERE table_schema = ? AND table_name NOT IN ('agent_loan_assignment', 'customer', 'customer_file') "  // business-only tables (T-36, T-33)
+                + "WHERE table_schema = ? AND table_name NOT IN ('agent_loan_assignment', 'customer', 'customer_file', 'loan_application', 'guarantor', 'guarantor_lock', 'application_file') AND index_name <> 'fk_loan_account_application' "  // business-only tables (T-36, T-33, T-34)
                 + "ORDER BY table_name, index_name, seq_in_index",
             (rs, i) -> rs.getString(1),
             schema);
@@ -493,10 +498,12 @@ class CoreAndLedgerSchemaIntegrationTest {
     }
 
     private BusinessLoanAccount createBusinessLoanAccount(Long applicationId, String loanNumber) {
+        long borrowerId = TestCustomers.insert(jdbcTemplate, 1L);
+        long appId = TestBusinessApplications.insert(jdbcTemplate, borrowerId, 1L);
         BusinessLoanAccount account = new BusinessLoanAccount();
-        account.setApplicationId(applicationId);
+        account.setApplicationId(appId);
         account.setLoanNumber(loanNumber);
-        account.setBorrowerId(TestCustomers.insert(jdbcTemplate, 1L));
+        account.setBorrowerId(borrowerId);
         account.setBranchId(1L);
         account.setProductId(1L);
         account.setPrincipal(new BigDecimal("50000.00"));

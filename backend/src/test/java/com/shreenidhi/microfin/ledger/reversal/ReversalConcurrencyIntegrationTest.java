@@ -3,6 +3,7 @@ package com.shreenidhi.microfin.ledger.reversal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.error.ConflictException;
@@ -136,6 +137,10 @@ class ReversalConcurrencyIntegrationTest {
             migrateJdbc.update("DELETE FROM " + schema + ".loan_status_history");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        migrateJdbc.update("DELETE FROM sn_business.application_file");
+        migrateJdbc.update("DELETE FROM sn_business.guarantor");
+        migrateJdbc.update("DELETE FROM sn_business.guarantor_lock");
+        migrateJdbc.update("DELETE FROM sn_business.loan_application");
         migrateJdbc.update("DELETE FROM sn_business.customer_file");
         migrateJdbc.update("DELETE FROM sn_business.customer");
         migrateJdbc.update("DELETE FROM sn_core.audit_log");
@@ -181,10 +186,11 @@ class ReversalConcurrencyIntegrationTest {
             InterestMethod.FLAT, 12, RepaymentFrequency.DAILY,
             DISBURSED_ON, null, false, false, d -> false);
 
+        long borrowerId = TestCustomers.insert(migrateJdbc, branchId);
         BusinessLoanAccount loan = new BusinessLoanAccount();
-        loan.setApplicationId(9101L);
+        loan.setApplicationId(TestBusinessApplications.insert(migrateJdbc, borrowerId, branchId, blStdId));
         loan.setLoanNumber("BL-CONC-1");
-        loan.setBorrowerId(TestCustomers.insert(migrateJdbc, branchId));
+        loan.setBorrowerId(borrowerId);
         loan.setBranchId(branchId);
         loan.setProductId(blStdId);
         loan.setPrincipal(new BigDecimal("10000.00"));

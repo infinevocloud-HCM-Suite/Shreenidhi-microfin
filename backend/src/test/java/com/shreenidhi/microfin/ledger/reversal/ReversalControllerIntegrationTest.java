@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
@@ -216,6 +217,10 @@ class ReversalControllerIntegrationTest {
             migrateJdbc.update("DELETE FROM " + schema + ".loan_status_history");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        migrateJdbc.update("DELETE FROM sn_business.application_file");
+        migrateJdbc.update("DELETE FROM sn_business.guarantor");
+        migrateJdbc.update("DELETE FROM sn_business.guarantor_lock");
+        migrateJdbc.update("DELETE FROM sn_business.loan_application");
         migrateJdbc.update("DELETE FROM sn_business.customer_file");
         migrateJdbc.update("DELETE FROM sn_business.customer");
         migrateJdbc.update("DELETE FROM sn_core.audit_log");
@@ -863,10 +868,11 @@ class ReversalControllerIntegrationTest {
             InterestMethod.FLAT, 12, RepaymentFrequency.DAILY,
             DISBURSED_ON, null, false, false, d -> false);
 
+        long borrowerId = TestCustomers.insert(appJdbc, bId);
         BusinessLoanAccount loan = new BusinessLoanAccount();
-        loan.setApplicationId(appId);
+        loan.setApplicationId(TestBusinessApplications.insert(appJdbc, borrowerId, bId, blStdId));
         loan.setLoanNumber(loanNumber);
-        loan.setBorrowerId(TestCustomers.insert(appJdbc, bId));
+        loan.setBorrowerId(borrowerId);
         loan.setBranchId(bId);
         loan.setProductId(blStdId);
         loan.setPrincipal(new BigDecimal("10000.00"));

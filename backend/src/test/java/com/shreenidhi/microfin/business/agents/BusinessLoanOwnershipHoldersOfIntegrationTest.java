@@ -7,6 +7,7 @@ import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignment;
 import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignmentRepository;
 import com.shreenidhi.microfin.business.agents.domain.AssignmentEndReason;
 import com.shreenidhi.microfin.business.agents.domain.AssignmentKind;
+import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.security.DataScope;
@@ -146,9 +147,9 @@ class BusinessLoanOwnershipHoldersOfIntegrationTest {
         LocalDate plannedEnd = LocalDate.of(2026, 12, 15);
         LocalDate dayAfterPlannedEnd = LocalDate.of(2026, 12, 16);
 
-        BusinessLoanAccount permLoan = saveLoan(9001L, "LN-PERM", LoanStatus.ACTIVE);
-        BusinessLoanAccount coverLoan = saveLoan(9002L, "LN-COVER", LoanStatus.ACTIVE);
-        BusinessLoanAccount closedLoan = saveLoan(9003L, "LN-CLOSED", LoanStatus.CLOSED);
+        BusinessLoanAccount permLoan = saveLoan("LN-PERM", LoanStatus.ACTIVE);
+        BusinessLoanAccount coverLoan = saveLoan("LN-COVER", LoanStatus.ACTIVE);
+        BusinessLoanAccount closedLoan = saveLoan("LN-CLOSED", LoanStatus.CLOSED);
 
         AgentLoanAssignment permRow = new AgentLoanAssignment();
         permRow.setLoanId(permLoan.getId());
@@ -225,11 +226,12 @@ class BusinessLoanOwnershipHoldersOfIntegrationTest {
         assertThat(businessLoanOwnership.holds(coverLoan.getId(), coverAgent.getId(), dayAfterPlannedEnd)).isFalse();
     }
 
-    private BusinessLoanAccount saveLoan(Long appId, String loanNumber, LoanStatus status) {
+    private BusinessLoanAccount saveLoan(String loanNumber, LoanStatus status) {
         JdbcTemplate jdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         long custId = TestCustomers.insert(jdbc, branch.getId());
         BusinessLoanAccount l = new BusinessLoanAccount();
-        l.setApplicationId(appId);
+        // loan_account.application_id has an FK to loan_application since T-34 (V24).
+        l.setApplicationId(TestBusinessApplications.insert(jdbc, custId, branch.getId(), productId));
         l.setLoanNumber(loanNumber);
         l.setBorrowerId(custId);
         l.setBranchId(branch.getId());
@@ -299,6 +301,9 @@ class BusinessLoanOwnershipHoldersOfIntegrationTest {
             jdbc.update("DELETE FROM " + schema + ".loan_status_history");
             jdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        jdbc.update("DELETE FROM sn_business.application_file");
+        jdbc.update("DELETE FROM sn_business.guarantor");
+        jdbc.update("DELETE FROM sn_business.loan_application");
         jdbc.update("DELETE FROM sn_business.customer_file");
         jdbc.update("DELETE FROM sn_business.customer");
         jdbc.update("DELETE FROM sn_core.audit_log");

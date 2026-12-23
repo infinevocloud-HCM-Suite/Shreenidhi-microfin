@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
+import com.shreenidhi.microfin.business.applications.TestBusinessApplications;
 import com.shreenidhi.microfin.business.customers.TestCustomers;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.error.ConflictException;
@@ -70,6 +71,10 @@ class ScheduleServiceWriteIntegrationTest {
         JdbcTemplate jdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         jdbc.update("DELETE i FROM sn_business.loan_installment i JOIN sn_business.loan_account a ON a.id = i.loan_id WHERE a.loan_number = ?", BUSINESS_LOAN);
         jdbc.update("DELETE FROM sn_business.loan_account WHERE loan_number = ?", BUSINESS_LOAN);
+        jdbc.update("DELETE FROM sn_business.application_file");
+        jdbc.update("DELETE FROM sn_business.guarantor");
+        jdbc.update("DELETE FROM sn_business.guarantor_lock");
+        jdbc.update("DELETE FROM sn_business.loan_application");
         jdbc.update("DELETE FROM sn_business.customer_file");
         jdbc.update("DELETE FROM sn_business.customer");
         jdbc.update("DELETE i FROM sn_group.loan_installment i JOIN sn_group.loan_account a ON a.id = i.loan_id WHERE a.loan_number = ?", GROUP_LOAN);
@@ -179,11 +184,15 @@ class ScheduleServiceWriteIntegrationTest {
         BigDecimal instalmentAmount,
         int instalmentCount
     ) {
-        account.setApplicationId(appId);
-        account.setLoanNumber(loanNumber);
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
         long borrowerId = account instanceof BusinessLoanAccount
-            ? TestCustomers.insert(TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer), 1L)
+            ? TestCustomers.insert(migrateJdbc, 1L)
             : 11L;
+        long effectiveAppId = account instanceof BusinessLoanAccount
+            ? TestBusinessApplications.insert(migrateJdbc, borrowerId, 1L)
+            : appId;
+        account.setApplicationId(effectiveAppId);
+        account.setLoanNumber(loanNumber);
         account.setBorrowerId(borrowerId);
         account.setBranchId(1L);
         account.setProductId(1L);
