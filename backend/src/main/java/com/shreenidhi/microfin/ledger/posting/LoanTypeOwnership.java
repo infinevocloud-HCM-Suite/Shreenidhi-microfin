@@ -3,6 +3,7 @@ package com.shreenidhi.microfin.ledger.posting;
 import com.shreenidhi.microfin.common.LoanType;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -19,5 +20,9 @@ public interface LoanTypeOwnership {
 
     default Map<Long, LoanOwnership.LoanHolder> holdersOf(Collection<Long> loanIds, LocalDate onDate) {
         return Map.of();
+    }
+
+    default List<LoanOwnership.HeldPeriod> heldPeriods(Long agentUserId, LocalDate from, LocalDate to) {
+        return List.of();
     }
 }

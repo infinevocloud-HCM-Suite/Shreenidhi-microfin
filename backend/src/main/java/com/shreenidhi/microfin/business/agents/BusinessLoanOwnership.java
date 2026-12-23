@@ -7,7 +7,9 @@ import com.shreenidhi.microfin.core.identity.StaffReadService;
 import com.shreenidhi.microfin.ledger.posting.LoanOwnership;
 import com.shreenidhi.microfin.ledger.posting.LoanTypeOwnership;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -74,5 +76,53 @@ public class BusinessLoanOwnership implements LoanTypeOwnership {
             result.put(entry.getKey(), new LoanOwnership.LoanHolder(agentId, names.get(agentId)));
         }
         return result;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LoanOwnership.HeldPeriod> heldPeriods(Long agentUserId, LocalDate from, LocalDate to) {
+        if (agentUserId == null || from == null || to == null || from.isAfter(to)) {
+            return List.of();
+        }
+        List<AgentLoanAssignment> rows = assignmentRepository.findOverlapping(agentUserId, from, to);
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        List<LoanOwnership.HeldPeriod> clipped = new ArrayList<>(rows.size());
+        for (AgentLoanAssignment row : rows) {
+            LocalDate effectiveStart = row.getStartDate().isAfter(from) ? row.getStartDate() : from;
+            LocalDate effectiveEnd = to;
+            if (row.getEndDate() != null && row.getEndDate().isBefore(effectiveEnd)) {
+                effectiveEnd = row.getEndDate();
+            }
+            if (row.getPlannedEndDate() != null && row.getPlannedEndDate().isBefore(effectiveEnd)) {
+                effectiveEnd = row.getPlannedEndDate();
+            }
+            if (!effectiveStart.isAfter(effectiveEnd)) {
+                clipped.add(new LoanOwnership.HeldPeriod(row.getLoanId(), effectiveStart, effectiveEnd));
+            }
+        }
+        if (clipped.isEmpty()) {
+            return List.of();
+        }
+        clipped.sort(Comparator.comparing(LoanOwnership.HeldPeriod::loanId)
+            .thenComparing(LoanOwnership.HeldPeriod::from)
+            .thenComparing(LoanOwnership.HeldPeriod::to));
+
+        List<LoanOwnership.HeldPeriod> merged = new ArrayList<>(clipped.size());
+        for (LoanOwnership.HeldPeriod next : clipped) {
+            if (merged.isEmpty()) {
+                merged.add(next);
+                continue;
+            }
+            LoanOwnership.HeldPeriod prev = merged.get(merged.size() - 1);
+            if (prev.loanId().equals(next.loanId()) && !next.from().isAfter(prev.to().plusDays(1))) {
+                LocalDate combinedTo = next.to().isAfter(prev.to()) ? next.to() : prev.to();
+                merged.set(merged.size() - 1, new LoanOwnership.HeldPeriod(prev.loanId(), prev.from(), combinedTo));
+            } else {
+                merged.add(next);
+            }
+        }
+        return List.copyOf(merged);
     }
 }
