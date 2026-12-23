@@ -116,7 +116,10 @@ jobs:
               exit 1
             fi
           done
-          SN_MONTHLY_BUDGET=500 az bicep build-params --file infra/azure/main.bicepparam --stdout >/dev/null
+          SN_MONTHLY_BUDGET=500 \
+          SN_ALERT_EMAILS=ci-placeholder \
+          SN_ADMIN_GROUP_OBJECT_ID=00000000-0000-0000-0000-000000000000 \
+            az bicep build-params --file infra/azure/main.bicepparam --stdout >/dev/null
       - if: steps.changes.outputs.run == 'true'
         name: Guard against emails, password literals, and non-RBAC GUIDs
         run: |
