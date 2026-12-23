@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class CustomerReadService {
 
-    static final Set<LoanStatus> ACTIVE_LOAN_STATUSES = EnumSet.of(
+    public static final Set<LoanStatus> ACTIVE_LOAN_STATUSES = EnumSet.of(
         LoanStatus.ACTIVE, LoanStatus.OVERDUE, LoanStatus.NPA);
 
     private final CustomerRepository customerRepository;

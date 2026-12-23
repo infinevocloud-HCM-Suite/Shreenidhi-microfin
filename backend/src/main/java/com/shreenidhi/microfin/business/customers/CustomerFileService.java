@@ -66,9 +66,6 @@ public class CustomerFileService {
 
     private CustomerFileResponse uploadInternal(Long customerId, String fileType, MultipartFile file) {
         String normalizedType = fileType == null ? "" : fileType.trim().toUpperCase(Locale.ROOT);
-        if ("BUSINESS_PROOF_FILE".equals(normalizedType)) {
-            normalizedType = "OTHER";
-        }
         if (!ALLOWED_FILE_TYPES.contains(normalizedType)
                 || !lookupService.exists("FILE_TYPE", normalizedType)) {
             throw new RuleViolationException("FILE_TYPE_NOT_ALLOWED_HERE",

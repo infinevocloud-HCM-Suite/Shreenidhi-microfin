@@ -2,7 +2,9 @@ package com.shreenidhi.microfin.business.applications;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -312,30 +314,25 @@ class BusinessApplicationIntegrationTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("CUSTOMER_KYC_INCOMPLETE"));
 
+        // Migrated without Aadhaar -> 400 CUSTOMER_KYC_INCOMPLETE
+        migrateJdbc.update(
+            "INSERT INTO sn_business.customer (customer_number, name, phone, branch_id, status, needs_review, migrated_from, created_at, created_by) "
+                + "VALUES ('B01/26-27/99902', 'No Aadhaar', '9876543299', ?, 'ACTIVE', 0, 'LEG-99902', NOW(3), 1)",
+            branch1.getId());
+        Long noAadhaarId = migrateJdbc.queryForObject(
+            "SELECT id FROM sn_business.customer WHERE customer_number = 'B01/26-27/99902'", Long.class);
+        mockMvc.perform(post("/api/business/applications")
+                .with(authentication(applyAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(createPayload(noAadhaarId, branch1.getId(), blStdId, null, null,
+                    List.of(guarantorJson("G1", "9876543211", G1_AADHAAR, null)))))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("CUSTOMER_KYC_INCOMPLETE"));
+
         // Active customer with 1 ACTIVE loan -> 400 MAX_ACTIVE_LOANS_REACHED
         Customer active = createCustomer(branch1.getId(), CUST_AADHAAR, "9876543210", null, CustomerStatus.ACTIVE);
         long prevAppId = TestBusinessApplications.insert(migrateJdbc, active.getId(), branch1.getId(), blStdId);
-        BusinessLoanAccount loan = new BusinessLoanAccount();
-        loan.setApplicationId(prevAppId);
-        loan.setLoanNumber("B01/26-27/00099");
-        loan.setBorrowerId(active.getId());
-        loan.setBranchId(branch1.getId());
-        loan.setProductId(blStdId);
-        loan.setPrincipal(new BigDecimal("50000.00"));
-        loan.setInterestRate(new BigDecimal("1.5000"));
-        loan.setRateBasis(com.shreenidhi.microfin.ledger.domain.RateBasis.MONTHLY);
-        loan.setTenureMonths(12);
-        loan.setRepaymentFrequency(com.shreenidhi.microfin.ledger.domain.RepaymentFrequency.DAILY);
-        loan.setTotalInterest(new BigDecimal("9000.00"));
-        loan.setTotalReceivable(new BigDecimal("59000.00"));
-        loan.setInstalmentAmount(new BigDecimal("162.00"));
-        loan.setInstalmentCount(360);
-        loan.setDisbursedOn(LocalDate.of(2026, 6, 1));
-        loan.setStartDate(LocalDate.of(2026, 6, 2));
-        loan.setEndDate(LocalDate.of(2027, 5, 27));
-        loan.setStatus(LoanStatus.ACTIVE);
-        loan.setStatusChangedAt(java.time.LocalDateTime.of(2026, 6, 1, 9, 0));
-        loanAccountRepository.saveAndFlush(loan);
+        createActiveLoan(prevAppId, active.getId(), "B01/26-27/00099");
 
         mockMvc.perform(post("/api/business/applications")
                 .with(authentication(applyAuth))
@@ -461,6 +458,14 @@ class BusinessApplicationIntegrationTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("GUARANTOR_BLACKLISTED"));
 
+        // A file on guarantor 2, which the PUT below replaces
+        long g2Id = app1Json.get("guarantors").get(1).get("id").asLong();
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        migrateJdbc.update("INSERT INTO sn_business.application_file (application_id, guarantor_id, applies_to, file_type, "
+            + "storage_key, file_name, content_type, size_bytes, original_size_bytes, sha256, uploaded_at, active, created_at, created_by) "
+            + "VALUES (?, ?, 'GUARANTOR', 'AADHAAR', 't34/g2-aadhaar', 'g2.pdf', 'application/pdf', 10, 10, ?, NOW(3), 1, NOW(3), 1)",
+            app1Id, g2Id, "0".repeat(64));
+
         // I11: send-back DOCUMENTS -> APPLY, then PUT keeping g1 and replacing g2, keeping overridden rate without override perm
         mockMvc.perform(post("/api/pipeline/applications/{id}/send-back", app1Id)
                 .param("loanType", "BUSINESS")
@@ -509,7 +514,21 @@ class BusinessApplicationIntegrationTest {
             .andExpect(jsonPath("$.stageStatus").value("PENDING"))
             .andExpect(jsonPath("$.rateOverriddenBy").value(staff1.getId()))
             .andExpect(jsonPath("$.guarantors[0].id").value(g1Id))
-            .andExpect(jsonPath("$.guarantors[0].name").value("G1 Updated"));
+            .andExpect(jsonPath("$.guarantors[0].name").value("G1 Updated"))
+            .andExpect(jsonPath("$.guarantors[1].name").value("G2 Replaced"));
+
+        // I11: old guarantor 2 deactivated, its file soft-removed; I17: version increased
+        Map<String, Object> oldG2 = appJdbc.queryForMap(
+            "SELECT active, deactivated_at, deactivated_by FROM sn_business.guarantor WHERE id = ?", g2Id);
+        assertThat(oldG2.get("active")).isEqualTo(Boolean.FALSE);
+        assertThat(oldG2.get("deactivated_at")).isNotNull();
+        assertThat(((Number) oldG2.get("deactivated_by")).longValue()).isEqualTo(staff1.getId());
+        Map<String, Object> g2File = appJdbc.queryForMap(
+            "SELECT active, removed_at, remove_reason FROM sn_business.application_file WHERE guarantor_id = ?", g2Id);
+        assertThat(g2File.get("active")).isEqualTo(Boolean.FALSE);
+        assertThat(g2File.get("removed_at")).isNotNull();
+        assertThat(g2File.get("remove_reason")).isEqualTo("Guarantor replaced on resubmit");
+        assertThat(applicationRepository.findById(app1Id).orElseThrow().getVersion()).isGreaterThan(sentBackVersion);
 
         // PUT at DOCUMENTS -> 409
         mockMvc.perform(put("/api/business/applications/{id}", app1Id)
@@ -529,7 +548,23 @@ class BusinessApplicationIntegrationTest {
         mockMvc.perform(get("/api/business/applications/{id}", app1Id)
                 .with(authentication(noOverride)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.guarantors[0].aadhaarNumber").value("•••• •••• 7780"));
+            .andExpect(jsonPath("$.guarantors[0].aadhaarNumber").value("•••• •••• 7780"))
+            .andExpect(jsonPath("$.guarantors[0].panNumber").value(not("PQRST5678L")));
+
+        // I15: list scope — BRANCH on branch1 sees app1; BRANCH on branch2 and OWN for another user see nothing
+        mockMvc.perform(get("/api/business/applications").with(authentication(noOverride)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content.length()").value(1))
+            .andExpect(jsonPath("$.content[0].id").value(app1Id));
+        Authentication otherBranch = auth(staff1.getId(), Set.of(branch2.getId()), Map.of(
+            PipelinePermissions.PIPELINE_APPLICATION_VIEW, DataScope.BRANCH
+        ));
+        mockMvc.perform(get("/api/business/applications").with(authentication(otherBranch)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content.length()").value(0));
+        mockMvc.perform(get("/api/business/applications").with(authentication(ownOther)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content.length()").value(0));
 
         Authentication fullIdAuth = auth(staff1.getId(), Set.of(branch1.getId()), Map.of(
             PipelinePermissions.PIPELINE_APPLICATION_VIEW, DataScope.BRANCH,
@@ -538,7 +573,8 @@ class BusinessApplicationIntegrationTest {
         mockMvc.perform(get("/api/business/applications/{id}", app1Id)
                 .with(authentication(fullIdAuth)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.guarantors[0].aadhaarNumber").value(G1_AADHAAR));
+            .andExpect(jsonPath("$.guarantors[0].aadhaarNumber").value(G1_AADHAAR))
+            .andExpect(jsonPath("$.guarantors[0].panNumber").value("PQRST5678L"));
 
         // I16: Customer profile applications[] & guarantees[]
         Authentication custViewOnly = auth(staff1.getId(), Set.of(branch1.getId()), Map.of(
@@ -563,6 +599,24 @@ class BusinessApplicationIntegrationTest {
                 .with(authentication(custAndAppView)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.guarantees.length()").value(1));
+
+        // Rule 15 re-checks rule 4: sent back again, branch deactivated meanwhile -> 400 INACTIVE_BRANCH
+        mockMvc.perform(post("/api/pipeline/applications/{id}/send-back", app1Id)
+                .param("loanType", "BUSINESS")
+                .with(authentication(withOverride))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"expectedStage":"DOCUMENTS","toStage":"APPLY","reason":"Check again"}
+                    """))
+            .andExpect(status().isOk());
+        long againVersion = applicationRepository.findById(app1Id).orElseThrow().getVersion();
+        migrateJdbc.update("UPDATE sn_core.branch SET active = 0 WHERE id = ?", branch1.getId());
+        mockMvc.perform(put("/api/business/applications/{id}", app1Id)
+                .with(authentication(noOverride))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateBody.replace("\"version\": " + sentBackVersion, "\"version\": " + againVersion)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].code").value("INACTIVE_BRANCH"));
     }
 
     @Test // I18
@@ -579,12 +633,98 @@ class BusinessApplicationIntegrationTest {
             .contentType(MediaType.APPLICATION_JSON).content("""
                 {"version":0,"productId":1,"requestedAmount":50000,"tenureMonths":12,"termsAccepted":true,"guarantors":[%s]}
                 """.formatted(guarantorJson("G1", "9876543211", G1_AADHAAR, null)))).andExpect(status().isForbidden());
+        mockMvc.perform(multipart("/api/business/applications/1/files")
+                .file(new org.springframework.mock.web.MockMultipartFile("file", "a.pdf", "application/pdf", new byte[] {1}))
+                .param("appliesTo", "SHOP").param("fileType", "SHOP_FRONT")
+                .with(authentication(unprivileged)))
+            .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/business/applications/1/files/1/link").with(authentication(unprivileged)))
             .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/business/applications/1/files/1/remove").with(authentication(unprivileged))
             .contentType(MediaType.APPLICATION_JSON).content("""
                 {"reason":"test reason"}
                 """)).andExpect(status().isForbidden());
+    }
+
+    @Test // I9 (sequential cap), rule 11 SELF_GUARANTOR
+    void guarantorCapCountsOpenAndActiveDisbursedButNotRejectedAndSelfGuaranteeIsRefused() throws Exception {
+        Authentication applyAuth = auth(staff1.getId(), Set.of(branch1.getId()), Map.of(
+            PipelinePermissions.PIPELINE_APPLY_ACT, DataScope.BRANCH,
+            PipelinePermissions.PIPELINE_APPLICATION_VIEW, DataScope.BRANCH
+        ));
+        JdbcTemplate migrateJdbc = TestcontainersConfiguration.migrateJdbcTemplate(mysqlContainer);
+        String g = G2_AADHAAR;
+
+        // Guarantor g is on: A (IN_PROGRESS), B (DISBURSED, loan ACTIVE), C (REJECTED)
+        Customer a = createCustomer(branch1.getId(), "500000000011", "9876500011", null, CustomerStatus.ACTIVE);
+        Customer b = createCustomer(branch1.getId(), "500000000022", "9876500022", null, CustomerStatus.ACTIVE);
+        Customer c = createCustomer(branch1.getId(), "500000000033", "9876500033", null, CustomerStatus.ACTIVE);
+        long appA = TestBusinessApplications.insert(migrateJdbc, a.getId(), branch1.getId(), blStdId);
+        long appB = TestBusinessApplications.insert(migrateJdbc, b.getId(), branch1.getId(), blStdId);
+        long appC = TestBusinessApplications.insert(migrateJdbc, c.getId(), branch1.getId(), blStdId);
+        migrateJdbc.update("UPDATE sn_business.loan_application SET current_stage = 'DOCUMENTS', stage_status = 'PENDING', "
+            + "status = 'IN_PROGRESS' WHERE id = ?", appA);
+        migrateJdbc.update("UPDATE sn_business.loan_application SET current_stage = 'DOCUMENTS', stage_status = 'FAILED', "
+            + "status = 'REJECTED' WHERE id = ?", appC);
+        createActiveLoan(appB, b.getId(), "B01/26-27/00098");
+        for (long appId : List.of(appA, appB, appC)) {
+            migrateJdbc.update("INSERT INTO sn_business.guarantor (application_id, seq_no, name, phone, aadhaar_number, "
+                + "relation, active, created_at, created_by) VALUES (?, 1, 'Shared G', '9876500099', ?, 'SPOUSE', 1, NOW(3), 1)",
+                appId, g);
+        }
+
+        // A + B count (REJECTED C does not) -> cap of 2 reached
+        Customer d = createCustomer(branch1.getId(), CUST_AADHAAR, "9876543210", null, CustomerStatus.ACTIVE);
+        String payload = createPayload(d.getId(), branch1.getId(), blStdId, null, null,
+            List.of(guarantorJson("Shared G", "9876500099", g, null)));
+        mockMvc.perform(post("/api/business/applications")
+                .with(authentication(applyAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("GUARANTOR_LIMIT_REACHED"));
+
+        // B's loan closes -> only A counts -> 201
+        migrateJdbc.update("UPDATE sn_business.loan_account SET status = 'CLOSED' WHERE application_id = ?", appB);
+        mockMvc.perform(post("/api/business/applications")
+                .with(authentication(applyAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload))
+            .andExpect(status().isCreated());
+
+        // Rule 11: the applicant's own Aadhaar as guarantor -> 400 SELF_GUARANTOR
+        Customer self = createCustomer(branch1.getId(), G1_AADHAAR, "9876543213", null, CustomerStatus.ACTIVE);
+        mockMvc.perform(post("/api/business/applications")
+                .with(authentication(applyAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(createPayload(self.getId(), branch1.getId(), blStdId, null, null,
+                    List.of(guarantorJson("Myself", "9876543213", G1_AADHAAR, null)))))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("SELF_GUARANTOR"));
+    }
+
+    private void createActiveLoan(long applicationId, long borrowerId, String loanNumber) {
+        BusinessLoanAccount loan = new BusinessLoanAccount();
+        loan.setApplicationId(applicationId);
+        loan.setLoanNumber(loanNumber);
+        loan.setBorrowerId(borrowerId);
+        loan.setBranchId(branch1.getId());
+        loan.setProductId(blStdId);
+        loan.setPrincipal(new BigDecimal("50000.00"));
+        loan.setInterestRate(new BigDecimal("1.5000"));
+        loan.setRateBasis(com.shreenidhi.microfin.ledger.domain.RateBasis.MONTHLY);
+        loan.setTenureMonths(12);
+        loan.setRepaymentFrequency(com.shreenidhi.microfin.ledger.domain.RepaymentFrequency.DAILY);
+        loan.setTotalInterest(new BigDecimal("9000.00"));
+        loan.setTotalReceivable(new BigDecimal("59000.00"));
+        loan.setInstalmentAmount(new BigDecimal("162.00"));
+        loan.setInstalmentCount(360);
+        loan.setDisbursedOn(LocalDate.of(2026, 6, 1));
+        loan.setStartDate(LocalDate.of(2026, 6, 2));
+        loan.setEndDate(LocalDate.of(2027, 5, 27));
+        loan.setStatus(LoanStatus.ACTIVE);
+        loan.setStatusChangedAt(java.time.LocalDateTime.of(2026, 6, 1, 9, 0));
+        loanAccountRepository.saveAndFlush(loan);
     }
 
     private static String guarantorJson(String name, String phone, String aadhaar, String pan) {

@@ -25,6 +25,9 @@ public interface BusinessApplicationRepository
         @Param("customerId") Long customerId,
         @Param("statuses") Collection<ApplicationStatus> statuses);
 
+    @Query("SELECT a.customerId FROM BusinessApplication a WHERE a.id = :id")
+    Optional<Long> findCustomerIdById(@Param("id") Long id);
+
     boolean existsByCustomerIdAndStatusIn(Long customerId, Collection<ApplicationStatus> statuses);
 
     long countByCustomerIdAndStatusInAndIdNot(

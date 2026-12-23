@@ -225,12 +225,24 @@ class ApplicationFileIntegrationTest {
                 .with(authentication(viewOnlyApp)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.url").isNotEmpty());
+        Integer appFileViews = appJdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.audit_log WHERE table_name = 'application_file' AND row_id = ? AND action = 'FILE_VIEW'",
+            Integer.class, gFileId);
+        assertThat(appFileViews).isEqualTo(1);
 
         mockMvc.perform(get("/api/business/applications/{id}/files/{fileId}/link", appId, custFileId)
                 .param("source", "CUSTOMER_FILE")
                 .with(authentication(viewOnlyApp)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.url").isNotEmpty());
+        Integer custFileViews = appJdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.audit_log WHERE table_name = 'customer_file' AND row_id = ? AND action = 'FILE_VIEW'",
+            Integer.class, custFileId);
+        assertThat(custFileViews).isEqualTo(1);
+        Integer applicantInAppFiles = appJdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_business.application_file WHERE application_id = ? AND applies_to <> 'GUARANTOR'",
+            Integer.class, appId);
+        assertThat(applicantInAppFiles).isZero();
 
         // Customer 2's file -> 404
         Authentication custEdit = auth(staff.getId(), Set.of(branch.getId()), Map.of(
@@ -260,15 +272,24 @@ class ApplicationFileIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.active").value(false))
             .andExpect(jsonPath("$.removeReason").value("Blurry scan"));
+        Map<String, Object> removed = appJdbc.queryForMap(
+            "SELECT active, removed_at, removed_by, remove_reason FROM sn_business.application_file WHERE id = ?", gFileId);
+        assertThat(removed.get("active")).isEqualTo(Boolean.FALSE);
+        assertThat(removed.get("removed_at")).isNotNull();
+        assertThat(((Number) removed.get("removed_by")).longValue()).isEqualTo(staff.getId());
+        assertThat(removed.get("remove_reason")).isEqualTo("Blurry scan");
 
         // I13: 30 active files + 31st -> 400 APPLICATION_FILE_LIMIT
+        long lastShopFileId = 0;
         for (int i = 0; i < 30; i++) {
-            mockMvc.perform(multipart("/api/business/applications/{id}/files", appId)
+            MvcResult shopRes = mockMvc.perform(multipart("/api/business/applications/{id}/files", appId)
                     .file(pdf)
                     .param("appliesTo", "SHOP")
                     .param("fileType", "SHOP_FRONT")
                     .with(authentication(applyAndView)))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andReturn();
+            lastShopFileId = objectMapper.readTree(shopRes.getResponse().getContentAsString()).get("id").asLong();
         }
         mockMvc.perform(multipart("/api/business/applications/{id}/files", appId)
                 .file(pdf)
@@ -288,6 +309,14 @@ class ApplicationFileIntegrationTest {
                 .with(authentication(applyAndView)))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("STAGE_FILES_LOCKED"));
+        mockMvc.perform(post("/api/business/applications/{id}/files/{fileId}/remove", appId, lastShopFileId)
+                .with(authentication(applyAndView))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"reason":"Wrong photo"}
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("STAGE_FILES_LOCKED"));
 
         migrateJdbc.update("UPDATE sn_business.loan_application SET current_stage = 'SHOP_VERIFICATION' WHERE id = ?", appId);
         mockMvc.perform(multipart("/api/business/applications/{id}/files", appId)
@@ -297,6 +326,24 @@ class ApplicationFileIntegrationTest {
                 .with(authentication(applyAndView)))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("STAGE_FILES_LOCKED"));
+
+        // SHOP at SHOP_VERIFICATION with pipeline.shop_verification.act only: remove one (at the 30 limit), then upload -> 201
+        Authentication shopOnly = auth(staff.getId(), Set.of(branch.getId()), Map.of(
+            PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT, DataScope.BRANCH
+        ));
+        mockMvc.perform(post("/api/business/applications/{id}/files/{fileId}/remove", appId, lastShopFileId)
+                .with(authentication(shopOnly))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"reason":"Retake inside"}
+                    """))
+            .andExpect(status().isOk());
+        mockMvc.perform(multipart("/api/business/applications/{id}/files", appId)
+                .file(pdf)
+                .param("appliesTo", "SHOP")
+                .param("fileType", "SHOP_INSIDE")
+                .with(authentication(shopOnly)))
+            .andExpect(status().isCreated());
 
         migrateJdbc.update("UPDATE sn_business.loan_application SET status = 'REJECTED', stage_status = 'FAILED' WHERE id = ?", appId);
         mockMvc.perform(multipart("/api/business/applications/{id}/files", appId)

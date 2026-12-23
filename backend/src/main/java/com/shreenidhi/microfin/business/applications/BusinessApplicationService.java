@@ -44,7 +44,6 @@ import com.shreenidhi.microfin.core.products.ProductCatalog.ProductTerms;
 import com.shreenidhi.microfin.core.products.api.RateBasis;
 import com.shreenidhi.microfin.core.products.api.RepaymentFrequency;
 import com.shreenidhi.microfin.core.settings.LookupService;
-import com.shreenidhi.microfin.ledger.domain.LoanStatus;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccountRepository;
 import com.shreenidhi.microfin.ledger.schedule.EffectiveRate;
 import com.shreenidhi.microfin.ledger.schedule.LedgerEnums;
@@ -71,9 +70,6 @@ public class BusinessApplicationService {
 
     private static final Set<ApplicationStatus> OPEN_APPLICATION_STATUSES = EnumSet.of(
         ApplicationStatus.IN_PROGRESS, ApplicationStatus.APPROVED);
-
-    private static final Set<LoanStatus> ACTIVE_LOAN_STATUSES = EnumSet.of(
-        LoanStatus.ACTIVE, LoanStatus.OVERDUE, LoanStatus.NPA);
 
     private final BusinessApplicationRepository applicationRepository;
     private final BusinessApplicationReadService applicationReadService;
@@ -174,9 +170,6 @@ public class BusinessApplicationService {
         app.setYearsInBusiness(req.yearsInBusiness());
         app.setMonthlyIncome(req.monthlyIncome() == null ? null : Money.scale(req.monthlyIncome()));
         app.setTermsAccepted(true);
-        app.setCurrentStage(null);
-        app.setStageStatus(StageStatus.PENDING);
-        app.setStatus(ApplicationStatus.IN_PROGRESS);
         app.setAppliedOn(today);
 
         BusinessApplication saved = applicationRepository.saveAndFlush(app);
@@ -230,12 +223,15 @@ public class BusinessApplicationService {
         RepaymentFrequency frequency = BusinessApplicationValidator.validateTerms(
             productCatalog, terms, req.requestedAmount(), req.tenureMonths(), req.repaymentFrequency());
 
-        // 2. Lock customer first, then application (exact spec §8.2 lock order)
-        Long customerId = applicationRepository.findById(id)
-            .map(BusinessApplication::getCustomerId)
+        // 2. Lock order: customer, then guarantor_lock (ascending Aadhaar), then the application row.
+        // guarantor_lock comes before the application row (review 2026-12-23): a concurrent create holding
+        // guarantor_lock(G) locks this application's row in its guarantee count, so taking them the other way
+        // round here would deadlock.
+        Long customerId = applicationRepository.findCustomerIdById(id)
             .orElseThrow(() -> new NotFoundException("BusinessApplication", id));
         ApplicantSnapshot customer = customerReadService.lock(customerId)
             .orElseThrow(() -> new NotFoundException("Customer", customerId));
+        lockGuarantorsInOrder(guarantors, now, user.userId());
         BusinessApplication app = applicationReadService.lock(id);
 
         ScopeFilter scope = DataScopes.filter(PipelinePermissions.PIPELINE_APPLY_ACT);
@@ -250,6 +246,12 @@ public class BusinessApplicationService {
                 || app.getStageStatus() != StageStatus.SENT_BACK
                 || app.getStatus() != ApplicationStatus.IN_PROGRESS) {
             throw new ConflictException("Application can only be edited when at APPLY / SENT_BACK");
+        }
+        // Rule 15 re-checks rule 4: the branch must still be active and take business loans.
+        if (!branchReadService.activeBranchIds(List.of(RoleLoanType.BUSINESS, RoleLoanType.BOTH))
+                .contains(app.getBranchId())) {
+            throw new FieldValidationException(List.of(new FieldValidationError(
+                "branchId", "INACTIVE_BRANCH", "Branch is inactive or does not support business loans")));
         }
 
         // Rule 15: preserve stored rate/basis/overriddenBy if rate, basis, and product are unchanged
@@ -272,8 +274,6 @@ public class BusinessApplicationService {
                     ? user.userId()
                     : null;
         }
-
-        lockGuarantorsInOrder(guarantors, now, user.userId());
 
         // 3. Re-check rules 1, 3, 11-14
         checkCustomerEligible(customer);
@@ -351,7 +351,8 @@ public class BusinessApplicationService {
     }
 
     private void checkMaxActiveLoans(Long customerId, int maxAllowed, Long excludeAppId) {
-        long activeLoans = loanAccountRepository.countByBorrowerIdAndStatusIn(customerId, ACTIVE_LOAN_STATUSES);
+        long activeLoans = loanAccountRepository.countByBorrowerIdAndStatusIn(
+            customerId, CustomerReadService.ACTIVE_LOAN_STATUSES);
         long openApps = excludeAppId == null
             ? 0L
             : applicationRepository.countByCustomerIdAndStatusInAndIdNot(

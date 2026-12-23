@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
 import com.shreenidhi.microfin.business.applications.api.BusinessApplicationCreateRequest;
+import com.shreenidhi.microfin.business.applications.api.BusinessApplicationDetail;
+import com.shreenidhi.microfin.business.applications.api.BusinessApplicationUpdateRequest;
 import com.shreenidhi.microfin.business.applications.api.GuarantorInput;
+import com.shreenidhi.microfin.business.applications.domain.BusinessApplicationRepository;
 import com.shreenidhi.microfin.business.customers.domain.Customer;
 import com.shreenidhi.microfin.business.customers.domain.CustomerRepository;
 import com.shreenidhi.microfin.business.customers.domain.CustomerStatus;
@@ -27,6 +30,8 @@ import com.shreenidhi.microfin.core.masters.domain.RegionRepository;
 import com.shreenidhi.microfin.core.masters.domain.State;
 import com.shreenidhi.microfin.core.masters.domain.StateRepository;
 import com.shreenidhi.microfin.core.pipeline.PipelinePermissions;
+import com.shreenidhi.microfin.core.pipeline.StageEngine;
+import com.shreenidhi.microfin.core.pipeline.StageRef;
 import com.shreenidhi.microfin.core.products.domain.LoanProductRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -61,6 +66,8 @@ class BusinessApplicationConcurrencyIntegrationTest {
 
     @Autowired MySQLContainer mysqlContainer;
     @Autowired BusinessApplicationService applicationService;
+    @Autowired BusinessApplicationRepository applicationRepository;
+    @Autowired StageEngine stageEngine;
     @Autowired StateRepository stateRepository;
     @Autowired RegionRepository regionRepository;
     @Autowired BranchRepository branchRepository;
@@ -158,6 +165,56 @@ class BusinessApplicationConcurrencyIntegrationTest {
         assertThat(sharedResults).containsExactlyInAnyOrder("OK", "GUARANTOR_LIMIT_REACHED");
     }
 
+    @Test // review 2026-12-23: a create and a resubmit sharing a guarantor must not deadlock
+    void parallelCreateAndResubmitSharingAGuarantorBothSucceed() throws Exception {
+        List<String> guarantors = List.of("999988887780", "222233334444", "666677778888");
+        for (int i = 0; i < guarantors.size(); i++) {
+            String g = guarantors.get(i);
+            Customer resubmitter = createCustomer("50000000" + (1000 + i * 2), "98765000" + (10 + i * 2));
+            Customer applicant = createCustomer("50000000" + (1001 + i * 2), "98765000" + (11 + i * 2));
+            GuarantorInput shared = new GuarantorInput("Shared G", "9876543219", g, null, "SPOUSE", null, null, null);
+
+            // Application Y with guarantor g, sent back to APPLY
+            setAuth();
+            BusinessApplicationDetail y;
+            try {
+                y = applicationService.create(createRequest(resubmitter.getId(), shared));
+                stageEngine.sendBack(new StageRef(LoanType.BUSINESS, y.id()), "DOCUMENTS", "APPLY", "Fix details");
+            } finally {
+                SecurityContextHolder.clearContext();
+            }
+            long version = applicationRepository.findById(y.id()).orElseThrow().getVersion();
+            var update = new BusinessApplicationUpdateRequest(
+                version, blStdId, new BigDecimal("50000"), 12, null, null, null, null, null, false, null, null, null,
+                null, null, true, "Resubmitted", List.of(shared));
+
+            List<String> results = runConcurrently(
+                () -> tryCreate(createRequest(applicant.getId(), shared)),
+                () -> tryUpdate(y.id(), update));
+            assertThat(results).as("iteration %d", i).containsExactly("OK", "OK");
+        }
+    }
+
+    private BusinessApplicationCreateRequest createRequest(Long customerId, GuarantorInput guarantor) {
+        return new BusinessApplicationCreateRequest(
+            customerId, branch.getId(), blStdId, new BigDecimal("50000"), 12, null, null, null,
+            null, null, false, null, null, null, null, null, true, List.of(guarantor));
+    }
+
+    private String tryUpdate(Long id, BusinessApplicationUpdateRequest req) {
+        try {
+            setAuth();
+            applicationService.update(id, req);
+            return "OK";
+        } catch (com.shreenidhi.microfin.common.error.ApiException ex) {
+            return ex.getCode();
+        } catch (RuntimeException ex) {
+            return ex.getClass().getSimpleName();
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
     private String tryCreate(BusinessApplicationCreateRequest req) {
         try {
             setAuth();
@@ -165,6 +222,8 @@ class BusinessApplicationConcurrencyIntegrationTest {
             return "OK";
         } catch (com.shreenidhi.microfin.common.error.ApiException ex) {
             return ex.getCode();
+        } catch (RuntimeException ex) {
+            return ex.getClass().getSimpleName();
         } finally {
             SecurityContextHolder.clearContext();
         }
@@ -173,9 +232,11 @@ class BusinessApplicationConcurrencyIntegrationTest {
     private void setAuth() {
         Set<String> actions = Set.of(
             PipelinePermissions.PIPELINE_APPLY_ACT,
+            PipelinePermissions.PIPELINE_DOCUMENTS_ACT,
             PipelinePermissions.PIPELINE_APPLICATION_VIEW);
         Map<String, DataScope> scopes = Map.of(
             PipelinePermissions.PIPELINE_APPLY_ACT, DataScope.ALL,
+            PipelinePermissions.PIPELINE_DOCUMENTS_ACT, DataScope.ALL,
             PipelinePermissions.PIPELINE_APPLICATION_VIEW, DataScope.ALL);
         CurrentUser cu = new CurrentUser(
             staff.getId(), "conc.staff", "Conc Staff", LoanType.BUSINESS, Set.of(branch.getId()), scopes);
@@ -209,7 +270,7 @@ class BusinessApplicationConcurrencyIntegrationTest {
 
     private Customer createCustomer(String aadhaar, String phone) {
         Customer c = new Customer();
-        c.setCustomerNumber("B01/26-27/C" + System.nanoTime() % 100000);
+        c.setCustomerNumber("B01/26-27/C" + aadhaar.substring(6));
         c.setBranchId(branch.getId());
         c.setName("Customer " + aadhaar.substring(8));
         c.setGender(Gender.MALE);
