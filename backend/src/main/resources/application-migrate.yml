@@ -1,0 +1,11 @@
+# Flyway migration job profile (T-30 rule 19). Used only as SPRING_PROFILES_ACTIVE=prod,migrate in
+# caj-flyway-prod: migrates as sn_migrate, opens no web port, runs no scheduled job (SchedulingConfig),
+# then MigrationRunner logs the schema version and exits 0. Hibernate validate still runs after Flyway.
+spring:
+  main:
+    web-application-type: none
+  flyway:
+    enabled: true
+logging:
+  level:
+    org.flywaydb: INFO

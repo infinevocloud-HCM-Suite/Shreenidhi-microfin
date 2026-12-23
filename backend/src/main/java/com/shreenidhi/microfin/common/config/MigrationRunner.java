@@ -1,0 +1,47 @@
+package com.shreenidhi.microfin.common.config;
+
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationInfo;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.SpringApplication;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+
+/**
+ * Runs in the Flyway container-apps job only ({@code SPRING_PROFILES_ACTIVE=prod,migrate}, T-30 rule 19):
+ * Spring Boot's Flyway auto-configuration has already migrated by the time this runner starts, so it logs
+ * the resulting schema version for the pipeline's log verdict and exits with code 0. Any migration failure
+ * aborts startup before this runs, and the JVM exits non-zero.
+ */
+@Component
+@Profile("migrate")
+public class MigrationRunner implements ApplicationRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(MigrationRunner.class);
+
+    private final ObjectProvider<Flyway> flyway;
+    private final ConfigurableApplicationContext context;
+
+    public MigrationRunner(ObjectProvider<Flyway> flyway, ConfigurableApplicationContext context) {
+        this.flyway = flyway;
+        this.context = context;
+    }
+
+    @Override
+    public void run(ApplicationArguments args) {
+        Flyway fw = flyway.getIfAvailable();
+        if (fw == null) {
+            throw new IllegalStateException("migrate profile is active but no Flyway bean exists");
+        }
+        MigrationInfo current = fw.info().current();
+        log.info("Migration job finished. Current version of schema: {}",
+            current == null ? "<< Empty Schema >>" : current.getVersion());
+        int code = SpringApplication.exit(context, () -> 0);
+        System.exit(code);
+    }
+}
