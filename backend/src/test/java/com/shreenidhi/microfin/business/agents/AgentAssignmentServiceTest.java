@@ -96,7 +96,7 @@ class AgentAssignmentServiceTest {
             FIXED_CLOCK
         );
         worker = new CoverEndWorker(assignmentRepository, loanRepository, agentEligibility, FIXED_CLOCK);
-        businessOwnership = new BusinessLoanOwnership(assignmentRepository);
+        businessOwnership = new BusinessLoanOwnership(assignmentRepository, staffReadService);
         accessGuard = new BusinessAgentAccessGuard(assignmentRepository, FIXED_CLOCK);
         authenticate(DataScope.BRANCH, Set.of(1L));
     }

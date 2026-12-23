@@ -2,6 +2,8 @@ package com.shreenidhi.microfin.ledger.posting;
 
 import com.shreenidhi.microfin.common.LoanType;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Set;
 
 /** Per-loan-type implementation of {@link LoanOwnership}, registered by each loan module (business/group). */
@@ -13,5 +15,9 @@ public interface LoanTypeOwnership {
 
     default Set<Long> heldLoanIds(Long userId, LocalDate on) {
         return Set.of();
+    }
+
+    default Map<Long, LoanOwnership.LoanHolder> holdersOf(Collection<Long> loanIds, LocalDate onDate) {
+        return Map.of();
     }
 }

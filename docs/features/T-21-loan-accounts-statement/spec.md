@@ -129,10 +129,10 @@ No new tables. `T-21` adds:
 
 No index is added on `sn_business.customer`: phone search uses the existing `uk_customer_phone_key (phone_key)` and customer-number search `uk_customer_number` (`V19__T-33_business_customer.sql:37,39`); the contains-search on `name` cannot use a B-tree index (see §6.1).
 
-> **Flyway version:** `V24` (develop is at `V22__T-12_foreclosure.sql`; the planned order is `T-34` = V23, `T-21` = V24, `T-20` = V25, `T-52` = V26). If built out of this order, renumber to the next free `V<n>` on `develop` before merge.
+> **Flyway version:** `V23` (built before `T-34`, so it took the next free number on `develop`, which was at `V22__T-12_foreclosure.sql`; owner review 2026-12-23). Tickets merged later renumber to the next free `V<n>`.
 
 ```sql
--- backend/src/main/resources/db/migration/V24__T-21_loan_accounts_statement.sql
+-- backend/src/main/resources/db/migration/V23__T-21_loan_accounts_statement.sql
 -- T-21: Loan Accounts list and statement permissions, ADMIN grants, menu item, and date-range indexes.
 -- created_by = 1 (system user, T-07).
 
@@ -184,7 +184,7 @@ No new JPA entities. Cross-module reads go through ports in `ledger.posting` so 
 | `LoanOwnership`, `LoanTypeOwnership`, `CompositeLoanOwnership`, `BusinessLoanOwnership`, `AgentLoanAssignmentRepository` | `ledger.posting` / `business.agents` | Changed | §6.1 B |
 | `PostingSupport`, `ReceiptQueryService` | `ledger.posting` | Changed | §6.1 C, D |
 | `LoanAccountRepository`, `LoanInstallmentRepository`, `LoanChargeRepository`, `LoanReceiptRepository`, `LoanAllocationRepository` | `ledger.domain` | Changed | `LoanAccountRepository` adds `JpaSpecificationExecutor<T>`; batch reads `LoanInstallmentRepository.findByLoanIdInOrderByLoanIdAscSeqNoAsc(Collection<Long>)`, `findByLoanIdInAndStatusNotOrderByLoanIdAscSeqNoAsc(Collection<Long>, InstallmentStatus)`; `LoanChargeRepository.findByLoanIdInAndAmountGreaterThanOrderByLoanIdAscChargedOnAscIdAsc(Collection<Long>, BigDecimal)`, `findByLoanIdInOrderByLoanIdAscChargedOnAscIdAsc(Collection<Long>)`, `findReversedChargeIdsByLoanIdIn(Collection<Long>)` (JPQL like `findReversedChargeIds`, `LoanChargeRepository.java:18-19`); `LoanReceiptRepository.sumPostedAmountByLoanIdIn(Collection<Long>)` (projection `loanId, total`), `findByLoanIdOrderByReceiptDateDescIdDesc(Long)`; `LoanAllocationRepository` reuses `findByReceiptIdIn` / `findByChargeIdIn` (`LoanAllocationRepository.java:16-18`) |
-| `ProductCatalog`, `ProductCatalogImpl` | `core.products` | Changed (core) | Add `List<ProductTerms> productsFor(LoanType loanType)`: every product of that loan type, active and inactive (old loans can point to inactive products), ordered by name, from `LoanProductRepository.findByLoanTypeOrderByNameAsc` (`LoanProductRepository.java:16`). Used for filter options, product validation (rule 6) and product names |
+| `ProductCatalog`, `ProductCatalogImpl` | `core.products` | Changed (core) | Add `List<ProductTerms> productsFor(LoanType loanType)`: every product of that loan type, active and inactive (old loans can point to inactive products), ordered by name, from `LoanProductRepository.findByLoanTypeOrderByNameAsc` (`LoanProductRepository.java:16`). Used for filter options, product validation (rule 6) and product names. `toTerms` tolerates an empty `allowedFrequencies` (inactive products can have none; owner review 2026-12-23) |
 | `LoanAccountsQueryService`, `LoanStatementQueryService` | `ledger.accounts` | New | Paged list + batch hydration; single-loan statement assembly (§8) |
 | `LoanAccountExportService` | `ledger.accounts` | New | Builds `ExportDocument`s for the list and the statement and calls `ReportExporter` (§6.2); holds no POI / OpenPDF code |
 | `LoanAccountController` | `ledger.accounts.api` | New | `/api/loans` endpoints (§7) |
@@ -329,7 +329,7 @@ A non-numeric `{loanId}` fails Spring's type conversion and returns `400` throug
    - Validate rule 6 (statuses, `productId` in `productCatalog.productsFor(loanType)`, date ranges, `q`, page, size, sort).
    - `q` length `>= 2` → `matchingIds = borrowerNamePort.matchingIds(loanType, q)`; predicate `LOWER(loanNumber) LIKE %q% OR borrowerId IN matchingIds` (the `IN` part omitted when empty).
    - `LoanAccountRepository.findAll(spec, pageable)` (`COUNT` + `LIMIT/OFFSET`).
-   - For the page's ≤ 100 loan ids, hydrate with a fixed number of batch queries (`IN :loanIds`): non-`PAID` instalments of open loans; `PostingSupport.loadOpenChargesByLoan(repos, openLoanIds)` (3 queries); all charges of the page (`findByLoanIdInOrderByLoanIdAscChargedOnAscIdAsc`) + their allocations (`findByChargeIdIn`) for charged/paid/rebated/written-off totals; `sumPostedAmountByLoanIdIn`; `borrowerNamePort.detailsOf`; `branchReadService` names; product names from `productsFor`; `loanOwnership.holdersOf(loanType, loanIds, today)` → `agentUserId`, `agentName`. Apply rule 5 (terminal loans forced to `0.00` / `dpd 0`).
+   - For the page's ≤ 100 loan ids, hydrate with a fixed number of batch queries (`IN :loanIds`): non-`PAID` instalments of open loans; `PostingSupport.loadOpenChargesByLoan(repos, openLoanIds)` (3 queries); all charges of the page (`findByLoanIdInOrderByLoanIdAscChargedOnAscIdAsc`) for the rebated / written-off totals (no allocation query: `LoanAccountRow` has no charged/paid fields; open balances come from `loadOpenChargesByLoan`; owner review 2026-12-23); `sumPostedAmountByLoanIdIn`; `borrowerNamePort.detailsOf`; `branchReadService` names; product names from `productsFor`; `loanOwnership.holdersOf(loanType, loanIds, today)` → `agentUserId`, `agentName`. Apply rule 5 (terminal loans forced to `0.00` / `dpd 0`).
 3. **List export (`LoanAccountExportService.exportList`):** in the controller thread, before writing: scope + validation + `COUNT`; `> 5,000` → `RuleViolationException("EXPORT_LIMIT_EXCEEDED")`. Then `ExportResponses.prepare(...)` and `reportExporter.write(format, doc, response.getOutputStream())` where the `RowSource` reads the sorted ids in chunks of 500 inside `@Transactional(readOnly = true, timeout = 30)` and hydrates each chunk as in step 2. The 30 s covers the SQL statements only.
 4. **Statement (`LoanStatementQueryService.statement`, `@Transactional(readOnly = true)`):** load + scope (step 1); then instalments (`findByLoanIdOrderBySeqNo`), all charges (`findByLoanIdOrderByChargedOnAscIdAsc`, `LoanChargeRepository.java:14`), receipts (`findByLoanIdOrderByReceiptDateDescIdDesc`), allocations by receipt ids (`findByReceiptIdIn`), reversed receipt ids (`findReversedReceiptIds`), foreclosure by receipt (only for `FORECLOSED` loans), status history; metadata: `detailsOf`, branch name, `productsFor`, `holdersOf`, `StaffReadService.displayNames`, `paymentModeLabels`. Group allocations by `charge_id` (under the charge) or `installment_id` (under the instalment), group charges by `installment_id` (null → loan-level block); build `ReceiptSummary` with `buildReceiptSummary` and items with `toAllocationItems`; apply rules 5 and 7. Open loans also call `computeCurrentDues(repos, loanId, today)` for the outstanding figures.
 5. **Statement export:** scope + `format` validation first, then `statement(...)` and an `ExportDocument` with the 5 sheets (rule 8), written by `ReportExporter`.
@@ -341,7 +341,7 @@ A non-numeric `{loanId}` fails Spring's type conversion and returns `400` throug
 | Screen | `frontend/src/features/ledger/accounts/LoanAccountsPage.tsx`, `LoanAccountsTable.tsx`, `LoanAccountCard.tsx`, `LoanStatementPage.tsx`, `StatementScheduleTab.tsx` (per-instalment rows, expandable), `StatementReceiptsTab.tsx`, `StatementChargesTab.tsx`, `StatementStatusTab.tsx`, `loanAccountsApi.ts`; i18n `frontend/src/shared/i18n/en/loans.json` registered as namespace **`loans`** in `frontend/src/shared/i18n/index.ts` (import + `ns` list + `resources.en`) |
 | Route + required action | `frontend/src/app/appRoutes.ts`: `/app/loans` (`loan.account.view`, `fallbackLanding: true`) and `/app/loans/:loanId` (`loan.account.view`), the latter **after** `/app/loans/status` because `matchRoute` is first-match (`appRoutes.ts:40-47`); `frontend/src/app/routes.tsx` `APP_ROUTE_ELEMENTS` adds both elements (`routes.tsx:34-62`) |
 | Record Receipt prefill | `frontend/src/features/ledger/receipts/RecordReceiptPage.tsx` reads optional `?loanNumber=` on mount and runs the lookup |
-| Menu entry | `loan-accounts` top-level `ITEM`, `sort_order 350`, `phone_bar_allowed 0` (V24) |
+| Menu entry | `loan-accounts` top-level `ITEM`, `sort_order 350`, `phone_bar_allowed 0` (V23) |
 | Replaces legacy screens | `FM/pages/Collections.jsx` active-applicant list, `FG/.../LoanSummaryPage.jsx`, `LoanSummaryFilterModal.jsx`, `ViewFullLoanDetailsModal.jsx` (collection sheet parts) |
 
 Screen behaviour:
@@ -413,7 +413,7 @@ Screen behaviour:
 
 ## 12. Rollback
 
-Code: revert the PR (shared pieces in §6.1 go with it, so revert `T-20` first if it is merged). DB (run as `sn_migrate`, then delete the `V24` row from `sn_core.flyway_schema_history`):
+Code: revert the PR (shared pieces in §6.1 go with it, so revert `T-20` first if it is merged). DB (run as `sn_migrate`, then delete the `V23` row from `sn_core.flyway_schema_history`):
 ```sql
 DROP INDEX ix_loan_account_branch_closed    ON sn_group.loan_account;
 DROP INDEX ix_loan_account_branch_disbursed ON sn_group.loan_account;
@@ -431,7 +431,7 @@ DELETE FROM sn_core.permission WHERE code IN ('loan.account.export', 'loan.accou
 Data impact: none (no money tables or customer data changed).
 
 ## 13. Docs to update (docs-sync)
-- [ ] `docs/base/database.md`: permissions, menu item, `loan_account` indexes (`V24`)
+- [ ] `docs/base/database.md`: permissions, menu item, `loan_account` indexes (`V23`)
 - [ ] `docs/base/api.md`: the 5 `/api/loans*` endpoints
 - [ ] `docs/base/screens.md`: Loan Accounts, Loan Statement, `RecordReceiptPage ?loanNumber=` prefill
 - [ ] `docs/base/features.md`: J1, J2 → `T-21`
@@ -443,7 +443,7 @@ Data impact: none (no money tables or customer data changed).
 2. Adding Apache POI (`org.apache.poi:poi-ooxml`), OpenPDF (`com.github.librepdf:openpdf`, LGPL/MPL) and a bundled Noto Sans TTF (OFL) in `T-21` is approved (`order-of-work.md` C6), ahead of `T-26`.
 3. `T-36`'s invariant holds: assignment rows of one loan never overlap in time (rule 16), so `holdersOf` has one holder per loan.
 4. In `GROUP`, borrower and agent fields stay `null` and `OWN` fails closed until `T-41` / `T-42` register providers; no change to this ticket is needed then.
-5. Migration `V24`; renumber to the next free `V` on `develop` if built out of order.
+5. Migration `V23` (next free on `develop` when built).
 
 ## 15. Open questions
 
