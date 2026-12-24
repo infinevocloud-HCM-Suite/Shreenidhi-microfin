@@ -278,6 +278,8 @@ test('P1: opens all 4 report tabs, filters, formats, shows dash on null efficien
   await expect(page.getByText('01-12-2026')).toBeVisible();
 
   await page.getByTestId('loan-from-input').fill('2026-11-01');
+  await page.getByTestId('loan-branch-select').click();
+  await page.getByRole('option', { name: 'Mysuru Branch' }).click();
   await page.getByTestId('export-xlsx-btn').click();
   await page.getByTestId('export-pdf-btn').click();
 
@@ -290,7 +292,7 @@ test('P1: opens all 4 report tabs, filters, formats, shows dash on null efficien
   await page.getByTestId('report-tab-agent-efficiency').click();
   await expect(page.getByTestId('eff-pct-0')).toHaveText('—');
 
-  expect(recordedUrls.some((u) => u.includes('/api/reports/loan?from=2026-11-01'))).toBe(true);
+  expect(recordedUrls.some((u) => u.includes('/api/reports/loan?from=2026-11-01') && u.includes('branchId=2'))).toBe(true);
   expect(recordedUrls.some((u) => u.includes('/api/reports/loan/export?') && u.includes('format=XLSX'))).toBe(true);
   expect(recordedUrls.some((u) => u.includes('/api/reports/loan/export?') && u.includes('format=PDF'))).toBe(true);
 });
@@ -403,6 +405,11 @@ test('P2: branch-scoped schedules hide All branches, update periods by report, h
   await page.getByTestId('schedule-recipients-input').fill('bad@gmail.com');
   await page.getByTestId('schedule-save-btn').click();
   await expect(page.getByTestId('schedule-inline-error')).toBeVisible();
+
+  // Duplicate schedule for same reportCode + branch triggers 409 SCHEDULE_ALREADY_EXISTS inline error
+  await page.getByTestId('schedule-recipients-input').fill('ops@shreenidhi.in');
+  await page.getByTestId('schedule-save-btn').click();
+  await expect(page.getByTestId('schedule-inline-error')).toContainText('already exists');
 
   // Switching to LOAN_REPORT switches available periods
   await page.getByTestId('schedule-report-select').click();

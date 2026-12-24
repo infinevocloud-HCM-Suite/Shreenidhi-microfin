@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.shreenidhi.microfin.TestcontainersConfiguration;
 import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.error.RuleViolationException;
 import com.shreenidhi.microfin.common.files.FileCategory;
 import com.shreenidhi.microfin.common.files.FileStore;
 import com.shreenidhi.microfin.common.files.StoredFile;
@@ -61,7 +62,6 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -316,6 +316,8 @@ class ReportScheduleAndMailIntegrationTest {
         ReportSchedule overdueAfter = scheduleRepository.findById(emptyOverdue.getId()).orElseThrow();
         assertThat(overdueAfter.getNextRunAt()).isAfter(now);
         assertThat(outboxRepository.count()).isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.report_download_log WHERE format = 'EMAIL'", Integer.class)).isEqualTo(1);
 
         // 3. Failing OVERDUE_EMI schedule -> retries 3 times, then 4th failure resets retryCount, advances nextRunAt, sends alert
         ReportSchedule failingSched = saveSchedule(ReportCode.OVERDUE_EMI, LoanType.GROUP, null,
@@ -338,7 +340,22 @@ class ReportScheduleAndMailIntegrationTest {
             .anyMatch(o -> "alerts@shreenidhi.in".equals(o.getToAddress())
                 && "report-schedule-failed".equals(o.getTemplateCode()));
 
-        // 4. Run-now keeps nextRunAt unchanged
+        // 4. EXPORT_LIMIT_EXCEEDED alerts and advances immediately on first failure (no retries)
+        ReportSchedule limitSched = saveSchedule(ReportCode.OVERDUE_EMI, LoanType.BUSINESS, branch1.getId(),
+            "ops@shreenidhi.in", ScheduleFrequency.DAILY, dueSlot.minusMinutes(2));
+        doThrow(new RuleViolationException("EXPORT_LIMIT_EXCEEDED", "Exceeds 5000 rows"))
+            .when(overdueEmiReportService).buildScheduledExport(any(), any(), any(), any(), any(), any());
+        long alertsBeforeLimit = outboxRepository.findAll().stream()
+            .filter(o -> "report-schedule-failed".equals(o.getTemplateCode())).count();
+        reportDispatchJob.dispatchDueSchedules();
+        ReportSchedule afterLimit = scheduleRepository.findById(limitSched.getId()).orElseThrow();
+        assertThat(afterLimit.getRetryCount()).isZero();
+        assertThat(afterLimit.getNextRunAt()).isAfter(now);
+        assertThat(outboxRepository.findAll().stream()
+            .filter(o -> "report-schedule-failed".equals(o.getTemplateCode())).count())
+            .isEqualTo(alertsBeforeLimit + 1);
+
+        // 5. Run-now keeps nextRunAt unchanged
         Authentication manageAuth = auth(1L, LoanType.BUSINESS, Set.of(branch1.getId()), Map.of(
             ReportPermissions.SCHEDULE_VIEW, DataScope.ALL,
             ReportPermissions.SCHEDULE_MANAGE, DataScope.ALL

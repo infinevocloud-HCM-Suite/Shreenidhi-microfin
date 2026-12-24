@@ -301,19 +301,30 @@ class ReportExportIntegrationTest {
             mockMvc.perform(req.with(authentication(wrongPermAuth))).andExpect(status().isForbidden());
         }
 
-        // Missing workspace -> 403 FORBIDDEN on endpoints with workspace requirement
-        mockMvc.perform(get("/api/reports/loan").param("from", today.toString()).param("to", today.toString())
-                .with(authentication(noWorkspaceAuth))).andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/reports/daily-collection")
-                .with(authentication(noWorkspaceAuth))).andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/reports/overdue-emi")
-                .with(authentication(noWorkspaceAuth))).andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/reports/agent-efficiency")
-                .with(authentication(noWorkspaceAuth))).andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/reports/schedules")
-                .with(authentication(noWorkspaceAuth))).andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/reports/downloads")
-                .with(authentication(noWorkspaceAuth))).andExpect(status().isForbidden());
+        // Missing workspace -> 403 FORBIDDEN on ALL 15 endpoints (supplying valid params/bodies where parsed early)
+        List<MockHttpServletRequestBuilder> noWorkspaceRequests = List.of(
+            get("/api/reports/loan").param("from", today.toString()).param("to", today.toString()),
+            get("/api/reports/loan/export").param("format", "XLSX").param("from", today.toString()).param("to", today.toString()),
+            get("/api/reports/daily-collection"),
+            get("/api/reports/daily-collection/sheet").param("sheet", "LOAN_DETAILS"),
+            get("/api/reports/daily-collection/export").param("format", "XLSX"),
+            get("/api/reports/overdue-emi"),
+            get("/api/reports/overdue-emi/export").param("format", "XLSX"),
+            get("/api/reports/agent-efficiency"),
+            get("/api/reports/agent-efficiency/export").param("format", "XLSX"),
+            get("/api/reports/schedules"),
+            post("/api/reports/schedules").contentType("application/json").content("{}"),
+            put("/api/reports/schedules/1").contentType("application/json").content("{}"),
+            post("/api/reports/schedules/1/toggle").contentType("application/json").content("{\"version\":0}"),
+            post("/api/reports/schedules/1/run-now"),
+            get("/api/reports/downloads")
+        );
+        assertThat(noWorkspaceRequests).hasSize(15);
+        for (MockHttpServletRequestBuilder req : noWorkspaceRequests) {
+            mockMvc.perform(req.with(authentication(noWorkspaceAuth)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        }
     }
 
     private BusinessLoanAccount saveLoan(String num, long borrowerId, LocalDate disbursedOn) {

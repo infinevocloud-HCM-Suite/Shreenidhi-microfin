@@ -177,6 +177,18 @@ public class ScheduledReportRunner {
             outboxService.enqueue(Channel.EMAIL, email, TEMPLATE_SCHEDULED, payload);
         }
 
+        schedule.setLastRunAt(now);
+        if (advanceSlot) {
+            schedule.setRetryCount(0);
+            schedule.setNextRunAt(NextRunCalculator.nextRunAfter(
+                schedule.getFrequency(),
+                schedule.getRunTime(),
+                schedule.getDayOfWeek(),
+                schedule.getDayOfMonth(),
+                now));
+        }
+        scheduleRepository.saveAndFlush(schedule);
+
         Map<String, Object> logFilters = new LinkedHashMap<>();
         logFilters.put("scheduleId", schedule.getId());
         logFilters.put("period", period.name());
@@ -190,18 +202,6 @@ public class ScheduledReportRunner {
             schedule.getBranchId(),
             built.rowCount(),
             logFilters);
-
-        schedule.setLastRunAt(now);
-        if (advanceSlot) {
-            schedule.setRetryCount(0);
-            schedule.setNextRunAt(NextRunCalculator.nextRunAfter(
-                schedule.getFrequency(),
-                schedule.getRunTime(),
-                schedule.getDayOfWeek(),
-                schedule.getDayOfMonth(),
-                now));
-        }
-        scheduleRepository.saveAndFlush(schedule);
 
         return new RunNowResponse(recipients.size(), built.rowCount());
     }

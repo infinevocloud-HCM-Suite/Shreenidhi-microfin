@@ -121,9 +121,6 @@
     "loansCount": "{{count}} loans"
   },
   "efficiency": {
-    "filters": {
-      "agent": "Agent"
-    },
     "sheets": {
       "agents": "Agents",
       "days": "Day by day",

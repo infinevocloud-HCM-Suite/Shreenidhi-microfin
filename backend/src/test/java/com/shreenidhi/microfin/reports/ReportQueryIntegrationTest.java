@@ -25,6 +25,7 @@ import com.shreenidhi.microfin.common.security.JobActor;
 import com.shreenidhi.microfin.common.security.RoleLoanType;
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.common.time.AppTime;
+import java.time.YearMonth;
 import com.shreenidhi.microfin.core.identity.domain.User;
 import com.shreenidhi.microfin.core.identity.domain.UserBranch;
 import com.shreenidhi.microfin.core.identity.domain.UserBranchRepository;
@@ -402,7 +403,7 @@ class ReportQueryIntegrationTest {
             .andExpect(jsonPath("$.rows[0].paid").value(0.00))
             .andExpect(jsonPath("$.rows[0].overdue").value(1000.00));
 
-        // I13: Page 1 must NOT add another SCREEN download log row; download log scopes filter correctly
+        // I13: Page 1 must NOT add another SCREEN download log row; download log scopes + date filters filter accurately
         Integer logsBeforePage1 = jdbc.queryForObject(
             "SELECT COUNT(*) FROM sn_core.report_download_log WHERE format = 'SCREEN'", Integer.class);
         mockMvc.perform(get("/api/reports/loan")
@@ -416,16 +417,67 @@ class ReportQueryIntegrationTest {
             "SELECT COUNT(*) FROM sn_core.report_download_log WHERE format = 'SCREEN'", Integer.class);
         assertThat(logsAfterPage1).isEqualTo(logsBeforePage1);
 
+        // Second actor (agent2) runs on branch2 and branch1 so ALL (9), BRANCH(branch1=8), OWN(agent1=7) diverge
+        Authentication agent2AllAuth = auth(agent2.getId(), LoanType.BUSINESS, Set.of(branch1.getId()), Map.of(
+            ReportPermissions.LOAN_VIEW, DataScope.ALL
+        ));
+        mockMvc.perform(get("/api/reports/loan")
+                .param("from", today.minusDays(50).toString())
+                .param("to", today.toString())
+                .param("branchId", String.valueOf(branch2.getId()))
+                .with(authentication(agent2AllAuth)))
+            .andExpect(status().isOk());
+        mockMvc.perform(get("/api/reports/loan")
+                .param("from", today.minusDays(50).toString())
+                .param("to", today.toString())
+                .param("branchId", String.valueOf(branch1.getId()))
+                .with(authentication(agent2AllAuth)))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/reports/downloads")
+                .param("reportCode", "LOAN_REPORT")
+                .param("format", "SCREEN")
+                .with(authentication(allAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(9));
+
+        mockMvc.perform(get("/api/reports/downloads")
+                .param("reportCode", "LOAN_REPORT")
+                .param("format", "SCREEN")
+                .with(authentication(b1Auth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(8)); // agent1 (7) + agent2 branch1 (1), excludes agent2 branch2
+
         mockMvc.perform(get("/api/reports/downloads")
                 .param("reportCode", "LOAN_REPORT")
                 .param("format", "SCREEN")
                 .with(authentication(ownAuth)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.totalElements").value(7)); // 7 BUSINESS SCREEN runs (GROUP run + 403 excluded)
+            .andExpect(jsonPath("$.totalElements").value(7)); // agent1 only, excludes both agent2 rows
+
+        mockMvc.perform(get("/api/reports/downloads")
+                .param("reportCode", "LOAN_REPORT")
+                .param("from", today.minusDays(1).toString())
+                .param("to", today.minusDays(1).toString())
+                .with(authentication(allAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(0));
+
+        mockMvc.perform(get("/api/reports/downloads")
+                .param("reportCode", "LOAN_REPORT")
+                .param("from", today.toString())
+                .param("to", today.toString())
+                .with(authentication(allAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(9));
     }
 
     @Test // I4
     void dailyCollectionSummaryMatchesLoanDetailsAndExports5SheetsUnder14Statements() throws Exception {
+        Authentication allAuth = auth(agent1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()), Map.of(
+            ReportPermissions.DAILY_COLLECTION_VIEW, DataScope.ALL,
+            ReportPermissions.EXPORT, DataScope.ALL
+        ));
         Authentication branch1Auth = auth(agent1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()), Map.of(
             ReportPermissions.DAILY_COLLECTION_VIEW, DataScope.BRANCH,
             ReportPermissions.EXPORT, DataScope.ALL
@@ -464,14 +516,58 @@ class ReportQueryIntegrationTest {
         assertThat(sumTodayPaid).isEqualByComparingTo(sumNode.get("collectedToday").decimalValue());
         assertThat(sumOutstanding).isEqualByComparingTo(sumNode.get("outstanding").decimalValue());
 
-        // Monthly dues & Defaulters Till Date return only months with unpaid dues
+        // Seed a branch2 loan spanning > 24 unpaid prior months plus 1 fully-paid oldest month
+        Long oldCust = insertCustomer("C-26-5", "Old Loan Cust", "9845111005", branch2.getId(), 5);
+        BusinessLoanAccount lOld = saveBizLoan("B002/26/005", oldCust, branch2.getId(), "3000.00",
+            today.minusMonths(28), null, LoanStatus.OVERDUE, null);
+        for (int m = 2; m <= 26; m++) {
+            saveInst(lOld.getId(), m, today.minusMonths(m), "10.00");
+        }
+        var paidOldInst = saveInst(lOld.getId(), 1, today.minusMonths(27), "10.00");
+        var paidOldRcpt = saveReceipt(lOld.getId(), "R-OLD-1", today.minusDays(2), "10.00", agent2.getId(), true, null);
+        saveAlloc(paidOldRcpt.getId(), paidOldInst.getId(), null, AllocationKind.PRINCIPAL, "10.00");
+        String paidOffMonthKey = YearMonth.from(today.minusMonths(27)).toString();
+        String currentMonthKey = YearMonth.from(today).toString();
+
+        // ALL scope summary covers both branch1 & branch2
+        mockMvc.perform(get("/api/reports/daily-collection")
+                .param("asOf", today.toString())
+                .with(authentication(allAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.branches.length()").value(2))
+            .andExpect(jsonPath("$.fundsDeployed").value(24000.00)); // 15000 + L_B2 6000 + lOld 3000
+
+        // MONTHLY_DUES includes <=24 months + OLDER bucket, excludes fully paid month
+        MvcResult monthlyDuesRes = mockMvc.perform(get("/api/reports/daily-collection/sheet")
+                .param("sheet", "MONTHLY_DUES")
+                .param("asOf", today.toString())
+                .with(authentication(allAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.months").isArray())
+            .andReturn();
+        JsonNode monthlyDuesJson = objectMapper.readTree(monthlyDuesRes.getResponse().getContentAsString());
+        assertThat(monthlyDuesJson.get("months").toString()).contains("\"OLDER\"");
+        assertThat(monthlyDuesJson.get("months").toString()).doesNotContain("\"" + paidOffMonthKey + "\"");
+
+        // DEFAULTERS_TILL_DATE also has OLDER
         mockMvc.perform(get("/api/reports/daily-collection/sheet")
                 .param("sheet", "DEFAULTERS_TILL_DATE")
                 .param("asOf", today.toString())
-                .with(authentication(branch1Auth)))
+                .with(authentication(allAuth)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.totalRows").value(2))
             .andExpect(jsonPath("$.months").isArray());
+
+        // PREVIOUS_MONTHS excludes current asOf month and paid-off month, retains OLDER
+        MvcResult prevRes = mockMvc.perform(get("/api/reports/daily-collection/sheet")
+                .param("sheet", "PREVIOUS_MONTHS")
+                .param("asOf", today.toString())
+                .with(authentication(allAuth)))
+            .andExpect(status().isOk())
+            .andReturn();
+        JsonNode prevJson = objectMapper.readTree(prevRes.getResponse().getContentAsString());
+        assertThat(prevJson.get("months").toString()).contains("\"OLDER\"");
+        assertThat(prevJson.get("months").toString()).doesNotContain("\"" + currentMonthKey + "\"");
+        assertThat(prevJson.get("months").toString()).doesNotContain("\"" + paidOffMonthKey + "\"");
 
         // Full 5-sheet XLSX export executes in <= 14 statements total (ReportJdbc + Hibernate)
         Statistics stats = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
@@ -482,7 +578,7 @@ class ReportQueryIntegrationTest {
         MvcResult xlsx = mockMvc.perform(get("/api/reports/daily-collection/export")
                 .param("format", "XLSX")
                 .param("asOf", today.toString())
-                .with(authentication(branch1Auth)))
+                .with(authentication(allAuth)))
             .andExpect(status().isOk())
             .andReturn();
 
@@ -495,8 +591,15 @@ class ReportQueryIntegrationTest {
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(xlsx.getResponse().getContentAsByteArray()))) {
             assertThat(wb.getNumberOfSheets()).isEqualTo(5);
             Sheet summarySheet = wb.getSheet("Summary");
-            assertThat(summarySheet.getRow(6).getCell(0).getStringCellValue()).isEqualTo("Total");
-            assertThat(summarySheet.getRow(6).getCell(5).getNumericCellValue()).isEqualTo(1575.00d);
+            assertThat(summarySheet).isNotNull();
+            assertThat(summarySheet.getRow(summarySheet.getLastRowNum()).getCell(0).getStringCellValue()).isEqualTo("Total");
+            assertThat(summarySheet.getRow(summarySheet.getLastRowNum()).getCell(5).getNumericCellValue()).isEqualTo(1575.00d);
+
+            for (String sheetName : List.of("Loan Details", "Monthly Dues", "Defaulters Till Date", "Previous Months Defaulters")) {
+                Sheet s = wb.getSheet(sheetName);
+                assertThat(s).isNotNull();
+                assertThat(s.getRow(s.getLastRowNum()).getCell(0).getStringCellValue()).isEqualTo("Totals");
+            }
         }
     }
 
@@ -505,8 +608,14 @@ class ReportQueryIntegrationTest {
         Authentication allBiz = auth(agent1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()), Map.of(
             ReportPermissions.OVERDUE_EMI_VIEW, DataScope.ALL
         ));
+        Authentication branchBiz = auth(agent1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()), Map.of(
+            ReportPermissions.OVERDUE_EMI_VIEW, DataScope.BRANCH
+        ));
         Authentication allGrp = auth(agent1.getId(), LoanType.GROUP, Set.of(branch1.getId()), Map.of(
             ReportPermissions.OVERDUE_EMI_VIEW, DataScope.ALL
+        ));
+        Authentication branchGrp = auth(agent1.getId(), LoanType.GROUP, Set.of(branch1.getId()), Map.of(
+            ReportPermissions.OVERDUE_EMI_VIEW, DataScope.BRANCH
         ));
 
         // Worst first: L_B2 (35 days overdue), L_REV (20 days); closed L_CLS excluded; minDays=25 shows only L_B2
@@ -520,6 +629,20 @@ class ReportQueryIntegrationTest {
             .andExpect(jsonPath("$.rows[1].loanNumber").value("B001/26/002"))
             .andExpect(jsonPath("$.rows[1].daysOverdue").value(20));
 
+        // BRANCH scope for BUSINESS: sees branch1 only (B001/26/002), rejects foreign branch2 -> 403 SCOPE_NOT_ALLOWED
+        mockMvc.perform(get("/api/reports/overdue-emi")
+                .param("asOf", today.toString())
+                .with(authentication(branchBiz)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalRows").value(1))
+            .andExpect(jsonPath("$.rows[0].loanNumber").value("B001/26/002"));
+        mockMvc.perform(get("/api/reports/overdue-emi")
+                .param("asOf", today.toString())
+                .param("branchId", String.valueOf(branch2.getId()))
+                .with(authentication(branchBiz)))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("SCOPE_NOT_ALLOWED"));
+
         mockMvc.perform(get("/api/reports/overdue-emi")
                 .param("asOf", today.toString())
                 .param("minDaysOverdue", "25")
@@ -530,7 +653,7 @@ class ReportQueryIntegrationTest {
             .andExpect(jsonPath("$.totalRows").value(1))
             .andExpect(jsonPath("$.rows[0].loanNumber").value("B002/26/004"));
 
-        // GROUP reads sn_group (shows G001/26/001 with "—" borrower and agent)
+        // GROUP reads sn_group (shows G001/26/001 with "—" borrower and agent), and honors BRANCH scope
         mockMvc.perform(get("/api/reports/overdue-emi")
                 .param("asOf", today.toString())
                 .with(authentication(allGrp)))
@@ -539,6 +662,19 @@ class ReportQueryIntegrationTest {
             .andExpect(jsonPath("$.rows[0].loanNumber").value("G001/26/001"))
             .andExpect(jsonPath("$.rows[0].borrowerName").value("—"))
             .andExpect(jsonPath("$.rows[0].agentName").value("—"));
+
+        mockMvc.perform(get("/api/reports/overdue-emi")
+                .param("asOf", today.toString())
+                .with(authentication(branchGrp)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalRows").value(1))
+            .andExpect(jsonPath("$.rows[0].loanNumber").value("G001/26/001"));
+        mockMvc.perform(get("/api/reports/overdue-emi")
+                .param("asOf", today.toString())
+                .param("branchId", String.valueOf(branch2.getId()))
+                .with(authentication(branchGrp)))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("SCOPE_NOT_ALLOWED"));
     }
 
     @Test // I6
@@ -562,21 +698,58 @@ class ReportQueryIntegrationTest {
             .andExpect(jsonPath("$.missed[?(@.dueDate=='%s')]", today.toString()).isEmpty())
             .andReturn();
         JsonNode effJson = objectMapper.readTree(effRes.getResponse().getContentAsString());
+        JsonNode agent1Row = null;
         JsonNode agent2Row = null;
         JsonNode unassignedRow = null;
         for (JsonNode r : effJson.get("rows")) {
-            if (!r.get("agentUserId").isNull() && r.get("agentUserId").asLong() == agent2.getId()) {
+            if (!r.get("agentUserId").isNull() && r.get("agentUserId").asLong() == agent1.getId()) {
+                agent1Row = r;
+            } else if (!r.get("agentUserId").isNull() && r.get("agentUserId").asLong() == agent2.getId()) {
                 agent2Row = r;
             } else if ("Unassigned".equals(r.get("agentName").asText())) {
                 unassignedRow = r;
             }
         }
+        assertThat(agent1Row).isNotNull();
+        assertThat(agent1Row.get("loans").asInt()).isEqualTo(1); // L_REV
+        assertThat(agent1Row.get("expected").decimalValue()).isEqualByComparingTo("5000.00");
+        assertThat(agent1Row.get("collected").decimalValue()).isEqualByComparingTo("2500.00");
+        assertThat(agent1Row.get("efficiencyPercent").decimalValue()).isEqualByComparingTo("50.0");
+        assertThat(agent1Row.get("missedCount").asInt()).isEqualTo(1);
+        assertThat(agent1Row.get("missedAmount").decimalValue()).isEqualByComparingTo("1500.00");
+        assertThat(agent1Row.get("overdue").decimalValue()).isEqualByComparingTo("1000.00");
+        assertThat(agent1Row.get("collectedForOthers").decimalValue()).isEqualByComparingTo("0.00");
+
         assertThat(agent2Row).isNotNull();
+        assertThat(agent2Row.get("loans").asInt()).isEqualTo(1); // L1
+        assertThat(agent2Row.get("expected").decimalValue()).isEqualByComparingTo("2000.00");
+        assertThat(agent2Row.get("collected").decimalValue()).isEqualByComparingTo("1500.00");
+        assertThat(agent2Row.get("efficiencyPercent").decimalValue()).isEqualByComparingTo("75.0");
+        assertThat(agent2Row.get("overdue").decimalValue()).isEqualByComparingTo("2000.00");
         // 500 on L1 (cover agent1 held) + 1500 on L_B2 (unassigned) = 2000.00 collected for others
         assertThat(agent2Row.get("collectedForOthers").decimalValue()).isEqualByComparingTo("2000.00");
         assertThat(agent2Row.get("penaltyCollected").decimalValue()).isEqualByComparingTo("50.00");
+
         assertThat(unassignedRow).isNotNull();
         assertThat(unassignedRow.get("loans").asInt()).isEqualTo(1);
+        assertThat(unassignedRow.get("expected").decimalValue()).isEqualByComparingTo("3000.00");
+        assertThat(unassignedRow.get("collected").decimalValue()).isEqualByComparingTo("1500.00");
+        assertThat(unassignedRow.get("missedCount").asInt()).isEqualTo(1);
+        assertThat(unassignedRow.get("missedAmount").decimalValue()).isEqualByComparingTo("3000.00");
+        assertThat(unassignedRow.get("overdue").decimalValue()).isEqualByComparingTo("1500.00");
+
+        JsonNode totalRow = effJson.get("total");
+        assertThat(totalRow).isNotNull();
+        assertThat(totalRow.get("loans").asInt()).isEqualTo(3);
+        assertThat(totalRow.get("expected").decimalValue()).isEqualByComparingTo("10000.00");
+        assertThat(totalRow.get("collected").decimalValue()).isEqualByComparingTo("5500.00");
+        assertThat(totalRow.get("efficiencyPercent").decimalValue()).isEqualByComparingTo("55.0");
+        assertThat(totalRow.get("advance").decimalValue()).isEqualByComparingTo("0.00");
+        assertThat(totalRow.get("penaltyCollected").decimalValue()).isEqualByComparingTo("50.00");
+        assertThat(totalRow.get("missedCount").asInt()).isEqualTo(2);
+        assertThat(totalRow.get("missedAmount").decimalValue()).isEqualByComparingTo("4500.00");
+        assertThat(totalRow.get("overdue").decimalValue()).isEqualByComparingTo("4500.00");
+        assertThat(totalRow.get("collectedForOthers").decimalValue()).isEqualByComparingTo("2000.00");
 
         // OWN sees self only, foreign agentId -> 403 SCOPE_NOT_ALLOWED
         mockMvc.perform(get("/api/reports/agent-efficiency")

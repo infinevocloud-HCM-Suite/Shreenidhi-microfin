@@ -399,7 +399,7 @@ class ProdProfileIntegrationTest {
         }
     }
 
-    // T-26 I12: ReportJdbc uses sn_report (read-only), INSERT fails, and T-21 export runs + writes download log on primary.
+    // T-26 I12: ReportJdbc uses sn_report (read-only), INSERT fails, and T-21 export runs as sn_report + writes log on primary.
     @Test
     void i12ReportDatasourceRoutesQueriesToSnReportAndRejectsWrites() throws Exception {
         String dbUser = reportJdbc.inSnapshot(() ->
@@ -418,9 +418,18 @@ class ProdProfileIntegrationTest {
                 LoanAccountPermissions.LOAN_ACCOUNT_EXPORT, DataScope.ALL)),
             "admin", "Admin");
 
+        long snReportSelectsBeforeList = countSnReportSelects();
+        mockMvc.perform(get("/api/loans")
+                .with(SecurityMockMvcRequestPostProcessors.authentication(exportAuth)))
+            .andExpect(status().isOk());
+        long snReportSelectsAfterList = countSnReportSelects();
+        assertThat(snReportSelectsAfterList).isEqualTo(snReportSelectsBeforeList);
+
         mockMvc.perform(get("/api/loans/export").param("format", "XLSX")
                 .with(SecurityMockMvcRequestPostProcessors.authentication(exportAuth)))
             .andExpect(status().isOk());
+        long snReportSelectsAfterExport = countSnReportSelects();
+        assertThat(snReportSelectsAfterExport).isGreaterThan(snReportSelectsAfterList);
 
         String loggedUser = reportJdbc.inSnapshot(() ->
             reportJdbc.queryForObject(
@@ -432,6 +441,17 @@ class ProdProfileIntegrationTest {
         try (Connection mig = DriverManager.getConnection(jdbcUrl("sn_core", "REQUIRED"), "sn_migrate", MIGRATE_PW);
              Statement st = mig.createStatement()) {
             st.executeUpdate("DELETE FROM sn_core.report_download_log WHERE report_code = 'LOAN_ACCOUNTS'");
+        }
+    }
+
+    private long countSnReportSelects() throws SQLException {
+        try (Connection root = DriverManager.getConnection(jdbcUrl("sn_core", "REQUIRED"), MYSQL.getUsername(), MYSQL.getPassword());
+             Statement st = root.createStatement();
+             ResultSet rs = st.executeQuery(
+                 "SELECT COALESCE(SUM(COUNT_STAR), 0) FROM performance_schema.events_statements_summary_by_user_by_event_name "
+                     + "WHERE USER = 'sn_report' AND EVENT_NAME = 'statement/sql/select'")) {
+            rs.next();
+            return rs.getLong(1);
         }
     }
 }
