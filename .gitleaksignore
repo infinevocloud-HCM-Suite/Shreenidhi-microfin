@@ -9,3 +9,5 @@
 # (decodes to "migrate-job-placeholder-no-tokens-issued-here"; never a real secret; owner session 2026-12-23).
 # The literal was replaced by a runtime-encoded value in the next commit; this covers the pushed history.
 b897b22cbb120bb13c7a1458c763bb75e5666025:backend/src/test/java/com/shreenidhi/microfin/common/config/MigrateProfileIntegrationTest.java:generic-api-key:209
+# T-29 BlobFileStoreUnitTest synthetic signing key literal (dummy hex, not a secret); pushed on feature/T-29-private-file-storage
+c012405cb0ecf912df0bef7c73e723e0d02362ea:backend/src/test/java/com/shreenidhi/microfin/common/files/BlobFileStoreUnitTest.java:generic-api-key:42
