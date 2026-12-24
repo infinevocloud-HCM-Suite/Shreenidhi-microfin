@@ -208,7 +208,8 @@ public class ApplicationFileService {
     }
 
     private void assertStageGate(BusinessApplication app, DocumentAppliesTo appliesTo) {
-        if (app.getStatus() != ApplicationStatus.IN_PROGRESS) {
+        if (app.getStatus() != ApplicationStatus.IN_PROGRESS
+                && !(app.getStatus() == ApplicationStatus.APPROVED && "DISBURSEMENT".equals(app.getCurrentStage()))) {
             throw new RuleViolationException(
                 "APPLICATION_CLOSED", "Files cannot be modified on a closed application");
         }
