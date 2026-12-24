@@ -467,6 +467,7 @@ class ReportScheduleAndMailIntegrationTest {
         jdbc.update("DELETE FROM sn_core.notification_outbox");
         jdbc.update("DELETE FROM sn_core.job_run_log");
         jdbc.update("DELETE FROM sn_core.audit_log");
+        jdbc.update("DELETE FROM sn_core.number_sequence");
         jdbc.update("DELETE FROM sn_core.branch");
         jdbc.update("DELETE FROM sn_core.region");
         jdbc.update("DELETE FROM sn_core.state");

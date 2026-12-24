@@ -800,6 +800,7 @@ class ReportQueryIntegrationTest {
         jdbc.update("DELETE FROM sn_core.user_role WHERE user_id > 1");
         jdbc.update("DELETE FROM sn_core.users WHERE id > 1");
         jdbc.update("DELETE FROM sn_core.user_login WHERE id > 1");
+        jdbc.update("DELETE FROM sn_core.number_sequence");
         jdbc.update("DELETE FROM sn_core.branch");
         jdbc.update("DELETE FROM sn_core.region");
         jdbc.update("DELETE FROM sn_core.state");
