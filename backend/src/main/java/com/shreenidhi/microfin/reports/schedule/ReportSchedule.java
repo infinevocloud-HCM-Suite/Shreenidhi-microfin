@@ -82,3 +82,4 @@ public class ReportSchedule extends AuditedEntity {
     @Column(name = "version", nullable = false)
     private Long version;
 }
+

@@ -51,3 +51,4 @@ public interface ReportScheduleRepository extends JpaRepository<ReportSchedule, 
         """)
     List<ReportSchedule> findDue(@Param("now") LocalDateTime now);
 }
+

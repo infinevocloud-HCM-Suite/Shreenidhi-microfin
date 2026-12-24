@@ -21,3 +21,4 @@ public record DownloadLogRow(
     Map<String, Object> filters
 ) {
 }
+

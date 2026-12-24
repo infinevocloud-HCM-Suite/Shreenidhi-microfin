@@ -75,3 +75,4 @@ public enum SchedulePeriod {
     public record DateWindow(LocalDate from, LocalDate to) {
     }
 }
+

@@ -43,3 +43,4 @@ public class ReportSettingsValidator implements AppSettingValidator {
         }
     }
 }
+
