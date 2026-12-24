@@ -264,9 +264,25 @@ class FileViewAndLinksIntegrationTest {
         StoredFile stored = storeSamplePdf();
         FileViewLink link = issueLinkAs(staff, stored.key());
 
-        mockMvc.perform(get(URI.create(link.url())))
-            .andExpect(status().isUnauthorized())
-            .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        System.out.println("DIAG_I5 staffId=" + staff.getId()
+            + " strategy=" + SecurityContextHolder.getContextHolderStrategy().getClass().getName()
+            + " sch=" + SecurityContextHolder.getContext().getAuthentication()
+            + " tsch=" + org.springframework.security.test.context.TestSecurityContextHolder.getContext().getAuthentication());
+
+        MvcResult res = mockMvc.perform(get(URI.create(link.url())))
+            .andReturn();
+        System.out.println("DIAG_I5 status=" + res.getResponse().getStatus()
+            + " reqAttrs=" + java.util.Collections.list(res.getRequest().getAttributeNames())
+            + " schAfter=" + SecurityContextHolder.getContext().getAuthentication()
+            + " tschAfter=" + org.springframework.security.test.context.TestSecurityContextHolder.getContext().getAuthentication());
+        for (String name : java.util.Collections.list(res.getRequest().getAttributeNames())) {
+            if (name.toLowerCase(java.util.Locale.ROOT).contains("security")) {
+                System.out.println("DIAG_I5 attr " + name + "=" + res.getRequest().getAttribute(name));
+            }
+        }
+
+        assertThat(res.getResponse().getStatus()).isEqualTo(401);
+        assertThat(res.getResponse().getContentAsString()).contains("UNAUTHENTICATED");
     }
 
     @Test
