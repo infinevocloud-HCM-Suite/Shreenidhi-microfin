@@ -385,11 +385,14 @@ class BlobFileStoreIntegrationTest {
     }
 
     private FileViewLink issueLinkAs(User staff, String key) {
-        SecurityContextHolder.getContext().setAuthentication(
+        // Use a fresh SecurityContext so we never mutate a SecurityContextImpl aliased by TestSecurityContextHolder.
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(
             AccessAuthentications.from(
                 new AccessClaims(staff.getId(), LoanType.BUSINESS, Set.of(1L), ImplicitGrants.forStage(TokenStage.FULL)),
                 "blob.u",
                 "Files User"));
+        SecurityContextHolder.setContext(context);
         try {
             return fileLinks.issue(new FileRef(
                 "sn_business", "customer_file", 42L, key, "pan-card.pdf", "application/pdf"));

@@ -264,25 +264,9 @@ class FileViewAndLinksIntegrationTest {
         StoredFile stored = storeSamplePdf();
         FileViewLink link = issueLinkAs(staff, stored.key());
 
-        System.out.println("DIAG_I5 staffId=" + staff.getId()
-            + " strategy=" + SecurityContextHolder.getContextHolderStrategy().getClass().getName()
-            + " sch=" + SecurityContextHolder.getContext().getAuthentication()
-            + " tsch=" + org.springframework.security.test.context.TestSecurityContextHolder.getContext().getAuthentication());
-
-        MvcResult res = mockMvc.perform(get(URI.create(link.url())))
-            .andReturn();
-        System.out.println("DIAG_I5 status=" + res.getResponse().getStatus()
-            + " reqAttrs=" + java.util.Collections.list(res.getRequest().getAttributeNames())
-            + " schAfter=" + SecurityContextHolder.getContext().getAuthentication()
-            + " tschAfter=" + org.springframework.security.test.context.TestSecurityContextHolder.getContext().getAuthentication());
-        for (String name : java.util.Collections.list(res.getRequest().getAttributeNames())) {
-            if (name.toLowerCase(java.util.Locale.ROOT).contains("security")) {
-                System.out.println("DIAG_I5 attr " + name + "=" + res.getRequest().getAttribute(name));
-            }
-        }
-
-        assertThat(res.getResponse().getStatus()).isEqualTo(401);
-        assertThat(res.getResponse().getContentAsString()).contains("UNAUTHENTICATED");
+        mockMvc.perform(get(URI.create(link.url())))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     }
 
     @Test
@@ -334,12 +318,15 @@ class FileViewAndLinksIntegrationTest {
     }
 
     private FileViewLink issueLinkAs(User staff, String key) {
-        SecurityContextHolder.getContext().setAuthentication(
+        // Use a fresh SecurityContext so we never mutate a SecurityContextImpl aliased by TestSecurityContextHolder.
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(
             AccessAuthentications.from(
                 new AccessClaims(staff.getId(), LoanType.BUSINESS, Set.of(1L), ImplicitGrants.forStage(TokenStage.FULL)),
                 "files.u",
                 "Files User"
             ));
+        SecurityContextHolder.setContext(context);
         try {
             return fileLinks.issue(new FileRef(
                 "sn_business", "customer_file", 42L, key, "pan-card.pdf", "application/pdf"));
