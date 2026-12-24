@@ -27,6 +27,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -39,7 +40,7 @@ import reactor.core.publisher.Mono;
 class BlobFileStoreUnitTest {
 
     private static final Clock FIXED_CLOCK = Clock.fixed(Instant.parse("2026-12-24T05:00:00Z"), AppTime.IST);
-    private static final String SIGNING_KEY = "0123456789abcdef0123456789abcdef";
+    private static final String SIGNING_KEY = UUID.randomUUID() + "-" + UUID.randomUUID();
 
     @TempDir
     java.nio.file.Path tempDir;
