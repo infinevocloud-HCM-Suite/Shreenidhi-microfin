@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | APPROVED — Part A MERGED (PR #103, 2026-12-24); Part B not built |
 | Phase | D. Migration and Azure (D5) — `docs/order-of-work.md` |
 | Loan type | Both |
 | Branch | `feature/T-29-private-file-storage` |
@@ -217,13 +217,13 @@ blobs are removed by their `migrated_from` rows before the backup is restored.
 
 ## 13. Docs to update (docs-sync)
 
-- [ ] `docs/architecture.md`: file storage (Blob in production, links through the application)
-- [ ] `docs/KNOWN_GAPS.md`: close row 5 (temporary disk); add "legacy files at Cloudinary stay public until the
+- [x] `docs/architecture.md`: file storage (Blob in production, links through the application)
+- [x] `docs/KNOWN_GAPS.md`: close row 5 (temporary disk); add "legacy files at Cloudinary stay public until the
       owner has them deleted after go-live"
-- [ ] `docs/developer-setup.md`: `FILE_STORE_KIND`; how to run `06-files`
-- [ ] `docs/features/T-28-azure-production/spec.md`: env table (`FILE_STORE_DIR` removed, four values added incl. `AZURE_CLIENT_ID`)
-- [ ] `docs/order-of-work.md`: T-29 Part B after T-45 Part B
-- [ ] `docs/base/database.md`, `api.md`, `screens.md`: no change
+- [ ] `docs/developer-setup.md`: `FILE_STORE_KIND` (done, Part A); how to run `06-files` (Part B)
+- [x] `docs/features/T-28-azure-production/spec.md`: env table (`FILE_STORE_DIR` removed, four values added incl. `AZURE_CLIENT_ID`)
+- [x] `docs/order-of-work.md`: T-29 Part B after T-45 Part B
+- [x] `docs/base/database.md`, `api.md`, `screens.md`: no change
 
 ## 14. Assumptions
 
