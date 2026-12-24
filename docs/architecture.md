@@ -65,7 +65,7 @@ flowchart LR
 | Backend | Spring Boot 4.2, Java 21, JPA, Flyway, Maven wrapper | One deployable app ("modular monolith"), split into modules by package |
 | Frontend | React 19, Vite, MUI, Redux Toolkit, React Router, axios | One app for both loan types; not built yet |
 | Database | MySQL 8.4, one server, three schemas | Same server allows joins between `sn_core` and a loan schema |
-| Files | Private file storage behind one `FileStore` interface, with `FileUploadService` (magic-byte sniffing, 50 MP/size checks, EXIF upright + GPS strip + JPEG ≤ 1 MB compression) and `FileLinks` / `FileViewController` signed 5-min links _(T-25)_ | Local folder (`LocalFileStore`) in development; Azure Blob in production (T-29) |
+| Files | Private file storage behind one `FileStore` interface, with `FileUploadService` (magic-byte sniffing, 50 MP/size checks, EXIF upright + GPS strip + JPEG ≤ 1 MB compression) and `FileLinks` / `FileViewController` signed 5-min links _(T-25)_ | `app.files.store` (`FILE_STORE_KIND`) picks one store: local folder (`LocalFileStore`) in development, tests and CI; private Azure Blob (`BlobFileStore`, container `loan-docs` in `stsndocsprod`, signed in with managed identity `id-sn-app-prod`, no key or SAS) in production. Browsers only ever get the app's signed link, the app streams the blob _(T-29)_ |
 | Email | One `Mailer` interface (**Proposed**); legacy uses Brevo | Development logs the mail instead of sending it |
 | Scheduled jobs | Inside the backend, with a lock and a run log | Safe when two copies of the app run during a release |
 
@@ -379,7 +379,7 @@ All test data is made-up. All checks run on every pull request.
 | Module `reporting`; user from `JwtHelper` | Package `reports`; `CurrentUser` | Names in this repo |
 | One Flyway folder per schema | One folder, scripts name the schema | As set up in T-00 |
 | UAT from the `fund-enhancement` branches | One environment only (production) for now; see section 11 | Decided 2026-12-03 |
-| Customer files stay on Cloudinary until T-29 | Private storage from the start (**Proposed**) | A new app has no reason to start on the old store |
+| Customer files stay on Cloudinary until T-29 | Private storage from the start (**Done**, T-29 Part A, PR #103) | A new app has no reason to start on the old store |
 | Templates in a new repository | `infra/azure/` here (**Proposed**) | One place for code and set-up |
 
 ## 15. Open decisions
