@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | D. Migration and Azure (D5) — `docs/order-of-work.md` |
 | Loan type | Both |
 | Branch | `feature/T-29-private-file-storage` |
