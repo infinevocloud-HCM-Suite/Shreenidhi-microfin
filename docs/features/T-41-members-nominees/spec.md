@@ -2,13 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Status | DRAFT |
+| Status | APPROVED |
 | Phase | F1 (`docs/order-of-work.md`, group F. Group loans) |
 | Loan type | Group |
-| Branch | `feature/T-41-members-nominees` (recreated cleanly from `develop` after approval) |
+| Branch | `feature/T-41-members-nominees` (from `develop`) |
 | PR | #… |
 | Depends on | T-33, T-25, T-54 (all MERGED) · decision D-08 (DECIDED: no person shared across loan types) · questions I3, I6, I7, D2 |
-| Approved by / date | |
+| Approved by / date | Owner, 2026-12-24 |
 
 ## 1. Requirement
 Group-loan staff need **one record per group member** with a **mandatory nominee** for new members, found by
@@ -463,4 +463,4 @@ DELETE FROM sn_core.permission WHERE code LIKE 'member.%';
 6. Once this spec is approved, `feature/T-41-members-nominees` will be recreated cleanly from `develop` before building.
 
 ## 15. Open questions
-1. **Default `OCCUPATION` lookup seed in V28**: V5 created `OCCUPATION` empty (`editable = 1`). Confirm seeding default values (`AGRICULTURE`, `TAILORING`, `TRADING`, `DAIRY`, `LABOUR`, `OTHER`) in V28?
+None open. Approved by the owner on 2026-12-24 (V28 seeds the 6 default `OCCUPATION` values).

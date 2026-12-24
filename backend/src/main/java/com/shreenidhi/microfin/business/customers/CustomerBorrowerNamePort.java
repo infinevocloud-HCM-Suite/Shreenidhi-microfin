@@ -4,6 +4,7 @@ import com.shreenidhi.microfin.business.customers.domain.Customer;
 import com.shreenidhi.microfin.business.customers.domain.CustomerRepository;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.ledger.posting.BorrowerNamePort;
+import com.shreenidhi.microfin.ledger.posting.BorrowerNameSource;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -21,11 +22,22 @@ import org.springframework.transaction.annotation.Transactional;
 /** Resolves business customer display names for ledger, receipts, and agent assignment screens. */
 @Component
 @RequiredArgsConstructor
-public class CustomerBorrowerNamePort implements BorrowerNamePort {
+public class CustomerBorrowerNamePort implements BorrowerNamePort, BorrowerNameSource {
 
     private static final int SEARCH_LIMIT = 500;
 
     private final CustomerRepository customerRepository;
+
+    @Override
+    public LoanType supports() {
+        return LoanType.BUSINESS;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<String> nameOf(Long borrowerId) {
+        return nameOf(LoanType.BUSINESS, borrowerId);
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -34,6 +46,12 @@ public class CustomerBorrowerNamePort implements BorrowerNamePort {
             return Optional.empty();
         }
         return customerRepository.findById(borrowerId).map(Customer::getName);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, String> namesOf(Collection<Long> borrowerIds) {
+        return namesOf(LoanType.BUSINESS, borrowerIds);
     }
 
     @Override
@@ -48,6 +66,12 @@ public class CustomerBorrowerNamePort implements BorrowerNamePort {
 
     @Override
     @Transactional(readOnly = true)
+    public Map<Long, BorrowerSummary> detailsOf(Collection<Long> borrowerIds) {
+        return detailsOf(LoanType.BUSINESS, borrowerIds);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Map<Long, BorrowerSummary> detailsOf(LoanType loanType, Collection<Long> borrowerIds) {
         if (loanType != LoanType.BUSINESS || borrowerIds == null || borrowerIds.isEmpty()) {
             return Map.of();
@@ -57,6 +81,12 @@ public class CustomerBorrowerNamePort implements BorrowerNamePort {
                 Customer::getId,
                 c -> new BorrowerSummary(c.getId(), c.getCustomerNumber(), c.getName(), c.getPhone()),
                 (a, b) -> a));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<Long> matchingIds(String q) {
+        return matchingIds(LoanType.BUSINESS, q);
     }
 
     @Override

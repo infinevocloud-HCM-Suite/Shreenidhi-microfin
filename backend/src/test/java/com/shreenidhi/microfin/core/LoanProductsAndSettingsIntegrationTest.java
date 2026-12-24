@@ -121,7 +121,7 @@ class LoanProductsAndSettingsIntegrationTest {
         assertThat(count("SELECT COUNT(*) FROM sn_core.penalty_slab")).isEqualTo(3);
         assertThat(count("SELECT COUNT(*) FROM sn_core.product_document")).isEqualTo(10);
         assertThat(count("SELECT COUNT(*) FROM sn_core.lookup_type")).isEqualTo(6);
-        assertThat(count("SELECT COUNT(*) FROM sn_core.lookup_value")).isEqualTo(30);
+        assertThat(count("SELECT COUNT(*) FROM sn_core.lookup_value")).isEqualTo(36);
         assertThat(count("SELECT COUNT(*) FROM sn_core.financial_year")).isEqualTo(2);
         assertThat(count("SELECT COUNT(*) FROM sn_core.financial_year WHERE current_year = 1 AND code = '26-27'"))
             .isEqualTo(1);

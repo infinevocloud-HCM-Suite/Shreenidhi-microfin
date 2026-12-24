@@ -21,7 +21,7 @@ import {
   normalizeAadhaar,
   normalizePan,
   normalizePhone,
-} from './identityPatterns';
+} from '../../../shared/identity/identityPatterns';
 
 interface Props {
   open: boolean;

@@ -507,13 +507,13 @@ class LoanAccountsIntegrationTest {
         mockMvc.perform(get("/api/loans").param("q", "G001/26").with(authentication(grpBranch)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.totalElements").value(1))
-            .andExpect(jsonPath("$.content[0].borrowerName").isEmpty())
+            .andExpect(jsonPath("$.content[0].borrowerName").value(org.hamcrest.Matchers.matchesPattern("Member\\d+ Synthetic")))
             .andExpect(jsonPath("$.content[0].agentName").isEmpty());
 
         mockMvc.perform(get("/api/loans/{id}/statement", grpLoan.getId()).with(authentication(grpBranch)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.summary.loanType").value("GROUP"))
-            .andExpect(jsonPath("$.summary.borrowerName").isEmpty())
+            .andExpect(jsonPath("$.summary.borrowerName").value(org.hamcrest.Matchers.matchesPattern("Member\\d+ Synthetic")))
             .andExpect(jsonPath("$.summary.agentName").isEmpty());
 
         Authentication grpOwn = auth(agent1.getId(), LoanType.GROUP, Set.of(branch1.getId()),

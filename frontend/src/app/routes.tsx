@@ -14,6 +14,8 @@ import { EmiCalculatorPage } from '../features/ledger/quote/EmiCalculatorPage';
 import { AgentAllocationPage } from '../features/business/agentAllocation/AgentAllocationPage';
 import { CustomerProfilePage } from '../features/business/customers/CustomerProfilePage';
 import { CustomersPage } from '../features/business/customers/CustomersPage';
+import { MemberProfilePage } from '../features/group/members/MemberProfilePage';
+import { MembersPage } from '../features/group/members/MembersPage';
 import { PenaltiesPage } from '../features/ledger/penalties/PenaltiesPage';
 import { LoanAccountsPage } from '../features/ledger/accounts/LoanAccountsPage';
 import { LoanStatementPage } from '../features/ledger/accounts/LoanStatementPage';
@@ -58,6 +60,8 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/business/agent-allocation': <AgentAllocationPage />,
   '/app/business/customers': <CustomersPage />,
   '/app/business/customers/:id': <CustomerProfilePage />,
+  '/app/group/members': <MembersPage />,
+  '/app/group/members/:id': <MemberProfilePage />,
   '/app/penalties': <PenaltiesPage />,
   '/app/loans/status': <LoanStatusPage />,
   '/app/loans': <LoanAccountsPage />,
