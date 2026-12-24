@@ -9,11 +9,12 @@ Status values: NOT-STARTED · SPEC-DRAFT · APPROVED · IN-BUILD · PR-OPEN · M
 Working days count Monday to Saturday.
 
 <!-- summary:start -->
-## Summary _(generated 2026-12-23)_
+## Summary _(generated 2026-12-24)_
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 15 |
+| NOT-STARTED | 14 |
+| SPEC-DRAFT | 1 |
 | APPROVED | 4 |
 | IN-BUILD | 1 |
 | MERGED | 27 |
@@ -30,7 +31,7 @@ Progress: 208 of 368 estimated days merged (57%).
 | D. Migration and Azure | 6 | 3 | 3 | 62 |
 | Dropped | 9 | 0 | 0 | 0 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
-| F. Group loans | 7 | 0 | 1 | 48 |
+| F. Group loans | 7 | 0 | 2 | 48 |
 | G. Later | 4 | 0 | 0 | 18 |
 <!-- summary:end -->
 
@@ -108,7 +109,7 @@ Bugs found in a ticket after its PR was merged (UAT, another ticket, production)
 | --- | --- | --- | --- | --- | --- | --- |
 
 <!-- perf:start -->
-## Developer performance _(generated 2026-12-23)_
+## Developer performance _(generated 2026-12-24)_
 
 Counts only merged tickets for delivery figures. Actual days = working days from Build start to Merged, minus blocked
 days. On-estimate = estimated ÷ actual (100% = as estimated, above 100% = faster). Blocked days are shown separately and
