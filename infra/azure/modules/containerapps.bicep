@@ -19,6 +19,12 @@ param keyVaultUri string
 @description('User-assigned managed identity resource id')
 param appIdentityId string
 
+@description('User-assigned managed identity client id for DefaultAzureCredential (T-29)')
+param appIdentityClientId string
+
+@description('Blob storage account name holding private customer files (T-29)')
+param storageName string
+
 @description('Container image reference')
 param apiImage string
 
@@ -204,8 +210,11 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'REPORT_DB_USER', value: 'sn_report' }
             { name: 'REPORT_DB_PASSWORD', secretRef: 'db-report-password' }
             { name: 'APP_JWT_SECRET', secretRef: 'app-jwt-secret' }
+            { name: 'AZURE_CLIENT_ID', value: appIdentityClientId }
             { name: 'FILE_STORE_SIGNING_KEY', secretRef: 'file-store-signing-key' }
-            { name: 'FILE_STORE_DIR', value: '/tmp/files' }
+            { name: 'FILE_STORE_KIND', value: 'blob' }
+            { name: 'FILE_STORE_BLOB_ENDPOINT', value: empty(storageName) ? '' : 'https://${storageName}.blob.${environment().suffixes.storage}' }
+            { name: 'FILE_STORE_BLOB_CONTAINER', value: 'loan-docs' }
             { name: 'MAIL_PROVIDER', value: 'log' }
             { name: 'CORS_ALLOWED_ORIGINS', value: corsAllowedOrigins }
             // T-30 rules 23, 27, 29: version marker, minimum app version and download link live on

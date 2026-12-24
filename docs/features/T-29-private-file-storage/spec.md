@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | D. Migration and Azure (D5) — `docs/order-of-work.md` |
 | Loan type | Both |
 | Branch | `feature/T-29-private-file-storage` |
-| PR | — |
+| PR | #103 (Part A) |
 | Depends on | **Part A:** T-28 (code merged, PR #84), T-33, T-00 (MERGED). **Part B:** T-34, T-45, T-54 merged; group files also T-14 (all APPROVED or DRAFT, not merged). Decisions E2, N7, Q9 (DECIDED) |
 | Approved by / date | Owner, 2026-12-23 |
 
@@ -50,7 +50,10 @@ go-live, `KNOWN_GAPS`), the go-live run itself (`T-31a`).
 7. If `blob` is selected and the account or container cannot be reached at start-up, the application fails to
    start with a clear message (no silent fall-back to disk).
 8. Production configuration (Bicep, Container App `ca-sn-api-prod`): `FILE_STORE_KIND=blob`,
-   `FILE_STORE_BLOB_ENDPOINT`, `FILE_STORE_BLOB_CONTAINER=loan-docs`; `FILE_STORE_DIR` is removed.
+   `FILE_STORE_BLOB_ENDPOINT` (`https` only), `FILE_STORE_BLOB_CONTAINER=loan-docs`, and `AZURE_CLIENT_ID` = the
+   client id of `id-sn-app-prod` (not a secret; the Azure sign-in needs it to pick the user-assigned identity);
+   `FILE_STORE_DIR` is removed. Any `FILE_STORE_KIND` other than `local` or `blob` stops start-up with a clear
+   message. *(Amended at owner review 2026-12-24, PR #103.)*
 
 **Part B: copy of legacy files**
 
@@ -144,7 +147,7 @@ Not copied: the legacy link and public id.
 | `FileStoreProperties` | `common.files` | Changed | `store`, `blob.endpoint`, `blob.container` |
 | `application.yml` | `backend/src/main/resources` | Changed | `store: ${FILE_STORE_KIND:local}` and the two blob values from env |
 | `pom.xml` | `backend` | Changed | Azure Storage Blob and Azure Identity client libraries |
-| Container App env | `infra/azure/` (Bicep) | Changed | Rule 8 |
+| Container App env | `infra/azure/` (Bicep) | Changed | Rule 8: four values incl. `AZURE_CLIENT_ID` |
 | `06-files` step; `05-compare` file part | `tools/migration/` | New / changed | Part B |
 | `FileMigrationService` (business) and (group) | `business.migration`, `group.migration` | New | `@Profile("migration")`; download and `FileStore.put`; no import between the two packages |
 
@@ -218,7 +221,7 @@ blobs are removed by their `migrated_from` rows before the backup is restored.
 - [ ] `docs/KNOWN_GAPS.md`: close row 5 (temporary disk); add "legacy files at Cloudinary stay public until the
       owner has them deleted after go-live"
 - [ ] `docs/developer-setup.md`: `FILE_STORE_KIND`; how to run `06-files`
-- [ ] `docs/features/T-28-azure-production/spec.md`: env table (`FILE_STORE_DIR` removed, three values added)
+- [ ] `docs/features/T-28-azure-production/spec.md`: env table (`FILE_STORE_DIR` removed, four values added incl. `AZURE_CLIENT_ID`)
 - [ ] `docs/order-of-work.md`: T-29 Part B after T-45 Part B
 - [ ] `docs/base/database.md`, `api.md`, `screens.md`: no change
 

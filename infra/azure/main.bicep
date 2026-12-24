@@ -197,6 +197,8 @@ module containerapps 'modules/containerapps.bicep' = if (isAll) {
     acrLoginServer: isAll ? registry!.outputs.loginServer : ''
     keyVaultUri: keyvault.outputs.keyVaultUri
     appIdentityId: isAll ? identity!.outputs.appIdentityId : ''
+    appIdentityClientId: isAll ? identity!.outputs.appIdentityClientId : ''
+    storageName: isAll ? storage!.outputs.storageName : ''
     apiImage: apiImage
     bootstrap: bootstrap
     apiCpu: apiCpu

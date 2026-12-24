@@ -52,7 +52,11 @@ logging:
 
 app:
   files:
+    store: ${FILE_STORE_KIND:local}
     dir: ${FILE_STORE_DIR:./data/files}
+    blob:
+      endpoint: ${FILE_STORE_BLOB_ENDPOINT:}
+      container: ${FILE_STORE_BLOB_CONTAINER:loan-docs}
     signing-key: ${FILE_STORE_SIGNING_KEY:}
     view-ttl: ${FILE_VIEW_TTL:PT5M}
     upload:
