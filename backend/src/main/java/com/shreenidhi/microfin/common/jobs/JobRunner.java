@@ -90,6 +90,16 @@ public class JobRunner {
         }
     }
 
+    /** Executes {@code body} under the {@link SystemUser#ID} actor when row-level locking replaces {@code job_run_log}. */
+    public <T> T runAsActor(java.util.function.Supplier<T> body) {
+        JobActor.set(SystemUser.ID);
+        try {
+            return body.get();
+        } finally {
+            JobActor.clear();
+        }
+    }
+
     /** Lock outcome: {@code id} of the job_run_log row this run owns, or null with the reason for skipping. */
     private record Lock(Long id, String skipReason) {
         static Lock owned(Long id) {

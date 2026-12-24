@@ -50,3 +50,4 @@ Spec: `docs/features/T-26-reports/spec.md` (`APPROVED`, Owner 2026-12-24)
 | `I14` (`EndpointSecurityTest`): `401` unauth, `403` missing action/workspace on all 15 endpoints | spec.md:547 | pending | pending | no |
 | `I15` (`ArchitectureTest`): `reports.query` no JPA/repo/`DataSource`, `reports.export` generic, `ledger` no `reports` outside `reports.export` | spec.md:548 | pending | pending | no |
 | `P1`–`P5` (`frontend/e2e/T-26-reports.spec.ts`): all 4 report tabs/filters/formats/null efficiency/export URLs, schedules CRUD/domain/409 errors, download log, partial perms & `/unauthorized`, Daily Collection sheets & paging | spec.md:551-557 | pending | pending | no |
+

@@ -5,7 +5,9 @@ import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.DataFormat;
@@ -22,18 +24,20 @@ final class ExcelDocumentWriter {
 
     private static final int WINDOW_SIZE = 100;
     private static final int MAX_SHEET_NAME_LENGTH = 31;
+    private static final int HEADER_ROW_INDEX = 4;
+    private static final DateTimeFormatter GENERATED_FMT = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
 
     private ExcelDocumentWriter() {
     }
 
-    static void write(ExportDocument doc, OutputStream out) throws IOException {
+    static void write(ExportDocument doc, LocalDateTime generatedAt, OutputStream out) throws IOException {
         try (SXSSFWorkbook workbook = new SXSSFWorkbook(WINDOW_SIZE)) {
             try {
                 Styles styles = createStyles(workbook);
                 int sheetIdx = 0;
                 for (ExportSheet spec : doc.sheets()) {
                     sheetIdx++;
-                    writeSheet(workbook, spec, styles, sheetIdx);
+                    writeSheet(workbook, doc, generatedAt, spec, styles, sheetIdx);
                 }
                 workbook.write(out);
             } finally {
@@ -44,6 +48,8 @@ final class ExcelDocumentWriter {
 
     private static void writeSheet(
         SXSSFWorkbook workbook,
+        ExportDocument doc,
+        LocalDateTime generatedAt,
         ExportSheet spec,
         Styles styles,
         int index
@@ -57,7 +63,32 @@ final class ExcelDocumentWriter {
             sheet.setColumnWidth(i, widthChars * 256);
         }
 
-        int[] rowCursor = {0};
+        // L5 letterhead rows 1–4 above frozen column header row 5 (T-26 rule 11)
+        Row r0 = sheet.createRow(0);
+        Cell orgCell = r0.createCell(0);
+        orgCell.setCellValue("Shreenidhi Finance");
+        orgCell.setCellStyle(styles.textFooter());
+
+        Row r1 = sheet.createRow(1);
+        String titleLine = doc.workspaceLabel() != null && !doc.workspaceLabel().isBlank()
+            ? doc.title() + " — " + doc.workspaceLabel()
+            : doc.title();
+        Cell titleCell = r1.createCell(0);
+        titleCell.setCellValue(CellSanitizer.text(titleLine));
+        titleCell.setCellStyle(styles.textFooter());
+
+        Row r2 = sheet.createRow(2);
+        String filterText = doc.headerLines().stream()
+            .filter(s -> s != null && !s.isBlank())
+            .collect(Collectors.joining(" · "));
+        r2.createCell(0).setCellValue(CellSanitizer.text(filterText));
+
+        Row r3 = sheet.createRow(3);
+        r3.createCell(0).setCellValue("Generated " + generatedAt.format(GENERATED_FMT) + " IST");
+
+        sheet.createFreezePane(0, HEADER_ROW_INDEX + 1);
+
+        int[] rowCursor = {HEADER_ROW_INDEX};
         Row header = sheet.createRow(rowCursor[0]++);
         for (int c = 0; c < columns.size(); c++) {
             Cell cell = header.createCell(c);

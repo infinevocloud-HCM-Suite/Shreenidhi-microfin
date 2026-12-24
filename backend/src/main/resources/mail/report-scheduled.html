@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body style="font-family: Arial, sans-serif; color: #222;">
+  <p>Shreenidhi Finance — Scheduled Report</p>
+  <p>
+    Report: <strong th:text="${reportName}">Report</strong><br/>
+    Workspace: <span th:text="${workspace}">BUSINESS</span><br/>
+    Branch: <span th:text="${branch}">All</span><br/>
+    Period: <span th:text="${period}">-</span><br/>
+    Rows: <span th:text="${rowCount}">0</span>
+  </p>
+  <p>The report spreadsheet is attached.</p>
+</body>
+</html>
+

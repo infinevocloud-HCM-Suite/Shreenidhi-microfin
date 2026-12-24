@@ -2,6 +2,7 @@ package com.shreenidhi.microfin.business.agents;
 
 import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignment;
 import com.shreenidhi.microfin.business.agents.domain.AgentLoanAssignmentRepository;
+import com.shreenidhi.microfin.business.agents.domain.AssignmentKind;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.core.identity.StaffReadService;
 import com.shreenidhi.microfin.ledger.posting.LoanOwnership;
@@ -16,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -124,5 +126,95 @@ public class BusinessLoanOwnership implements LoanTypeOwnership {
             }
         }
         return List.copyOf(merged);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LoanOwnership.AgentHeldPeriod> holdersBetween(
+        Collection<Long> loanIds, LocalDate from, LocalDate to
+    ) {
+        if (loanIds == null || loanIds.isEmpty() || from == null || to == null || from.isAfter(to)) {
+            return List.of();
+        }
+        List<Long> allIds = loanIds.stream().distinct().toList();
+        List<AgentLoanAssignment> rawRows = new ArrayList<>();
+        for (int start = 0; start < allIds.size(); start += 500) {
+            List<Long> chunk = allIds.subList(start, Math.min(allIds.size(), start + 500));
+            rawRows.addAll(assignmentRepository.findOverlappingByLoanIdIn(chunk, from, to));
+        }
+        if (rawRows.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Long, List<ClippedAssignment>> byLoan = new LinkedHashMap<>();
+        Set<Long> agentIds = new HashSet<>();
+        for (AgentLoanAssignment row : rawRows) {
+            LocalDate s = row.getStartDate().isAfter(from) ? row.getStartDate() : from;
+            LocalDate e = to;
+            if (row.getEndDate() != null && row.getEndDate().isBefore(e)) {
+                e = row.getEndDate();
+            }
+            if (row.getPlannedEndDate() != null && row.getPlannedEndDate().isBefore(e)) {
+                e = row.getPlannedEndDate();
+            }
+            if (!s.isAfter(e)) {
+                byLoan.computeIfAbsent(row.getLoanId(), k -> new ArrayList<>())
+                    .add(new ClippedAssignment(row.getAgentUserId(), row.getKind() == AssignmentKind.TEMPORARY, s, e));
+                agentIds.add(row.getAgentUserId());
+            }
+        }
+        if (byLoan.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Long, String> names = staffReadService.displayNames(agentIds);
+        List<LoanOwnership.AgentHeldPeriod> result = new ArrayList<>();
+        for (Map.Entry<Long, List<ClippedAssignment>> entry : byLoan.entrySet()) {
+            Long loanId = entry.getKey();
+            List<ClippedAssignment> items = entry.getValue();
+            TreeSet<LocalDate> boundaries = new TreeSet<>();
+            for (ClippedAssignment item : items) {
+                boundaries.add(item.start());
+                boundaries.add(item.end().plusDays(1));
+            }
+            List<LocalDate> points = new ArrayList<>(boundaries);
+            LoanOwnership.AgentHeldPeriod pending = null;
+            for (int i = 0; i < points.size() - 1; i++) {
+                LocalDate segStart = points.get(i);
+                LocalDate segEnd = points.get(i + 1).minusDays(1);
+                if (segStart.isAfter(segEnd)) {
+                    continue;
+                }
+                ClippedAssignment winner = null;
+                for (ClippedAssignment candidate : items) {
+                    if (!candidate.start().isAfter(segStart) && !candidate.end().isBefore(segEnd)) {
+                        winner = candidate; // items ordered cover-first, newest startDate, highest id
+                        break;
+                    }
+                }
+                if (winner == null) {
+                    continue;
+                }
+                if (pending != null
+                    && pending.agentUserId().equals(winner.agentUserId())
+                    && pending.to().plusDays(1).equals(segStart)) {
+                    pending = new LoanOwnership.AgentHeldPeriod(
+                        loanId, pending.agentUserId(), pending.agentName(), pending.from(), segEnd);
+                } else {
+                    if (pending != null) {
+                        result.add(pending);
+                    }
+                    pending = new LoanOwnership.AgentHeldPeriod(
+                        loanId, winner.agentUserId(), names.get(winner.agentUserId()), segStart, segEnd);
+                }
+            }
+            if (pending != null) {
+                result.add(pending);
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    private record ClippedAssignment(Long agentUserId, boolean temporary, LocalDate start, LocalDate end) {
     }
 }

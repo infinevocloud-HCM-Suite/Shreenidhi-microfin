@@ -25,4 +25,8 @@ public interface LoanTypeOwnership {
     default List<LoanOwnership.HeldPeriod> heldPeriods(Long agentUserId, LocalDate from, LocalDate to) {
         return List.of();
     }
+
+    default List<LoanOwnership.AgentHeldPeriod> holdersBetween(Collection<Long> loanIds, LocalDate from, LocalDate to) {
+        return List.of();
+    }
 }

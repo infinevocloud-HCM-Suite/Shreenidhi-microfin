@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body style="font-family: Arial, sans-serif; color: #222;">
+  <p>Shreenidhi Finance — Scheduled Report Failed</p>
+  <p>
+    Report: <strong th:text="${reportName}">Report</strong><br/>
+    Workspace: <span th:text="${workspace}">BUSINESS</span><br/>
+    Branch: <span th:text="${branch}">All</span><br/>
+    Slot: <span th:text="${slot}">-</span><br/>
+    Reason: <span th:text="${reasonCode}">ERROR</span>
+  </p>
+</body>
+</html>
+

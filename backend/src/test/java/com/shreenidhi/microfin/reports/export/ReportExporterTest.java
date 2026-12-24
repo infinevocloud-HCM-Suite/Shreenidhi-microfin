@@ -31,6 +31,7 @@ class ReportExporterTest {
         ExportDocument doc = new ExportDocument(
             "Loan Accounts",
             "Business",
+            List.of("Branch: All"),
             false,
             List.of(new ExportSheet(
                 "Summary",
@@ -48,7 +49,9 @@ class ReportExporterTest {
         try (PdfReader reader = new PdfReader(bytes)) {
             String text = new PdfTextExtractor(reader).getTextFromPage(1);
             assertThat(text).contains("Shreenidhi Finance");
+            assertThat(text).contains("Branch: All");
             assertThat(text).contains("Generated 22-12-2026 10:30 IST");
+            assertThat(text).contains("Page 1 of 1");
             assertThat(text).contains("₹");
         }
     }
@@ -84,9 +87,12 @@ class ReportExporterTest {
 
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(out.toByteArray()))) {
             Sheet sheet = wb.getSheetAt(0);
-            assertThat(sheet.getLastRowNum()).isEqualTo(6_001); // 1 header + 6000 rows + 1 footer
+            assertThat(sheet.getRow(0).getCell(0).getStringCellValue()).isEqualTo("Shreenidhi Finance");
+            assertThat(sheet.getRow(1).getCell(0).getStringCellValue()).isEqualTo("Big Export — Business");
+            assertThat(sheet.getRow(3).getCell(0).getStringCellValue()).isEqualTo("Generated 22-12-2026 10:30 IST");
+            assertThat(sheet.getLastRowNum()).isEqualTo(6_005); // 4 letterhead + 1 header + 6000 rows + 1 footer
 
-            Row r1 = sheet.getRow(1);
+            Row r1 = sheet.getRow(5);
             assertThat(r1.getCell(0).getStringCellValue()).isEqualTo("'=EVIL");
             assertThat(r1.getCell(1).getCellStyle().getDataFormatString()).isEqualTo("dd-MM-yyyy");
             Cell moneyCell = r1.getCell(2);
@@ -94,10 +100,10 @@ class ReportExporterTest {
             assertThat(moneyCell.getNumericCellValue()).isEqualTo(12345.50d);
             assertThat(moneyCell.getCellStyle().getDataFormatString()).isEqualTo("#,##,##0.00");
 
-            Row subRow = sheet.getRow(2);
+            Row subRow = sheet.getRow(6);
             assertThat(subRow.getCell(0).getCellStyle().getIndention()).isGreaterThan((short) 0);
 
-            Row footerRow = sheet.getRow(6_001);
+            Row footerRow = sheet.getRow(6_005);
             assertThat(footerRow.getCell(0).getStringCellValue()).isEqualTo("Totals");
             assertThat(footerRow.getCell(2).getNumericCellValue()).isEqualTo(612390.50d);
         }
