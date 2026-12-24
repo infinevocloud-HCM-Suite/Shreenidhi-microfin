@@ -100,7 +100,7 @@ public class ReportDatasourceConfig implements DisposableBean {
         @Qualifier("primaryPoolDataSource") DataSource primary,
         @Qualifier("reportPoolDataSource") DataSource report
     ) {
-        ReportRoutingDataSource routing = new ReportRoutingDataSource();
+        ReportRoutingDataSource routing = new ReportRoutingDataSource((HikariDataSource) primary);
         routing.setTargetDataSources(Map.of(
             ReportRoutingDataSource.Target.PRIMARY, primary,
             ReportRoutingDataSource.Target.REPORT, report));
