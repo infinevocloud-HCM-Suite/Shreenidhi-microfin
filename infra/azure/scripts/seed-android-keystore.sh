@@ -22,7 +22,9 @@ cleanup() { rm -f "$workdir/keystore.p12"; rmdir "$workdir" 2>/dev/null || true;
 trap cleanup EXIT INT TERM
 
 store_pass=$(openssl rand -base64 30 | tr -d '/+=' | cut -c1-32)
-key_pass=$(openssl rand -base64 30 | tr -d '/+=' | cut -c1-32)
+# PKCS12: keytool protects the key entry with the store password regardless of -keypass,
+# so the two must be the same or signing later fails with "Get Key failed".
+key_pass="$store_pass"
 
 keytool -genkeypair \
   -keystore "$workdir/keystore.p12" \
