@@ -15,6 +15,7 @@ import com.azure.storage.blob.models.BlobErrorCode;
 import com.azure.storage.blob.models.BlobHttpHeaders;
 import com.azure.storage.blob.models.BlobRequestConditions;
 import com.azure.storage.blob.models.BlobStorageException;
+import com.azure.storage.blob.models.ParallelTransferOptions;
 import com.azure.storage.blob.options.BlobParallelUploadOptions;
 import com.shreenidhi.microfin.common.error.ConflictException;
 import com.shreenidhi.microfin.common.error.NotFoundException;
@@ -38,6 +39,10 @@ import org.springframework.stereotype.Component;
  * Private Azure Blob Storage {@link FileStore} implementation active when {@code app.files.store=blob}
  * (T-29 rules 1–7). Authenticates with {@link DefaultAzureCredentialBuilder} (Managed Identity in Azure)
  * and keeps all view links routed through the application.
+ *
+ * <p>A {@link BlobContainerClient} bean, when present, replaces the endpoint and managed-identity set-up. It
+ * exists only for tests (the Azurite emulator). Main code must never define such a bean: a client built from a
+ * connection string, account key or SAS token would break T-29 rule 3 and {@code CLAUDE.md} rule 8.
  */
 @Component
 @ConditionalOnProperty(name = "app.files.store", havingValue = "blob")
@@ -48,6 +53,12 @@ public class BlobFileStore implements FileStore {
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(30);
     private static final Duration STARTUP_READ_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration TRANSFER_TIMEOUT = Duration.ofSeconds(60);
+    private static final long UPLOAD_BLOCK_BYTES = 4L * 1024 * 1024;
+    /** Bounds upload buffering to about block size x concurrency, whatever the stream length. */
+    private static final ParallelTransferOptions UPLOAD_TRANSFER_OPTIONS = new ParallelTransferOptions()
+        .setBlockSizeLong(UPLOAD_BLOCK_BYTES)
+        .setMaxSingleUploadSizeLong(UPLOAD_BLOCK_BYTES)
+        .setMaxConcurrency(2);
 
     private final BlobContainerClient containerClient;
     private final LinkSignature linkSignature;
@@ -119,6 +130,7 @@ public class BlobFileStore implements FileStore {
         BlobClient blobClient = containerClient.getBlobClient(key);
         CountingDigestInputStream digestStream = new CountingDigestInputStream(in);
         BlobParallelUploadOptions options = new BlobParallelUploadOptions(digestStream)
+            .setParallelTransferOptions(UPLOAD_TRANSFER_OPTIONS)
             .setHeaders(new BlobHttpHeaders().setContentType(contentType))
             .setRequestConditions(new BlobRequestConditions().setIfNoneMatch("*"));
         try {
@@ -254,10 +266,10 @@ public class BlobFileStore implements FileStore {
         try {
             URI uri = URI.create(endpoint);
             String scheme = uri.getScheme();
-            if (scheme == null || (!scheme.equalsIgnoreCase("https") && !scheme.equalsIgnoreCase("http"))
+            if (scheme == null || !scheme.equalsIgnoreCase("https")
                 || uri.getHost() == null || uri.getHost().isBlank()) {
                 throw new IllegalStateException(
-                    "FILE_STORE_BLOB_ENDPOINT must be a valid http(s) URL: " + safeEndpoint(endpoint));
+                    "FILE_STORE_BLOB_ENDPOINT must be a valid https URL: " + safeEndpoint(endpoint));
             }
         } catch (IllegalArgumentException ex) {
             throw new IllegalStateException("Invalid FILE_STORE_BLOB_ENDPOINT URL", ex);

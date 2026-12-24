@@ -18,8 +18,14 @@ public class FileStoreProperties {
         return store;
     }
 
+    /** Only {@code local} or {@code blob} (any case); anything else stops start-up with a clear message (T-29 rule 2). */
     public void setStore(String store) {
-        this.store = store;
+        String value = store == null ? "" : store.trim();
+        if (!value.equalsIgnoreCase("local") && !value.equalsIgnoreCase("blob")) {
+            throw new IllegalArgumentException(
+                "app.files.store (FILE_STORE_KIND) must be 'local' or 'blob', was '" + store + "'");
+        }
+        this.store = value;
     }
 
     public Path getDir() {

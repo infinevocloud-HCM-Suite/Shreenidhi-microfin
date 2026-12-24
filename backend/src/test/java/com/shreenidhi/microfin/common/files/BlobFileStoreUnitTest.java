@@ -117,6 +117,22 @@ class BlobFileStoreUnitTest {
                 .hasRootCauseInstanceOf(IllegalStateException.class)
                 .hasStackTraceContaining("FILE_STORE_BLOB_CONTAINER"));
 
+        baseRunner()
+            .withPropertyValues(
+                "app.files.store=blob",
+                "app.files.blob.endpoint=http://example.blob.core.windows.net",
+                "app.files.blob.container=loan-docs")
+            .run(ctx -> assertThat(ctx).hasFailed()
+                .getFailure()
+                .hasRootCauseInstanceOf(IllegalStateException.class)
+                .hasStackTraceContaining("must be a valid https URL"));
+
+        baseRunner()
+            .withPropertyValues("app.files.store=blobs", "app.files.dir=" + tempDir)
+            .run(ctx -> assertThat(ctx).hasFailed()
+                .getFailure()
+                .hasStackTraceContaining("must be 'local' or 'blob'"));
+
         BlobContainerClient missingContainer = mock(BlobContainerClient.class);
         when(missingContainer.getBlobContainerName()).thenReturn("loan-docs");
         when(missingContainer.getAccountUrl()).thenReturn("https://example.blob.core.windows.net");

@@ -360,7 +360,10 @@ class BlobFileStoreIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "image/jpeg"))
             .andReturn();
-        assertThat(downloaded.getResponse().getContentAsByteArray()).hasSize(savedRow.getSizeBytes().intValue());
+        byte[] servedBytes = downloaded.getResponse().getContentAsByteArray();
+        assertThat(servedBytes).hasSize(savedRow.getSizeBytes().intValue());
+        assertThat(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(servedBytes)))
+            .isEqualTo(savedRow.getSha256());
     }
 
     private StoredFile storeSamplePdf() {
