@@ -30,8 +30,10 @@ import com.shreenidhi.microfin.core.pipeline.StageStatus;
 import com.shreenidhi.microfin.core.products.ProductCatalog;
 import com.shreenidhi.microfin.core.products.ProductCatalog.ProductTerms;
 import com.shreenidhi.microfin.core.settings.LookupService;
+import com.shreenidhi.microfin.ledger.domain.PaymentMode;
 import com.shreenidhi.microfin.ledger.schedule.LoanPermissions;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -126,8 +128,9 @@ public class ProcessingFeeService {
 
         ProductTerms terms = productCatalog.termsOf(app.getProductId());
         BigDecimal sanctioned = effectiveAmount(app);
-        BigDecimal effectivePercent = req.feePercent() != null ? req.feePercent() : terms.processingFeePercent();
-        boolean overridden = effectivePercent.compareTo(terms.processingFeePercent()) != 0;
+        BigDecimal rawPercent = req.feePercent() != null ? req.feePercent() : terms.processingFeePercent();
+        BigDecimal effectivePercent = rawPercent.setScale(4, RoundingMode.HALF_UP);
+        boolean overridden = effectivePercent.compareTo(terms.processingFeePercent().setScale(4, RoundingMode.HALF_UP)) != 0;
         if (overridden && !user.hasAction(LoanPermissions.LOAN_OVERRIDE_TERMS)) {
             throw new ForbiddenException("Missing permission " + LoanPermissions.LOAN_OVERRIDE_TERMS);
         }
@@ -205,6 +208,12 @@ public class ProcessingFeeService {
         if (mode.isEmpty() || !lookupService.exists("PAYMENT_MODE", mode)) {
             throw new FieldValidationException(List.of(
                 new FieldValidationError("paymentMode", "INVALID_PAYMENT_MODE", "Invalid payment mode")));
+        }
+        try {
+            PaymentMode.valueOf(mode);
+        } catch (IllegalArgumentException ex) {
+            throw new FieldValidationException(List.of(
+                new FieldValidationError("paymentMode", "INVALID_PAYMENT_MODE", "Unsupported payment mode: " + mode)));
         }
         BigDecimal paid = req.amountPaid() == null ? null : Money.scale(req.amountPaid());
         if (paid == null || paid.compareTo(totalDue) != 0) {

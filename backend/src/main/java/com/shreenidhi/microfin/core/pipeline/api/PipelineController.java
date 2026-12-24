@@ -53,7 +53,7 @@ public class PipelineController {
     public StageView sendBack(@PathVariable Long id, @RequestBody SendBackRequest request) {
         validate(request);
         StageRef ref = new StageRef(CurrentUsers.require().loanType(), id);
-        return stageEngine.sendBack(ref, request.expectedStage(), request.toStage(), request.reason());
+        return stageEngine.sendBackGeneric(ref, request.expectedStage(), request.toStage(), request.reason());
     }
 
     @PostMapping("/applications/{id}/reject")
@@ -61,7 +61,7 @@ public class PipelineController {
     public StageView reject(@PathVariable Long id, @RequestBody RejectRequest request) {
         validate(request);
         StageRef ref = new StageRef(CurrentUsers.require().loanType(), id);
-        return stageEngine.reject(ref, request.expectedStage(), request.reason());
+        return stageEngine.rejectGeneric(ref, request.expectedStage(), request.reason());
     }
 
     private <T> void validate(T payload) {

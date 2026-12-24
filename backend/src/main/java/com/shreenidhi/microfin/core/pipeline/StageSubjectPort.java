@@ -20,4 +20,13 @@ public interface StageSubjectPort {
     Optional<StageState> find(Long applicationId);
 
     void apply(Long applicationId, StageChange change);
+
+    /**
+     * Whether the generic {@code /api/pipeline/applications/{id}/send-back} or {@code /reject} endpoint is
+     * permitted for {@code stageCode} (T-35 rule 10). Stages with dedicated action endpoints return {@code false}
+     * for {@link StageEventKind#REJECT}.
+     */
+    default boolean allowsGenericCommands(String stageCode, StageEventKind kind) {
+        return true;
+    }
 }

@@ -48,8 +48,8 @@ Dates IST (`AppTime.today(clock)`); acting user from `CurrentUsers.require()`; m
 
 **Processing fee (stage `FEE`)**
 1. **State, version, permission.** Allowed only when `current_stage = 'FEE'`, `stage_status IN ('PENDING',
-   'SENT_BACK')`, `status = 'IN_PROGRESS'`, and `request.version == loan_application.version` (else `409 CONFLICT`).
-   Caller needs `pipeline.fee.act` in branch/own scope (`StageEngine` + service check).
+   'SENT_BACK')`, `status = 'IN_PROGRESS'`, and `request.version == loan_application.version` (else `409
+   INVALID_STAGE` / `STALE_VERSION`). Caller needs `pipeline.fee.act` in branch/own scope (`StageEngine` + service check).
 2. **Fee and GST calculation.**
    - Default `feePercent` = `ProductCatalog.termsOf(productId).processingFeePercent()`.
    - If the request supplies a `feePercent` different from the product default (range `0.0000`–`100.0000`), the
@@ -61,7 +61,7 @@ Dates IST (`AppTime.today(clock)`); acting user from `CurrentUsers.require()`; m
    - `totalDue = feeAmount + gstAmount`.
 3. **Pay vs Waive.**
    - `action = PAY`: `paymentMode` must be an active `PAYMENT_MODE` lookup code; `paidOn` required and `<= today`
-     (within `product.backdateLimitDays` unless caller has backdate override, else `400 VALIDATION_FAILED`);
+     (within `product.backdateLimitDays`, else `400 BACKDATE_EXCEEDED`);
      `amountPaid` must equal `totalDue` (exact match; partial fee payment is not allowed → `400
      FEE_AMOUNT_MISMATCH`). Saves/updates `sn_business.processing_fee` (`status = 'PAID'`, `collected_by =
      CurrentUser.userId()`) and calls `StageEngine.complete(ref, "FEE", remarks)` → `SHOP_VERIFICATION / PENDING`.
@@ -77,7 +77,7 @@ Dates IST (`AppTime.today(clock)`); acting user from `CurrentUsers.require()`; m
 
 **Shop verification (stage `SHOP_VERIFICATION`)**
 5. **State, version, permission.** Allowed only when `current_stage = 'SHOP_VERIFICATION'`, `stage_status IN
-   ('PENDING', 'SENT_BACK')`, `status = 'IN_PROGRESS'`, matching `version` (else `409 CONFLICT`), with
+   ('PENDING', 'SENT_BACK')`, `status = 'IN_PROGRESS'`, matching `version` (else `409 INVALID_STAGE` / `STALE_VERSION`), with
    `pipeline.shop_verification.act` in scope.
 6. **Visit recording (insert-only).** Each call inserts one `sn_business.shop_verification` row with `round_no` =
    previous max + 1 (starting at 1), `visit_date` (`<= today`, default `today`), `visited_by = CurrentUser.userId()`,
@@ -92,7 +92,8 @@ Dates IST (`AppTime.today(clock)`); acting user from `CurrentUsers.require()`; m
 
 **Disbursement (stage `DISBURSEMENT`)**
 7. **State, version, permission, eligibility.** Allowed only when `current_stage = 'DISBURSEMENT'`, `stage_status IN
-   ('PENDING', 'SENT_BACK')`, `status = 'IN_PROGRESS'`, matching `version` (else `409 CONFLICT`), with
+   ('PENDING', 'SENT_BACK')`, `status IN ('IN_PROGRESS', 'APPROVED')`, matching `version` (else `409 INVALID_STAGE` /
+   `STALE_VERSION`), with
    `pipeline.disbursement.act` in scope. Re-checks `CustomerReadService.canApply(customerId)` (else `400
    CUSTOMER_NOT_ACTIVE`), guarantor blacklist (`400 GUARANTOR_BLACKLISTED`), and `processing_fee.status IN ('PAID',
    'WAIVED')` (else `400 PROCESSING_FEE_NOT_SETTLED`).
@@ -100,8 +101,7 @@ Dates IST (`AppTime.today(clock)`); acting user from `CurrentUsers.require()`; m
    - `disbursedAmount` must be `> 0` and `<= application.amount`. By default `disbursedAmount == application.amount`;
      a lower amount requires `loan.override_terms` (else `403 FORBIDDEN`), never higher (`400
      DISBURSED_AMOUNT_EXCEEDS_SANCTIONED`).
-   - `disbursedOn` must be `<= today` (never future; within `product.backdateLimitDays` unless caller has backdate
-     override, else `400 VALIDATION_FAILED`).
+   - `disbursedOn` must be `<= today` (never future; within `product.backdateLimitDays`, else `400 BACKDATE_EXCEEDED`).
    - `mode` must be an active `PAYMENT_MODE` lookup code (`PaymentMode`).
    - `proofFileId` (optional): if provided, must be an active `application_file` of this application with
      `applies_to = 'DISBURSEMENT'` (else `400 DISBURSEMENT_PROOF_INVALID`).
@@ -176,7 +176,8 @@ WHERE t.code = 'FILE_TYPE'
   );
 ```
 Action seeds (`sn_core.permission`): `pipeline.fee.act`, `pipeline.shop_verification.act`, `pipeline.disbursement.act`
-already exist in `V4__T-47_stage_engine.sql`; `loan.override_terms` already exists in `V5__T-32` / `V24__T-34`.
+already exist in `V4__T-47_stage_engine.sql`; `pipeline.fee.waive`, `loan.override_terms`, and `2200 GST_PAYABLE` are
+seeded in T-35's migration (`V27__T-35_fee_shop_disbursement_seeds.sql`).
 
 Data from legacy: covered by `T-45` (part B) per `T-54` §5.
 

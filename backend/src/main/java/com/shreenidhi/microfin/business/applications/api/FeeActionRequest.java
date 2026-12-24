@@ -15,7 +15,7 @@ public record FeeActionRequest(
     @DecimalMin("0.00") BigDecimal amountPaid,
     LocalDate paidOn,
     @Size(max = 30) String paymentMode,
-    @Size(max = 80) String paymentReference,
+    @Size(max = 50) String paymentReference,
     @Size(max = 500) String remarks
 ) {
 }

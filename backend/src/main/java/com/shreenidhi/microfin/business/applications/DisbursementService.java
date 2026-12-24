@@ -35,8 +35,6 @@ import com.shreenidhi.microfin.core.masters.domain.Branch;
 import com.shreenidhi.microfin.core.masters.domain.BranchRepository;
 import com.shreenidhi.microfin.core.masters.domain.Region;
 import com.shreenidhi.microfin.core.masters.domain.RegionRepository;
-import com.shreenidhi.microfin.core.numbers.NumberGenerator;
-import com.shreenidhi.microfin.core.numbers.domain.NumberKind;
 import com.shreenidhi.microfin.core.pipeline.ApplicationStatus;
 import com.shreenidhi.microfin.core.pipeline.PipelinePermissions;
 import com.shreenidhi.microfin.core.pipeline.StageEngine;
@@ -47,36 +45,21 @@ import com.shreenidhi.microfin.core.products.ProductCatalog;
 import com.shreenidhi.microfin.core.products.ProductCatalog.ProductTerms;
 import com.shreenidhi.microfin.core.products.api.DocumentAppliesTo;
 import com.shreenidhi.microfin.core.settings.LookupService;
-import com.shreenidhi.microfin.ledger.domain.AllocationKind;
-import com.shreenidhi.microfin.ledger.domain.ChargeType;
-import com.shreenidhi.microfin.ledger.domain.JournalEntryType;
-import com.shreenidhi.microfin.ledger.domain.LoanStatus;
 import com.shreenidhi.microfin.ledger.domain.PaymentMode;
-import com.shreenidhi.microfin.ledger.domain.ReceiptStatus;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccount;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccountRepository;
-import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAllocation;
-import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAllocationRepository;
-import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanCharge;
-import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanChargeRepository;
-import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceipt;
-import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceiptRepository;
-import com.shreenidhi.microfin.ledger.journal.JournalEntryRequest;
-import com.shreenidhi.microfin.ledger.journal.JournalService;
-import com.shreenidhi.microfin.ledger.journal.PostingRules;
+import com.shreenidhi.microfin.ledger.posting.DisbursementCommand;
+import com.shreenidhi.microfin.ledger.posting.DisbursementPosted;
+import com.shreenidhi.microfin.ledger.posting.PostingService;
 import com.shreenidhi.microfin.ledger.schedule.CalendarServiceCollectionCalendar;
 import com.shreenidhi.microfin.ledger.schedule.LedgerEnums;
 import com.shreenidhi.microfin.ledger.schedule.LoanPermissions;
-import com.shreenidhi.microfin.ledger.schedule.ScheduleRequest;
-import com.shreenidhi.microfin.ledger.schedule.ScheduleResult;
-import com.shreenidhi.microfin.ledger.schedule.ScheduleService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -102,13 +85,8 @@ public class DisbursementService {
     private final BranchRepository branchRepository;
     private final RegionRepository regionRepository;
     private final CalendarService calendarService;
-    private final NumberGenerator numberGenerator;
     private final BusinessLoanAccountRepository loanAccountRepository;
-    private final BusinessLoanChargeRepository loanChargeRepository;
-    private final BusinessLoanReceiptRepository loanReceiptRepository;
-    private final BusinessLoanAllocationRepository loanAllocationRepository;
-    private final ScheduleService scheduleService;
-    private final JournalService journalService;
+    private final PostingService postingService;
     private final AgentAssignmentService agentAssignmentService;
     private final StageEngine stageEngine;
     private final AuditLogService auditLogService;
@@ -235,7 +213,7 @@ public class DisbursementService {
             throw new FieldValidationException(List.of(
                 new FieldValidationError("mode", "INVALID_PAYMENT_MODE", "Invalid payment mode")));
         }
-        PaymentMode paymentMode = PaymentMode.valueOf(modeCode);
+        PaymentMode paymentMode = parsePaymentMode(modeCode);
 
         if (req.proofFileId() != null) {
             ApplicationFile proof = applicationFileRepository
@@ -251,75 +229,38 @@ public class DisbursementService {
         Region region = regionRepository.findById(branch.getRegionId())
             .orElseThrow(() -> new NotFoundException("Region", branch.getRegionId()));
 
-        String loanNumber = numberGenerator.next(NumberKind.LOAN, LoanType.BUSINESS, app.getBranchId(), req.disbursedOn());
+        DisbursementCommand.FeePosting feePosting = buildFeePosting(fee, req.disbursedOn(), today,
+            terms.backdateLimitDays(), user.userId());
 
-        BusinessLoanAccount account = new BusinessLoanAccount();
-        account.setApplicationId(applicationId);
-        account.setLoanNumber(loanNumber);
-        account.setBorrowerId(app.getCustomerId());
-        account.setBranchId(app.getBranchId());
-        account.setProductId(app.getProductId());
-        account.setPrincipal(disbursedAmount);
-        account.setInterestRate(app.getInterestRate());
-        account.setRateBasis(LedgerEnums.of(app.getRateBasis()));
-        account.setInterestMethod(LedgerEnums.of(app.getInterestMethod()));
-        account.setTenureMonths(app.getTenureMonths());
-        account.setRepaymentFrequency(LedgerEnums.of(app.getRepaymentFrequency()));
-        account.setDisbursedOn(req.disbursedOn());
-        account.setStartDate(req.disbursedOn());
-        account.setEndDate(req.disbursedOn());
-        account.setStatus(LoanStatus.ACTIVE);
-        account.setStatusChangedAt(AppTime.now(clock));
-        account.setCachedOutstanding(disbursedAmount);
-        BusinessLoanAccount savedAccount = loanAccountRepository.saveAndFlush(account);
-
-        ScheduleResult schedule = scheduleService.write(
+        DisbursementPosted posted = postingService.postDisbursement(new DisbursementCommand(
             LoanType.BUSINESS,
-            savedAccount.getId(),
-            new ScheduleRequest(
-                disbursedAmount,
-                app.getInterestRate(),
-                LedgerEnums.of(app.getRateBasis()),
-                LedgerEnums.of(app.getInterestMethod()),
-                app.getTenureMonths(),
-                LedgerEnums.of(app.getRepaymentFrequency()),
-                req.disbursedOn(),
-                null,
-                terms.skipSundays(),
-                terms.skipHolidays(),
-                new CalendarServiceCollectionCalendar(calendarService, region.getStateId())
-            )
-        );
+            applicationId,
+            app.getCustomerId(),
+            app.getBranchId(),
+            app.getProductId(),
+            disbursedAmount,
+            app.getInterestRate(),
+            LedgerEnums.of(app.getRateBasis()),
+            LedgerEnums.of(app.getInterestMethod()),
+            app.getTenureMonths(),
+            LedgerEnums.of(app.getRepaymentFrequency()),
+            req.disbursedOn(),
+            paymentMode,
+            terms.skipSundays(),
+            terms.skipHolidays(),
+            new CalendarServiceCollectionCalendar(calendarService, region.getStateId()),
+            feePosting
+        ));
 
-        savedAccount.setTotalInterest(schedule.interest().totalInterest());
-        savedAccount.setTotalReceivable(schedule.interest().totalReceivable());
-        savedAccount.setInstalmentAmount(schedule.instalmentAmount());
-        savedAccount.setInstalmentCount(schedule.instalmentCount());
-        savedAccount.setStartDate(schedule.startDate());
-        savedAccount.setEndDate(schedule.endDate());
-        savedAccount.setCachedOutstanding(schedule.interest().totalReceivable());
-        loanAccountRepository.saveAndFlush(savedAccount);
-
-        journalService.post(
-            LoanType.BUSINESS,
-            new JournalEntryRequest(
-                JournalEntryType.DISBURSEMENT,
-                req.disbursedOn(),
-                savedAccount.getId(),
-                "sn_business.loan_account",
-                savedAccount.getId(),
-                "Loan disbursement " + loanNumber,
-                "disb-" + applicationId,
-                null,
-                PostingRules.disbursementLines(disbursedAmount, schedule.interest().totalInterest(), paymentMode)
-            )
-        );
-
-        postPaidFeeToLedger(app, savedAccount, fee, req.disbursedOn(), terms.backdateLimitDays());
+        if (posted.feeChargeId() != null || posted.feeReceiptId() != null) {
+            fee.setChargeId(posted.feeChargeId());
+            fee.setReceiptId(posted.feeReceiptId());
+            feeRepository.saveAndFlush(fee);
+        }
 
         Disbursement disbursement = new Disbursement();
         disbursement.setApplicationId(applicationId);
-        disbursement.setLoanId(savedAccount.getId());
+        disbursement.setLoanId(posted.loanId());
         disbursement.setDisbursedAmount(disbursedAmount);
         disbursement.setDisbursedOn(req.disbursedOn());
         disbursement.setMode(modeCode);
@@ -331,7 +272,7 @@ public class DisbursementService {
         Disbursement savedDisbursement = disbursementRepository.saveAndFlush(disbursement);
 
         agentAssignmentService.assignAtDisbursement(
-            savedAccount.getId(), req.collectionAgentUserId(), req.disbursedOn());
+            posted.loanId(), req.collectionAgentUserId(), req.disbursedOn());
 
         StageView stageView = stageEngine.complete(
             new StageRef(LoanType.BUSINESS, applicationId),
@@ -347,8 +288,8 @@ public class DisbursementService {
             null,
             Map.of(
                 "applicationId", applicationId,
-                "loanId", savedAccount.getId(),
-                "loanNumber", loanNumber,
+                "loanId", posted.loanId(),
+                "loanNumber", posted.loanNumber(),
                 "disbursedAmount", disbursedAmount,
                 "collectionAgentUserId", req.collectionAgentUserId()
             ),
@@ -357,8 +298,8 @@ public class DisbursementService {
 
         return new DisbursementResponse(
             applicationId,
-            savedAccount.getId(),
-            loanNumber,
+            posted.loanId(),
+            posted.loanNumber(),
             disbursedAmount,
             req.disbursedOn(),
             modeCode,
@@ -369,97 +310,43 @@ public class DisbursementService {
         );
     }
 
-    private void postPaidFeeToLedger(
-        BusinessApplication app,
-        BusinessLoanAccount account,
+    private static DisbursementCommand.FeePosting buildFeePosting(
         ProcessingFee fee,
         LocalDate disbursedOn,
-        int backdateLimitDays
+        LocalDate today,
+        int backdateLimitDays,
+        Long recordedByUserId
     ) {
         if (fee.getStatus() != ProcessingFeeStatus.PAID) {
-            return;
+            return null;
         }
         BigDecimal totalFee = Money.scale(fee.getFeeAmount().add(fee.getGstAmount()));
         if (totalFee.compareTo(BigDecimal.ZERO) <= 0) {
-            return;
+            return null;
         }
-        LocalDate today = AppTime.today(clock);
         LocalDate receiptDate = fee.getPaidOn();
         if (receiptDate == null
             || (backdateLimitDays >= 0 && receiptDate.isBefore(today.minusDays(backdateLimitDays)))) {
             receiptDate = disbursedOn;
         }
-
-        BusinessLoanCharge charge = new BusinessLoanCharge();
-        charge.setLoanId(account.getId());
-        charge.setChargeType(ChargeType.PROCESSING_FEE);
-        charge.setAmount(totalFee);
-        charge.setReason("Processing fee");
-        charge.setChargedOn(receiptDate);
-        BusinessLoanCharge savedCharge = loanChargeRepository.saveAndFlush(charge);
-
-        journalService.post(
-            LoanType.BUSINESS,
-            new JournalEntryRequest(
-                JournalEntryType.CHARGE,
-                receiptDate,
-                account.getId(),
-                "sn_business.loan_charge",
-                savedCharge.getId(),
-                "Processing fee charge",
-                "fee-chg-" + app.getId(),
-                null,
-                PostingRules.feeChargeLines(fee.getFeeAmount(), fee.getGstAmount())
-            )
+        return new DisbursementCommand.FeePosting(
+            fee.getFeeAmount(),
+            fee.getGstAmount(),
+            receiptDate,
+            fee.getPaymentMode(),
+            fee.getPaymentReference(),
+            fee.getCollectedBy(),
+            recordedByUserId
         );
+    }
 
-        PaymentMode feeMode = PaymentMode.valueOf(fee.getPaymentMode());
-        String receiptNumber = numberGenerator.next(
-            NumberKind.RECEIPT, LoanType.BUSINESS, app.getBranchId(), receiptDate);
-
-        BusinessLoanReceipt receipt = new BusinessLoanReceipt();
-        receipt.setLoanId(account.getId());
-        receipt.setReceiptNumber(receiptNumber);
-        receipt.setRequestId("fee-" + app.getId() + "-" + UUID.randomUUID());
-        receipt.setReceiptDate(receiptDate);
-        receipt.setAmount(totalFee);
-        receipt.setMode(feeMode);
-        receipt.setReference(fee.getPaymentReference());
-        receipt.setEmiOnly(false);
-        receipt.setCollectedBy(fee.getCollectedBy());
-        receipt.setRecordedBy(fee.getCollectedBy());
-        receipt.setRecordedAt(AppTime.now(clock));
-        receipt.setStatus(ReceiptStatus.POSTED);
-        receipt.setOutstandingAfter(account.getCachedOutstanding());
-        receipt.setInstalmentDueAfter(Money.scale(BigDecimal.ZERO));
-        receipt.setChargesDueAfter(Money.scale(BigDecimal.ZERO));
-        BusinessLoanReceipt savedReceipt = loanReceiptRepository.saveAndFlush(receipt);
-
-        BusinessLoanAllocation allocation = new BusinessLoanAllocation();
-        allocation.setReceiptId(savedReceipt.getId());
-        allocation.setChargeId(savedCharge.getId());
-        allocation.setAmount(totalFee);
-        allocation.setKind(AllocationKind.FEE);
-        loanAllocationRepository.saveAndFlush(allocation);
-
-        journalService.post(
-            LoanType.BUSINESS,
-            new JournalEntryRequest(
-                JournalEntryType.RECEIPT,
-                receiptDate,
-                account.getId(),
-                "sn_business.loan_receipt",
-                savedReceipt.getId(),
-                "Processing fee receipt " + receiptNumber,
-                savedReceipt.getRequestId(),
-                null,
-                PostingRules.feeReceiptLines(totalFee, feeMode, fee.getCollectedBy())
-            )
-        );
-
-        fee.setChargeId(savedCharge.getId());
-        fee.setReceiptId(savedReceipt.getId());
-        feeRepository.saveAndFlush(fee);
+    private static PaymentMode parsePaymentMode(String modeCode) {
+        try {
+            return PaymentMode.valueOf(modeCode);
+        } catch (IllegalArgumentException ex) {
+            throw new FieldValidationException(List.of(
+                new FieldValidationError("mode", "INVALID_PAYMENT_MODE", "Unsupported payment mode: " + modeCode)));
+        }
     }
 
     private static BigDecimal effectiveAmount(BusinessApplication app) {

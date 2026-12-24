@@ -104,6 +104,7 @@ class BusinessFeeShopDisbursementIntegrationTest {
     @Autowired LoanProductRepository loanProductRepository;
 
     private Branch branch1;
+    private Branch branch2;
     private User staff1;
     private User agent1;
     private Long blStdId;
@@ -134,6 +135,14 @@ class BusinessFeeShopDisbursementIntegrationTest {
         branch1.setLoanType(RoleLoanType.BUSINESS);
         branch1.setActive(true);
         branch1 = branchRepository.saveAndFlush(branch1);
+
+        branch2 = new Branch();
+        branch2.setRegionId(region.getId());
+        branch2.setCode("B02");
+        branch2.setName("Branch Two");
+        branch2.setLoanType(RoleLoanType.BUSINESS);
+        branch2.setActive(true);
+        branch2 = branchRepository.saveAndFlush(branch2);
 
         staff1 = createUser("t35.staff", "Staff", "One");
         agent1 = createUser("t35.agent", "Agent", "One");
@@ -203,6 +212,45 @@ class BusinessFeeShopDisbursementIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"version\":0,\"disbursedAmount\":50000.00,\"disbursedOn\":\"2026-12-23\",\"mode\":\"CASH\",\"collectionAgentUserId\":" + agent1.getId() + "}"))
             .andExpect(status().isForbidden());
+
+        // Out-of-branch user WITH all permissions (scoped to branch2) -> 403 across all 6 endpoints
+        Authentication otherBranch = auth(
+            staff1.getId(),
+            Set.of(
+                PipelinePermissions.PIPELINE_APPLICATION_VIEW,
+                PipelinePermissions.PIPELINE_FEE_ACT,
+                PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT,
+                PipelinePermissions.PIPELINE_DISBURSEMENT_ACT
+            ),
+            Map.of(
+                PipelinePermissions.PIPELINE_APPLICATION_VIEW, DataScope.BRANCH,
+                PipelinePermissions.PIPELINE_FEE_ACT, DataScope.BRANCH,
+                PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT, DataScope.BRANCH,
+                PipelinePermissions.PIPELINE_DISBURSEMENT_ACT, DataScope.BRANCH
+            ),
+            Set.of(branch2.getId())
+        );
+        mockMvc.perform(get("/api/business/applications/{id}/fee", app.getId()).with(authentication(otherBranch)))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/business/applications/{id}/shop-verification", app.getId()).with(authentication(otherBranch)))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/business/applications/{id}/disbursement", app.getId()).with(authentication(otherBranch)))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/business/applications/{id}/fee", app.getId())
+                .with(authentication(otherBranch))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"version\":0,\"action\":\"PAY\"}"))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/business/applications/{id}/shop-verification", app.getId())
+                .with(authentication(otherBranch))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"version\":0,\"addressVerified\":true,\"activityVerified\":true,\"existenceVerified\":true,\"result\":\"APPROVED\",\"remarks\":\"Verified ok\"}"))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/business/applications/{id}/disbursement", app.getId())
+                .with(authentication(otherBranch))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"version\":0,\"disbursedAmount\":50000.00,\"disbursedOn\":\"2026-12-23\",\"mode\":\"CASH\",\"collectionAgentUserId\":" + agent1.getId() + "}"))
+            .andExpect(status().isForbidden());
     }
 
     @Test // I7 & I8
@@ -258,6 +306,59 @@ class BusinessFeeShopDisbursementIntegrationTest {
         BusinessApplication updated = applicationRepository.findById(app.getId()).orElseThrow();
         assertThat(updated.getCurrentStage()).isEqualTo("SHOP_VERIFICATION");
         assertThat(updated.getStageStatus()).isEqualTo(StageStatus.PENDING);
+
+        // Already-settled fee guard (409 FEE_ALREADY_SETTLED) when stage is FEE
+        appJdbc.update("UPDATE sn_business.loan_application SET current_stage = 'FEE', stage_status = 'PENDING' WHERE id = ?", app.getId());
+        BusinessApplication reEntered = applicationRepository.findById(app.getId()).orElseThrow();
+        mockMvc.perform(post("/api/business/applications/{id}/fee", app.getId())
+                .with(authentication(feeActor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":%d,"action":"PAY","amountPaid":%s,"paidOn":"2026-12-23","paymentMode":"CASH"}
+                    """.formatted(reEntered.getVersion(), totalDue)))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("FEE_ALREADY_SETTLED"));
+
+        // I8c: WAIVE flow on a fresh application
+        Customer waiveCustomer = createCustomer("2");
+        BusinessApplication waiveApp = createApplication(waiveCustomer.getId(), "FEE", StageStatus.PENDING);
+        mockMvc.perform(post("/api/business/applications/{id}/fee", waiveApp.getId())
+                .with(authentication(feeActor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":0,"action":"WAIVE","remarks":"Waiving fee for test"}
+                    """))
+            .andExpect(status().isForbidden());
+
+        Authentication waiveActor = auth(
+            staff1.getId(),
+            Set.of(PipelinePermissions.PIPELINE_FEE_ACT, PipelinePermissions.PIPELINE_FEE_WAIVE),
+            Map.of(
+                PipelinePermissions.PIPELINE_FEE_ACT, DataScope.ALL,
+                PipelinePermissions.PIPELINE_FEE_WAIVE, DataScope.ALL
+            )
+        );
+        mockMvc.perform(post("/api/business/applications/{id}/fee", waiveApp.getId())
+                .with(authentication(waiveActor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":0,"action":"WAIVE","remarks":"ok"}
+                    """))
+            .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/business/applications/{id}/fee", waiveApp.getId())
+                .with(authentication(waiveActor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":0,"action":"WAIVE","remarks":"Approved waiver by admin"}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("WAIVED"))
+            .andExpect(jsonPath("$.amountPaid").value(0));
+
+        BusinessApplication waivedAfter = applicationRepository.findById(waiveApp.getId()).orElseThrow();
+        assertThat(waivedAfter.getCurrentStage()).isEqualTo("SHOP_VERIFICATION");
+        assertThat(waivedAfter.getStageStatus()).isEqualTo(StageStatus.PENDING);
     }
 
     @Test // I9
@@ -424,9 +525,18 @@ class BusinessFeeShopDisbursementIntegrationTest {
             "SELECT COUNT(*) FROM sn_business.loan_installment WHERE loan_id = ?", Integer.class, loanId);
         assertThat(instCount).isGreaterThan(0);
 
-        Integer journalCount = appJdbc.queryForObject(
-            "SELECT COUNT(*) FROM sn_business.journal_entry WHERE loan_id = ?", Integer.class, loanId);
-        assertThat(journalCount).isEqualTo(3); // DISBURSEMENT + fee CHARGE + fee RECEIPT
+        List<String> journalTypes = appJdbc.queryForList(
+            "SELECT entry_type FROM sn_business.journal_entry WHERE loan_id = ? ORDER BY id", String.class, loanId);
+        assertThat(journalTypes).containsExactly("DISBURSEMENT", "CHARGE", "RECEIPT");
+
+        Map<String, Object> loanRow = appJdbc.queryForMap(
+            "SELECT principal, status, cached_outstanding, total_interest, total_receivable, instalment_count FROM sn_business.loan_account WHERE id = ?",
+            loanId);
+        assertThat(new BigDecimal(loanRow.get("principal").toString())).isEqualByComparingTo("50000.00");
+        assertThat(loanRow.get("status")).isEqualTo("ACTIVE");
+        assertThat(new BigDecimal(loanRow.get("cached_outstanding").toString()))
+            .isEqualByComparingTo(new BigDecimal(loanRow.get("total_receivable").toString()));
+        assertThat(((Number) loanRow.get("instalment_count")).intValue()).isEqualTo(instCount);
 
         Long linkedChargeId = appJdbc.queryForObject(
             "SELECT charge_id FROM sn_business.processing_fee WHERE application_id = ?", Long.class, app.getId());
@@ -435,12 +545,38 @@ class BusinessFeeShopDisbursementIntegrationTest {
         assertThat(linkedChargeId).isNotNull();
         assertThat(linkedReceiptId).isNotNull();
 
+        Map<String, Object> chargeRow = appJdbc.queryForMap(
+            "SELECT charge_type, amount FROM sn_business.loan_charge WHERE id = ?", linkedChargeId);
+        assertThat(chargeRow.get("charge_type")).isEqualTo("PROCESSING_FEE");
+        assertThat(new BigDecimal(chargeRow.get("amount").toString())).isEqualByComparingTo(totalDue);
+
+        Map<String, Object> receiptRow = appJdbc.queryForMap(
+            "SELECT amount, mode, collected_by, recorded_by FROM sn_business.loan_receipt WHERE id = ?", linkedReceiptId);
+        assertThat(new BigDecimal(receiptRow.get("amount").toString())).isEqualByComparingTo(totalDue);
+        assertThat(receiptRow.get("mode")).isEqualTo("CASH");
+        assertThat(((Number) receiptRow.get("collected_by")).longValue()).isEqualTo(staff1.getId());
+        assertThat(((Number) receiptRow.get("recorded_by")).longValue()).isEqualTo(staff1.getId());
+
+        Map<String, Object> allocRow = appJdbc.queryForMap(
+            "SELECT kind, charge_id, amount FROM sn_business.loan_allocation WHERE receipt_id = ?", linkedReceiptId);
+        assertThat(allocRow.get("kind")).isEqualTo("FEE");
+        assertThat(((Number) allocRow.get("charge_id")).longValue()).isEqualTo(linkedChargeId);
+        assertThat(new BigDecimal(allocRow.get("amount").toString())).isEqualByComparingTo(totalDue);
+
+        Map<String, Object> disbRow = appJdbc.queryForMap(
+            "SELECT disbursed_amount, mode, reference, disbursed_by FROM sn_business.disbursement WHERE application_id = ?",
+            app.getId());
+        assertThat(new BigDecimal(disbRow.get("disbursed_amount").toString())).isEqualByComparingTo("50000.00");
+        assertThat(disbRow.get("mode")).isEqualTo("BANK_TRANSFER");
+        assertThat(disbRow.get("reference")).isEqualTo("UTR-999");
+        assertThat(((Number) disbRow.get("disbursed_by")).longValue()).isEqualTo(staff1.getId());
+
         Integer agentCount = appJdbc.queryForObject(
             "SELECT COUNT(*) FROM sn_business.agent_loan_assignment WHERE loan_id = ? AND agent_user_id = ? AND end_date IS NULL",
             Integer.class, loanId, agent1.getId());
         assertThat(agentCount).isEqualTo(1);
 
-        // I11c: double disbursement attempt -> 409
+        // I11c: double disbursement attempt after completion -> 409 INVALID_STAGE
         BusinessApplication afterDisb = applicationRepository.findById(app.getId()).orElseThrow();
         mockMvc.perform(post("/api/business/applications/{id}/disbursement", app.getId())
                 .with(authentication(allActor))
@@ -449,6 +585,90 @@ class BusinessFeeShopDisbursementIntegrationTest {
                     {"version":%d,"disbursedAmount":50000.00,"disbursedOn":"2026-12-23","mode":"BANK_TRANSFER","collectionAgentUserId":%d}
                     """.formatted(afterDisb.getVersion(), agent1.getId())))
             .andExpect(status().isConflict());
+
+        // I11c-guard: application still at DISBURSEMENT / APPROVED but disbursement row exists -> 409 ALREADY_DISBURSED
+        appJdbc.update(
+            "UPDATE sn_business.loan_application SET status = 'APPROVED', stage_status = 'PENDING' WHERE id = ?",
+            app.getId());
+        BusinessApplication resetForGuard = applicationRepository.findById(app.getId()).orElseThrow();
+        mockMvc.perform(post("/api/business/applications/{id}/disbursement", app.getId())
+                .with(authentication(allActor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":%d,"disbursedAmount":50000.00,"disbursedOn":"2026-12-23","mode":"BANK_TRANSFER","collectionAgentUserId":%d}
+                    """.formatted(resetForGuard.getVersion(), agent1.getId())))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("ALREADY_DISBURSED"));
+    }
+
+    @Test // Rule 10, @Valid, & duplicate fee reference
+    void genericRejectIsBlockedAtDedicatedStagesAndValidationFires() throws Exception {
+        Authentication allActor = auth(
+            staff1.getId(),
+            Set.of(
+                PipelinePermissions.PIPELINE_FEE_ACT,
+                PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT,
+                PipelinePermissions.PIPELINE_DISBURSEMENT_ACT
+            ),
+            Map.of(
+                PipelinePermissions.PIPELINE_FEE_ACT, DataScope.ALL,
+                PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT, DataScope.ALL,
+                PipelinePermissions.PIPELINE_DISBURSEMENT_ACT, DataScope.ALL
+            )
+        );
+
+        int idx = 10;
+        for (String stage : List.of("FEE", "SHOP_VERIFICATION", "DISBURSEMENT")) {
+            Customer c = createCustomer(String.valueOf(idx++));
+            BusinessApplication app = createApplication(c.getId(), stage, StageStatus.PENDING);
+            mockMvc.perform(post("/api/pipeline/applications/{id}/reject", app.getId())
+                    .with(authentication(allActor))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                        {"expectedStage":"%s","reason":"Trying generic reject"}
+                        """.formatted(stage)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("GENERIC_STAGE_COMMAND_DISABLED"));
+        }
+
+        // Send-back from DISBURSEMENT -> SHOP_VERIFICATION stays allowed (does not cross FEE barrier)
+        Customer sendBackCustomer = createCustomer("20");
+        BusinessApplication disbApp = createApplication(sendBackCustomer.getId(), "DISBURSEMENT", StageStatus.PENDING);
+        mockMvc.perform(post("/api/pipeline/applications/{id}/send-back", disbApp.getId())
+                .with(authentication(allActor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"expectedStage":"DISBURSEMENT","toStage":"SHOP_VERIFICATION","reason":"Re-check shop photos"}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.currentStage").value("SHOP_VERIFICATION"))
+            .andExpect(jsonPath("$.stageStatus").value("SENT_BACK"));
+
+        // @Valid rejects over-long paymentReference with 400 instead of 500
+        Customer validCustomer = createCustomer("21");
+        BusinessApplication feeApp = createApplication(validCustomer.getId(), "FEE", StageStatus.PENDING);
+        mockMvc.perform(post("/api/business/applications/{id}/fee", feeApp.getId())
+                .with(authentication(allActor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":0,"action":"PAY","amountPaid":500.00,"paidOn":"2026-12-23","paymentMode":"UPI","paymentReference":"%s"}
+                    """.formatted("R".repeat(60))))
+            .andExpect(status().isBadRequest());
+    }
+
+    private Customer createCustomer(String suffix) {
+        Customer c = new Customer();
+        c.setCustomerNumber("B01/26-27/C00" + suffix);
+        c.setName("Test Borrower " + suffix);
+        c.setPhone("98765000" + String.format("%2s", suffix).replace(' ', '0'));
+        c.setAadhaarNumber("9999777766" + String.format("%2s", suffix).replace(' ', '0'));
+        c.setBranchId(branch1.getId());
+        c.setGender(Gender.MALE);
+        c.setMaritalStatus(MaritalStatus.MARRIED);
+        c.setDateOfBirth(LocalDate.of(1990, 5, 10));
+        c.setAddress("12 MG Road");
+        c.setStatus(CustomerStatus.ACTIVE);
+        return customerRepository.saveAndFlush(c);
     }
 
     private BusinessApplication createApplication(String stage, StageStatus stageStatus) {
@@ -499,12 +719,21 @@ class BusinessFeeShopDisbursementIntegrationTest {
     }
 
     private Authentication auth(Long userId, Set<String> actions, Map<String, DataScope> scopes) {
+        return auth(userId, actions, scopes, Set.of(branch1.getId()));
+    }
+
+    private Authentication auth(
+        Long userId,
+        Set<String> actions,
+        Map<String, DataScope> scopes,
+        Set<Long> branchIds
+    ) {
         CurrentUser principal = new CurrentUser(
             userId,
             "user" + userId,
             "User " + userId,
             LoanType.BUSINESS,
-            Set.of(branch1.getId()),
+            branchIds,
             scopes
         );
         List<SimpleGrantedAuthority> authorities = actions.stream()

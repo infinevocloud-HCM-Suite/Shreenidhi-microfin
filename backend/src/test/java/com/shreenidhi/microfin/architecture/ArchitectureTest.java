@@ -18,6 +18,7 @@ import com.shreenidhi.microfin.core.pipeline.StageSubjectPort;
 import com.shreenidhi.microfin.ledger.domain.ForeclosureBase;
 import com.shreenidhi.microfin.ledger.domain.ForeclosureStatus;
 import com.shreenidhi.microfin.ledger.domain.LoanAccountBase;
+import com.shreenidhi.microfin.ledger.domain.LoanChargeBase;
 import com.shreenidhi.microfin.ledger.domain.LoanInstallmentBase;
 import com.shreenidhi.microfin.ledger.domain.ReversalRequestBase;
 import com.shreenidhi.microfin.ledger.domain.ReversalStatus;
@@ -28,6 +29,7 @@ import com.shreenidhi.microfin_arch_fixtures.SecuredAnnotationFixture;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.domain.JavaParameter;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -222,7 +224,13 @@ class ArchitectureTest {
     @ArchTest // T-08 U16, T-11 rule 16
     static final ArchRule cachedOutstandingOnlyWrittenByPosting = noClasses()
         .that().resideOutsideOfPackages("..microfin.ledger.posting..", "..microfin.ledger.status..")
-        .should().callMethod(LoanAccountBase.class, "setCachedOutstanding", BigDecimal.class)
+        .should().callMethodWhere(new DescribedPredicate<>("call setCachedOutstanding on LoanAccountBase or subclass") {
+            @Override
+            public boolean test(JavaMethodCall call) {
+                return "setCachedOutstanding".equals(call.getName())
+                    && call.getTargetOwner().isAssignableTo(LoanAccountBase.class);
+            }
+        })
         .because("loan_account.cached_outstanding is maintained solely by ledger.posting and ledger.status write-off (T-08 U16, T-11)")
         .allowEmptyShould(true);
 
@@ -260,8 +268,13 @@ class ArchitectureTest {
             "..microfin.ledger.posting..",
             "..microfin.ledger.status..",
             "..microfin.ledger.foreclosure..")
-        .should().callMethod(com.shreenidhi.microfin.ledger.domain.LoanChargeBase.class, "setChargeType",
-            com.shreenidhi.microfin.ledger.domain.ChargeType.class)
+        .should().callMethodWhere(new DescribedPredicate<>("call setChargeType on LoanChargeBase or subclass") {
+            @Override
+            public boolean test(JavaMethodCall call) {
+                return "setChargeType".equals(call.getName())
+                    && call.getTargetOwner().isAssignableTo(LoanChargeBase.class);
+            }
+        })
         .because("only ledger.penalty, ledger.posting, ledger.status, and ledger.foreclosure may create loan_charge rows")
         .allowEmptyShould(true);
 

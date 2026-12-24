@@ -4,7 +4,10 @@ import com.shreenidhi.microfin.business.applications.DisbursementService;
 import com.shreenidhi.microfin.business.applications.ProcessingFeeService;
 import com.shreenidhi.microfin.business.applications.ShopVerificationService;
 import com.shreenidhi.microfin.core.pipeline.PipelinePermissions;
-import jakarta.validation.Valid;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validator;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,6 +26,7 @@ public class BusinessStageActionController {
     private final ProcessingFeeService processingFeeService;
     private final ShopVerificationService shopVerificationService;
     private final DisbursementService disbursementService;
+    private final Validator validator;
 
     @GetMapping("/fee")
     @PreAuthorize("hasAuthority('" + PipelinePermissions.PIPELINE_APPLICATION_VIEW + "')")
@@ -33,6 +37,7 @@ public class BusinessStageActionController {
     @PostMapping("/fee")
     @PreAuthorize("hasAuthority('" + PipelinePermissions.PIPELINE_FEE_ACT + "')")
     public FeeView actOnFee(@PathVariable Long id, @RequestBody FeeActionRequest request) {
+        validate(request);
         return processingFeeService.act(id, request);
     }
 
@@ -48,6 +53,7 @@ public class BusinessStageActionController {
         @PathVariable Long id,
         @RequestBody ShopVerificationRequest request
     ) {
+        validate(request);
         return shopVerificationService.record(id, request);
     }
 
@@ -63,6 +69,14 @@ public class BusinessStageActionController {
         @PathVariable Long id,
         @RequestBody DisbursementRequest request
     ) {
+        validate(request);
         return disbursementService.disburse(id, request);
+    }
+
+    private <T> void validate(T payload) {
+        Set<ConstraintViolation<T>> violations = validator.validate(payload);
+        if (!violations.isEmpty()) {
+            throw new ConstraintViolationException(violations);
+        }
     }
 }

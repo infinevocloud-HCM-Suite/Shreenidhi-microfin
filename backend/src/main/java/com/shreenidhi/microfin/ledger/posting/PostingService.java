@@ -19,12 +19,17 @@ import com.shreenidhi.microfin.core.products.ProductCatalog.ProductTerms;
 import com.shreenidhi.microfin.core.settings.LookupService;
 import com.shreenidhi.microfin.ledger.LedgerRepositories;
 import com.shreenidhi.microfin.ledger.LedgerRepositorySet;
+import com.shreenidhi.microfin.ledger.domain.AllocationKind;
+import com.shreenidhi.microfin.ledger.domain.ChargeType;
 import com.shreenidhi.microfin.ledger.domain.InstallmentStatus;
 import com.shreenidhi.microfin.ledger.domain.JournalEntryBase;
+import com.shreenidhi.microfin.ledger.domain.JournalEntryType;
 import com.shreenidhi.microfin.ledger.domain.LoanAccountBase;
 import com.shreenidhi.microfin.ledger.domain.LoanAccountRepository;
 import com.shreenidhi.microfin.ledger.domain.LoanAllocationBase;
 import com.shreenidhi.microfin.ledger.domain.LoanAllocationRepository;
+import com.shreenidhi.microfin.ledger.domain.LoanChargeBase;
+import com.shreenidhi.microfin.ledger.domain.LoanChargeRepository;
 import com.shreenidhi.microfin.ledger.domain.LoanInstallmentBase;
 import com.shreenidhi.microfin.ledger.domain.LoanInstallmentRepository;
 import com.shreenidhi.microfin.ledger.domain.LoanReceiptBase;
@@ -33,14 +38,23 @@ import com.shreenidhi.microfin.ledger.domain.LoanStatus;
 import com.shreenidhi.microfin.ledger.domain.PaymentMode;
 import com.shreenidhi.microfin.ledger.domain.ReceiptStatus;
 import com.shreenidhi.microfin.ledger.handover.CashLimitGuard;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccount;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAllocation;
+import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanCharge;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanReceipt;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAccount;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAllocation;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanCharge;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanReceipt;
+import com.shreenidhi.microfin.ledger.journal.JournalEntryRequest;
 import com.shreenidhi.microfin.ledger.journal.JournalService;
+import com.shreenidhi.microfin.ledger.journal.PostingRules;
 import com.shreenidhi.microfin.ledger.posting.PlannedAllocation.TargetKind;
 import com.shreenidhi.microfin.ledger.posting.api.DuesResponse;
 import com.shreenidhi.microfin.ledger.posting.api.ReceiptResponse;
+import com.shreenidhi.microfin.ledger.schedule.ScheduleRequest;
+import com.shreenidhi.microfin.ledger.schedule.ScheduleResult;
+import com.shreenidhi.microfin.ledger.schedule.ScheduleService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -54,6 +68,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -85,6 +100,7 @@ public class PostingService {
     private final LoanOwnership loanOwnership;
     private final CashLimitGuard cashLimitGuard;
     private final ReferenceResolver referenceResolver;
+    private final ScheduleService scheduleService;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
@@ -272,6 +288,263 @@ public class PostingService {
             Money.scale(rebate)
         );
         return new SettlementPosted(response, response.journalEntryId());
+    }
+
+    /**
+     * Initializes a disbursed loan account, writes its repayment schedule, posts the disbursement journal, and
+     * atomically charges/settles any paid processing fee under the caller's active transaction (T-35 rule 9).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public DisbursementPosted postDisbursement(DisbursementCommand cmd) {
+        Objects.requireNonNull(cmd, "command must not be null");
+        Objects.requireNonNull(cmd.loanType(), "loanType must not be null");
+        Objects.requireNonNull(cmd.applicationId(), "applicationId must not be null");
+        Objects.requireNonNull(cmd.borrowerId(), "borrowerId must not be null");
+        Objects.requireNonNull(cmd.branchId(), "branchId must not be null");
+        Objects.requireNonNull(cmd.productId(), "productId must not be null");
+        Objects.requireNonNull(cmd.disbursedOn(), "disbursedOn must not be null");
+        Objects.requireNonNull(cmd.disbursementMode(), "disbursementMode must not be null");
+
+        BigDecimal principal = PostingSupport.validateAmount(cmd.principal());
+        LedgerRepositorySet repos = ledgerRepositories.forType(cmd.loanType());
+        String loanNumber = numberGenerator.next(
+            NumberKind.LOAN, cmd.loanType(), cmd.branchId(), cmd.disbursedOn());
+
+        LoanAccountBase account = newLoanAccount(cmd.loanType());
+        account.setApplicationId(cmd.applicationId());
+        account.setLoanNumber(loanNumber);
+        account.setBorrowerId(cmd.borrowerId());
+        account.setBranchId(cmd.branchId());
+        account.setProductId(cmd.productId());
+        account.setPrincipal(principal);
+        account.setInterestRate(cmd.interestRate());
+        account.setRateBasis(cmd.rateBasis());
+        account.setInterestMethod(cmd.interestMethod());
+        account.setTenureMonths(cmd.tenureMonths());
+        account.setRepaymentFrequency(cmd.repaymentFrequency());
+        account.setDisbursedOn(cmd.disbursedOn());
+        account.setStartDate(cmd.disbursedOn());
+        account.setEndDate(cmd.disbursedOn());
+        account.setStatus(LoanStatus.ACTIVE);
+        account.setStatusChangedAt(AppTime.now(clock));
+        account.setCachedOutstanding(principal);
+        LoanAccountBase savedAccount = saveAccountAndFlush(repos, account);
+
+        ScheduleResult schedule = scheduleService.write(
+            cmd.loanType(),
+            savedAccount.getId(),
+            new ScheduleRequest(
+                principal,
+                cmd.interestRate(),
+                cmd.rateBasis(),
+                cmd.interestMethod(),
+                cmd.tenureMonths(),
+                cmd.repaymentFrequency(),
+                cmd.disbursedOn(),
+                null,
+                cmd.skipSundays(),
+                cmd.skipHolidays(),
+                cmd.collectionCalendar()
+            )
+        );
+
+        savedAccount.setTotalInterest(schedule.interest().totalInterest());
+        savedAccount.setTotalReceivable(schedule.interest().totalReceivable());
+        savedAccount.setInstalmentAmount(schedule.instalmentAmount());
+        savedAccount.setInstalmentCount(schedule.instalmentCount());
+        savedAccount.setStartDate(schedule.startDate());
+        savedAccount.setEndDate(schedule.endDate());
+        savedAccount.setCachedOutstanding(schedule.interest().totalReceivable());
+        savedAccount = saveAccountAndFlush(repos, savedAccount);
+
+        String schemaPrefix = schemaName(cmd.loanType());
+        journalService.post(
+            cmd.loanType(),
+            new JournalEntryRequest(
+                JournalEntryType.DISBURSEMENT,
+                cmd.disbursedOn(),
+                savedAccount.getId(),
+                schemaPrefix + ".loan_account",
+                savedAccount.getId(),
+                "Loan disbursement " + loanNumber,
+                "disb-" + cmd.applicationId(),
+                null,
+                PostingRules.disbursementLines(principal, schedule.interest().totalInterest(), cmd.disbursementMode())
+            )
+        );
+
+        Long feeChargeId = null;
+        Long feeReceiptId = null;
+        if (cmd.fee() != null) {
+            long[] feeLinks = postDisbursementFee(cmd.loanType(), repos, savedAccount, cmd.applicationId(), cmd.fee());
+            if (feeLinks != null) {
+                feeChargeId = feeLinks[0];
+                feeReceiptId = feeLinks[1];
+            }
+        }
+
+        return new DisbursementPosted(
+            savedAccount.getId(),
+            loanNumber,
+            schedule.interest().totalInterest(),
+            schedule.interest().totalReceivable(),
+            feeChargeId,
+            feeReceiptId
+        );
+    }
+
+    private long[] postDisbursementFee(
+        LoanType loanType,
+        LedgerRepositorySet repos,
+        LoanAccountBase loan,
+        Long applicationId,
+        DisbursementCommand.FeePosting fee
+    ) {
+        BigDecimal feeAmt = fee.feeAmount() == null ? BigDecimal.ZERO : Money.scale(fee.feeAmount());
+        BigDecimal gstAmt = fee.gstAmount() == null ? BigDecimal.ZERO : Money.scale(fee.gstAmount());
+        BigDecimal totalFee = Money.scale(feeAmt.add(gstAmt));
+        if (totalFee.compareTo(BigDecimal.ZERO) <= 0) {
+            return null;
+        }
+
+        LocalDate receiptDate = Objects.requireNonNull(fee.receiptDate(), "fee receiptDate must not be null");
+        LocalDate today = AppTime.today(clock);
+        if (receiptDate.isAfter(today)) {
+            throw new PostingException("DATE_IN_FUTURE", "Fee receipt date cannot be in the future");
+        }
+
+        String normalizedRef = PostingSupport.normalizeReference(fee.paymentReference());
+        PaymentMode feeMode = validateFeeModeAndReference(fee.paymentMode(), normalizedRef);
+        cashLimitGuard.check(fee.collectedBy(), feeMode, totalFee);
+
+        String schemaPrefix = schemaName(loanType);
+        LoanChargeBase charge = newCharge(loanType);
+        charge.setLoanId(loan.getId());
+        charge.setChargeType(ChargeType.PROCESSING_FEE);
+        charge.setAmount(totalFee);
+        charge.setReason("Processing fee");
+        charge.setChargedOn(receiptDate);
+        LoanChargeBase savedCharge = saveChargeAndFlush(repos, charge);
+
+        journalService.post(
+            loanType,
+            new JournalEntryRequest(
+                JournalEntryType.CHARGE,
+                receiptDate,
+                loan.getId(),
+                schemaPrefix + ".loan_charge",
+                savedCharge.getId(),
+                "Processing fee charge",
+                "fee-chg-" + applicationId,
+                null,
+                PostingRules.feeChargeLines(feeAmt, gstAmt)
+            )
+        );
+
+        List<? extends LoanInstallmentBase> openInstallments = repos.installments()
+            .findByLoanIdAndStatusNotOrderBySeqNo(loan.getId(), InstallmentStatus.PAID);
+        List<ChargeBalance> openCharges = PostingSupport.loadOpenCharges(repos, loan.getId());
+        Dues duesBefore = DuesCalculator.compute(openInstallments, openCharges, receiptDate);
+        AllocationPlan plan = new AllocationPlan(
+            List.of(new PlannedAllocation(TargetKind.CHARGE, savedCharge.getId(), AllocationKind.FEE, totalFee)),
+            BigDecimal.ZERO,
+            totalFee,
+            BigDecimal.ZERO,
+            BigDecimal.ZERO
+        );
+        Dues duesAfter = DuesCalculator.projectAfter(duesBefore, plan, receiptDate);
+        BigDecimal snapshotOutstanding = duesAfter.maxCollectible();
+        BigDecimal snapshotInstalmentDue = duesAfter.instalmentDue();
+        BigDecimal snapshotChargesDue = duesAfter.chargesDue();
+
+        String resolvedRef = referenceResolver.resolve(repos, feeMode, normalizedRef);
+        String receiptNumber = numberGenerator.next(
+            NumberKind.RECEIPT, loanType, loan.getBranchId(), receiptDate);
+
+        LoanReceiptBase receipt = newReceipt(loanType);
+        receipt.setLoanId(loan.getId());
+        receipt.setReceiptNumber(receiptNumber);
+        receipt.setRequestId("fee-" + applicationId + "-" + UUID.randomUUID());
+        receipt.setReceiptDate(receiptDate);
+        receipt.setAmount(totalFee);
+        receipt.setMode(feeMode);
+        receipt.setReference(resolvedRef);
+        receipt.setEmiOnly(false);
+        receipt.setCollectedBy(fee.collectedBy());
+        receipt.setRecordedBy(fee.recordedBy());
+        receipt.setRecordedAt(AppTime.now(clock));
+        receipt.setStatus(ReceiptStatus.POSTED);
+        receipt.setOutstandingAfter(snapshotOutstanding);
+        receipt.setInstalmentDueAfter(snapshotInstalmentDue);
+        receipt.setChargesDueAfter(snapshotChargesDue);
+        LoanReceiptBase savedReceipt = saveReceipt(repos, receipt);
+
+        LoanAllocationBase allocation = newAllocation(loanType);
+        allocation.setReceiptId(savedReceipt.getId());
+        allocation.setChargeId(savedCharge.getId());
+        allocation.setAmount(totalFee);
+        allocation.setKind(AllocationKind.FEE);
+        saveAllocations(repos, List.of(allocation));
+
+        journalService.post(
+            loanType,
+            new JournalEntryRequest(
+                JournalEntryType.RECEIPT,
+                receiptDate,
+                loan.getId(),
+                schemaPrefix + ".loan_receipt",
+                savedReceipt.getId(),
+                "Processing fee receipt " + receiptNumber,
+                savedReceipt.getRequestId(),
+                null,
+                PostingRules.feeReceiptLines(totalFee, feeMode, fee.collectedBy())
+            )
+        );
+
+        loan.setCachedOutstanding(snapshotOutstanding);
+        saveAccount(repos, loan);
+
+        eventPublisher.publishEvent(new ReceiptPosted(
+            loanType,
+            loan.getId(),
+            savedReceipt.getId(),
+            savedReceipt.getReceiptNumber(),
+            savedReceipt.getReceiptDate(),
+            savedReceipt.getAmount(),
+            savedReceipt.getMode(),
+            BigDecimal.ZERO,
+            totalFee,
+            BigDecimal.ZERO,
+            BigDecimal.ZERO,
+            snapshotOutstanding,
+            fee.collectedBy(),
+            fee.recordedBy(),
+            0,
+            null,
+            false
+        ));
+
+        return new long[]{savedCharge.getId(), savedReceipt.getId()};
+    }
+
+    private PaymentMode validateFeeModeAndReference(String rawMode, String normalizedRef) {
+        if (rawMode == null || rawMode.isBlank()) {
+            throw new PostingException("MODE_INVALID", "Payment mode is required");
+        }
+        String code = rawMode.trim().toUpperCase(Locale.ROOT);
+        if (!lookupService.exists("PAYMENT_MODE", code)) {
+            throw new PostingException("MODE_INVALID", "Unsupported or inactive payment mode: " + code);
+        }
+        PaymentMode mode;
+        try {
+            mode = PaymentMode.valueOf(code);
+        } catch (IllegalArgumentException ex) {
+            throw new PostingException("MODE_INVALID", "Unsupported payment mode: " + code);
+        }
+        if (normalizedRef != null && normalizedRef.length() > 50) {
+            throw new PostingException("VALIDATION_FAILED", "Reference cannot exceed 50 characters");
+        }
+        return mode;
     }
 
     /** Replays a historical legacy receipt during migration without scope, back-date, or collector-permission checks. */
@@ -642,6 +915,27 @@ public class PostingService {
         }
     }
 
+    private static LoanAccountBase newLoanAccount(LoanType loanType) {
+        return switch (loanType) {
+            case BUSINESS -> new BusinessLoanAccount();
+            case GROUP -> new GroupLoanAccount();
+        };
+    }
+
+    private static LoanChargeBase newCharge(LoanType loanType) {
+        return switch (loanType) {
+            case BUSINESS -> new BusinessLoanCharge();
+            case GROUP -> new GroupLoanCharge();
+        };
+    }
+
+    private static String schemaName(LoanType loanType) {
+        return switch (loanType) {
+            case BUSINESS -> "sn_business";
+            case GROUP -> "sn_group";
+        };
+    }
+
     private static LoanReceiptBase newReceipt(LoanType loanType) {
         return switch (loanType) {
             case BUSINESS -> new BusinessLoanReceipt();
@@ -687,6 +981,18 @@ public class PostingService {
         LoanInstallmentRepository<LoanInstallmentBase> repo =
             (LoanInstallmentRepository<LoanInstallmentBase>) repos.installments();
         repo.saveAll(installments);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static LoanAccountBase saveAccountAndFlush(LedgerRepositorySet repos, LoanAccountBase account) {
+        LoanAccountRepository<LoanAccountBase> repo = (LoanAccountRepository<LoanAccountBase>) repos.accounts();
+        return repo.saveAndFlush(account);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static LoanChargeBase saveChargeAndFlush(LedgerRepositorySet repos, LoanChargeBase charge) {
+        LoanChargeRepository<LoanChargeBase> repo = (LoanChargeRepository<LoanChargeBase>) repos.charges();
+        return repo.saveAndFlush(charge);
     }
 
     @SuppressWarnings("unchecked")

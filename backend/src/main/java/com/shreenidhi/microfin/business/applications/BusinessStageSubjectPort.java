@@ -5,9 +5,11 @@ import com.shreenidhi.microfin.business.applications.domain.BusinessApplicationR
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.error.NotFoundException;
 import com.shreenidhi.microfin.core.pipeline.StageChange;
+import com.shreenidhi.microfin.core.pipeline.StageEventKind;
 import com.shreenidhi.microfin.core.pipeline.StageState;
 import com.shreenidhi.microfin.core.pipeline.StageSubjectPort;
 import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -20,6 +22,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 @RequiredArgsConstructor
 public class BusinessStageSubjectPort implements StageSubjectPort {
+
+    private static final Set<String> DEDICATED_REJECT_STAGES =
+        Set.of("FEE", "SHOP_VERIFICATION", "DISBURSEMENT");
 
     private final BusinessApplicationRepository applicationRepository;
 
@@ -60,6 +65,14 @@ public class BusinessStageSubjectPort implements StageSubjectPort {
         app.setStatus(change.status());
         app.setRejectionReason(change.rejectionReason());
         applicationRepository.saveAndFlush(app);
+    }
+
+    @Override
+    public boolean allowsGenericCommands(String stageCode, StageEventKind kind) {
+        if (kind == StageEventKind.REJECT && DEDICATED_REJECT_STAGES.contains(stageCode)) {
+            return false;
+        }
+        return true;
     }
 
     private static StageState toState(BusinessApplication app) {
