@@ -494,6 +494,13 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
+      - name: Open Key Vault firewall for this runner
+        run: |
+          runner_ip=$(curl -fsS https://api.ipify.org)
+          echo "RUNNER_IP=${runner_ip}" >> "$GITHUB_ENV"
+          az keyvault network-rule add --name kv-sn-prodd --ip-address "${runner_ip}/32" -o none
+          sleep 30
+
       - name: Sign APK using Key Vault secrets
         env:
           KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS }}
@@ -520,6 +527,13 @@ jobs:
       - name: Remove temporary keystore
         if: always()
         run: rm -f "${RUNNER_TEMP}/release.p12"
+
+      - name: Close Key Vault firewall for this runner
+        if: always()
+        run: |
+          if [ -n "${RUNNER_IP:-}" ]; then
+            az keyvault network-rule remove --name kv-sn-prodd --ip-address "${RUNNER_IP}/32" -o none
+          fi
 
       - name: Deploy Static Web App
         run: |
