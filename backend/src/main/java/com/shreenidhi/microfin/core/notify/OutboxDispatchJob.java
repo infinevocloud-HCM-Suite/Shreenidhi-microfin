@@ -24,8 +24,19 @@ public class OutboxDispatchJob {
 
     public int dispatchBatch() {
         int processed = 0;
-        while (processed < BATCH_LIMIT && rowProcessor.processNextDueEmail()) {
+        java.util.Set<String> filesToCheck = new java.util.LinkedHashSet<>();
+        while (processed < BATCH_LIMIT) {
+            OutboxRowProcessor.ProcessResult res = rowProcessor.processNextDueEmail();
+            if (!res.processed()) {
+                break;
+            }
             processed++;
+            if (res.completedFileKey() != null) {
+                filesToCheck.add(res.completedFileKey());
+            }
+        }
+        for (String key : filesToCheck) {
+            rowProcessor.cleanupUnusedAttachment(key);
         }
         return processed;
     }

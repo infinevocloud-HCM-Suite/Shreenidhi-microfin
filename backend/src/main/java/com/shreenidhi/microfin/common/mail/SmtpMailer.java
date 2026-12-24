@@ -75,7 +75,7 @@ public class SmtpMailer implements Mailer {
         }
     }
 
-    private JavaMailSenderImpl buildSender(String host) {
+    JavaMailSenderImpl buildSender(String host) {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         sender.setHost(host);
         sender.setPort(smtpProperties.getPort());

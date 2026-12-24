@@ -11,9 +11,9 @@ import org.springframework.aop.Advisor;
 import org.springframework.aop.support.DefaultPointcutAdvisor;
 import org.springframework.aop.support.annotation.AnnotationMatchingPointcut;
 import org.springframework.beans.factory.DisposableBean;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.jdbc.DataSourceBuilder;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
@@ -22,10 +22,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.Ordered;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Configures the primary datasource, optional read-only report pool ({@code REPORT_DB_*}),
@@ -38,43 +34,23 @@ public class ReportDatasourceConfig implements DisposableBean {
     private HikariDataSource primaryPool;
     private HikariDataSource reportPool;
 
-    @Bean
-    @ConditionalOnMissingBean(JdbcConnectionDetails.class)
-    public JdbcConnectionDetails propertiesJdbcConnectionDetails(DataSourceProperties properties) {
-        return new JdbcConnectionDetails() {
-            @Override
-            public String getUsername() {
-                return properties.determineUsername();
-            }
-
-            @Override
-            public String getPassword() {
-                return properties.determinePassword();
-            }
-
-            @Override
-            public String getJdbcUrl() {
-                return properties.determineUrl();
-            }
-
-            @Override
-            public String getDriverClassName() {
-                return properties.determineDriverClassName();
-            }
-        };
-    }
-
     @Bean("primaryPoolDataSource")
     public DataSource primaryPoolDataSource(
-        JdbcConnectionDetails connectionDetails,
+        ObjectProvider<JdbcConnectionDetails> connectionDetailsProvider,
+        DataSourceProperties dataSourceProperties,
         @Value("${spring.datasource.hikari.maximum-pool-size:10}") int maxPoolSize
     ) {
+        JdbcConnectionDetails details = connectionDetailsProvider.getIfAvailable();
+        String driver = details != null ? details.getDriverClassName() : dataSourceProperties.determineDriverClassName();
+        String url = details != null ? details.getJdbcUrl() : dataSourceProperties.determineUrl();
+        String user = details != null ? details.getUsername() : dataSourceProperties.determineUsername();
+        String pw = details != null ? details.getPassword() : dataSourceProperties.determinePassword();
         HikariDataSource ds = DataSourceBuilder.create()
             .type(HikariDataSource.class)
-            .driverClassName(connectionDetails.getDriverClassName())
-            .url(connectionDetails.getJdbcUrl())
-            .username(connectionDetails.getUsername())
-            .password(connectionDetails.getPassword())
+            .driverClassName(driver)
+            .url(url)
+            .username(user)
+            .password(pw)
             .build();
         ds.setPoolName("sn-primary");
         if (maxPoolSize > 0) {
@@ -86,23 +62,30 @@ public class ReportDatasourceConfig implements DisposableBean {
 
     @Bean("reportPoolDataSource")
     public DataSource reportPoolDataSource(
-        JdbcConnectionDetails connectionDetails,
+        ObjectProvider<JdbcConnectionDetails> connectionDetailsProvider,
+        DataSourceProperties dataSourceProperties,
         ReportDatasourceProperties reportProps,
         @Qualifier("primaryPoolDataSource") DataSource primary
     ) {
         if (reportProps.getHost() == null || reportProps.getHost().isBlank()) {
             return primary;
         }
+        JdbcConnectionDetails details = connectionDetailsProvider.getIfAvailable();
+        String driver = details != null ? details.getDriverClassName() : dataSourceProperties.determineDriverClassName();
+        String primaryUrl = details != null ? details.getJdbcUrl() : dataSourceProperties.determineUrl();
+        String defaultUser = details != null ? details.getUsername() : dataSourceProperties.determineUsername();
+        String defaultPw = details != null ? details.getPassword() : dataSourceProperties.determinePassword();
+
         HikariDataSource ds = new HikariDataSource();
         ds.setPoolName("sn-report");
-        ds.setDriverClassName(connectionDetails.getDriverClassName());
-        ds.setJdbcUrl(buildReportJdbcUrl(reportProps.getHost().trim(), connectionDetails.getJdbcUrl()));
+        ds.setDriverClassName(driver);
+        ds.setJdbcUrl(buildReportJdbcUrl(reportProps.getHost().trim(), primaryUrl));
         String user = reportProps.getUser() != null && !reportProps.getUser().isBlank()
             ? reportProps.getUser().trim()
-            : connectionDetails.getUsername();
+            : defaultUser;
         String pw = reportProps.getPassword() != null && !reportProps.getPassword().isEmpty()
             ? reportProps.getPassword()
-            : connectionDetails.getPassword();
+            : defaultPw;
         ds.setUsername(user);
         ds.setPassword(pw);
         ds.setReadOnly(true);
@@ -126,20 +109,9 @@ public class ReportDatasourceConfig implements DisposableBean {
         return routing;
     }
 
-    @Bean("reportNamedJdbc")
-    public NamedParameterJdbcTemplate reportNamedJdbc(@Qualifier("reportPoolDataSource") DataSource report) {
-        return new NamedParameterJdbcTemplate(report);
-    }
-
-    @Bean("reportTxTemplate")
-    public TransactionTemplate reportTxTemplate(@Qualifier("reportPoolDataSource") DataSource report) {
-        DataSourceTransactionManager tm = new DataSourceTransactionManager(report);
-        TransactionTemplate tt = new TransactionTemplate(tm);
-        tt.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-        tt.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
-        tt.setReadOnly(true);
-        tt.setTimeout(30);
-        return tt;
+    @Bean
+    public ReportSnapshotSupport reportSnapshotSupport(@Qualifier("reportPoolDataSource") DataSource report) {
+        return new ReportSnapshotSupport(report);
     }
 
     @Bean

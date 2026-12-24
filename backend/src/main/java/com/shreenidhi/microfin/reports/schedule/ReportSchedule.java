@@ -59,6 +59,7 @@ public class ReportSchedule extends AuditedEntity {
     @Column(name = "day_of_week", length = 3)
     private String dayOfWeek;
 
+    @JdbcTypeCode(SqlTypes.TINYINT)
     @Column(name = "day_of_month")
     private Integer dayOfMonth;
 

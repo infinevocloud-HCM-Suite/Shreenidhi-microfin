@@ -42,17 +42,18 @@ public class OutboxRowProcessor {
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
-    /** Claims and processes one due email outbox row; returns true if a row was processed (even on send failure). */
+    /** Claims and processes one due email outbox row; returns a result indicating whether a row ran and any completed fileKey to clean up. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public boolean processNextDueEmail() {
+    public ProcessResult processNextDueEmail() {
         LocalDateTime now = AppTime.now(clock);
         Optional<NotificationOutbox> maybe = outboxRepository.claimNextDueEmail(now);
         if (maybe.isEmpty()) {
-            return false;
+            return ProcessResult.NONE;
         }
         NotificationOutbox row = maybe.get();
         OutboxMailPayload payload = parsePayload(row.getPayloadJson());
         String fileKey = payload.attachment() != null ? payload.attachment().fileKey() : null;
+        String completedFileKey = null;
 
         try {
             List<MailAttachment> attachments = loadAttachment(payload.attachment());
@@ -66,7 +67,7 @@ public class OutboxRowProcessor {
             row.setSentAt(now);
             row.setLastError(null);
             outboxRepository.saveAndFlush(row);
-            cleanupUnusedAttachment(fileKey);
+            completedFileKey = fileKey;
         } catch (RuntimeException ex) {
             int nextAttempts = row.getAttempts() + 1;
             row.setAttempts(nextAttempts);
@@ -79,7 +80,7 @@ public class OutboxRowProcessor {
             } else {
                 row.setStatus(OutboxStatus.FAILED);
                 outboxRepository.saveAndFlush(row);
-                cleanupUnusedAttachment(fileKey);
+                completedFileKey = fileKey;
                 if (!ReportAlertService.TEMPLATE_FAILED.equals(row.getTemplateCode())) {
                     Map<String, Object> model = payload.model();
                     alertService.enqueueScheduleFailureAlert(
@@ -93,7 +94,30 @@ public class OutboxRowProcessor {
                 }
             }
         }
-        return true;
+        return new ProcessResult(true, completedFileKey);
+    }
+
+    /** Deletes an attachment in a fresh snapshot after the email row's SENT/FAILED commit is visible. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public void cleanupUnusedAttachment(String fileKey) {
+        if (fileKey == null || fileKey.isBlank()) {
+            return;
+        }
+        synchronized (fileKey.intern()) {
+            if (outboxRepository.countPendingByFileKey(fileKey) == 0 && fileStore.exists(fileKey)) {
+                try {
+                    fileStore.delete(fileKey);
+                } catch (RuntimeException ex) {
+                    if (fileStore.exists(fileKey)) {
+                        throw ex;
+                    }
+                }
+            }
+        }
+    }
+
+    public record ProcessResult(boolean processed, String completedFileKey) {
+        static final ProcessResult NONE = new ProcessResult(false, null);
     }
 
     private OutboxMailPayload parsePayload(String json) {
@@ -112,15 +136,6 @@ public class OutboxRowProcessor {
             return List.of(new MailAttachment(ref.fileName(), ref.contentType(), bytes));
         } catch (IOException ex) {
             throw new IllegalStateException("Attachment read failed", ex);
-        }
-    }
-
-    private void cleanupUnusedAttachment(String fileKey) {
-        if (fileKey == null || fileKey.isBlank()) {
-            return;
-        }
-        if (outboxRepository.countPendingByFileKey(fileKey) == 0 && fileStore.exists(fileKey)) {
-            fileStore.delete(fileKey);
         }
     }
 

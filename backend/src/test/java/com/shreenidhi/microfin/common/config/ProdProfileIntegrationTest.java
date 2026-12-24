@@ -12,8 +12,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.reports.OnReportDatasource;
+import com.shreenidhi.microfin.common.security.AccessAuthentications;
+import com.shreenidhi.microfin.common.security.AccessClaims;
+import com.shreenidhi.microfin.common.security.DataScope;
 import com.shreenidhi.microfin.common.security.TestSecurityConfig;
 import com.shreenidhi.microfin.common.security.WithCurrentUser;
+import com.shreenidhi.microfin.ledger.accounts.LoanAccountPermissions;
+import com.shreenidhi.microfin.reports.query.ReportJdbc;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,6 +34,8 @@ import java.sql.Statement;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -35,7 +44,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -84,6 +96,9 @@ class ProdProfileIntegrationTest {
     @Autowired
     ApplicationContext applicationContext;
 
+    @Autowired
+    ReportJdbc reportJdbc;
+
     @DynamicPropertySource
     static void registerProdProperties(DynamicPropertyRegistry registry) {
         ensureDbUsersInitialized();
@@ -91,6 +106,9 @@ class ProdProfileIntegrationTest {
         registry.add("spring.datasource.url", () -> jdbcUrl("sn_core", "REQUIRED"));
         registry.add("DB_USER", () -> "sn_app");
         registry.add("DB_PASSWORD", () -> APP_PW);
+        registry.add("REPORT_DB_HOST", MYSQL::getHost);
+        registry.add("REPORT_DB_USER", () -> "sn_report");
+        registry.add("REPORT_DB_PASSWORD", () -> REPORT_PW);
         // T-30 rule 19: the prod app has no FLYWAY_* credentials; the schema is migrated beforehand
         // (ensureDbUsersInitialized) the way caj-flyway-prod does it, as sn_migrate.
         registry.add("CORS_ALLOWED_ORIGINS", () -> "https://app.example.test,https://localhost");
@@ -378,6 +396,42 @@ class ProdProfileIntegrationTest {
                 .noneSatisfy(event -> assertThat(event.getFormattedMessage()).contains("9876543210"));
         } finally {
             root.detachAppender(appender);
+        }
+    }
+
+    // T-26 I12: ReportJdbc uses sn_report (read-only), INSERT fails, and T-21 export runs + writes download log on primary.
+    @Test
+    void i12ReportDatasourceRoutesQueriesToSnReportAndRejectsWrites() throws Exception {
+        String dbUser = reportJdbc.inSnapshot(() ->
+            reportJdbc.queryForObject("SELECT USER()", Map.of(), (rs, rowNum) -> rs.getString(1)));
+        assertThat(dbUser).startsWith("sn_report@");
+
+        assertThatThrownBy(() -> reportJdbc.updateForTestOnlyOrReject(
+            "INSERT INTO sn_core.report_download_log (user_id, report_code, loan_type, format, row_count, at, created_at, created_by) "
+                + "VALUES (1, 'LOAN_REPORT', 'BUSINESS', 'SCREEN', 0, NOW(3), NOW(3), 1)",
+            Map.of()))
+            .isInstanceOf(DataAccessException.class);
+
+        Authentication exportAuth = AccessAuthentications.from(
+            new AccessClaims(1L, LoanType.BUSINESS, Set.of(1L), Map.of(
+                LoanAccountPermissions.LOAN_ACCOUNT_VIEW, DataScope.ALL,
+                LoanAccountPermissions.LOAN_ACCOUNT_EXPORT, DataScope.ALL)),
+            "admin", "Admin");
+
+        mockMvc.perform(get("/api/loans/export").param("format", "XLSX")
+                .with(SecurityMockMvcRequestPostProcessors.authentication(exportAuth)))
+            .andExpect(status().isOk());
+
+        String loggedUser = reportJdbc.inSnapshot(() ->
+            reportJdbc.queryForObject(
+                "SELECT report_code FROM sn_core.report_download_log ORDER BY id DESC LIMIT 1",
+                Map.of(),
+                (rs, rowNum) -> rs.getString(1)));
+        assertThat(loggedUser).isEqualTo("LOAN_ACCOUNTS");
+
+        try (Connection mig = DriverManager.getConnection(jdbcUrl("sn_core", "REQUIRED"), "sn_migrate", MIGRATE_PW);
+             Statement st = mig.createStatement()) {
+            st.executeUpdate("DELETE FROM sn_core.report_download_log WHERE report_code = 'LOAN_ACCOUNTS'");
         }
     }
 }

@@ -212,6 +212,25 @@ class ArchitectureTest {
         .because("reports.export must remain domain-agnostic so ledger and reports can depend on it without cycles (T-21 §6.2)")
         .allowEmptyShould(true);
 
+    @ArchTest // T-26 I15
+    static final ArchRule reportsQueryUsesReportJdbcOnly = noClasses()
+        .that().resideInAPackage("..microfin.reports.query..")
+        .should().dependOnClassesThat().resideInAnyPackage(
+            "jakarta.persistence..",
+            "org.springframework.data.repository..",
+            "javax.sql..")
+        .because("reports.query executes read-only JDBC queries through ReportJdbc only (T-26 rule 18)")
+        .allowEmptyShould(true);
+
+    @ArchTest // T-26 I15
+    static final ArchRule ledgerOnlyImportsReportsExport = noClasses()
+        .that().resideInAPackage("..microfin.ledger..")
+        .should().dependOnClassesThat(
+            JavaClass.Predicates.resideInAPackage("..microfin.reports..")
+                .and(JavaClass.Predicates.resideOutsideOfPackage("..microfin.reports.export..")))
+        .because("ledger may depend on reports.export only; export logging uses DownloadLogPort in common.reports (T-26 I15)")
+        .allowEmptyShould(true);
+
     @ArchTest // T-08 U16
     static final ArchRule paidAmountOnlyWrittenByPosting = noClasses()
         .that().resideOutsideOfPackage("..microfin.ledger.posting..")

@@ -1,17 +1,15 @@
 package com.shreenidhi.microfin.reports.query;
 
 import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.persistence.ReportSnapshotSupport;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Sole read-only JDBC gateway for {@code reports.query} (T-26 rule 18).
@@ -24,32 +22,27 @@ public class ReportJdbc {
     public static final int MAX_EXPORT_ROWS = 5_000;
     public static final int CHUNK_SIZE = 500;
 
-    private final NamedParameterJdbcTemplate namedJdbc;
-    private final TransactionTemplate snapshotTx;
+    private final ReportSnapshotSupport snapshotSupport;
 
-    public ReportJdbc(
-        @Qualifier("reportNamedJdbc") NamedParameterJdbcTemplate namedJdbc,
-        @Qualifier("reportTxTemplate") TransactionTemplate snapshotTx
-    ) {
-        this.namedJdbc = namedJdbc;
-        this.snapshotTx = snapshotTx;
+    public ReportJdbc(ReportSnapshotSupport snapshotSupport) {
+        this.snapshotSupport = snapshotSupport;
     }
 
     public <T> T inSnapshot(Supplier<T> work) {
-        return snapshotTx.execute(status -> work.get());
+        return snapshotSupport.inSnapshot(work);
     }
 
     public <T> List<T> query(String sql, Map<String, ?> params, RowMapper<T> rowMapper) {
-        return namedJdbc.query(sql, params, rowMapper);
+        return snapshotSupport.query(sql, params, rowMapper);
     }
 
     public <T> T queryForObject(String sql, Map<String, ?> params, RowMapper<T> rowMapper) {
-        List<T> rows = namedJdbc.query(sql, params, rowMapper);
+        List<T> rows = snapshotSupport.query(sql, params, rowMapper);
         return rows.isEmpty() ? null : rows.getFirst();
     }
 
     public int updateForTestOnlyOrReject(String sql, Map<String, ?> params) {
-        return namedJdbc.update(sql, params);
+        return snapshotSupport.update(sql, params);
     }
 
     public static String schemaOf(LoanType loanType) {
@@ -72,3 +65,4 @@ public class ReportJdbc {
         }
     }
 }
+
