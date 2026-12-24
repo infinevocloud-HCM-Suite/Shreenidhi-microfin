@@ -1,0 +1,223 @@
+{
+  "title": "Reports",
+  "tabs": {
+    "loan": "Loan Report",
+    "dailyCollection": "Daily Collection",
+    "overdueEmi": "Overdue EMI",
+    "agentEfficiency": "Agent Efficiency"
+  },
+  "common": {
+    "all": "All",
+    "allBranches": "All branches",
+    "branch": "Branch",
+    "from": "From",
+    "to": "To",
+    "asOf": "As of",
+    "status": "Status",
+    "search": "Loan, borrower or mobile",
+    "apply": "Apply",
+    "exportXlsx": "Excel",
+    "exportPdf": "PDF",
+    "exporting": "Exporting...",
+    "totals": "Totals",
+    "yes": "Yes",
+    "no": "No",
+    "dash": "—",
+    "noRows": "No matching records."
+  },
+  "loan": {
+    "columns": {
+      "loanNumber": "Loan No",
+      "borrower": "Borrower",
+      "branch": "Branch",
+      "product": "Product",
+      "disbursedOn": "Disbursed On",
+      "disbursed": "Disbursed",
+      "paid": "Paid",
+      "outstanding": "Outstanding",
+      "penaltyCharged": "Penalty Charged",
+      "penaltyPaid": "Penalty Paid",
+      "penaltyDue": "Penalty Due",
+      "overdue": "Overdue",
+      "advance": "Advance",
+      "daysOverdue": "Days Overdue",
+      "status": "Status",
+      "migrated": "Migrated"
+    }
+  },
+  "daily": {
+    "sheets": {
+      "summary": "Summary",
+      "loanDetails": "Loan Details",
+      "monthlyDues": "Monthly Dues",
+      "defaultersTillDate": "Defaulters Till Date",
+      "previousMonths": "Previous Months Defaulters"
+    },
+    "cards": {
+      "fundsDeployed": "Funds Deployed",
+      "totalCollected": "Total Collected",
+      "outstanding": "Outstanding",
+      "expectedToday": "Expected Today",
+      "collectedToday": "Collected Today",
+      "emiToday": "EMI Today",
+      "penaltyToday": "Penalty Today",
+      "feeToday": "Fees Today",
+      "otherToday": "Other Today",
+      "overdue": "Overdue",
+      "advance": "Advance",
+      "monthExpected": "Month Expected",
+      "monthCollected": "Month Collected",
+      "monthShortfall": "Month Shortfall",
+      "efficiency": "Efficiency %"
+    },
+    "columns": {
+      "branch": "Branch",
+      "loanNumber": "Loan No",
+      "borrower": "Borrower",
+      "disbursed": "Disbursed",
+      "todayEmi": "Today's EMI",
+      "todayPaid": "Today Paid",
+      "todayEmiPaid": "Today EMI",
+      "todayPenaltyPaid": "Today Penalty",
+      "emiOnly": "EMI Only",
+      "totalPaid": "Total Paid",
+      "outstanding": "Outstanding",
+      "overdue": "Overdue",
+      "advance": "Advance",
+      "dueTillDate": "Due Till Date",
+      "receivedTillDate": "Received Till Date",
+      "totalPenaltyPaid": "Penalty Paid",
+      "totalPenaltyDue": "Penalty Due",
+      "status": "Status",
+      "lastCollectionDate": "Last Collection",
+      "migrated": "Migrated",
+      "older": "Older",
+      "total": "Total"
+    }
+  },
+  "overdue": {
+    "filters": {
+      "minDaysOverdue": "Min Days Overdue",
+      "maxDaysOverdue": "Max Days Overdue",
+      "minOverdueAmount": "Min Overdue Amount"
+    },
+    "columns": {
+      "loanNumber": "Loan No",
+      "borrower": "Borrower",
+      "mobile": "Mobile",
+      "branch": "Branch",
+      "agent": "Agent",
+      "loanAmount": "Loan Amount",
+      "paidTillDate": "Paid Till Date",
+      "paidThisMonth": "Paid This Month",
+      "overdueInstalments": "Overdue Inst.",
+      "overdueAmount": "Overdue Amount",
+      "penaltyDue": "Penalty Due",
+      "totalReceivable": "Total Receivable",
+      "oldestUnpaidDueDate": "Oldest Due Date",
+      "daysOverdue": "Days Overdue",
+      "migrated": "Migrated"
+    },
+    "loansCount": "{{count}} loans"
+  },
+  "efficiency": {
+    "filters": {
+      "agent": "Agent"
+    },
+    "sheets": {
+      "agents": "Agents",
+      "days": "Day by day",
+      "missed": "Missed",
+      "receipts": "Receipts"
+    },
+    "columns": {
+      "agent": "Agent",
+      "loans": "Loans",
+      "expected": "Expected",
+      "collected": "Collected",
+      "efficiency": "Efficiency %",
+      "advance": "Advance",
+      "penaltyCollected": "Penalty Collected",
+      "missedCount": "Missed Count",
+      "missedAmount": "Missed Amount",
+      "overdue": "Overdue",
+      "collectedForOthers": "Collected for others",
+      "date": "Date",
+      "loanNumber": "Loan No",
+      "borrower": "Borrower",
+      "dueDate": "Due Date",
+      "receiptNo": "Receipt No",
+      "creditedAgent": "Credited Agent",
+      "collectedBy": "Collected By",
+      "emiPart": "EMI Part",
+      "penaltyPart": "Penalty Part"
+    }
+  },
+  "schedules": {
+    "title": "Report Schedules",
+    "add": "Add Schedule",
+    "editTitle": "Edit Schedule",
+    "createTitle": "New Schedule",
+    "report": "Report",
+    "branch": "Branch",
+    "frequency": "Frequency",
+    "runTime": "Run Time (IST)",
+    "dayOfWeek": "Day of Week",
+    "dayOfMonth": "Day of Month (31 = last day)",
+    "period": "Report Period",
+    "recipients": "Recipients (comma-separated)",
+    "minDaysOverdue": "Min Days Overdue",
+    "maxDaysOverdue": "Max Days Overdue",
+    "minOverdueAmount": "Min Overdue Amount",
+    "active": "Active",
+    "lastRunAt": "Last Run",
+    "nextRunAt": "Next Run",
+    "retries": "Retries",
+    "actions": "Actions",
+    "edit": "Edit",
+    "pause": "Pause",
+    "activate": "Activate",
+    "runNow": "Run now",
+    "runNowTitle": "Send scheduled report now?",
+    "runNowConfirm": "Generate and queue {{report}} emails to {{count}} recipient(s) now?",
+    "runNowSent": "Queued report for {{recipients}} recipient(s) ({{rows}} rows).",
+    "runNowEmpty": "No overdue rows matched; no email queued.",
+    "saveSuccess": "Schedule saved.",
+    "toggleSuccess": "Schedule updated.",
+    "reportNames": {
+      "LOAN_REPORT": "Loan Report",
+      "DAILY_COLLECTION": "Daily Collection Report",
+      "OVERDUE_EMI": "Overdue EMI Report",
+      "AGENT_EFFICIENCY": "Agent Efficiency Report"
+    },
+    "frequencies": {
+      "DAILY": "Daily",
+      "WEEKLY": "Weekly",
+      "MONTHLY": "Monthly"
+    },
+    "periods": {
+      "RUN_DATE": "Run Date",
+      "PREVIOUS_DAY": "Previous Day",
+      "MONTH_TO_DATE": "Month to Date",
+      "PREVIOUS_MONTH": "Previous Month",
+      "PREVIOUS_7_DAYS": "Previous 7 Days"
+    }
+  },
+  "downloads": {
+    "title": "Download Log",
+    "filters": {
+      "reportCode": "Report",
+      "format": "Format"
+    },
+    "columns": {
+      "at": "At",
+      "user": "User",
+      "report": "Report",
+      "format": "Format",
+      "branch": "Branch",
+      "rowCount": "Rows",
+      "filters": "Filters"
+    }
+  }
+}
+

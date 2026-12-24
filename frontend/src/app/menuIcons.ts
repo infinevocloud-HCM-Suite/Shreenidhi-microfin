@@ -7,10 +7,12 @@ import CircleOutlinedIcon from '@mui/icons-material/CircleOutlined';
 import CurrencyRupeeIcon from '@mui/icons-material/CurrencyRupee';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import DescriptionIcon from '@mui/icons-material/Description';
+import HistoryIcon from '@mui/icons-material/History';
 import HomeIcon from '@mui/icons-material/Home';
 import PeopleIcon from '@mui/icons-material/People';
 import PhoneIcon from '@mui/icons-material/Phone';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
+import ScheduleIcon from '@mui/icons-material/Schedule';
 import ShieldIcon from '@mui/icons-material/Shield';
 import StoreIcon from '@mui/icons-material/Store';
 import TuneIcon from '@mui/icons-material/Tune';
@@ -32,6 +34,8 @@ export const MENU_ICONS: Record<string, SvgIconComponent> = {
   rupee: CurrencyRupeeIcon,
   store: StoreIcon,
   report: AssessmentIcon,
+  schedule: ScheduleIcon,
+  history: HistoryIcon,
   circle: CircleOutlinedIcon,
 };
 

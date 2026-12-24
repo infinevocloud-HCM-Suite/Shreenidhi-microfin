@@ -19,6 +19,9 @@ import { LoanAccountsPage } from '../features/ledger/accounts/LoanAccountsPage';
 import { LoanStatementPage } from '../features/ledger/accounts/LoanStatementPage';
 import { LoanStatusPage } from '../features/ledger/status/LoanStatusPage';
 import { TrialBalancePage } from '../features/ledger/journal/TrialBalancePage';
+import { ReportsPage } from '../features/reports/ReportsPage';
+import { ReportSchedulesPage } from '../features/reports/ReportSchedulesPage';
+import { DownloadLogPage } from '../features/reports/DownloadLogPage';
 import { ReceiptPage } from '../features/ledger/receipts/ReceiptPage';
 import { CollectionPage } from '../features/ledger/collection/CollectionPage';
 import { RecordReceiptPage } from '../features/ledger/receipts/RecordReceiptPage';
@@ -64,6 +67,9 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/loans/:loanId': <LoanStatementPage />,
   '/app/receipts/:id': <ReceiptPage />,
   '/app/ledger/trial-balance': <TrialBalancePage />,
+  '/app/reports': <ReportsPage />,
+  '/app/reports/schedules': <ReportSchedulesPage />,
+  '/app/reports/downloads': <DownloadLogPage />,
   ...(import.meta.env.DEV || import.meta.env.VITE_E2E === '1'
     ? { '/app/dev/shared-kit': <SharedKitPage /> }
     : {}),
