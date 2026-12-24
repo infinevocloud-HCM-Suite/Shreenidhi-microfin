@@ -24,6 +24,19 @@ public final class ReportDatasourceContext {
         };
     }
 
+    /** Temporarily suspends report routing on this thread so primary writes (e.g. download logs) hit sn_app. */
+    public static Scope enterPrimary() {
+        int saved = DEPTH.get();
+        DEPTH.remove();
+        return () -> {
+            if (saved <= 0) {
+                DEPTH.remove();
+            } else {
+                DEPTH.set(saved);
+            }
+        };
+    }
+
     @FunctionalInterface
     public interface Scope extends AutoCloseable {
         @Override
