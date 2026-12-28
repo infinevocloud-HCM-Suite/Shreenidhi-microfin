@@ -9,13 +9,13 @@ Status values: NOT-STARTED · SPEC-DRAFT · APPROVED · IN-BUILD · PR-OPEN · M
 Working days count Monday to Saturday.
 
 <!-- summary:start -->
-## Summary _(generated 2026-12-27)_
+## Summary _(generated 2026-12-28)_
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 14 |
+| NOT-STARTED | 13 |
 | SPEC-DRAFT | 1 |
-| APPROVED | 4 |
+| APPROVED | 5 |
 | IN-BUILD | 4 |
 | MERGED | 27 |
 | ABANDONED | 9 |
@@ -33,7 +33,7 @@ Progress: 208 of 380 estimated days merged (55%).
 | E. Polish | 1 | 0 | 1 | 1 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
 | F. Group loans | 7 | 0 | 2 | 48 |
-| G. Later | 4 | 0 | 0 | 18 |
+| G. Later | 4 | 0 | 1 | 18 |
 <!-- summary:end -->
 
 ## Tickets
@@ -90,7 +90,7 @@ Progress: 208 of 380 estimated days merged (55%).
 | T-40 | Forgot password by email link | Both | Low | G. Later | S | 2 | T-01 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-48 | Receipt to customer by SMS or WhatsApp via outbox | Both | Low | G. Later | M | 4 | T-08, T-26 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-49 | Kannada and per-user language | Both | Low | G. Later | M | 4 | T-00 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
-| T-50 | Offline collection queue on the phone | Both | Low | G. Later | L | 8 | T-20 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-50 | Offline collection queue on the phone | Both | Low | G. Later | L | 8 | T-20 | APPROVED |  |  | 2026-12-28 |  |  |  |  |  |  | new; spec [T-50](features/T-50-offline-collection-queue/spec.md) drafted 2026-12-28, approved 2026-12-28 |
 | T-51 | Join the shared platform network: Container Apps in `snet-sn-cae`, private endpoints, shared Front Door | Core | Medium | D. Migration and Azure | M | 4 | T-28, T-30 | APPROVED |  |  | 2026-12-15 |  |  |  |  |  |  | new (owner 2026-12-14, decisions P-3, P-3b); needs the shared production network; spec [T-51](features/T-51-shared-platform-network/spec.md) drafted 2026-12-14 and approved 2026-12-15 (owner OK) against the APPROVED (unmerged) T-28/T-30 specs; T-28 (PR #84) and T-30 (PR #87) are now merged; build waits only for the shared platform network |
 | T-02 | Stop reading loan type and role from headers | Both | - | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | not needed in a new app; folded into T-03 |
 | T-15 | Remove old money tables and copied fields | Both | - | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | new schemas start clean |
@@ -113,7 +113,7 @@ Bugs found in a ticket after its PR was merged (UAT, another ticket, production)
 | --- | --- | --- | --- | --- | --- | --- |
 
 <!-- perf:start -->
-## Developer performance _(generated 2026-12-27)_
+## Developer performance _(generated 2026-12-28)_
 
 Counts only merged tickets for delivery figures. Actual days = working days from Build start to Merged, minus blocked
 days. On-estimate = estimated ÷ actual (100% = as estimated, above 100% = faster). Blocked days are shown separately and
