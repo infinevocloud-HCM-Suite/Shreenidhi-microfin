@@ -87,6 +87,11 @@ app:
     refresh:
       reuse-grace-seconds: 10
       purge-after-days: 30
+    password-reset:
+      base-url: ${APP_PUBLIC_BASE_URL:http://localhost:5173}
+      ttl-minutes: 15
+      cooldown-seconds: 60
+      purge-after-days: 30
     session-check-seconds: 30
     lockout:
       max-failures: 5

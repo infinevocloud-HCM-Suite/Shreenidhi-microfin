@@ -9,6 +9,7 @@
   "PASSWORD_LETTER_DIGIT": "Password must include at least one letter and one digit.",
   "PASSWORD_HAS_USERNAME": "Password must not contain your user name or match your email.",
   "PASSWORD_REUSED": "New password must be different from your current password.",
+  "RESET_TOKEN_INVALID": "This password reset link is invalid or has expired.",
   "UNAUTHENTICATED": "Your session has ended. Please sign in again.",
   "TOKEN_EXPIRED": "Your session expired. Refreshing...",
   "SESSION_EXPIRED": "Your session has ended. Please log in again.",

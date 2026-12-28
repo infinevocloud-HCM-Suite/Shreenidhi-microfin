@@ -9,14 +9,14 @@ Status values: NOT-STARTED · SPEC-DRAFT · APPROVED · IN-BUILD · PR-OPEN · M
 Working days count Monday to Saturday.
 
 <!-- summary:start -->
-## Summary _(generated 2026-12-27)_
+## Summary _(generated 2026-12-28)_
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 14 |
+| NOT-STARTED | 13 |
 | SPEC-DRAFT | 1 |
 | APPROVED | 4 |
-| IN-BUILD | 4 |
+| IN-BUILD | 5 |
 | MERGED | 27 |
 | ABANDONED | 9 |
 | **Total** | **59** |
@@ -33,7 +33,7 @@ Progress: 208 of 380 estimated days merged (55%).
 | E. Polish | 1 | 0 | 1 | 1 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
 | F. Group loans | 7 | 0 | 2 | 48 |
-| G. Later | 4 | 0 | 0 | 18 |
+| G. Later | 4 | 0 | 1 | 18 |
 <!-- summary:end -->
 
 ## Tickets
@@ -87,7 +87,7 @@ Progress: 208 of 380 estimated days merged (55%).
 | T-44 | Group fee and disbursement on meeting day; schedule by frequency | Group | High | F. Group loans | M | 4 | T-43, T-09, T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
 | T-14 | Copy group loans and members; comparison | Group | High | F. Group loans | L | 8 | T-45, T-54; decision 9 | APPROVED | Mohit |  | 2026-12-23 |  |  |  |  |  |  | smaller: no nightly job; copies into the T-54 tables (schema first, owner 2026-12-23); copy order: members, applications, then loan accounts (links enforced by T-54); developer Mohit (owner 2026-12-23, first Aishwariya); depends on T-45 and T-54 only, since T-54 creates the group tables that T-42 and T-44 used to provide; spec [T-14](features/T-14-group-migration/spec.md) drafted 2026-12-23 against the approved, unmerged T-45 and T-54; no Flyway, no endpoint; open questions answered by the owner 2026-12-23 |
 | T-31b | Group switch | Group | High | F. Group loans | M | 4 | T-41 to T-14 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
-| T-40 | Forgot password by email link | Both | Low | G. Later | S | 2 | T-01 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-40 | Forgot password by email link | Both | Low | G. Later | S | 2 | T-01 | IN-BUILD |  |  | 2026-12-28 | 2026-12-28 |  |  |  |  |  | spec [T-40](features/T-40-forgot-password/spec.md) approved 2026-12-28 |
 | T-48 | Receipt to customer by SMS or WhatsApp via outbox | Both | Low | G. Later | M | 4 | T-08, T-26 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-49 | Kannada and per-user language | Both | Low | G. Later | M | 4 | T-00 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-50 | Offline collection queue on the phone | Both | Low | G. Later | L | 8 | T-20 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
@@ -113,7 +113,7 @@ Bugs found in a ticket after its PR was merged (UAT, another ticket, production)
 | --- | --- | --- | --- | --- | --- | --- |
 
 <!-- perf:start -->
-## Developer performance _(generated 2026-12-27)_
+## Developer performance _(generated 2026-12-28)_
 
 Counts only merged tickets for delivery figures. Actual days = working days from Build start to Merged, minus blocked
 days. On-estimate = estimated ÷ actual (100% = as estimated, above 100% = faster). Blocked days are shown separately and

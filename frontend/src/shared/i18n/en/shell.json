@@ -39,6 +39,7 @@
     "password": "Password",
     "submit": "Sign in",
     "submitting": "Signing in...",
+    "forgotPassword": "Forgot password?",
     "downloadApp": "Download the Android app"
   },
   "workspace": {
