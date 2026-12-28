@@ -56,6 +56,15 @@ export async function syncPendingReceipts(deps: SyncQueueDeps): Promise<SyncQueu
       deps.onProgress?.();
     } catch (err) {
       const apiErr = toApiError(err);
+      if (apiErr.status === 401) {
+        await deps.saveItem({
+          ...syncingItem,
+          status: 'PENDING',
+        });
+        stoppedByNetwork = true;
+        deps.onProgress?.();
+        break;
+      }
       const isTransient = apiErr.status === 0 || apiErr.status >= 500;
       if (isTransient) {
         await deps.saveItem({

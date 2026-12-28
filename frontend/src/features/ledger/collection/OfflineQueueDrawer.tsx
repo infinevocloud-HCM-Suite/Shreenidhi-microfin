@@ -182,6 +182,21 @@ export function OfflineQueueDrawer({
                       </Alert>
                     ) : null}
 
+                    {item.status === 'SYNCED' ? (
+                      <Stack direction="row" spacing={1}>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          startIcon={<DeleteOutlineIcon />}
+                          onClick={() => onDiscard(item.id)}
+                          data-testid={`queue-clear-${item.id}`}
+                          sx={{ minHeight: 44 }}
+                        >
+                          {t('collection:offline.clear')}
+                        </Button>
+                      </Stack>
+                    ) : null}
+
                     {item.status === 'FAILED' || item.status === 'PENDING' ? (
                       <Stack direction="row" spacing={1}>
                         {item.status === 'FAILED' ? (

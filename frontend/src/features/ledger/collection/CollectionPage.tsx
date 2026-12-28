@@ -6,6 +6,7 @@ import { NotifyContext } from '../../../shared/feedback/feedbackContext';
 import { useMyBranches } from '../../../shared/filters/useMyBranches';
 import { useCan } from '../../core/auth/useCan';
 import type { LookupValueDto } from '../../core/settings/api';
+import { receiptsApi } from '../receipts/receiptsApi';
 import { useOfflineQueue } from './offline/useOfflineQueue';
 import { OfflineQueueBanner } from './OfflineQueueBanner';
 import { OfflineQueueDrawer } from './OfflineQueueDrawer';
@@ -60,6 +61,24 @@ export function CollectionPage() {
       if (modes.length > 0) setCachedModes(modes);
     });
   }, [loadModesCache]);
+
+  useEffect(() => {
+    if (!offlineQueue.isOnline) return;
+    let active = true;
+    receiptsApi
+      .listPaymentModes()
+      .then((modes) => {
+        if (!active || modes.length === 0) return;
+        setCachedModes(modes);
+        void saveModesCache(modes);
+      })
+      .catch(() => {
+        // Ignore network errors; cachedModes from IndexedDB will be used if available.
+      });
+    return () => {
+      active = false;
+    };
+  }, [offlineQueue.isOnline, saveModesCache]);
 
   const handleModesLoaded = useCallback(
     (modes: LookupValueDto[]) => {

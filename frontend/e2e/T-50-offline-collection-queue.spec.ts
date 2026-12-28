@@ -117,7 +117,7 @@ async function seedSession(page: Page, actions: string[]) {
   );
 }
 
-async function mockCollectionApis(page: Page) {
+async function mockCollectionApis(page: Page, state = { offline: false }) {
   await page.route('**/api/me/branches*', async (route) => {
     await route.fulfill({
       json: {
@@ -128,10 +128,18 @@ async function mockCollectionApis(page: Page) {
   });
 
   await page.route('**/api/collection/summary*', async (route) => {
+    if (state.offline) {
+      await route.abort('internetdisconnected');
+      return;
+    }
     await route.fulfill({ json: makeSummary() });
   });
 
   await page.route('**/api/collection/dues*', async (route) => {
+    if (state.offline) {
+      await route.abort('internetdisconnected');
+      return;
+    }
     await route.fulfill({
       json: {
         content: [makeDueRow()],
@@ -144,6 +152,10 @@ async function mockCollectionApis(page: Page) {
   });
 
   await page.route('**/api/lookups/PAYMENT_MODE*', async (route) => {
+    if (state.offline) {
+      await route.abort('internetdisconnected');
+      return;
+    }
     await route.fulfill({
       json: [
         { code: 'CASH', label: 'Cash', active: true, sortOrder: 1 },
@@ -179,8 +191,9 @@ test.describe('T-50 Offline collection queue on the phone', () => {
 
   test('E2E-1 & E2E-2: queue receipt offline and auto-sync when back online', async ({ page, context }) => {
     const errors = trackErrors(page);
+    const networkState = { offline: false };
     await seedSession(page, ['home.view', 'collection.view', 'collection.record']);
-    await mockCollectionApis(page);
+    await mockCollectionApis(page, networkState);
 
     const postedRequestIds: string[] = [];
     await page.route('**/api/loans/101/receipts', async (route) => {
@@ -225,10 +238,12 @@ test.describe('T-50 Offline collection queue on the phone', () => {
     await expect(page.getByTestId('due-card-BL-2026-101')).toBeVisible();
 
     // Go offline after dues + payment modes are cached.
+    networkState.offline = true;
     await context.setOffline(true);
     await page.evaluate(() => window.dispatchEvent(new Event('offline')));
 
     await expect(page.getByTestId('offline-queue-banner')).toBeVisible();
+    await expect(page.getByTestId('cached-dues-banner')).toBeVisible();
     await page.getByTestId('due-card-BL-2026-101').getByRole('button', { name: 'Collect' }).click();
     await expect(page.getByTestId('collect-sheet-dialog')).toBeVisible();
     await expect(page.getByTestId('offline-dues-notice')).toBeVisible();
@@ -241,6 +256,7 @@ test.describe('T-50 Offline collection queue on the phone', () => {
     await expect(page.getByTestId('offline-queue-banner')).toContainText('1 pending');
 
     // Come back online: queue auto-syncs and receives server receipt number.
+    networkState.offline = false;
     await context.setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
 
@@ -296,16 +312,19 @@ test.describe('T-50 Offline collection queue on the phone', () => {
 
   test('E2E-4: view-only user offline sees cached dues without Collect or queue-write controls', async ({ page, context }) => {
     const errors = trackErrors(page);
+    const networkState = { offline: false };
     await seedSession(page, ['home.view', 'collection.view']);
-    await mockCollectionApis(page);
+    await mockCollectionApis(page, networkState);
 
     await page.goto('/app/collection');
     await expect(page.getByTestId('due-card-BL-2026-101')).toBeVisible();
 
+    networkState.offline = true;
     await context.setOffline(true);
     await page.evaluate(() => window.dispatchEvent(new Event('offline')));
 
     await expect(page.getByTestId('offline-queue-banner')).toBeHidden();
+    await expect(page.getByTestId('cached-dues-banner')).toBeVisible();
     await expect(page.getByTestId('due-card-BL-2026-101').getByRole('button', { name: 'Collect' })).toBeHidden();
     expect(errors).toEqual([]);
   });

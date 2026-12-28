@@ -162,4 +162,36 @@ describe('syncPendingReceipts', () => {
     expect(store.get('req-2')?.status).toBe('PENDING');
     expect(store.get('req-2')?.retryCount).toBe(0);
   });
+
+  it('FE-U4: keeps PENDING without burning retries on 401 UNAUTHORIZED and stops pass', async () => {
+    const owner: QueueOwner = { userId: 1, loanType: 'BUSINESS' };
+    const store = new Map<string, QueuedReceiptItem>([
+      ['req-1', makeItem({ id: 'req-1', createdAt: '2026-12-28T10:01:00.000Z' })],
+      ['req-2', makeItem({ id: 'req-2', createdAt: '2026-12-28T10:02:00.000Z' })],
+    ]);
+
+    const postReceipt = vi.fn(async () => {
+      throw {
+        status: 401,
+        code: 'UNAUTHORIZED',
+        title: 'Unauthorized',
+        detail: 'Session expired',
+      };
+    });
+
+    const result = await syncPendingReceipts({
+      owner,
+      loadItems: async () => [...store.values()],
+      saveItem: async (item) => {
+        store.set(item.id, item);
+      },
+      postReceipt,
+    });
+
+    expect(result).toEqual({ syncedCount: 0, failedCount: 0, stoppedByNetwork: true });
+    expect(postReceipt).toHaveBeenCalledTimes(1);
+    expect(store.get('req-1')?.status).toBe('PENDING');
+    expect(store.get('req-1')?.retryCount).toBe(0);
+    expect(store.get('req-2')?.status).toBe('PENDING');
+  });
 });

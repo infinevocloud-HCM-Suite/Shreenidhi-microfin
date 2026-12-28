@@ -107,6 +107,7 @@
     "drawerTitle": "Offline collection queue",
     "emptyQueue": "No queued receipts.",
     "clearSynced": "Clear synced",
+    "clear": "Clear",
     "retry": "Retry",
     "discard": "Discard",
     "discardConfirmTitle": "Discard queued receipt?",
