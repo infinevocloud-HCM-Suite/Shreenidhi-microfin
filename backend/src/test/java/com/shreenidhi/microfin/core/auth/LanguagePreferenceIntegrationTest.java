@@ -128,12 +128,14 @@ class LanguagePreferenceIntegrationTest {
         jdbc.update("DELETE FROM sn_core.user_role");
         jdbc.update("DELETE rp FROM sn_core.role_permission rp JOIN sn_core.roles r ON r.id = rp.role_id WHERE r.code <> 'ADMIN'");
         jdbc.update("DELETE FROM sn_core.roles WHERE code <> 'ADMIN'");
-        jdbc.update("DELETE FROM sn_core.users");
-        jdbc.update("DELETE FROM sn_core.user_login");
+        jdbc.update("DELETE FROM sn_core.users WHERE id > 1");
+        jdbc.update("DELETE FROM sn_core.user_login WHERE id > 1");
+        jdbc.update("DELETE FROM sn_core.login_audit");
+        jdbc.update("DELETE FROM sn_core.audit_log");
+        jdbc.update("DELETE FROM sn_core.number_sequence");
         jdbc.update("DELETE FROM sn_core.branch");
         jdbc.update("DELETE FROM sn_core.region");
         jdbc.update("DELETE FROM sn_core.state");
-        jdbc.update("DELETE FROM sn_core.audit_log");
     }
 
     private User createStaffUser(String username) {
