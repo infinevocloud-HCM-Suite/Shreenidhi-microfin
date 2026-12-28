@@ -26,10 +26,10 @@
 | U3: `LanguagePreferenceServiceTest` — inactive user → throws `ForbiddenException("NO_ACCESS")` | spec §11 U3 | `LanguagePreferenceService.java:35` | `LanguagePreferenceServiceTest.java:90` | [x] |
 | U4: `ImplicitGrantsTest` — `AccountPermissions.IMPLICIT` matches `ImplicitGrants` (includes `account.language.change`) | spec §11 U4 | `ImplicitGrants.java:21` | `ImplicitGrantsTest.java:21` / `AccountPermissionsTest.java:11` | [x] |
 | **Backend Integration Tests (Testcontainers)** | | | | |
-| I1: `PUT /api/auth/language` (`{"language":"kn"}`) → `200`, `ProfileView.preferredLanguage == "kn"`, persisted in `sn_core.users`, audit row created | spec §11 I1 | `AuthController.java:125` | `LanguagePreferenceIntegrationTest.java:198` | [ ] *(needs Docker)* |
-| I2: `POST /api/auth/login`, `POST /api/auth/refresh`, `GET /api/auth/me` after `PUT /api/auth/language` (`kn`) → `preferredLanguage == "kn"` | spec §11 I2 | `ProfileService.java:75` / `SessionService.java:64` | `LanguagePreferenceIntegrationTest.java:220` | [ ] *(needs Docker)* |
-| I3: `PUT /api/auth/language` (`{"language":"fr"}` or `null`) → `400 VALIDATION_FAILED` | spec §11 I3 | `LanguagePreferenceRequest.java:7` | `LanguagePreferenceIntegrationTest.java:244` | [ ] *(needs Docker)* |
-| I4: `PUT /api/auth/language` without token → `401`; without `account.language.change` → `403` | spec §11 I4 | `AuthController.java:123` | `LanguagePreferenceIntegrationTest.java:276` | [ ] *(needs Docker)* |
+| I1: `PUT /api/auth/language` (`{"language":"kn"}`) → `200`, `ProfileView.preferredLanguage == "kn"`, persisted in `sn_core.users`, audit row created | spec §11 I1 | `AuthController.java:125` | `LanguagePreferenceIntegrationTest.java:198` | [x] |
+| I2: `POST /api/auth/login`, `POST /api/auth/refresh`, `GET /api/auth/me` after `PUT /api/auth/language` (`kn`) → `preferredLanguage == "kn"` | spec §11 I2 | `ProfileService.java:75` / `SessionService.java:64` | `LanguagePreferenceIntegrationTest.java:220` | [x] |
+| I3: `PUT /api/auth/language` (`{"language":"fr"}` or `null`) → `400 VALIDATION_FAILED` | spec §11 I3 | `LanguagePreferenceRequest.java:7` | `LanguagePreferenceIntegrationTest.java:244` | [x] |
+| I4: `PUT /api/auth/language` without token → `401`; without `account.language.change` → `403` | spec §11 I4 | `AuthController.java:123` | `LanguagePreferenceIntegrationTest.java:276` | [x] |
 | **Frontend Unit Tests (Vitest)** | | | | |
 | FE-U1: `i18n.test.ts` — every key in `en/*.json` exists in `kn/*.json` (and vice versa), no empty string values in `kn/*.json` | spec §11 FE-U1 | `frontend/src/shared/i18n/kn/*.json` | `i18n.test.ts:25` | [x] |
 | FE-U2: `i18n.test.ts` — `readStoredLanguage()` accepts `'en'` and `'kn'`, falls back to `'en'` for unknown values | spec §11 FE-U2 | `index.ts:50` | `i18n.test.ts:49` | [x] |

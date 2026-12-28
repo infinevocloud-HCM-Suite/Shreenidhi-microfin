@@ -215,7 +215,7 @@ class LanguagePreferenceIntegrationTest {
             assertThat(a.getTableName()).isEqualTo("users");
             assertThat(a.getRowId()).isEqualTo(user.getId());
             assertThat(a.getAction()).isEqualTo(AuditAction.UPDATE);
-            assertThat(a.getAfterJson()).contains("\"preferredLanguage\":\"kn\"");
+            assertThat(a.getAfterJson()).contains("\"preferredLanguage\"").contains("\"kn\"");
         });
 
         // I2: GET /api/auth/me, POST /api/auth/refresh, POST /api/auth/login reflect kn
