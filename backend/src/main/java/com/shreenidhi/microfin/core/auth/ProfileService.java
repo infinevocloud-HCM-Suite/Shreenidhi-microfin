@@ -73,6 +73,7 @@ public class ProfileService {
             allowedWorkspaces,
             workspace,
             defaultWorkspace,
+            user.getPreferredLanguage(),
             roles,
             branches,
             lastLoginAt
