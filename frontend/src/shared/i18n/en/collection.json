@@ -95,6 +95,35 @@
   "dialogs": {
     "collectTitle": "Collect — {{loanNumber}}",
     "penaltiesTitle": "Penalties — {{loanNumber}}"
+  },
+  "offline": {
+    "storageUnavailable": "Offline storage is unavailable in this browser. Receipts can only be recorded online.",
+    "offlineTitle": "Offline — receipts will be queued on this phone",
+    "queueTitle": "Offline collection queue",
+    "summaryLine": "{{pending}} pending ({{amount}}) · {{failed}} failed · {{synced}} synced",
+    "syncNow": "Sync now",
+    "syncing": "Syncing...",
+    "viewQueue": "View queue",
+    "drawerTitle": "Offline collection queue",
+    "emptyQueue": "No queued receipts.",
+    "clearSynced": "Clear synced",
+    "retry": "Retry",
+    "discard": "Discard",
+    "discardConfirmTitle": "Discard queued receipt?",
+    "discardConfirmMessage": "Remove the queued {{amount}} receipt for {{loanNumber}}? This cannot be undone.",
+    "queuedAt": "Queued {{time}}",
+    "syncedReceipt": "Synced as {{receiptNumber}}",
+    "queuedChip": "Queued ({{amount}})",
+    "cachedDuesBanner": "Offline — showing cached dues from {{time}}",
+    "saveToQueue": "Save to offline queue",
+    "queuedToast": "Receipt saved to offline queue for {{loanNumber}}.",
+    "duesUnavailableOffline": "Offline — live dues breakdown is unavailable. Enter the collected amount to queue.",
+    "status": {
+      "PENDING": "Pending",
+      "SYNCING": "Syncing",
+      "SYNCED": "Synced",
+      "FAILED": "Failed"
+    }
   }
 }
 

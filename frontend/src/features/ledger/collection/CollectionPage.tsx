@@ -1,9 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { Alert, Button, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
+import { NotifyContext } from '../../../shared/feedback/feedbackContext';
 import { useMyBranches } from '../../../shared/filters/useMyBranches';
 import { useCan } from '../../core/auth/useCan';
+import type { LookupValueDto } from '../../core/settings/api';
+import { useOfflineQueue } from './offline/useOfflineQueue';
+import { OfflineQueueBanner } from './OfflineQueueBanner';
+import { OfflineQueueDrawer } from './OfflineQueueDrawer';
 import { collectionApi, type CollectionSummaryDto, type DueLoanRow } from './collectionApi';
 import { CollectionSummaryCards } from './CollectionSummaryCards';
 import { CollectSheetDialog } from './CollectSheetDialog';
@@ -15,8 +20,10 @@ type CollectionTabKey = 'dues' | 'history';
 
 export function CollectionPage() {
   const { t } = useTranslation(['collection']);
+  const notify = useContext(NotifyContext);
   const [searchParams, setSearchParams] = useSearchParams();
   const canBranches = useCan('account.branches');
+  const canRecord = useCan('collection.record');
   const { branches, scope } = useMyBranches('collection.view', canBranches);
 
   const singleBranchId =
@@ -38,8 +45,36 @@ export function CollectionPage() {
 
   const [collectRow, setCollectRow] = useState<DueLoanRow | null>(null);
   const [penaltyRow, setPenaltyRow] = useState<DueLoanRow | null>(null);
+  const [queueDrawerOpen, setQueueDrawerOpen] = useState(false);
+  const [cachedModes, setCachedModes] = useState<LookupValueDto[]>([]);
+
+  const triggerRefresh = useCallback(() => {
+    setRefreshTick((tick) => tick + 1);
+  }, []);
+
+  const offlineQueue = useOfflineQueue(triggerRefresh);
+  const { loadModesCache, saveModesCache } = offlineQueue;
 
   useEffect(() => {
+    void loadModesCache().then((modes) => {
+      if (modes.length > 0) setCachedModes(modes);
+    });
+  }, [loadModesCache]);
+
+  const handleModesLoaded = useCallback(
+    (modes: LookupValueDto[]) => {
+      setCachedModes(modes);
+      void saveModesCache(modes);
+    },
+    [saveModesCache],
+  );
+
+  useEffect(() => {
+    if (!offlineQueue.isOnline) {
+      setSummaryFailed(false);
+      setSummaryLoading(false);
+      return;
+    }
     let active = true;
     setSummaryLoading(true);
     collectionApi
@@ -63,7 +98,7 @@ export function CollectionPage() {
     return () => {
       active = false;
     };
-  }, [scope, summaryBranchId, summaryHeldBy, singleBranchId, refreshTick]);
+  }, [scope, summaryBranchId, summaryHeldBy, singleBranchId, refreshTick, offlineQueue.isOnline]);
 
   const handleScopeParamsChange = useCallback(
     (branchId: string | null, heldBy: string | null) => {
@@ -81,15 +116,26 @@ export function CollectionPage() {
     setSearchParams(next, { replace: true });
   };
 
-  const triggerRefresh = useCallback(() => {
-    setRefreshTick((tick) => tick + 1);
-  }, []);
-
   return (
     <Stack spacing={2.5} data-testid="collection-page">
       <Typography variant="h5" fontWeight={700}>
         {t('collection:title')}
       </Typography>
+
+      {canRecord ? (
+        <OfflineQueueBanner
+          isOnline={offlineQueue.isOnline}
+          storageAvailable={offlineQueue.storageAvailable}
+          pendingCount={offlineQueue.pendingCount}
+          failedCount={offlineQueue.failedCount}
+          syncedCount={offlineQueue.syncedCount}
+          pendingTotalAmount={offlineQueue.pendingTotalAmount}
+          syncing={offlineQueue.syncing}
+          hasAnyItems={offlineQueue.items.length > 0}
+          onSyncNow={() => void offlineQueue.syncNow()}
+          onOpenDrawer={() => setQueueDrawerOpen(true)}
+        />
+      ) : null}
 
       <CollectionSummaryCards summary={summary} loading={summaryLoading} />
       {summaryFailed ? (
@@ -123,6 +169,10 @@ export function CollectionPage() {
           singleBranchId={singleBranchId}
           canBranches={canBranches}
           refreshTick={refreshTick}
+          isOnline={offlineQueue.isOnline}
+          queuedAmountByLoanId={offlineQueue.queuedAmountByLoanId}
+          saveDuesCache={offlineQueue.saveDuesCache}
+          loadDuesCache={offlineQueue.loadDuesCache}
           onCollect={setCollectRow}
           onPenalties={setPenaltyRow}
           onScopeParamsChange={handleScopeParamsChange}
@@ -140,6 +190,23 @@ export function CollectionPage() {
       <CollectSheetDialog
         row={collectRow}
         isOwnScope={scope === 'OWN'}
+        isOffline={!offlineQueue.isOnline}
+        cachedModes={cachedModes}
+        onModesLoaded={handleModesLoaded}
+        onQueueOffline={
+          canRecord && offlineQueue.storageAvailable
+            ? async (row, payload) => {
+                await offlineQueue.enqueue({
+                  loanId: row.loanId,
+                  loanNumber: row.loanNumber,
+                  borrowerName: row.borrowerName,
+                  branchId: row.branchId,
+                  payload,
+                });
+                notify?.success(t('collection:offline.queuedToast', { loanNumber: row.loanNumber }));
+              }
+            : undefined
+        }
         onClose={() => setCollectRow(null)}
         onSuccess={triggerRefresh}
       />
@@ -148,6 +215,18 @@ export function CollectionPage() {
         row={penaltyRow}
         onClose={() => setPenaltyRow(null)}
         onChanged={triggerRefresh}
+      />
+
+      <OfflineQueueDrawer
+        open={queueDrawerOpen}
+        isOnline={offlineQueue.isOnline}
+        syncing={offlineQueue.syncing}
+        items={offlineQueue.items}
+        onClose={() => setQueueDrawerOpen(false)}
+        onSyncNow={() => void offlineQueue.syncNow()}
+        onRetry={(item) => void offlineQueue.retryItem(item)}
+        onDiscard={(id) => void offlineQueue.discardItem(id)}
+        onClearSynced={() => void offlineQueue.clearSynced()}
       />
     </Stack>
   );
