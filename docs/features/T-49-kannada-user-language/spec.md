@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | G. Later (`docs/order-of-work.md`) |
 | Loan type | Both |
 | Branch | `feature/T-49-kannada-user-language` (from `develop`) |
@@ -40,8 +40,8 @@ Staff members in Karnataka branches need to use the application in **Kannada (`k
 | Schema.table | New/Changed | Columns / notes |
 |---|---|---|
 | `sn_core.users` | Changed | Add `preferred_language VARCHAR(10) NOT NULL DEFAULT 'en'` + `CHECK (preferred_language IN ('en', 'kn'))` |
-| `sn_core.actions` | Changed (seed) | Add `account.language.change` (`API`, parent `account.view`, `BOTH`, sort `807`, `scope_applies = 0`) |
-| `sn_core.role_action_mapping` | Changed (seed) | Grant `account.language.change` to `ADMIN` |
+| `sn_core.permission` | Changed (seed) | Add `account.language.change` (`API`, parent `account.view`, `BOTH`, sort `807`, `scope_applies = 0`) |
+| `sn_core.role_permission` | Changed (seed) | Grant `account.language.change` to `ADMIN` |
 
 ```sql
 -- backend/src/main/resources/db/migration/V27__T-49_user_language.sql
@@ -51,15 +51,23 @@ ALTER TABLE sn_core.users
     ADD COLUMN preferred_language VARCHAR(10) NOT NULL DEFAULT 'en' AFTER default_workspace,
     ADD CONSTRAINT chk_users_preferred_language CHECK (preferred_language IN ('en', 'kn'));
 
-INSERT INTO sn_core.actions (code, kind, parent_code, label, loan_type, sort_order, scope_applies)
-VALUES ('account.language.change', 'API', 'account.view', 'Change own preferred language', 'BOTH', 807, 0);
+SET @now = CURRENT_TIMESTAMP(3);
+SET @account = (SELECT id FROM sn_core.permission WHERE code = 'account.view');
 
-INSERT INTO sn_core.role_action_mapping (role_id, action_code, scope)
-SELECT r.id, 'account.language.change', 'ALL'
+INSERT INTO sn_core.permission (code, kind, parent_id, label, loan_type, sort_order, scope_applies, created_at, created_by)
+VALUES ('account.language.change', 'API', @account, 'Change own preferred language', 'BOTH', 807, 0, @now, 1);
+
+INSERT INTO sn_core.role_permission (role_id, permission_id, scope, created_at, created_by)
+SELECT r.id, p.id, 'ALL', @now, 1
 FROM sn_core.roles r
-WHERE r.code = 'ADMIN';
+JOIN sn_core.permission p
+WHERE r.code = 'ADMIN'
+  AND p.code = 'account.language.change'
+  AND NOT EXISTS (
+      SELECT 1 FROM sn_core.role_permission x WHERE x.role_id = r.id AND x.permission_id = p.id
+  );
 ```
-Action seeds (`sn_core.actions`, `role_action_mapping`): `account.language.change` is added to `AccountPermissions.IMPLICIT` and `ImplicitGrants` so every authenticated user receives it automatically (matching `account.password.change` and `account.workspace.pick`).
+Action seeds (`sn_core.permission`, `sn_core.role_permission`): `account.language.change` is added to `AccountPermissions.IMPLICIT` and `ImplicitGrants` so every authenticated user receives it automatically (matching `account.password.change` and `account.workspace.pick`).
 
 Data from legacy (for migration tickets): N/A — new preference column defaults to `'en'` for all migrated users.
 
