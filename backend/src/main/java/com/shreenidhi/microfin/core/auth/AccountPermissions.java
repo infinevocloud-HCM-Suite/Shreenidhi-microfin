@@ -81,12 +81,23 @@ public final class AccountPermissions {
     )
     public static final String ACCOUNT_FILE_VIEW = "account.file.view";
 
+    @PermissionDef(
+        kind = PermissionKind.API,
+        parent = ACCOUNT_VIEW,
+        label = "Change own preferred language",
+        loanType = RoleLoanType.BOTH,
+        sortOrder = 807,
+        scopeApplies = false
+    )
+    public static final String ACCOUNT_LANGUAGE_CHANGE = "account.language.change";
+
     public static final Set<String> IMPLICIT = Set.of(
         ACCOUNT_VIEW,
         ACCOUNT_PASSWORD_CHANGE,
         ACCOUNT_WORKSPACE_PICK,
         ACCOUNT_LOGOUT,
-        ACCOUNT_MENU_VIEW
+        ACCOUNT_MENU_VIEW,
+        ACCOUNT_LANGUAGE_CHANGE
     );
 
     public static final Set<String> IMPLICIT_FULL = Set.of(
