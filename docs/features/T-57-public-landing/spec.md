@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | E. Polish (new, owner 2026-12-24) |
 | Loan type | Core |
 | Branch | `feature/T-57-public-landing` (from `develop`) |
