@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | G. Later — `docs/order-of-work.md` |
 | Loan type | Both (shared `frontend/src/features/ledger/collection/` for `BUSINESS` and `GROUP`) |
 | Branch | `feature/T-50-offline-collection-queue` (from `develop`) |
