@@ -172,6 +172,8 @@ const SYNTHETIC_PII_TOKENS = [
   'Syn group call ok',
   'OverSizeOne',
   'OverSizeTwo',
+  'BadPhone',
+  'SkippedCentre',
   'NomineeOne',
   'NomineeTwo',
   'NomineeSkipped',
@@ -501,6 +503,42 @@ test('N1-N3, N6: T-14 group masters copy, extended fields, nominee relations, si
     const outGroup1 = execFileSync(process.execPath, [migrateJs, '--step', '03b-group-masters', '--mode', 'full'], { encoding: 'utf8' });
     assert.match(outGroup1, /03b-group-masters: PASS/);
 
+    // Rule 4: GL-STD product, range and penalty overwritten from legacy group settings; exactly one audit row.
+    const [glProd] = await pool.query(
+      `SELECT id, interest_rate, max_amount, processing_fee_percent FROM sn_core.loan_product WHERE code = 'GL-STD'`
+    );
+    assert.equal(glProd.length, 1);
+    assert.equal(Number(glProd[0].interest_rate), 2);
+    assert.equal(Number(glProd[0].max_amount), 50000);
+    assert.equal(Number(glProd[0].processing_fee_percent), 2);
+    const [glRanges] = await pool.query(
+      `SELECT min_amount, max_amount FROM sn_core.loan_product_range WHERE product_id = ? ORDER BY sort_order`, [glProd[0].id]
+    );
+    assert.equal(glRanges.length, 1);
+    assert.equal(Number(glRanges[0].min_amount), 1);
+    assert.equal(Number(glRanges[0].max_amount), 50000);
+    const [glPenalty] = await pool.query(`SELECT amount FROM sn_core.penalty_rule WHERE product_id = ?`, [glProd[0].id]);
+    assert.equal(glPenalty.length, 1);
+    assert.equal(Number(glPenalty[0].amount), 50);
+    const countGlAudit = async () => Number((await pool.query(
+      `SELECT COUNT(*) AS cnt FROM sn_core.audit_log WHERE action = 'SETTING' AND table_name = 'loan_product' AND after_json LIKE '%GL-STD%'`
+    ))[0][0].cnt);
+    assert.equal(await countGlAudit(), 1);
+
+    // Rule 6: one open centre_agent row for C001 from the centre's creation date, agent = mapped legacy user 10002.
+    const [agentUser] = await pool.query(
+      `SELECT target_id FROM sn_legacy.migration_id_map WHERE entity_kind = 'USER' AND (legacy_code = '10002' OR legacy_id = 10002) LIMIT 1`
+    );
+    assert.equal(agentUser.length, 1);
+    const [c1Agents] = await pool.query(
+      `SELECT ca.agent_user_id, ca.start_date, ca.end_date FROM sn_group.centre_agent ca
+         JOIN sn_group.centre c ON c.id = ca.centre_id WHERE c.centre_number = 'C001'`
+    );
+    assert.equal(c1Agents.length, 1);
+    assert.equal(Number(c1Agents[0].agent_user_id), Number(agentUser[0].target_id));
+    assert.equal(String(c1Agents[0].start_date).slice(0, 10), '2026-01-01');
+    assert.equal(c1Agents[0].end_date, null);
+
     // N1: Centres (C001 copied, C002 NULL size + NULL status defaulted + no agent, C003 bad day skipped, C004 unknown status + over size)
     const [centres] = await pool.query(`SELECT centre_number, meeting_day, status, max_members FROM sn_group.centre ORDER BY centre_number`);
     assert.equal(centres.length, 3);
@@ -592,6 +630,21 @@ test('N1-N3, N6: T-14 group masters copy, extended fields, nominee relations, si
     assert.equal(m2Rows[0].aadhaar_number, null);
     assert.equal(Number(m2Rows[0].needs_review), 1);
 
+    // Rule 7: invalid phone -> NULL + needs_review = 1, listed as INVALID_PHONE (M008)
+    const [m8Rows] = await pool.query(
+      `SELECT phone, aadhaar_number, needs_review FROM sn_group.member WHERE member_number = 'M008'`
+    );
+    assert.equal(m8Rows.length, 1);
+    assert.equal(m8Rows[0].phone, null);
+    assert.equal(m8Rows[0].aadhaar_number, '777700008888');
+    assert.equal(Number(m8Rows[0].needs_review), 1);
+    const [badPhoneDiff] = await pool.query(
+      `SELECT difference FROM sn_legacy.migration_diff
+        WHERE entity_kind = 'MEMBER_IDENTITY_REVIEW' AND legacy_key = 'MEM-8' AND figure = 'phone_no'`
+    );
+    assert.equal(badPhoneDiff.length, 1);
+    assert.equal(badPhoneDiff[0].difference, 'INVALID_PHONE');
+
     const [dupMemberDiff] = await pool.query(
       `SELECT difference FROM sn_legacy.migration_diff
         WHERE entity_kind = 'MEMBER_DUPLICATE_AADHAAR' AND legacy_key = 'MEM-3'`
@@ -604,6 +657,17 @@ test('N1-N3, N6: T-14 group masters copy, extended fields, nominee relations, si
         WHERE entity_kind = 'MEMBER_NO_CENTRE' AND legacy_key = 'MEM-4'`
     );
     assert.equal(noCtrDiff.length, 1);
+    assert.equal(noCtrDiff[0].difference, 'MISSING_CENTRE');
+
+    // §10: a member whose only centre was skipped (M009 -> C003) is told apart as CENTRE_SKIPPED
+    const [skipCtrDiff] = await pool.query(
+      `SELECT difference FROM sn_legacy.migration_diff
+        WHERE entity_kind = 'MEMBER_NO_CENTRE' AND legacy_key = 'MEM-9'`
+    );
+    assert.equal(skipCtrDiff.length, 1);
+    assert.equal(skipCtrDiff[0].difference, 'CENTRE_SKIPPED');
+    const [m9Rows] = await pool.query(`SELECT id FROM sn_group.member WHERE member_number = 'M009'`);
+    assert.equal(m9Rows.length, 0);
 
     // Nominees: 3-part name joined, SPOUSE mapped, Uncle -> OTHER + relation_other, skipped member + second nominee listed
     const [n1] = await pool.query(`SELECT name, relation, relation_other FROM sn_group.nominee WHERE migrated_from = '1'`);
@@ -724,6 +788,7 @@ test('N1-N3, N6: T-14 group masters copy, extended fields, nominee relations, si
     assert.deepEqual(afterCounts, beforeCounts);
     const diffsRun2 = await loadDiffSet('DESC');
     assert.deepEqual(diffsRun2, diffsRun1);
+    assert.equal(await countGlAudit(), 1);
 
     // N4: Group loan applications, 04b-group-loans-replay, and 05-compare (--loan-type group)
     const outPreflightGroup = execFileSync(process.execPath, [migrateJs, '--step', '02-preflight', '--loan-type', 'group', '--mode', 'full'], { encoding: 'utf8' });

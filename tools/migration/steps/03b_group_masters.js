@@ -214,6 +214,7 @@ async function copyCentres(conn, pool, runId, maps, sampleLimit) {
       centreCreatedDateMap: new Map(),
       centreSizeMap: new Map(),
       legacyCodeToId: new Map(),
+      skippedCentreCodes: new Set(),
       centresRaw: []
     };
   }
@@ -228,6 +229,7 @@ async function copyCentres(conn, pool, runId, maps, sampleLimit) {
   const centreCreatedDateMap = new Map();
   const centreSizeMap = new Map();
   const legacyCodeToId = new Map();
+  const skippedCentreCodes = new Set();
   let centresCopied = 0;
   let centresSkipped = 0;
 
@@ -242,6 +244,7 @@ async function copyCentres(conn, pool, runId, maps, sampleLimit) {
         pool, runId, 'GROUP', 'CENTRE_BAD_MEETING_DAY', legacyKey, 'collection_day',
         rawDay ? 'INVALID' : 'MISSING', 'SKIPPED', 'INVALID_MEETING_DAY'
       );
+      skippedCentreCodes.add(legacyCode).add(String(legacyId));
       centresSkipped++;
       continue;
     }
@@ -251,6 +254,7 @@ async function copyCentres(conn, pool, runId, maps, sampleLimit) {
         pool, runId, 'GROUP', 'CENTRE_MISSING_BRANCH', legacyKey, 'branch_id',
         r.branch_id ? String(r.branch_id) : 'MISSING', 'SKIPPED', 'MISSING_BRANCH'
       );
+      skippedCentreCodes.add(legacyCode).add(String(legacyId));
       centresSkipped++;
       continue;
     }
@@ -315,6 +319,7 @@ async function copyCentres(conn, pool, runId, maps, sampleLimit) {
       },
       async (err) => {
         await recordDiff(pool, runId, 'GROUP', 'CENTRE_CONFLICT', legacyKey, 'insert', 'LEGACY', 'SKIPPED', err.code || 'DB_ERROR');
+        skippedCentreCodes.add(legacyCode).add(String(legacyId));
         centresSkipped++;
       }
     );
@@ -328,6 +333,7 @@ async function copyCentres(conn, pool, runId, maps, sampleLimit) {
     centreCreatedDateMap,
     centreSizeMap,
     legacyCodeToId,
+    skippedCentreCodes,
     centresRaw: rows
   };
 }
@@ -373,7 +379,10 @@ async function copyCentreAgents(conn, pool, runId, maps, centreCtx) {
           `SELECT id FROM sn_group.centre_agent WHERE centre_id = ? AND end_date IS NULL LIMIT 1`,
           [targetCentreId]
         );
-        if (openRows.length) return;
+        if (openRows.length) {
+          await recordDiff(pool, runId, 'GROUP', 'CENTRE_AGENT_SKIPPED', legacyKey, 'agent_id', 'LEGACY', 'EXISTING_OPEN_ROW', 'OPEN_AGENT_EXISTS');
+          return;
+        }
         await conn.execute(
           `INSERT INTO sn_group.centre_agent
              (centre_id, agent_user_id, start_date, end_date, reason, migrated_from, created_at, created_by)
@@ -421,6 +430,14 @@ async function copyMembers(conn, pool, runId, maps, centreCtx, mappingRows, samp
   }
 
   const memberCentres = buildMemberCentreLookup(mappingRows, centreCtx);
+  // Members whose mapping rows point only at centres skipped above (§10): listed as CENTRE_SKIPPED, not MISSING_CENTRE.
+  const membersOfSkippedCentres = new Set();
+  for (const m of mappingRows) {
+    if (m.center_id == null || m.member_id == null) continue;
+    if (centreCtx.skippedCentreCodes.has(String(m.center_id).trim())) {
+      membersOfSkippedCentres.add(String(m.member_id).trim());
+    }
+  }
   const limitSql = sampleLimit != null ? ` LIMIT ${Number(sampleLimit)}` : '';
   const [rows] = await conn.query(
     `SELECT id, member_id, first_name, middle_name, last_name,
@@ -451,7 +468,11 @@ async function copyMembers(conn, pool, runId, maps, centreCtx, mappingRows, samp
     const links = memberCentres.get(legacyCode) || memberCentres.get(String(legacyId)) || [];
     const chosen = links[0];
     if (!chosen) {
-      await recordDiff(pool, runId, 'GROUP', 'MEMBER_NO_CENTRE', legacyKey, 'center_id', 'NONE', 'SKIPPED', 'MISSING_CENTRE');
+      const onlySkipped = membersOfSkippedCentres.has(legacyCode) || membersOfSkippedCentres.has(String(legacyId));
+      await recordDiff(
+        pool, runId, 'GROUP', 'MEMBER_NO_CENTRE', legacyKey, 'center_id',
+        onlySkipped ? 'SKIPPED_CENTRE' : 'NONE', 'SKIPPED', onlySkipped ? 'CENTRE_SKIPPED' : 'MISSING_CENTRE'
+      );
       membersSkipped++;
       continue;
     }
@@ -874,9 +895,11 @@ async function copySizeRequests(conn, pool, runId, maps, centreCtx) {
       }
     }
 
-    const remarks = status === 'REJECTED'
-      ? (cleanText(r.rejection_reason, 500) || 'Migrated rejected')
-      : cleanText(r.rejection_reason, 500);
+    let remarks = cleanText(r.rejection_reason, 500);
+    if (status === 'REJECTED' && !remarks) {
+      await recordDiff(pool, runId, 'GROUP', 'SIZE_REQ_REMARK_DEFAULTED', legacyKey, 'rejection_reason', 'MISSING', 'DEFAULT_TEXT', 'REMARK_DEFAULTED');
+      remarks = 'Migrated rejected';
+    }
 
     await rowGuard(
       conn,
