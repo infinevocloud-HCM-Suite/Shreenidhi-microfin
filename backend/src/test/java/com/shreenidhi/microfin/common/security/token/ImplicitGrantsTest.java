@@ -26,7 +26,8 @@ class ImplicitGrantsTest {
                 "account.logout",
                 "account.menu.view",
                 "account.branches",
-                "account.file.view"
+                "account.file.view",
+                "account.language.change"
             )
             .values().containsOnly(DataScope.ALL);
     }

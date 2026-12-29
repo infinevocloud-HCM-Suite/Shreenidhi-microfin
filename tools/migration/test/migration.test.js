@@ -156,7 +156,47 @@ const SYNTHETIC_PII_TOKENS = [
   '999900004444',
   '888877776666',
   'ABCDE1234F',
-  'WXYZA5678B'
+  'WXYZA5678B',
+  // T-14 group fixture synthetic tokens (N6)
+  'MemberOne',
+  'BadAadhaar',
+  'DupAadhaar',
+  'NoCentre',
+  'DoubleActive',
+  'OverSizeOne',
+  'OverSizeTwo',
+  'BadPhone',
+  'SkippedCentre',
+  'NomineeOne',
+  'NomineeTwo',
+  'NomineeSkipped',
+  'NomineeDupMember',
+  'Syn Father',
+  'Syn Mother',
+  'Syn Spouse',
+  '777700001111',
+  '777700004444',
+  '777700005555',
+  '777700006666',
+  '777700007777',
+  '777799990001',
+  '777799990002',
+  '777799990003',
+  '777799990004',
+  '9876600001',
+  '9876600002',
+  '9876600003',
+  '9876600004',
+  '9876600005',
+  '9876600006',
+  '9876600007',
+  '9876610001',
+  '9876610002',
+  '9876610003',
+  '9876610004',
+  'FGHIJ5678K',
+  'FUNDAY',
+  'mystery'
 ];
 
 function assertNoPiiLeak(text, context) {
@@ -431,6 +471,336 @@ test('M1-M7: Part A restore, preflight, masters, staff merge, customer quarantin
     }
     if (fs.existsSync(decFile)) {
       assertNoPiiLeak(fs.readFileSync(decFile, 'utf8'), 'work/decisions.json');
+    }
+  } finally {
+    if (fs.existsSync(decFile)) fs.unlinkSync(decFile);
+    await pool.end();
+  }
+});
+
+test('N1-N3, N6: T-14 group masters copy, extended fields, nominee relations, size requests, idempotency, and PII isolation', { skip: !hasLiveDb }, async () => {
+  const decFile = path.join(MIGRATION_ROOT, 'work', 'decisions.json');
+  if (fs.existsSync(decFile)) fs.unlinkSync(decFile);
+  const cfg = validateGuardrails(parseCliArgs(['--mode', 'full']), process.env);
+  const dumpPath = path.join(MIGRATION_ROOT, 'testdata', 'sample_legacy.sql');
+  const migrateJs = path.join(MIGRATION_ROOT, 'migrate.js');
+
+  const pool = createPool(cfg);
+  try {
+    const outRestore = execFileSync(process.execPath, [migrateJs, '--step', '01-restore', '--mode', 'full', '--dump', dumpPath], { encoding: 'utf8' });
+    assert.match(outRestore, /01-restore: PASS/);
+
+    const outMasters = execFileSync(process.execPath, [migrateJs, '--step', '03-masters', '--mode', 'full'], { encoding: 'utf8' });
+    assert.match(outMasters, /03-masters: PASS/);
+
+    const outGroup1 = execFileSync(process.execPath, [migrateJs, '--step', '03b-group-masters', '--mode', 'full'], { encoding: 'utf8' });
+    assert.match(outGroup1, /03b-group-masters: PASS/);
+
+    // Rule 4: GL-STD product, range and penalty overwritten from legacy group settings; exactly one audit row.
+    const [glProd] = await pool.query(
+      `SELECT id, interest_rate, max_amount, processing_fee_percent FROM sn_core.loan_product WHERE code = 'GL-STD'`
+    );
+    assert.equal(glProd.length, 1);
+    assert.equal(Number(glProd[0].interest_rate), 2);
+    assert.equal(Number(glProd[0].max_amount), 50000);
+    assert.equal(Number(glProd[0].processing_fee_percent), 2);
+    const [glRanges] = await pool.query(
+      `SELECT min_amount, max_amount FROM sn_core.loan_product_range WHERE product_id = ? ORDER BY sort_order`, [glProd[0].id]
+    );
+    assert.equal(glRanges.length, 1);
+    assert.equal(Number(glRanges[0].min_amount), 1);
+    assert.equal(Number(glRanges[0].max_amount), 50000);
+    const [glPenalty] = await pool.query(`SELECT amount FROM sn_core.penalty_rule WHERE product_id = ?`, [glProd[0].id]);
+    assert.equal(glPenalty.length, 1);
+    assert.equal(Number(glPenalty[0].amount), 50);
+    const countGlAudit = async () => Number((await pool.query(
+      `SELECT COUNT(*) AS cnt FROM sn_core.audit_log WHERE action = 'SETTING' AND table_name = 'loan_product' AND after_json LIKE '%GL-STD%'`
+    ))[0][0].cnt);
+    assert.equal(await countGlAudit(), 1);
+
+    // Rule 6: one open centre_agent row for C001 from the centre's creation date, agent = mapped legacy user 10002.
+    const [agentUser] = await pool.query(
+      `SELECT target_id FROM sn_legacy.migration_id_map WHERE entity_kind = 'USER' AND (legacy_code = '10002' OR legacy_id = 10002) LIMIT 1`
+    );
+    assert.equal(agentUser.length, 1);
+    const [c1Agents] = await pool.query(
+      `SELECT ca.agent_user_id, ca.start_date, ca.end_date FROM sn_group.centre_agent ca
+         JOIN sn_group.centre c ON c.id = ca.centre_id WHERE c.centre_number = 'C001'`
+    );
+    assert.equal(c1Agents.length, 1);
+    assert.equal(Number(c1Agents[0].agent_user_id), Number(agentUser[0].target_id));
+    assert.equal(String(c1Agents[0].start_date).slice(0, 10), '2026-01-01');
+    assert.equal(c1Agents[0].end_date, null);
+
+    // N1: Centres (C001 copied, C002 NULL size + NULL status defaulted + no agent, C003 bad day skipped, C004 unknown status + over size)
+    const [centres] = await pool.query(`SELECT centre_number, meeting_day, status, max_members FROM sn_group.centre ORDER BY centre_number`);
+    assert.equal(centres.length, 3);
+    assert.equal(centres[0].centre_number, 'C001');
+    assert.equal(centres[0].meeting_day, 'MON');
+    assert.equal(centres[0].status, 'ACTIVE');
+    assert.equal(Number(centres[0].max_members), 10);
+    assert.equal(centres[1].centre_number, 'C002');
+    assert.equal(centres[1].meeting_day, 'WED');
+    assert.equal(centres[1].status, 'ACTIVE');
+    assert.equal(Number(centres[1].max_members), 10);
+    assert.equal(centres[2].centre_number, 'C004');
+    assert.equal(centres[2].status, 'ACTIVE');
+    assert.equal(Number(centres[2].max_members), 1);
+
+    const [badDayDiff] = await pool.query(
+      `SELECT legacy_value, difference FROM sn_legacy.migration_diff
+        WHERE entity_kind = 'CENTRE_BAD_MEETING_DAY' AND legacy_key = 'CTR-3'`
+    );
+    assert.equal(badDayDiff.length, 1);
+    assert.equal(badDayDiff[0].legacy_value, 'INVALID');
+
+    const [noAgentDiff] = await pool.query(
+      `SELECT difference FROM sn_legacy.migration_diff
+        WHERE entity_kind = 'CENTRE_NO_AGENT' AND legacy_key = 'CTR-2'`
+    );
+    assert.equal(noAgentDiff.length, 1);
+
+    const [defaultSizeDiff] = await pool.query(
+      `SELECT difference FROM sn_legacy.migration_diff
+        WHERE entity_kind = 'CENTRE_SIZE_DEFAULTED' AND legacy_key = 'CTR-2'`
+    );
+    assert.equal(defaultSizeDiff.length, 1);
+
+    const [defaultStatusDiff] = await pool.query(
+      `SELECT difference FROM sn_legacy.migration_diff
+        WHERE entity_kind = 'CENTRE_STATUS_DEFAULTED' AND legacy_key = 'CTR-2'`
+    );
+    assert.equal(defaultStatusDiff.length, 1);
+
+    const [unknownStatusDiff] = await pool.query(
+      `SELECT legacy_value, difference FROM sn_legacy.migration_diff
+        WHERE entity_kind = 'CENTRE_STATUS_UNKNOWN' AND legacy_key = 'CTR-4'`
+    );
+    assert.equal(unknownStatusDiff.length, 1);
+    assert.equal(unknownStatusDiff[0].legacy_value, 'INVALID');
+
+    const [noLeaderDiff] = await pool.query(
+      `SELECT legacy_key FROM sn_legacy.migration_diff
+        WHERE entity_kind = 'CENTRE_NO_LEADER' ORDER BY legacy_key`
+    );
+    assert.deepEqual(noLeaderDiff.map((r) => r.legacy_key), ['CTR-2', 'CTR-4']);
+
+    const [overSizeDiff] = await pool.query(
+      `SELECT legacy_key, legacy_value, new_value FROM sn_legacy.migration_diff
+        WHERE entity_kind = 'CENTRE_OVER_SIZE'`
+    );
+    assert.equal(overSizeDiff.length, 1);
+    assert.equal(overSizeDiff[0].legacy_key, 'CTR-4');
+    assert.equal(overSizeDiff[0].legacy_value, '2');
+    assert.equal(overSizeDiff[0].new_value, '1');
+
+    // N2: Members (M001 full extended fields incl. husband_name -> spouse_name, dob -> date_of_birth,
+    // subcaste -> sub_caste, years_in_present_location -> years_at_address, CAST(monthly_income) HALF_UP)
+    const [m1Rows] = await pool.query(
+      `SELECT aadhaar_number, pan_number, phone, father_name, mother_name, spouse_name,
+              date_of_birth, religion, category, sub_caste, house_type, permanent_pincode,
+              years_at_address, monthly_income, occupation_details, needs_review
+         FROM sn_group.member WHERE member_number = 'M001'`
+    );
+    assert.equal(m1Rows.length, 1);
+    assert.equal(m1Rows[0].aadhaar_number, '777700001111');
+    assert.equal(m1Rows[0].pan_number, 'FGHIJ5678K');
+    assert.equal(m1Rows[0].phone, '9876600001');
+    assert.equal(m1Rows[0].father_name, 'Syn Father');
+    assert.equal(m1Rows[0].spouse_name, 'Syn Spouse');
+    assert.equal(String(m1Rows[0].date_of_birth).slice(0, 10), '1991-01-10');
+    assert.equal(m1Rows[0].religion, 'REL_SYN');
+    assert.equal(m1Rows[0].sub_caste, 'SUB_SYN');
+    assert.equal(m1Rows[0].permanent_pincode, '560012');
+    assert.equal(Number(m1Rows[0].years_at_address), 5);
+    assert.equal(String(m1Rows[0].monthly_income), '15000.13');
+    assert.equal(Number(m1Rows[0].needs_review), 0);
+
+    const [m2Rows] = await pool.query(
+      `SELECT aadhaar_number, needs_review FROM sn_group.member WHERE member_number = 'M002'`
+    );
+    assert.equal(m2Rows.length, 1);
+    assert.equal(m2Rows[0].aadhaar_number, null);
+    assert.equal(Number(m2Rows[0].needs_review), 1);
+
+    // Rule 7: invalid phone -> NULL + needs_review = 1, listed as INVALID_PHONE (M008)
+    const [m8Rows] = await pool.query(
+      `SELECT phone, aadhaar_number, needs_review FROM sn_group.member WHERE member_number = 'M008'`
+    );
+    assert.equal(m8Rows.length, 1);
+    assert.equal(m8Rows[0].phone, null);
+    assert.equal(m8Rows[0].aadhaar_number, '777700008888');
+    assert.equal(Number(m8Rows[0].needs_review), 1);
+    const [badPhoneDiff] = await pool.query(
+      `SELECT difference FROM sn_legacy.migration_diff
+        WHERE entity_kind = 'MEMBER_IDENTITY_REVIEW' AND legacy_key = 'MEM-8' AND figure = 'phone_no'`
+    );
+    assert.equal(badPhoneDiff.length, 1);
+    assert.equal(badPhoneDiff[0].difference, 'INVALID_PHONE');
+
+    const [dupMemberDiff] = await pool.query(
+      `SELECT difference FROM sn_legacy.migration_diff
+        WHERE entity_kind = 'MEMBER_DUPLICATE_AADHAAR' AND legacy_key = 'MEM-3'`
+    );
+    assert.equal(dupMemberDiff.length, 1);
+    assert.equal(dupMemberDiff[0].difference, 'DUPLICATE_AADHAAR');
+
+    const [noCtrDiff] = await pool.query(
+      `SELECT difference FROM sn_legacy.migration_diff
+        WHERE entity_kind = 'MEMBER_NO_CENTRE' AND legacy_key = 'MEM-4'`
+    );
+    assert.equal(noCtrDiff.length, 1);
+    assert.equal(noCtrDiff[0].difference, 'MISSING_CENTRE');
+
+    // §10: a member whose only centre was skipped (M009 -> C003) is told apart as CENTRE_SKIPPED
+    const [skipCtrDiff] = await pool.query(
+      `SELECT difference FROM sn_legacy.migration_diff
+        WHERE entity_kind = 'MEMBER_NO_CENTRE' AND legacy_key = 'MEM-9'`
+    );
+    assert.equal(skipCtrDiff.length, 1);
+    assert.equal(skipCtrDiff[0].difference, 'CENTRE_SKIPPED');
+    const [m9Rows] = await pool.query(`SELECT id FROM sn_group.member WHERE member_number = 'M009'`);
+    assert.equal(m9Rows.length, 0);
+
+    // Nominees: 3-part name joined, SPOUSE mapped, Uncle -> OTHER + relation_other, skipped member + second nominee listed
+    const [n1] = await pool.query(`SELECT name, relation, relation_other FROM sn_group.nominee WHERE migrated_from = '1'`);
+    assert.equal(n1.length, 1);
+    assert.equal(n1[0].name, 'Synthetic Kumar NomineeOne');
+    assert.equal(n1[0].relation, 'SPOUSE');
+    assert.equal(n1[0].relation_other, null);
+
+    const [n2] = await pool.query(`SELECT relation, relation_other FROM sn_group.nominee WHERE migrated_from = '2'`);
+    assert.equal(n2.length, 1);
+    assert.equal(n2[0].relation, 'OTHER');
+    assert.equal(n2[0].relation_other, 'Uncle');
+
+    const [nomSkipDiff] = await pool.query(
+      `SELECT difference FROM sn_legacy.migration_diff WHERE entity_kind = 'NOMINEE_SKIPPED' AND legacy_key = 'NOM-3'`
+    );
+    assert.equal(nomSkipDiff.length, 1);
+    assert.equal(nomSkipDiff[0].difference, 'MEMBER_SKIPPED');
+
+    const [nomDupDiff] = await pool.query(
+      `SELECT difference FROM sn_legacy.migration_diff WHERE entity_kind = 'NOMINEE_SKIPPED' AND legacy_key = 'NOM-4'`
+    );
+    assert.equal(nomDupDiff.length, 1);
+    assert.equal(nomDupDiff[0].difference, 'MEMBER_HAS_NOMINEE');
+
+    // N3: is_leader decoded cleanly for M001; Double-active member (M005) listed and NO active centre_member row copied
+    const [m1Cm] = await pool.query(
+      `SELECT cm.is_leader FROM sn_group.centre_member cm JOIN sn_group.member m ON m.id = cm.member_id WHERE m.member_number = 'M001'`
+    );
+    assert.equal(m1Cm.length, 1);
+    assert.equal(Number(m1Cm[0].is_leader), 1);
+
+    const [m5Active] = await pool.query(
+      `SELECT COUNT(*) AS cnt FROM sn_group.centre_member cm
+         JOIN sn_group.member m ON m.id = cm.member_id
+        WHERE m.member_number = 'M005' AND cm.left_on IS NULL`
+    );
+    assert.equal(Number(m5Active[0].cnt), 0);
+
+    const [doubleDiff] = await pool.query(
+      `SELECT difference FROM sn_legacy.migration_diff
+        WHERE entity_kind = 'MEMBER_DOUBLE_ACTIVE_CENTRE' AND legacy_key = 'MEM-5'`
+    );
+    assert.equal(doubleDiff.length, 1);
+
+    // M002 has NULL updated_at -> falls back to centre C001 created_at (2026-01-01), never guessed fallback
+    const [m2Cm] = await pool.query(
+      `SELECT cm.joined_on FROM sn_group.centre_member cm JOIN sn_group.member m ON m.id = cm.member_id WHERE m.member_number = 'M002'`
+    );
+    assert.equal(m2Cm.length, 1);
+    assert.equal(String(m2Cm[0].joined_on).slice(0, 10), '2026-01-01');
+
+    // Skipped centre membership (C003) listed
+    const [cmSkipDiff] = await pool.query(
+      `SELECT difference FROM sn_legacy.migration_diff WHERE entity_kind = 'CENTRE_MEMBER_SKIPPED' AND legacy_key = 'CM-6'`
+    );
+    assert.equal(cmSkipDiff.length, 1);
+    assert.equal(cmSkipDiff[0].difference, 'CENTRE_SKIPPED');
+
+    // Size requests: CSR-1 copied (requested_size=15), CSR-2 non-numeric skipped, CSR-3 unmapped user listed,
+    // CSR-4 against NULL center_size C002 uses defaulted effective size 10
+    const [csrRows] = await pool.query(
+      `SELECT current_size, requested_size, status, migrated_from FROM sn_group.centre_size_request ORDER BY id`
+    );
+    assert.equal(csrRows.length, 3);
+    assert.equal(csrRows[0].migrated_from, '1');
+    assert.equal(Number(csrRows[0].current_size), 10);
+    assert.equal(Number(csrRows[0].requested_size), 15);
+    assert.equal(csrRows[0].status, 'APPROVED');
+    assert.equal(csrRows[2].migrated_from, '4');
+    assert.equal(Number(csrRows[2].current_size), 10);
+    assert.equal(Number(csrRows[2].requested_size), 12);
+
+    const [nonNumDiff] = await pool.query(
+      `SELECT difference FROM sn_legacy.migration_diff WHERE entity_kind = 'SIZE_REQ_INVALID' AND legacy_key = 'CSR-2'`
+    );
+    assert.equal(nonNumDiff.length, 1);
+    assert.equal(nonNumDiff[0].difference, 'NON_NUMERIC_SIZE');
+
+    const [unmappedUserDiff] = await pool.query(
+      `SELECT difference FROM sn_legacy.migration_diff WHERE entity_kind = 'USER_UNMAPPED_FALLBACK' AND legacy_key = 'CSR-3'`
+    );
+    assert.equal(unmappedUserDiff.length, 1);
+
+    // Idempotent second run: identical row counts across all 6 sn_group tables AND identical migration_diff set
+    const countTable = async (tbl) => Number((await pool.query(`SELECT COUNT(*) AS cnt FROM sn_group.${tbl}`))[0][0].cnt);
+    const loadDiffSet = async (runMatch) => {
+      const [r] = await pool.query(
+        `SELECT d.loan_type, d.entity_kind, d.legacy_key, d.figure, d.difference
+           FROM sn_legacy.migration_diff d
+           JOIN sn_legacy.migration_run r ON r.id = d.run_id
+          WHERE r.step_name = '03b-group-masters' AND r.id = (
+            SELECT id FROM sn_legacy.migration_run WHERE step_name = '03b-group-masters' ORDER BY id ${runMatch} LIMIT 1
+          )
+          ORDER BY d.entity_kind, d.legacy_key, d.figure`
+      );
+      return r.map((x) => `${x.loan_type}|${x.entity_kind}|${x.legacy_key}|${x.figure}|${x.difference}`);
+    };
+    const beforeCounts = {
+      centre: await countTable('centre'),
+      centre_agent: await countTable('centre_agent'),
+      member: await countTable('member'),
+      nominee: await countTable('nominee'),
+      centre_member: await countTable('centre_member'),
+      centre_size_request: await countTable('centre_size_request')
+    };
+    const diffsRun1 = await loadDiffSet('DESC');
+    const outGroup2 = execFileSync(process.execPath, [migrateJs, '--step', '03b-group-masters', '--mode', 'full'], { encoding: 'utf8' });
+    assert.match(outGroup2, /03b-group-masters: PASS/);
+    const afterCounts = {
+      centre: await countTable('centre'),
+      centre_agent: await countTable('centre_agent'),
+      member: await countTable('member'),
+      nominee: await countTable('nominee'),
+      centre_member: await countTable('centre_member'),
+      centre_size_request: await countTable('centre_size_request')
+    };
+    assert.deepEqual(afterCounts, beforeCounts);
+    const diffsRun2 = await loadDiffSet('DESC');
+    assert.deepEqual(diffsRun2, diffsRun1);
+    assert.equal(await countGlAudit(), 1);
+
+    // SMALL #1 / N5 fallback: after 01-restore empties migration_id_map, 03b-group-masters still resolves
+    // branches by code against sn_core.branch without failing MISSING_BRANCH.
+    execFileSync(process.execPath, [migrateJs, '--step', '01-restore', '--mode', 'full', '--dump', dumpPath], { encoding: 'utf8' });
+    const outGroupFallback = execFileSync(process.execPath, [migrateJs, '--step', '03b-group-masters', '--mode', 'full'], { encoding: 'utf8' });
+    assert.match(outGroupFallback, /03b-group-masters: PASS/);
+    const [missingBranchAfter] = await pool.query(
+      `SELECT COUNT(*) AS cnt FROM sn_legacy.migration_diff d
+         JOIN sn_legacy.migration_run r ON r.id = d.run_id
+        WHERE r.id = (SELECT MAX(id) FROM sn_legacy.migration_run WHERE step_name = '03b-group-masters')
+          AND d.entity_kind = 'CENTRE_MISSING_BRANCH'`
+    );
+    assert.equal(Number(missingBranchAfter[0].cnt), 0);
+
+    // N6: No PII leaked in stdout or staging tables
+    assertNoPiiLeak([outRestore, outMasters, outGroup1, outGroup2].join('\n'), 'T-14 CLI stdout');
+    for (const tbl of ['migration_run', 'migration_diff', 'migration_decision', 'migration_id_map']) {
+      const [rows] = await pool.query(`SELECT * FROM sn_legacy.${tbl}`);
+      assertNoPiiLeak(JSON.stringify(rows), `sn_legacy.${tbl}`);
     }
   } finally {
     if (fs.existsSync(decFile)) fs.unlinkSync(decFile);

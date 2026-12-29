@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | APPROVED — Part 1 MERGED (PR #115, 2026-12-29: `03b-group-masters`, `--loan-type`, N1-N3/N5/N6); Part 2 (`04b-group-loans-replay`, preflight and compare group parts, G1-G11, N4) not built |
 | Phase | F. Group loans — `docs/order-of-work.md` |
 | Loan type | Group |
 | Branch | `feature/T-14-group-migration` |
-| PR | — |
+| PR | Part 1: [#115](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/115) merged 2026-12-29; Part 2: — |
 | Depends on | **T-45 and T-54 merged** (both APPROVED, not merged). T-07, T-08, T-09, T-10, T-12, T-32 (MERGED). Decisions 3, 6, 9, E2, N7, Q9 (DECIDED). Not needed: T-41 to T-44 |
 | Approved by / date | Owner, 2026-12-23 |
 
@@ -140,6 +140,7 @@ Member, nominee, centre membership, size request, document, tele-verification an
 | 4 | Fully paid loan is `COMPLETED` | `CLOSED` | Decision 6 |
 | 5 | Text ids as links | Numeric keys; legacy id in `migrated_from` | `T-54` |
 | 6 | Schedule rows copied nowhere else | `loan_emi` not copied | Rule 14 |
+| 7 | Member active in two centres in legacy | Both rows are dropped (neither copied as active) and listed as `MEMBER_DOUBLE_ACTIVE_CENTRE` | Rule 8 (`uk_centre_member_active`) |
 
 ## 5. Database
 

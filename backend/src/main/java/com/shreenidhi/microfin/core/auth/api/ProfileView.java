@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.core.auth.api;
 
 import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.SupportedLanguage;
 import com.shreenidhi.microfin.common.security.RoleLoanType;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -19,6 +20,7 @@ public record ProfileView(
     List<LoanType> workspaces,
     LoanType workspace,
     LoanType defaultWorkspace,
+    SupportedLanguage preferredLanguage,
     List<RoleRef> roles,
     List<BranchRef> branches,
     OffsetDateTime lastLoginAt

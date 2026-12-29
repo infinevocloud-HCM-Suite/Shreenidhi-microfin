@@ -16,6 +16,8 @@
   "startIn": "Start in",
   "startInAsk": "Ask each time",
   "startInSaved": "Start workspace updated.",
+  "language": "Language",
+  "languageSaved": "Language updated.",
   "changePasswordTitle": "Change password",
   "passwordUpdated": "Password updated."
 }

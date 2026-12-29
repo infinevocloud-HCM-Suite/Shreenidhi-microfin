@@ -18,6 +18,7 @@
     "agent-allocation": "Agent allocation",
     "customers": "Customers",
     "members": "Members",
+    "centres": "Centres",
     "penalties": "Penalties",
     "loan-accounts": "Loan Accounts",
     "loan-status": "Loan status",
@@ -44,6 +45,7 @@
     "password": "Password",
     "submit": "Sign in",
     "submitting": "Signing in...",
+    "forgotPassword": "Forgot password?",
     "downloadApp": "Download the Android app"
   },
   "workspace": {

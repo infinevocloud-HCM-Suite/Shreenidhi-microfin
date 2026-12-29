@@ -59,6 +59,7 @@ function parseCliArgs(argv) {
     step: 'all',
     mode: 'trial',
     target: 'local',
+    loanType: 'all',
     dump: null,
     sampleLimit: 5,
     confirmBackup: null,
@@ -71,6 +72,7 @@ function parseCliArgs(argv) {
     else if (arg === '--step') opts.step = argv[++i] || '';
     else if (arg === '--mode') opts.mode = (argv[++i] || '').toLowerCase();
     else if (arg === '--target') opts.target = (argv[++i] || '').toLowerCase();
+    else if (arg === '--loan-type') opts.loanType = (argv[++i] || '').toLowerCase();
     else if (arg === '--dump') opts.dump = argv[++i] || null;
     else if (arg === '--sample-limit') opts.sampleLimit = Number(argv[++i]);
     else if (arg === '--confirm-backup') opts.confirmBackup = argv[++i] || null;
@@ -82,6 +84,9 @@ function parseCliArgs(argv) {
   }
   if (!['local', 'prod'].includes(opts.target)) {
     throw new GuardError(`Invalid --target '${opts.target}'; expected local or prod`);
+  }
+  if (!['business', 'group', 'all'].includes(opts.loanType)) {
+    throw new GuardError(`Invalid --loan-type '${opts.loanType}'; expected business, group, or all`);
   }
   if (!Number.isInteger(opts.sampleLimit) || opts.sampleLimit < 1 || opts.sampleLimit > 1000) {
     throw new GuardError(`Invalid --sample-limit '${opts.sampleLimit}'; expected integer 1..1000`);
