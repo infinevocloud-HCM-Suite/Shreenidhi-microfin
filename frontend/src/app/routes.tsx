@@ -5,6 +5,7 @@ import { ChangePasswordPage } from '../features/core/auth/ChangePasswordPage';
 import { LoginPage } from '../features/core/auth/LoginPage';
 import { SelectWorkspacePage } from '../features/core/auth/SelectWorkspacePage';
 import { HomePage } from '../features/core/home/HomePage';
+import { LandingPage } from '../features/core/home/LandingPage';
 import { LocationsPage } from '../features/core/locations/LocationsPage';
 import { SharedKitPage } from '../features/dev/SharedKitPage';
 import { RoleFormPage } from '../features/core/roles/RoleFormPage';
@@ -33,6 +34,7 @@ import { UpdateRequiredPage } from '../features/core/app/UpdateRequiredPage';
 import { APP_ROUTES } from './appRoutes';
 import { AppLayout } from './layout/AppLayout';
 import { AppIndexRedirect } from './routing/AppIndexRedirect';
+import { isAppShell } from './routing/isAppShell';
 import { RequireAction } from './routing/RequireAction';
 import { RequireAuth } from './routing/RequireAuth';
 
@@ -91,7 +93,7 @@ const appChildRoutes: RouteObject[] = [
 export const router = createBrowserRouter([
   {
     path: '/',
-    element: <Navigate to="/app" replace />,
+    element: isAppShell() ? <Navigate to="/app" replace /> : <LandingPage />,
   },
   {
     path: '/login',

@@ -127,6 +127,8 @@ test.describe('T-28 Static Web App hosting config', () => {
       page.on('pageerror', (err) => pageErrors.push(err.message));
 
       await page.goto(`http://127.0.0.1:${addr.port}/`);
+      await expect(page.getByRole('link', { name: 'Login' })).toBeVisible();
+      await page.getByRole('link', { name: 'Login' }).click();
       await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
       expect(cspViolations).toEqual([]);
       expect(pageErrors).toEqual([]);
