@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.business.applications;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -216,13 +217,29 @@ class DocumentTeleVerificationIntegrationTest {
                     """.formatted(v, removedAppFileId)))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("DOCUMENT_CHECK_FILE_INVALID"));
+        // I3b, I3c, I4: every refusal above wrote nothing
+        assertThat(count("sn_business.document_verification", appId)).isZero();
+        assertThat(versionOf(appId)).isEqualTo(v);
 
-        // I9: verifier without customer.view opens customer KYC file via T-34 link
+        // I17: generic send-back at DOCUMENTS -> 400 USE_STAGE_ENDPOINT (reject at DOCUMENTS is T-34 I17)
+        mockMvc.perform(post("/api/pipeline/applications/{id}/send-back", appId)
+                .with(authentication(docAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedStage\":\"DOCUMENTS\",\"toStage\":\"APPLY\",\"reason\":\"Generic sb\"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("USE_STAGE_ENDPOINT"));
+
+        // I9: verifier without customer.view opens customer KYC file via T-34 link -> 200 + FILE_VIEW audit
         mockMvc.perform(get("/api/business/applications/{id}/files/{fileId}/link", appId, custFileIds.get(0))
                 .param("source", "CUSTOMER_FILE")
                 .with(authentication(docAuth)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.url").isNotEmpty());
+        Integer fileViewAudits = appJdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.audit_log WHERE table_name = 'customer_file' AND row_id = ? "
+                + "AND action = 'FILE_VIEW' AND user_id = ?",
+            Integer.class, custFileIds.get(0), verifier.getId());
+        assertThat(fileViewAudits).isEqualTo(1);
 
         // I2: APPROVED with all mandatory items OK -> TELE_VERIFICATION / PENDING
         String allOkChecks = buildChecksJson(custFileIds, List.of(g1FileId, g2FileId), "OK");
@@ -248,6 +265,26 @@ class DocumentTeleVerificationIntegrationTest {
                 + "AND from_stage = 'DOCUMENTS' AND kind = 'COMPLETE'",
             Integer.class, appId);
         assertThat(completeEvents).isEqualTo(1);
+
+        // I20 (document side): summary carries the checklist, the round with its checks, and no Aadhaar / PAN
+        mockMvc.perform(get("/api/business/applications/{id}/verification", appId)
+                .with(authentication(docAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.currentStage").value("TELE_VERIFICATION"))
+            .andExpect(jsonPath("$.maxTeleAttempts").value(3))
+            .andExpect(jsonPath("$.checklist.length()").value(8))
+            .andExpect(jsonPath("$.checklist[?(@.satisfied == false)]").isEmpty())
+            .andExpect(jsonPath("$.checklist[?(@.appliesTo == 'GUARANTOR')]", hasSize(2)))
+            .andExpect(jsonPath("$.documentRounds.length()").value(1))
+            .andExpect(jsonPath("$.documentRounds[0].roundNo").value(1))
+            .andExpect(jsonPath("$.documentRounds[0].result").value("APPROVED"))
+            .andExpect(jsonPath("$.documentRounds[0].verifiedBy").value(verifier.getId()))
+            .andExpect(jsonPath("$.documentRounds[0].checks.length()").value(8))
+            .andExpect(jsonPath("$.teleSubjects.length()").value(3))
+            .andExpect(jsonPath("$.teleSubjects[0].currentPhone").value("9876543210"))
+            .andExpect(jsonPath("$.teleSubjects[0].status").value("NONE"))
+            .andExpect(jsonPath("$..aadhaarNumber").doesNotExist())
+            .andExpect(jsonPath("$..panNumber").doesNotExist());
     }
 
     @Test // I5, I6, I7, I8
@@ -295,6 +332,11 @@ class DocumentTeleVerificationIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.currentStage").value("APPLY"))
             .andExpect(jsonPath("$.stageStatus").value("SENT_BACK"));
+        // I5: the CORRECTION round is saved (round 1, no checks, remarks kept)
+        assertThat(count("sn_business.document_verification", appId)).isEqualTo(1);
+        assertThat(appJdbc.queryForObject(
+            "SELECT result FROM sn_business.document_verification WHERE application_id = ? AND round_no = 1",
+            String.class, appId)).isEqualTo("CORRECTION");
 
         // Resubmit via PUT (T-34) -> back to DOCUMENTS with new version
         long sentBackV = versionOf(appId);
@@ -466,6 +508,30 @@ class DocumentTeleVerificationIntegrationTest {
             .andExpect(jsonPath("$.code").value("TELE_MAX_ATTEMPTS_REACHED"));
         assertThat(count("sn_business.tele_verification", appId)).isEqualTo(3);
 
+        // I10 / rules 6-7: rows attempt_no 1..3, guarantor_id NULL, phone / caller / date set by the server
+        List<Map<String, Object>> applicantRows = appJdbc.queryForList(
+            "SELECT attempt_no, guarantor_id, phone_called, called_by, call_date, result, next_call_on "
+                + "FROM sn_business.tele_verification WHERE application_id = ? ORDER BY attempt_no",
+            appId);
+        assertThat(applicantRows).hasSize(3);
+        for (int i = 0; i < 3; i++) {
+            Map<String, Object> row = applicantRows.get(i);
+            assertThat(((Number) row.get("attempt_no")).intValue()).isEqualTo(i + 1);
+            assertThat(row.get("guarantor_id")).isNull();
+            assertThat(row.get("phone_called")).isEqualTo("9876543230");
+            assertThat(((Number) row.get("called_by")).longValue()).isEqualTo(verifier.getId());
+            assertThat(String.valueOf(row.get("call_date"))).isEqualTo(TODAY.toString());
+            assertThat(row.get("result")).isEqualTo("UNREACHABLE");
+            assertThat(String.valueOf(row.get("next_call_on"))).isEqualTo(TODAY.plusDays(1).toString());
+        }
+        // Rule 10: each LOG_ATTEMPT writes an audit_log UPDATE on loan_application carrying the attempt ids
+        Integer logAttemptAudits = appJdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.audit_log WHERE schema_name = 'sn_business' "
+                + "AND table_name = 'loan_application' AND row_id = ? AND action = 'UPDATE' "
+                + "AND JSON_LENGTH(after_json, '$.teleAttemptIds') = 1 AND user_id = ?",
+            Integer.class, appId, verifier.getId());
+        assertThat(logAttemptAudits).isEqualTo(3);
+
         // I20: GET .../verification summary + out-of-scope 403
         mockMvc.perform(get("/api/business/applications/{id}/verification", appId)
                 .with(authentication(outOfScopeAuth)))
@@ -474,8 +540,18 @@ class DocumentTeleVerificationIntegrationTest {
                 .with(authentication(teleAuth)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.teleAttempts.length()").value(3))
+            .andExpect(jsonPath("$.teleAttempts[0].phoneCalled").value("9876543230"))
+            .andExpect(jsonPath("$.teleSubjects.length()").value(2))
+            .andExpect(jsonPath("$.teleSubjects[0].person").value("APPLICANT"))
+            .andExpect(jsonPath("$.teleSubjects[0].currentPhone").value("9876543230"))
+            .andExpect(jsonPath("$.teleSubjects[0].status").value("UNREACHABLE"))
             .andExpect(jsonPath("$.teleSubjects[0].failedCount").value(3))
-            .andExpect(jsonPath("$.teleSubjects[0].attemptsLeft").value(0));
+            .andExpect(jsonPath("$.teleSubjects[0].attemptsLeft").value(0))
+            .andExpect(jsonPath("$.teleSubjects[1].person").value("GUARANTOR_1"))
+            .andExpect(jsonPath("$.teleSubjects[1].currentPhone").value("9876500020"))
+            .andExpect(jsonPath("$.teleSubjects[1].status").value("NONE"))
+            .andExpect(jsonPath("$.teleSubjects[1].attemptsLeft").value(3))
+            .andExpect(jsonPath("$..aadhaarNumber").doesNotExist());
 
         // I19: PUT setting = 0 -> 400 INVALID_SETTING; = 5 -> 4th & 5th failed calls accepted, 6th refused
         Authentication settingsAuth = auth(verifier.getId(), Set.of(branch1.getId()), Map.of(
@@ -534,6 +610,24 @@ class DocumentTeleVerificationIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.currentStage").value("FEE"))
             .andExpect(jsonPath("$.stageStatus").value("PENDING"));
+        // I10: the COMPLETE call wrote the applicant's row as attempt 6 (3 UNREACHABLE + 2 CALL_BACK before it)
+        // and the guarantor's row as attempt 1 with the active guarantor's id and current phone
+        long g1Id = appJdbc.queryForObject(
+            "SELECT id FROM sn_business.guarantor WHERE application_id = ? AND active = 1", Long.class, appId);
+        Map<String, Object> applicantLast = appJdbc.queryForMap(
+            "SELECT attempt_no, result FROM sn_business.tele_verification WHERE application_id = ? "
+                + "AND person = 'APPLICANT' ORDER BY attempt_no DESC LIMIT 1", appId);
+        assertThat(((Number) applicantLast.get("attempt_no")).intValue()).isEqualTo(6);
+        assertThat(applicantLast.get("result")).isEqualTo("VERIFIED");
+        Map<String, Object> g1Row = appJdbc.queryForMap(
+            "SELECT attempt_no, guarantor_id, phone_called, result FROM sn_business.tele_verification "
+                + "WHERE application_id = ? AND person = 'GUARANTOR_1'", appId);
+        assertThat(((Number) g1Row.get("attempt_no")).intValue()).isEqualTo(1);
+        assertThat(((Number) g1Row.get("guarantor_id")).longValue()).isEqualTo(g1Id);
+        assertThat(g1Row.get("phone_called")).isEqualTo("9876500020");
+        assertThat(g1Row.get("result")).isEqualTo("VERIFIED");
+        int rowsAfterComplete = count("sn_business.tele_verification", appId);
+        assertThat(rowsAfterComplete).isEqualTo(7);
 
         // I14: REJECT all verified -> 400 TELE_CANNOT_REJECT_ALL_VERIFIED (move back to TELE_VERIFICATION first)
         // I13: generic send-back FEE -> TELE_VERIFICATION (allowed: current stage is FEE)
@@ -554,7 +648,13 @@ class DocumentTeleVerificationIntegrationTest {
                      "attempts":[{"person":"APPLICANT","result":"VERIFIED","remarks":"Re-checked"}]}
                     """.formatted(versionOf(appId))))
             .andExpect(status().isOk())
+            .andExpect(jsonPath("$.currentStage").value("TELE_VERIFICATION"))
             .andExpect(jsonPath("$.stageStatus").value("SENT_BACK"));
+        // I13: the row was saved while SENT_BACK (attempt 7 for the applicant)
+        assertThat(count("sn_business.tele_verification", appId)).isEqualTo(rowsAfterComplete + 1);
+        assertThat(appJdbc.queryForObject(
+            "SELECT MAX(attempt_no) FROM sn_business.tele_verification WHERE application_id = ? AND person = 'APPLICANT'",
+            Integer.class, appId)).isEqualTo(7);
 
         mockMvc.perform(post("/api/business/applications/{id}/tele-verification", appId)
                 .with(authentication(teleAuth))
@@ -575,6 +675,19 @@ class DocumentTeleVerificationIntegrationTest {
                     """.formatted(versionOf(appId))))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("STAGE_NOT_EARLIER"));
+
+        // I15: SEND_BACK to DOCUMENTS -> DOCUMENTS / SENT_BACK; then return to TELE_VERIFICATION for the APPLY case
+        mockMvc.perform(post("/api/business/applications/{id}/tele-verification", appId)
+                .with(authentication(teleAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"expectedStage":"TELE_VERIFICATION","version":%d,"action":"SEND_BACK",
+                     "toStage":"DOCUMENTS","remarks":"Re-check the PAN scan","attempts":[]}
+                    """.formatted(versionOf(appId))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.currentStage").value("DOCUMENTS"))
+            .andExpect(jsonPath("$.stageStatus").value("SENT_BACK"));
+        moveAppToStage(appId, "TELE_VERIFICATION", "PENDING");
 
         long staleTeleV = versionOf(appId);
         mockMvc.perform(post("/api/business/applications/{id}/tele-verification", appId)
@@ -625,6 +738,11 @@ class DocumentTeleVerificationIntegrationTest {
                 + "WHERE tv.application_id = ? AND g.active = 1",
             Integer.class, appId);
         assertThat(newGAttempt).isEqualTo(1);
+        // I12: the replaced guarantor's rows remain in the history under the old guarantor_id
+        Integer oldGRows = appJdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_business.tele_verification WHERE application_id = ? AND guarantor_id = ?",
+            Integer.class, appId, g1Id);
+        assertThat(oldGRows).isEqualTo(1);
 
         // I14: 3-char remarks -> 400 VALIDATION_FAILED; REJECT with REFUSED -> FAILED / REJECTED
         mockMvc.perform(post("/api/business/applications/{id}/tele-verification", appId)
