@@ -17,6 +17,8 @@ import { CustomerProfilePage } from '../features/business/customers/CustomerProf
 import { CustomersPage } from '../features/business/customers/CustomersPage';
 import { MemberProfilePage } from '../features/group/members/MemberProfilePage';
 import { MembersPage } from '../features/group/members/MembersPage';
+import { CentreDetailPage } from '../features/group/centres/CentreDetailPage';
+import { CentresPage } from '../features/group/centres/CentresPage';
 import { PenaltiesPage } from '../features/ledger/penalties/PenaltiesPage';
 import { LoanAccountsPage } from '../features/ledger/accounts/LoanAccountsPage';
 import { LoanStatementPage } from '../features/ledger/accounts/LoanStatementPage';
@@ -67,6 +69,8 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/business/customers/:id': <CustomerProfilePage />,
   '/app/group/members': <MembersPage />,
   '/app/group/members/:id': <MemberProfilePage />,
+  '/app/group/centres': <CentresPage />,
+  '/app/group/centres/:id': <CentreDetailPage />,
   '/app/penalties': <PenaltiesPage />,
   '/app/loans/status': <LoanStatusPage />,
   '/app/loans': <LoanAccountsPage />,

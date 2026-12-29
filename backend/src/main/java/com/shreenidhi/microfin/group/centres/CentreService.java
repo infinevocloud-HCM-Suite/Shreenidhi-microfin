@@ -139,7 +139,7 @@ public class CentreService {
         centreAgentRepository.saveAndFlush(initialAgent);
 
         auditLogService.record(new AuditEvent(
-            "centre", saved.getId(), AuditAction.CREATE,
+            "sn_group", "centre", saved.getId(), AuditAction.INSERT,
             null, snapshot(saved, req.agentUserId()), "Centre created"));
 
         return queryService.buildDetail(saved);
@@ -172,7 +172,7 @@ public class CentreService {
         Centre saved = centreRepository.saveAndFlush(centre);
 
         auditLogService.record(new AuditEvent(
-            "centre", saved.getId(), AuditAction.UPDATE,
+            "sn_group", "centre", saved.getId(), AuditAction.UPDATE,
             before, snapshot(saved, null), "Centre updated"));
 
         return queryService.buildDetail(saved);
@@ -206,7 +206,7 @@ public class CentreService {
         Centre saved = centreRepository.saveAndFlush(centre);
 
         auditLogService.record(new AuditEvent(
-            "centre", saved.getId(), AuditAction.STATUS,
+            "sn_group", "centre", saved.getId(), AuditAction.STATUS,
             before, Map.of("status", saved.getStatus().name()), trimToNull(req.reason())));
 
         return queryService.buildDetail(saved);
@@ -255,7 +255,7 @@ public class CentreService {
         }
 
         auditLogService.record(new AuditEvent(
-            "centre", id, AuditAction.UPDATE,
+            "sn_group", "centre", id, AuditAction.UPDATE,
             Map.of("agentUserId", String.valueOf(previousAgentId)),
             Map.of("agentUserId", String.valueOf(req.agentUserId())),
             req.reason().trim()));
@@ -438,7 +438,7 @@ public class CentreService {
         CentreSizeRequest saved = sizeRequestRepository.saveAndFlush(sizeReq);
 
         auditLogService.record(new AuditEvent(
-            "centre", centre.getId(), AuditAction.UPDATE,
+            "sn_group", "centre", centre.getId(), AuditAction.UPDATE,
             Map.of("maxMembers", oldMax),
             Map.of("maxMembers", centre.getMaxMembers()),
             "Size request #" + requestId + " approved"));

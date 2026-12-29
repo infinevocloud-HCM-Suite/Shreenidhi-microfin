@@ -181,7 +181,7 @@ public class CentreQueryService {
                     cm.getId(),
                     cm.getMemberId(),
                     m != null ? m.getMemberNumber() : "",
-                    m != null ? m.fullName() : "",
+                    m != null ? m.displayName() : "",
                     m != null ? m.getPhone() : null,
                     m != null ? m.getStatus() : null,
                     cm.isLeader(),
@@ -265,7 +265,7 @@ public class CentreQueryService {
         int page,
         int size
     ) {
-        ScopeFilter scope = CurrentUsers.hasAuthority(CentrePermissions.SIZE_APPROVE)
+        ScopeFilter scope = CurrentUsers.require().scopes().containsKey(CentrePermissions.SIZE_APPROVE)
             ? DataScopes.filter(CentrePermissions.SIZE_APPROVE)
             : DataScopes.filter(CentrePermissions.VIEW);
 

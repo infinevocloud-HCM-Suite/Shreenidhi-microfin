@@ -347,7 +347,7 @@ class CentreIntegrationTest {
         Authentication admin = fullAuth(agent1, DataScope.ALL, Set.of());
         long centre1 = createCentre(admin, groupBranch1.getId(), "Own Centre", "FRI", agent1.getId(), 1, 5)
             .path("id").asLong();
-        long centre2 = createCentre(admin, groupBranch1.getId(), "Other Centre", "SAT", agent2.getId(), 1, 5)
+        long centre2 = createCentre(fullAuth(agent2, DataScope.ALL, Set.of()), groupBranch1.getId(), "Other Centre", "SAT", agent2.getId(), 1, 5)
             .path("id").asLong();
 
         // Size request create -> duplicate 409 -> approve updates maxMembers
@@ -437,7 +437,7 @@ class CentreIntegrationTest {
             .filter(p -> p.getLoanType() == LoanType.GROUP)
             .findFirst()
             .orElseThrow();
-        long appId = TestGroupApplications.insert(appJdbc, memberId, centreId, branchId, product.getId(), SystemUser.ID);
+        long appId = TestGroupApplications.insert(appJdbc, memberId, branchId, product.getId());
         GroupLoanAccount loan = new GroupLoanAccount();
         loan.setApplicationId(appId);
         loan.setLoanNumber("G01/26-27/L001");
