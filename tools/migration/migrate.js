@@ -6,27 +6,34 @@ const STEPS = {
   '02-preflight': require('./steps/02_preflight'),
   '03-trial-masters': require('./steps/03_trial_masters'),
   '03-masters': require('./steps/03_masters'),
+  '03b-group-masters': require('./steps/03b_group_masters'),
   '04-loans-replay': require('./steps/04_loans_replay'),
   '05-compare': require('./steps/05_compare')
 };
 
 function resolveSteps(opts) {
   if (opts.step === 'all') {
-    return [
-      '01-restore',
-      '02-preflight',
-      opts.mode === 'full' ? '03-masters' : '03-trial-masters',
-      '04-loans-replay',
-      '05-compare'
-    ];
+    const steps = ['01-restore', '02-preflight'];
+    if (opts.loanType === 'business' || opts.loanType === 'all') {
+      steps.push(opts.mode === 'full' ? '03-masters' : '03-trial-masters');
+    }
+    if (opts.loanType === 'group' || opts.loanType === 'all') {
+      steps.push('03b-group-masters');
+    }
+    if (opts.loanType === 'business' || opts.loanType === 'all') {
+      steps.push('04-loans-replay');
+    }
+    steps.push('05-compare');
+    return steps;
   }
   return [opts.step];
 }
 
 function printHelp() {
   console.log(`Usage: node tools/migration/migrate.js [options]
-  --step <all|01-restore|02-preflight|03-trial-masters|03-masters|04-loans-replay|05-compare>
+  --step <all|01-restore|02-preflight|03-trial-masters|03-masters|03b-group-masters|04-loans-replay|05-compare>
   --mode <trial|full>             (default: trial)
+  --loan-type <business|group|all> (default: all)
   --target <local|prod>           (default: local)
   --dump <path/to/dump.sql>       (required for 01-restore / all)
   --sample-limit <N>              (default: 5; trial mode only)
@@ -100,4 +107,8 @@ async function main() {
   }
 }
 
-main();
+if (require.main === module) {
+  main();
+}
+
+module.exports = { resolveSteps, STEPS };

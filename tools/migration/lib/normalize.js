@@ -92,6 +92,88 @@ function isAgentRoleName(roleName) {
   return /agent/i.test(String(roleName || ''));
 }
 
+const MEETING_DAYS = new Map([
+  ['MON', 'MON'], ['MONDAY', 'MON'],
+  ['TUE', 'TUE'], ['TUESDAY', 'TUE'],
+  ['WED', 'WED'], ['WEDNESDAY', 'WED'],
+  ['THU', 'THU'], ['THURSDAY', 'THU'],
+  ['FRI', 'FRI'], ['FRIDAY', 'FRI'],
+  ['SAT', 'SAT'], ['SATURDAY', 'SAT'],
+  ['SUN', 'SUN'], ['SUNDAY', 'SUN'],
+  ['DAILY', 'DAILY'], ['EVERYDAY', 'DAILY']
+]);
+
+function normalizeMeetingDay(raw) {
+  const key = String(raw || '').trim().toUpperCase();
+  return MEETING_DAYS.get(key) || null;
+}
+
+function normalizeMeetingTime(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  const m24 = /^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(s);
+  if (m24) {
+    return `${m24[1].padStart(2, '0')}:${m24[2]}:${m24[3] || '00'}`;
+  }
+  const m12 = /^(\d{1,2}):([0-5]\d)\s*(AM|PM)$/i.exec(s);
+  if (m12) {
+    let h = Number(m12[1]);
+    if (h < 1 || h > 12) return null;
+    const ampm = m12[3].toUpperCase();
+    if (ampm === 'AM' && h === 12) h = 0;
+    else if (ampm === 'PM' && h < 12) h += 12;
+    return `${String(h).padStart(2, '0')}:${m12[2]}:00`;
+  }
+  return null;
+}
+
+function normalizeGender(raw) {
+  const s = String(raw || '').trim().toUpperCase();
+  if (s === 'M' || s === 'MALE') return 'MALE';
+  if (s === 'F' || s === 'FEMALE') return 'FEMALE';
+  if (s === 'O' || s === 'OTHER') return 'OTHER';
+  return null;
+}
+
+function normalizeMaritalStatus(raw) {
+  const s = String(raw || '').trim().toUpperCase();
+  if (['SINGLE', 'MARRIED', 'DIVORCED', 'WIDOWED'].includes(s)) return s;
+  return null;
+}
+
+const RELATION_CODES = new Set(['FATHER', 'MOTHER', 'BROTHER', 'SISTER', 'SPOUSE', 'FRIEND', 'OTHER']);
+
+function normalizeNomineeRelation(raw) {
+  const cleaned = cleanText(raw, 100);
+  if (!cleaned) return { code: 'OTHER', other: null };
+  const up = cleaned.toUpperCase();
+  if (RELATION_CODES.has(up)) {
+    return { code: up, other: null };
+  }
+  return { code: 'OTHER', other: cleaned };
+}
+
+// String-based DECIMAL(15,2) HALF_UP formatter (avoids JS float rounding on money).
+function toMoneyDecimal(raw) {
+  if (raw === null || raw === undefined) return null;
+  const s = String(raw).trim();
+  if (!s) return null;
+  if (s.startsWith('-')) return null;
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(s);
+  if (!m) return null;
+  const intPart = m[1];
+  const fracPart = m[2] || '';
+  if (fracPart.length <= 2) {
+    return `${intPart}.${fracPart.padEnd(2, '0')}`;
+  }
+  const kept = fracPart.slice(0, 2);
+  const roundDigit = Number(fracPart[2]);
+  let scaled = BigInt(intPart + kept);
+  if (roundDigit >= 5) scaled += 1n;
+  const digits = scaled.toString().padStart(3, '0');
+  return `${digits.slice(0, -2)}.${digits.slice(-2)}`;
+}
+
 module.exports = {
   cleanText,
   normalizeEmail,
@@ -104,5 +186,11 @@ module.exports = {
   normalizeUsername,
   fitsRolePermission,
   fitsBranchWorkspace,
-  isAgentRoleName
+  isAgentRoleName,
+  normalizeMeetingDay,
+  normalizeMeetingTime,
+  normalizeGender,
+  normalizeMaritalStatus,
+  normalizeNomineeRelation,
+  toMoneyDecimal
 };

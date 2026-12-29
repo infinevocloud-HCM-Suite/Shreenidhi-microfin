@@ -140,6 +140,7 @@ Member, nominee, centre membership, size request, document, tele-verification an
 | 4 | Fully paid loan is `COMPLETED` | `CLOSED` | Decision 6 |
 | 5 | Text ids as links | Numeric keys; legacy id in `migrated_from` | `T-54` |
 | 6 | Schedule rows copied nowhere else | `loan_emi` not copied | Rule 14 |
+| 7 | Member active in two centres in legacy | Both rows are dropped (neither copied as active) and listed as `MEMBER_DOUBLE_ACTIVE_CENTRE` | Rule 8 (`uk_centre_member_active`) |
 
 ## 5. Database
 
