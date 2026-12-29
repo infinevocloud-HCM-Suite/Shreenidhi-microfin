@@ -126,9 +126,9 @@ npm run test:e2e                  # Playwright, API mocked with page.route
 `http://localhost:8080/api`. Login works end to end only once T-01 adds `/api/auth/*`; until then the Playwright tests
 mock it.
 
-Backend settings added in T-00 (all optional locally, listed in `.env.example`): `FILE_STORE_DIR` (default
-`./data/files`, gitignored), `FILE_STORE_SIGNING_KEY` (required, ≥ 32 chars, outside `dev`/`test`), `MAIL_PROVIDER`
-(`log`), `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `JOB_STALE_AFTER` (`PT6H`). File preview and upload settings
+Backend settings added in T-00 (all optional locally, listed in `.env.example`): `FILE_STORE_KIND` (`local` default,
+or `blob` in production — when `blob`, set `FILE_STORE_BLOB_ENDPOINT` and `FILE_STORE_BLOB_CONTAINER`, default
+`loan-docs`), `FILE_STORE_DIR` (default `./data/files`, gitignored), `FILE_STORE_SIGNING_KEY` (required, ≥ 32 chars, outside `dev`/`test`), `MAIL_PROVIDER` (`log`), `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `JOB_STALE_AFTER` (`PT6H`). File preview and upload settings
 (`T-25`, optional; the defaults shown apply unless you set them in your `.env`): `FILE_VIEW_TTL` (`PT5M`), `FILE_MAX_IMAGE_INPUT_BYTES` (`15728640`, 15 MB),
 `FILE_MAX_IMAGE_STORED_BYTES` (`1048576`, 1 MB), `FILE_MAX_PDF_BYTES` (`10485760`, 10 MB), `FILE_MAX_CONCURRENT_IMAGE_COMPRESSIONS` (`2`, images decoded at once). Backend tests run with
 `-Duser.timezone=Asia/Kolkata` (surefire), the same zone the app sets at start-up.

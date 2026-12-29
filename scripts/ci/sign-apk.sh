@@ -28,13 +28,24 @@ mkdir -p "$(dirname "$SIGNED_APK")"
 
 "${ANDROID_BUILD_TOOLS_DIR}/zipalign" -f -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
 
-"${ANDROID_BUILD_TOOLS_DIR}/apksigner" sign \
+# PKCS12 keystores created by keytool protect the key entry with the store password,
+# even when -keypass differed at creation; try the stored key password, then fall back.
+if ! "${ANDROID_BUILD_TOOLS_DIR}/apksigner" sign \
   --ks "$KEYSTORE_PATH" \
   --ks-pass "pass:${KEYSTORE_PASS}" \
   --ks-key-alias "$KEY_ALIAS" \
   --key-pass "pass:${KEY_PASS}" \
   --out "$SIGNED_APK" \
-  "$ALIGNED_APK"
+  "$ALIGNED_APK"; then
+  echo "Key password failed; retrying with the keystore password (PKCS12 single-password store)." >&2
+  "${ANDROID_BUILD_TOOLS_DIR}/apksigner" sign \
+    --ks "$KEYSTORE_PATH" \
+    --ks-pass "pass:${KEYSTORE_PASS}" \
+    --ks-key-alias "$KEY_ALIAS" \
+    --key-pass "pass:${KEYSTORE_PASS}" \
+    --out "$SIGNED_APK" \
+    "$ALIGNED_APK"
+fi
 
 rm -f "$ALIGNED_APK"
 

@@ -368,7 +368,10 @@ Container App environment (names are the contract with later tickets; `secretref
 | `REPORT_DB_HOST` / `REPORT_DB_USER` / `REPORT_DB_PASSWORD` | primary host / `sn_report` / `db-report-password` | plain / secretref. No replica (owner 2026-12-23) |
 | `APP_JWT_SECRET` | `app-jwt-secret` | secretref (T-01) |
 | `FILE_STORE_SIGNING_KEY` | `file-store-signing-key` | secretref (T-00) |
-| `FILE_STORE_DIR` | `/tmp/files` | plain. Temporary disk; no uploads in production before T-29 (open question 7) |
+| `FILE_STORE_KIND` | `blob` | plain _(T-29; replaces `FILE_STORE_DIR` `/tmp/files`)_ |
+| `FILE_STORE_BLOB_ENDPOINT` | `https://<storageName>.blob.<storage suffix>` | plain, from Bicep _(T-29)_ |
+| `FILE_STORE_BLOB_CONTAINER` | `loan-docs` | plain _(T-29)_ |
+| `AZURE_CLIENT_ID` | client id of `id-sn-app-prod` | plain, not a secret; lets the Azure sign-in pick the user-assigned identity _(T-29)_ |
 | `MAIL_PROVIDER` | `log` | plain, until a mail ticket |
 | `CORS_ALLOWED_ORIGINS` | `https://<webHost>,https://localhost` | plain |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | `appi-sn-prod` connection string (Bicep output) | plain |

@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | D. Migration and Azure (new, owner 2026-12-23) — `docs/order-of-work.md` |
 | Loan type | Both (`sn_core`, `sn_business`, `sn_group`) |
 | Branch | `feature/T-54-remaining-target-tables` (from `develop`) |
-| PR | — |
+| PR | #100 (merged 2026-12-23) |
 | Depends on | T-07, T-32, T-33, T-47 (MERGED); **T-34 (APPROVED, in build): must be merged before this ticket is built**, its `loan_application`, `guarantor` and `application_file` are referenced here. Decisions 4, 9, A1, I1 (DECIDED) |
 | Approved by / date | Owner, 2026-12-23 |
 
@@ -157,9 +157,12 @@ Paths are under `src/main/java/sreenidhi/microfinanceSystem/`. `be-gl` rules are
 > **Flyway version:** `V27`. `develop` is at `V22`; this round reserves T-34 = `V23`, T-21 = `V24`, T-20 = `V25`,
 > T-52 = `V26` (seed only after this ticket, see §13). `V27` needs T-34's `V23`. If built in another order, take
 > the next free number on `develop` before merge.
+>
+> _(corrected 2026-12-23: built and merged as `V26`, since T-21 took `V23`, T-34 `V24` and T-20 `V25`; verified in
+> `backend/src/main/resources/db/migration/V26__T-54_remaining_target_tables.sql:1-2`. Read `V27` in this spec as `V26`.)_
 
 ```sql
--- backend/src/main/resources/db/migration/V27__T-54_remaining_target_tables.sql
+-- backend/src/main/resources/db/migration/V26__T-54_remaining_target_tables.sql
 -- T-54: the 20 target tables not created by earlier tickets (2 sn_core, 6 sn_business, 12 sn_group).
 -- Tables only: no permission, menu or setting rows. Needs V23 (T-34: loan_application, guarantor,
 -- application_file). No cross-schema foreign keys (database.md).
@@ -339,7 +342,8 @@ CREATE TABLE sn_business.shop_verification (
     CONSTRAINT fk_biz_shop_verif_app    FOREIGN KEY (application_id) REFERENCES sn_business.loan_application (id),
     CONSTRAINT ck_biz_shop_verif_result CHECK (result IN ('APPROVED', 'REJECTED')),
     CONSTRAINT ck_biz_shop_verif_cause  CHECK ((result = 'APPROVED' AND reject_cause IS NULL)
-        OR (result = 'REJECTED' AND reject_cause IN ('NOT_VERIFIED', 'SHOP_NOT_FOUND', 'BUSINESS_CLOSED'))),
+        OR (result = 'REJECTED' AND reject_cause IS NOT NULL   -- corrected 2026-12-23: verified in V26:181-183
+            AND reject_cause IN ('NOT_VERIFIED', 'SHOP_NOT_FOUND', 'BUSINESS_CLOSED'))),
     CONSTRAINT ck_biz_shop_verif_flags  CHECK (address_verified IN (0, 1) AND activity_verified IN (0, 1)
         AND existence_verified IN (0, 1)),
     CONSTRAINT ck_biz_shop_verif_round  CHECK (round_no >= 1)
