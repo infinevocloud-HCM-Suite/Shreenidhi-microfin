@@ -360,8 +360,7 @@ class AuditorExportIntegrationTest {
     }
 
     private BusinessLoanAccount saveLoan(String loanNumber, Long customerId, LocalDate disbursedOn) {
-        long appId = TestBusinessApplications.insert(jdbc, bizProdId, customerId, branch1.getId(),
-            new BigDecimal("10000.00"), new BigDecimal("2.0000"), 100);
+        long appId = TestBusinessApplications.insert(jdbc, customerId, branch1.getId(), bizProdId);
         BusinessLoanAccount loan = new BusinessLoanAccount();
         loan.setApplicationId(appId);
         loan.setLoanNumber(loanNumber);
@@ -369,18 +368,21 @@ class AuditorExportIntegrationTest {
         loan.setBorrowerId(customerId);
         loan.setBranchId(branch1.getId());
         loan.setPrincipal(new BigDecimal("10000.00"));
-        loan.setRate(new BigDecimal("2.0000"));
-        loan.setRateBasis(RateBasis.MONTHLY);
+        loan.setInterestRate(new BigDecimal("24.0000"));
+        loan.setRateBasis(RateBasis.ANNUAL);
         loan.setInterestMethod(InterestMethod.FLAT);
-        loan.setRepaymentFrequency(RepaymentFrequency.DAILY);
-        loan.setTenure(100);
+        loan.setTenureMonths(10);
+        loan.setRepaymentFrequency(RepaymentFrequency.MONTHLY);
+        loan.setTotalInterest(new BigDecimal("2000.00"));
+        loan.setTotalReceivable(new BigDecimal("12000.00"));
+        loan.setInstalmentAmount(new BigDecimal("1200.00"));
+        loan.setInstalmentCount(10);
         loan.setDisbursedOn(disbursedOn);
-        loan.setFirstDueDate(disbursedOn.plusDays(1));
-        loan.setMaturityDate(disbursedOn.plusDays(100));
-        loan.setTotalInterest(new BigDecimal("666.67"));
-        loan.setTotalRepayable(new BigDecimal("10666.67"));
-        loan.setCachedOutstanding(new BigDecimal("10666.67"));
+        loan.setStartDate(disbursedOn);
+        loan.setEndDate(disbursedOn.plusMonths(10));
         loan.setStatus(LoanStatus.ACTIVE);
+        loan.setStatusChangedAt(disbursedOn.atStartOfDay());
+        loan.setCachedOutstanding(new BigDecimal("12000.00"));
         return bizAccounts.saveAndFlush(loan);
     }
 
@@ -390,8 +392,9 @@ class AuditorExportIntegrationTest {
             PreparedStatement ps = con.prepareStatement(
                 "INSERT INTO sn_business.loan_receipt "
                     + "(loan_id, receipt_number, receipt_date, amount, mode, status, emi_only, collected_by, "
-                    + "recorded_by, request_id, reverses_receipt_id, created_at, created_by) "
-                    + "VALUES (?, ?, ?, ?, 'CASH', 'POSTED', 0, 1, 1, ?, ?, ?, 1)",
+                    + "recorded_by, recorded_at, request_id, reverses_receipt_id, "
+                    + "outstanding_after, instalment_due_after, charges_due_after, created_at, created_by) "
+                    + "VALUES (?, ?, ?, ?, 'CASH', 'POSTED', 0, 1, 1, NOW(3), ?, ?, 1000.00, 1000.00, 0.00, ?, 1)",
                 Statement.RETURN_GENERATED_KEYS);
             ps.setLong(1, loanId);
             ps.setString(2, rcptNo);

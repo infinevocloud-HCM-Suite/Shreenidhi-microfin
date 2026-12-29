@@ -70,12 +70,17 @@ async function seedSession(page: Page, actions: string[]) {
     {
       key: SESSION_STORAGE_KEY,
       value: {
+        status: 'authenticated',
         accessToken: 'e2e-token',
-        refreshToken: 'e2e-refresh',
-        user: { id: 1, username: 'auditor.user', fullName: 'Auditor User', loanType: 'BUSINESS', mustResetPassword: false },
+        user: {
+          id: 1,
+          username: 'auditor.user',
+          displayName: 'Auditor User',
+          workspaces: ['BUSINESS'],
+          branchIds: [1],
+        },
+        workspace: 'BUSINESS',
         actions,
-        branchIds: [1],
-        language: 'en',
       },
     },
   );
