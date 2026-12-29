@@ -13,14 +13,14 @@ Working days count Monday to Saturday.
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 12 |
+| NOT-STARTED | 11 |
 | APPROVED | 2 |
 | IN-BUILD | 3 |
-| MERGED | 33 |
+| MERGED | 34 |
 | ABANDONED | 9 |
 | **Total** | **59** |
 
-Progress: 272 of 380 estimated days merged (72%).
+Progress: 280 of 380 estimated days merged (74%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
@@ -32,7 +32,7 @@ Progress: 272 of 380 estimated days merged (72%).
 | E. Polish | 1 | 1 | 0 | 1 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
 | F. Group loans | 7 | 1 | 1 | 48 |
-| G. Later | 4 | 0 | 2 | 18 |
+| G. Later | 4 | 1 | 2 | 18 |
 <!-- summary:end -->
 
 ## Tickets
@@ -89,7 +89,7 @@ Progress: 272 of 380 estimated days merged (72%).
 | T-40 | Forgot password by email link | Both | Low | G. Later | S | 2 | T-01 | IN-BUILD |  |  | 2026-12-28 | 2026-12-28 |  |  |  |  |  | spec [T-40](features/T-40-forgot-password/spec.md) approved 2026-12-28 |
 | T-48 | Receipt to customer by SMS or WhatsApp via outbox | Both | Low | G. Later | M | 4 | T-08, T-26 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-49 | Kannada and per-user language | Both | Low | G. Later | M | 4 | T-00 | IN-BUILD |  |  | 2026-12-28 | 2026-12-28 |  |  |  |  |  | new; spec [T-49](features/T-49-kannada-user-language/spec.md) drafted and approved 2026-12-28 |
-| T-50 | Offline collection queue on the phone | Both | Low | G. Later | L | 8 | T-20 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-50 | Offline collection queue on the phone | Both | Low | G. Later | L | 8 | T-20 | MERGED | Krushna Sonalkar | S Banerjee (owner) | 2026-12-28 | 2026-12-28 | #121 | 2026-12-29 | 2026-12-29 |  | 1 | new; spec [T-50](features/T-50-offline-collection-queue/spec.md) approved 2026-12-28 (on the feature branch, not via /approve); frontend-only, no Flyway, no endpoint: IndexedDB dues/payment-mode cache and FIFO single-flight receipt queue reusing the T-08 `requestId`; built on side branch, owner review 2026-12-29: no LARGE, SMALL fixed in session (mid-pass enqueue rerun, SYNCING recovery, unfiltered dues cache, FAILED in banner amount, E2E-3 race); PR #121 opened by the owner as merge vehicle, CI all green, merged 2026-12-29; manual M1 (APK airplane mode) pending until the release smoke test |
 | T-51 | Join the shared platform network: Container Apps in `snet-sn-cae`, private endpoints, shared Front Door | Core | Medium | D. Migration and Azure | M | 4 | T-28, T-30 | APPROVED |  |  | 2026-12-15 |  |  |  |  |  |  | new (owner 2026-12-14, decisions P-3, P-3b); needs the shared production network; spec [T-51](features/T-51-shared-platform-network/spec.md) drafted 2026-12-14 and approved 2026-12-15 (owner OK) against the APPROVED (unmerged) T-28/T-30 specs; T-28 (PR #84) and T-30 (PR #87) are now merged; build waits only for the shared platform network |
 | T-02 | Stop reading loan type and role from headers | Both | - | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | not needed in a new app; folded into T-03 |
 | T-15 | Remove old money tables and copied fields | Both | - | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | new schemas start clean |
@@ -122,7 +122,7 @@ are not counted against the developer. Read the figures with the ticket mix in m
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Aishwariya | 0 | 5 | 40 | 14 | 286% | 0.2 | 1.2 | 0 | 0 |
 | Biren | 0 | 5 | 24 | 13 | 185% | 0.2 | 1.4 | 0 | 0 |
-| Krushna Sonalkar | 0 | 4 | 26 | 16 | 163% | 0.3 | 1.3 | 0 | 0 |
+| Krushna Sonalkar | 0 | 5 | 34 | 18 | 189% | 0.2 | 1.2 | 0 | 0 |
 | Mohit | 2 | 1 | 1 | 5 | 20% | 0.0 | 0.0 | 0 | 0 |
 | S Banerjee | 0 | 0 | 0 | - | - | - | - | 0 | 0 |
 | Sarthak | 0 | 9 | 74 | 18 | 411% | 0.3 | 1.4 | 0 | 0 |

@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | G. Later — `docs/order-of-work.md` |
 | Loan type | Both (shared `frontend/src/features/ledger/collection/` for `BUSINESS` and `GROUP`) |
 | Branch | `feature/T-50-offline-collection-queue` (from `develop`) |
-| PR | — |
+| PR | #121 (merged 2026-12-29) |
 | Depends on | `T-20` (#97, MERGED) · `T-08` (#50, MERGED) · decision `N2` (DECIDED) |
 | Approved by / date | Owner, 2026-12-28 |
 
