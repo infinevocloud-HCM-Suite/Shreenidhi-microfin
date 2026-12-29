@@ -85,7 +85,7 @@ async function computeGroupPreflightCounts(pool, legacyTables) {
     groupMembersCount: legacyTables.has('members')
       ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.members`)
       : 0,
-    groupMembersBadAadhaar: 0,
+    groupMembersInvalidAadhaar: 0,
     groupMembersDuplicateAadhaar: 0,
     groupLoansCount: legacyTables.has('member_loans')
       ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.member_loans`)
@@ -97,7 +97,7 @@ async function computeGroupPreflightCounts(pool, legacyTables) {
   if (legacyTables.has('members')) {
     const mCols = await columnSet(pool, 'sn_legacy', 'members');
     if (mCols.has('aadhaar_card_number')) {
-      out.groupMembersBadAadhaar = await safeCount(
+      out.groupMembersInvalidAadhaar = await safeCount(
         pool,
         `SELECT COUNT(*) FROM sn_legacy.members WHERE aadhaar_card_number IS NULL OR REPLACE(REPLACE(TRIM(aadhaar_card_number), ' ', ''), '-', '') NOT REGEXP '^[0-9]{12}$'`
       );
