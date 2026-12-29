@@ -187,11 +187,14 @@ class GroupLoanMigrationIntegrationTest {
             "SELECT COUNT(*) FROM sn_group.loan_receipt WHERE loan_id = ? AND status = 'POSTED'", Integer.class, loanId);
         assertThat(rcpts).isEqualTo(2);
 
-        BigDecimal otherFee = jdbc.queryForObject(
-            "SELECT other_fee_amount FROM sn_group.processing_fee WHERE application_id = "
+        Map<String, Object> fee = jdbc.queryForMap(
+            "SELECT fee_amount, other_fee_amount, amount_paid, payment_status FROM sn_group.processing_fee WHERE application_id = "
                 + "(SELECT application_id FROM sn_group.loan_account WHERE id = ?)",
-            BigDecimal.class, loanId);
-        assertThat(otherFee).isEqualByComparingTo("50.00");
+            loanId);
+        assertThat((BigDecimal) fee.get("fee_amount")).isEqualByComparingTo("200.00");
+        assertThat((BigDecimal) fee.get("other_fee_amount")).isEqualByComparingTo("50.00");
+        assertThat((BigDecimal) fee.get("amount_paid")).isEqualByComparingTo("200.00");
+        assertThat(fee.get("payment_status")).isEqualTo("PAID");
 
         BigDecimal dr = jdbc.queryForObject(
             "SELECT COALESCE(SUM(amount), 0) FROM sn_group.journal_line WHERE direction = 'DEBIT'", BigDecimal.class);
@@ -207,6 +210,10 @@ class GroupLoanMigrationIntegrationTest {
             "SELECT id, repayment_frequency, instalment_count FROM sn_group.loan_account WHERE migrated_from = '2'");
         assertThat(daily.get("repayment_frequency")).isEqualTo("DAILY");
         assertThat(((Number) daily.get("instalment_count")).intValue()).isEqualTo(90);
+        java.sql.Date dailyFirstDue = jdbc.queryForObject(
+            "SELECT due_date FROM sn_group.loan_installment WHERE loan_id = ? AND seq_no = 1",
+            java.sql.Date.class, ((Number) daily.get("id")).longValue());
+        assertThat(dailyFirstDue.toLocalDate().toString()).isEqualTo("2026-01-02");
 
         Map<String, Object> monthly = jdbc.queryForMap(
             "SELECT id, repayment_frequency, instalment_count FROM sn_group.loan_account WHERE migrated_from = '3'");
@@ -223,18 +230,38 @@ class GroupLoanMigrationIntegrationTest {
     void g3_openPaidAndWaivedPenaltiesMatchNetFixture() {
         Long loanId = jdbc.queryForObject(
             "SELECT id FROM sn_group.loan_account WHERE migrated_from = '4'", Long.class);
+        Integer penaltyCharges = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_group.loan_charge WHERE loan_id = ? AND charge_type = 'PENALTY'",
+            Integer.class, loanId);
+        Integer waiverCharges = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_group.loan_charge WHERE loan_id = ? AND charge_type = 'WAIVER'",
+            Integer.class, loanId);
+        // 4 legacy penalty rows -> 4 PENALTY charges (partly-paid-then-waived GPEN-6 stays 1 charge + 1 WAIVER).
+        assertThat(penaltyCharges).isEqualTo(4);
+        assertThat(waiverCharges).isEqualTo(2);
+
+        Map<String, Object> gp6 = jdbc.queryForMap(
+            "SELECT id, amount FROM sn_group.loan_charge "
+                + "WHERE loan_id = ? AND charge_type = 'PENALTY' AND migrated_from = 'GPEN-6'",
+            loanId);
+        assertThat((BigDecimal) gp6.get("amount")).isEqualByComparingTo("80.00");
+        BigDecimal gp6Waiver = jdbc.queryForObject(
+            "SELECT amount FROM sn_group.loan_charge WHERE reverses_charge_id = ? AND charge_type = 'WAIVER'",
+            BigDecimal.class, ((Number) gp6.get("id")).longValue());
+        assertThat(gp6Waiver).isEqualByComparingTo("-50.00");
+
         BigDecimal netPenalty = jdbc.queryForObject(
             "SELECT COALESCE(SUM(amount), 0) FROM sn_group.loan_charge "
                 + "WHERE loan_id = ? AND charge_type IN ('PENALTY', 'WAIVER')",
             BigDecimal.class, loanId);
-        assertThat(netPenalty).isEqualByComparingTo("175.00");
+        assertThat(netPenalty).isEqualByComparingTo("205.00");
 
         BigDecimal penAllocated = jdbc.queryForObject(
             "SELECT COALESCE(SUM(a.amount), 0) FROM sn_group.loan_allocation a "
                 + "JOIN sn_group.loan_receipt r ON r.id = a.receipt_id "
                 + "WHERE r.loan_id = ? AND a.kind = 'PENALTY'",
             BigDecimal.class, loanId);
-        assertThat(penAllocated).isEqualByComparingTo("75.00");
+        assertThat(penAllocated).isEqualByComparingTo("105.00");
     }
 
     @Test
@@ -300,19 +327,28 @@ class GroupLoanMigrationIntegrationTest {
     @Test
     @Order(7)
     void g7_and_g8_missingDisbursementMissingRateAndOneTimeFormula() {
-        // G7: No disbursement -> skipped & listed; missing rate -> skipped & listed
+        // G7: No disbursement -> skipped & listed; missing rate -> skipped & listed; zero orphan DISBURSED apps
         assertThat(countWhere("sn_group.loan_account", "migrated_from = '8'")).isEqualTo(0);
+        assertThat(countWhere("sn_group.member_loan_application", "migrated_from = '8'")).isEqualTo(0);
         assertThat(countDiff("ML-8", "MISSING_DISBURSEMENT")).isEqualTo(1);
 
         assertThat(countWhere("sn_group.loan_account", "migrated_from = '9'")).isEqualTo(0);
+        assertThat(countWhere("sn_group.member_loan_application", "migrated_from = '9'")).isEqualTo(0);
         assertThat(countDiff("ML-9", "MISSING_RATE")).isEqualTo(1);
 
-        // G8: NULL basis matching formula -> migrated; NULL basis not matching -> skipped & listed
+        // G8: NULL basis matching formula on loan_amount -> migrated even when disbursed_amount != loan_amount;
+        // blank stage on disbursed loan -> NULL current_stage + STAGE_NOT_SET diff.
+        Map<String, Object> app10 = jdbc.queryForMap(
+            "SELECT rate_basis, current_stage FROM sn_group.member_loan_application WHERE migrated_from = '10'");
+        assertThat(app10.get("rate_basis")).isEqualTo("MONTHLY");
+        assertThat(app10.get("current_stage")).isNull();
+        assertThat(countDiff("ML-10", "STAGE_NOT_SET")).isEqualTo(1);
         String basis10 = jdbc.queryForObject(
             "SELECT rate_basis FROM sn_group.loan_account WHERE migrated_from = '10'", String.class);
         assertThat(basis10).isEqualTo("MONTHLY");
 
         assertThat(countWhere("sn_group.loan_account", "migrated_from = '11'")).isEqualTo(0);
+        assertThat(countWhere("sn_group.member_loan_application", "migrated_from = '11'")).isEqualTo(0);
         assertThat(countDiff("ML-11", "INVALID_ONE_TIME_INTEREST")).isEqualTo(1);
 
         // Applied unknown stage -> NULL stage + STAGE_NOT_SET diff; Rejected -> REJECTED status
@@ -458,14 +494,14 @@ class GroupLoanMigrationIntegrationTest {
             + "interest_basis VARCHAR(20) NULL, tenure_months INT NULL, interest_amount DECIMAL(15,2) NULL, "
             + "total_payable_amount DECIMAL(15,2) NULL, emi_frequency VARCHAR(20) NULL, miscellenous_fee DECIMAL(15,2) NULL, "
             + "loan_purpose VARCHAR(200) NULL, stage VARCHAR(50) NULL, status VARCHAR(30) NOT NULL, "
-            + "applied_on DATE NOT NULL, rejection_reason VARCHAR(500) NULL)");
+            + "applied_date DATE NOT NULL, rejection_reason VARCHAR(500) NULL)");
         jdbc.execute("CREATE TABLE sn_legacy.loan_televerification ("
             + "id BIGINT PRIMARY KEY, member_loan_id VARCHAR(255) NOT NULL, call_date DATE NULL, "
             + "called_by VARCHAR(50) NULL, call_status VARCHAR(30) NULL, result VARCHAR(30) NULL, remarks VARCHAR(500) NULL)");
         jdbc.execute("CREATE TABLE sn_legacy.loan_processing_fee ("
-            + "id BIGINT PRIMARY KEY, member_loan_id VARCHAR(255) NOT NULL, fee_percent DECIMAL(9,4) NULL, "
-            + "fee_amount DECIMAL(15,2) NULL, amount_received DECIMAL(15,2) NULL, payment_mode VARCHAR(30) NULL, "
-            + "status VARCHAR(20) NULL, paid_date DATE NULL, collected_by VARCHAR(50) NULL)");
+            + "id BIGINT PRIMARY KEY, member_loan_id VARCHAR(255) NOT NULL, processing_fee DECIMAL(9,4) NULL, "
+            + "fee_amount DECIMAL(15,2) NULL, fee_amount_received DECIMAL(15,2) NULL, payment_mode VARCHAR(30) NULL, "
+            + "payment_status VARCHAR(20) NULL, paid_date DATE NULL, collected_by VARCHAR(50) NULL)");
         jdbc.execute("CREATE TABLE sn_legacy.loan_disbursement ("
             + "id BIGINT PRIMARY KEY, member_loan_id VARCHAR(255) NOT NULL, disbursed_amount DECIMAL(15,2) NOT NULL, "
             + "disbursed_date DATE NULL, payment_mode VARCHAR(30) NULL, reference_number VARCHAR(80) NULL, disbursed_by VARCHAR(50) NULL)");
@@ -475,14 +511,15 @@ class GroupLoanMigrationIntegrationTest {
         jdbc.execute("CREATE TABLE sn_legacy.loan_penalty ("
             + "id BIGINT PRIMARY KEY, member_loan_id VARCHAR(255) NOT NULL, emi_id VARCHAR(255) NULL, "
             + "penalty_amount DECIMAL(15,2) NOT NULL, paid_amount DECIMAL(15,2) NULL, penalty_status VARCHAR(30) NOT NULL, "
-            + "calculated_date DATE NULL, waived_date DATETIME NULL, waived_by VARCHAR(50) NULL, waive_reason VARCHAR(500) NULL)");
+            + "calculated_date DATE NULL, waived_at DATETIME NULL, waived_by VARCHAR(50) NULL, waive_reason VARCHAR(500) NULL)");
         jdbc.execute("CREATE TABLE sn_legacy.loan_collection ("
             + "id BIGINT PRIMARY KEY, member_loan_id VARCHAR(255) NOT NULL, receipt_id VARCHAR(40) NULL, "
             + "collected_amount DECIMAL(15,2) NULL, collection_date DATE NULL, payment_mode VARCHAR(30) NULL, collected_by VARCHAR(50) NULL)");
         jdbc.execute("CREATE TABLE sn_legacy.loan_collection_receipt ("
             + "id BIGINT PRIMARY KEY, receipt_id VARCHAR(40) NOT NULL, member_loan_id VARCHAR(255) NOT NULL, "
             + "total_amount DECIMAL(15,2) NOT NULL, payment_mode VARCHAR(30) NULL, reference_number VARCHAR(80) NULL, "
-            + "collected_by VARCHAR(50) NULL, collection_date DATE NULL, emi_only BIT(1) DEFAULT b'0')");
+            + "collected_by VARCHAR(50) NULL, collection_date DATE NULL, emi_only BIT(1) DEFAULT b'0', "
+            + "emi_applied_amount DECIMAL(15,2) NULL, penalty_applied_amount DECIMAL(15,2) NULL)");
         jdbc.execute("CREATE TABLE sn_legacy.loan_foreclosure ("
             + "id BIGINT PRIMARY KEY, member_loan_id VARCHAR(255) NOT NULL, outstanding_amount DECIMAL(15,2) NULL, "
             + "penalty_amount DECIMAL(15,2) NULL, penalty_waived_amount DECIMAL(15,2) NULL, rebate_amount DECIMAL(15,2) NULL, "
@@ -499,7 +536,7 @@ class GroupLoanMigrationIntegrationTest {
             + "(7, 'ML-7', 'M007', 'C001', 10000.00, 2.0000, 'MONTHLY', 3, 600.00, 10600.00, 'MONTHLY', 0.00, 'Closed G6', 'DISBURSED', 'COMPLETED', '2026-01-01', NULL),"
             + "(8, 'ML-8', 'M001', 'C001', 10000.00, 2.0000, 'MONTHLY', 3, 600.00, 10600.00, 'MONTHLY', 0.00, 'NoDisb G7', 'DISBURSED', 'ACTIVE', '2026-01-01', NULL),"
             + "(9, 'ML-9', 'M002', 'C001', 10000.00, NULL, 'MONTHLY', 3, 600.00, 10600.00, 'MONTHLY', 0.00, 'NoRate G7', 'DISBURSED', 'ACTIVE', '2026-01-01', NULL),"
-            + "(10, 'ML-10', 'M003', 'C001', 10000.00, 2.0000, NULL, 3, 600.00, 10600.00, 'MONTHLY', 0.00, 'OneTimeFit G8', 'DISBURSED', 'ACTIVE', '2026-01-01', NULL),"
+            + "(10, 'ML-10', 'M003', 'C001', 10000.00, 2.0000, NULL, 3, 600.00, 10600.00, 'MONTHLY', 0.00, 'OneTimeFit G8', '', 'ACTIVE', '2026-01-01', NULL),"
             + "(11, 'ML-11', 'M004', 'C001', 10000.00, 2.0000, NULL, 3, 900.00, 10900.00, 'MONTHLY', 0.00, 'OneTimeBad G8', 'DISBURSED', 'ACTIVE', '2026-01-01', NULL),"
             + "(12, 'ML-12', 'M001', 'C001', 10000.00, 2.0000, 'MONTHLY', 3, 600.00, 10600.00, 'WEEKLY', 0.00, 'AppliedApp', 'UNKNOWN_CUSTOM', 'APPLIED', '2026-01-05', NULL),"
             + "(13, 'ML-13', 'M002', 'C001', 10000.00, 2.0000, 'MONTHLY', 3, 600.00, 10600.00, 'WEEKLY', 0.00, 'RejectedApp', 'TELE_PENDING', 'REJECTED', '2026-01-06', 'Rejected synthetic')");
@@ -509,7 +546,7 @@ class GroupLoanMigrationIntegrationTest {
         jdbc.update("INSERT INTO sn_legacy.loan_processing_fee VALUES "
             + "(1, 'ML-1', 2.0000, 200.00, 200.00, 'CASH', 'PAID', '2026-01-01', '10002')");
 
-        // Disbursements (no row for ML-8 -> G7)
+        // Disbursements (no row for ML-8 -> G7; ML-10 disbursed 9800 != loan_amount 10000 to verify single Rule 16 check)
         jdbc.update("INSERT INTO sn_legacy.loan_disbursement VALUES "
             + "(1, 'ML-1', 10000.00, '2026-01-01', 'BANK_TRANSFER', 'GD-1', '10002'),"
             + "(2, 'ML-2', 10000.00, '2026-01-01', 'CASH', NULL, '10002'),"
@@ -518,7 +555,7 @@ class GroupLoanMigrationIntegrationTest {
             + "(5, 'ML-5', 10000.00, '2026-01-01', 'CASH', NULL, '10002'),"
             + "(6, 'ML-6', 10000.00, '2026-01-01', 'CASH', NULL, '10002'),"
             + "(7, 'ML-7', 10000.00, '2026-01-01', 'CASH', NULL, '10002'),"
-            + "(10, 'ML-10', 10000.00, '2026-01-01', 'CASH', NULL, '10002'),"
+            + "(10, 'ML-10', 9800.00, '2026-01-01', 'CASH', NULL, '10002'),"
             + "(11, 'ML-11', 10000.00, '2026-01-01', 'CASH', NULL, '10002')");
 
         // First due dates for weekly & monthly loans
@@ -531,21 +568,24 @@ class GroupLoanMigrationIntegrationTest {
             + "(6, 'E-7-1', 'ML-7', 1, '2026-02-01', 3533.33, 0.00),"
             + "(7, 'E-10-1', 'ML-10', 1, '2026-02-01', 3533.33, 0.00)");
 
-        // G3 (open 100, paid 75, waived 50) -> waived before GR-401 receipt pays the 75 penalty; open penalty added after
+        // G3: open 100 (2026-02-05), paid 75 (2026-02-01), full waiver 50 (2026-02-02 -> 2026-02-03),
+        // and partly-paid-then-waived 80 / 30 (2026-01-30, GR-400 pays 30 on 2026-01-31, remaining 50 waived 2026-02-03)
         jdbc.update("INSERT INTO sn_legacy.loan_penalty VALUES "
             + "(1, 'ML-4', 'E-4-1', 100.00, 0.00, 'UNPAID', '2026-02-05', NULL, NULL, 'Open penalty'),"
             + "(2, 'ML-4', 'E-4-1', 75.00, 75.00, 'PAID', '2026-02-01', NULL, NULL, 'Paid penalty'),"
             + "(3, 'ML-4', 'E-4-1', 50.00, 0.00, 'WAIVED', '2026-02-02', '2026-02-03 10:00:00', '10003', 'Waived penalty'),"
             + "(4, 'ML-5', 'E-5-1', 100.00, 0.00, 'UNPAID', '2026-01-10', NULL, NULL, 'Untouched by emi_only'),"
-            + "(5, 'ML-6', 'E-6-1', 100.00, 0.00, 'UNPAID', '2026-02-05', NULL, NULL, 'Foreclosure waives')");
+            + "(5, 'ML-6', 'E-6-1', 100.00, 0.00, 'UNPAID', '2026-02-05', NULL, NULL, 'Foreclosure waives'),"
+            + "(6, 'ML-4', 'E-4-1', 80.00, 30.00, 'WAIVED', '2026-01-30', '2026-02-03 10:00:00', '10003', 'Partly paid then waived')");
 
-        // G1 (2 receipts), G3 (on 2026-02-04 after waiver: covers 75 paid penalty + 225 EMI), G4 (emi_only=1), G6 (10600 full)
+        // G1 (2 receipts), G3 (GR-400 pays 30 on GPEN-6; GR-401 pays 75 GPEN-2 + 225 EMI), G4 (emi_only=1), G6 (10600 full)
         jdbc.update("INSERT INTO sn_legacy.loan_collection_receipt VALUES "
-            + "(1, 'GR-101', 'ML-1', 500.00, 'CASH', NULL, '10002', '2026-01-08', b'0'),"
-            + "(2, 'GR-102', 'ML-1', 500.00, 'UPI', 'GUTR-102', '10002', '2026-01-15', b'0'),"
-            + "(3, 'GR-401', 'ML-4', 300.00, 'CASH', NULL, '10002', '2026-02-04', b'0'),"
-            + "(4, 'GR-501', 'ML-5', 500.00, 'CASH', NULL, '10002', '2026-01-12', b'1'),"
-            + "(5, 'GR-701', 'ML-7', 10600.00, 'BANK_TRANSFER', 'GBNK-701', '10002', '2026-02-10', b'0')");
+            + "(1, 'GR-101', 'ML-1', 500.00, 'CASH', NULL, '10002', '2026-01-08', b'0', 500.00, 0.00),"
+            + "(2, 'GR-102', 'ML-1', 500.00, 'UPI', 'GUTR-102', '10002', '2026-01-15', b'0', 500.00, 0.00),"
+            + "(3, 'GR-401', 'ML-4', 300.00, 'CASH', NULL, '10002', '2026-02-04', b'0', 225.00, 75.00),"
+            + "(4, 'GR-501', 'ML-5', 500.00, 'CASH', NULL, '10002', '2026-01-12', b'1', 500.00, 0.00),"
+            + "(5, 'GR-701', 'ML-7', 10600.00, 'BANK_TRANSFER', 'GBNK-701', '10002', '2026-02-10', b'0', 10600.00, 0.00),"
+            + "(6, 'GR-400', 'ML-4', 30.00, 'CASH', NULL, '10002', '2026-01-31', b'0', 0.00, 30.00)");
 
         // G5 foreclosure with waived penalty 100 + rebate 200 -> 10400 settlement
         jdbc.update("INSERT INTO sn_legacy.loan_foreclosure VALUES "

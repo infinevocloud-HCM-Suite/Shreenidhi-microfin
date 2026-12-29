@@ -840,8 +840,15 @@ test('N1-N3, N6: T-14 group masters copy, extended fields, nominee relations, si
 
     const outGroupCompare = execFileSync(process.execPath, [migrateJs, '--step', '05-compare', '--loan-type', 'group', '--mode', 'full'], { encoding: 'utf8' });
     assert.match(outGroupCompare, /05-compare: PASS/);
+    assert.match(outGroupCompare, /"groupMembershipsMigrated":5/);
+    assert.match(outGroupCompare, /"groupSizeRequestsMigrated":3/);
+    assert.match(outGroupCompare, /"groupAppsByStatusMigrated":\{"IN_PROGRESS":1,"APPROVED":0,"REJECTED":1,"DISBURSED":2\}/);
+    assert.match(outGroupCompare, /"groupLoansMigrated":2/);
     assert.match(outGroupCompare, /"groupLoansReconciled":2/);
     assert.match(outGroupCompare, /"groupLoanDiffs":0/);
+    assert.match(outGroupCompare, /"groupReceiptsMigrated":2/);
+    assert.match(outGroupCompare, /"groupPenaltiesMigrated":0/);
+    assert.match(outGroupCompare, /"groupForeclosuresMigrated":0/);
     assert.match(outGroupCompare, /"groupJournalBalanced":true/);
 
     // Idempotent second run of 04b-group-loans-replay adds 0 rows

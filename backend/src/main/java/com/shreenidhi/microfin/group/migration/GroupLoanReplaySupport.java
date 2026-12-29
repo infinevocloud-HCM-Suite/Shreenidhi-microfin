@@ -118,9 +118,9 @@ class GroupLoanReplaySupport {
         if (rate == null || tenure == null || frequency == null) {
             throw new MigrationSkipException("LOAN_PREREQ_MISSING", "terms", "MISSING", "MISSING_TERMS");
         }
-        RateBasis rateBasis = GroupApplicationCopier.resolveRateBasis(
-            principal, rate, tenure, asString(ml.get("interest_basis")), asNullableBigDecimal(ml.get("interest_amount"))
-        );
+        String appRateBasisStr = jdbc.queryForObject(
+            "SELECT rate_basis FROM sn_group.member_loan_application WHERE id = ?", String.class, targetAppId);
+        RateBasis rateBasis = RateBasis.valueOf(appRateBasisStr);
 
         LocalDate firstDueDate = resolveFirstDueDate(emiRows);
         if (frequency != RepaymentFrequency.DAILY && firstDueDate == null) {

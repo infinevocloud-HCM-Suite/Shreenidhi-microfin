@@ -127,11 +127,11 @@ class GroupStageRecordCopier {
             return;
         }
         List<String> fCols = cols.feeColumns();
-        String pctCol = pickFirst(fCols, "fee_percent", "processing_fee_percent");
+        String pctCol = pickFirst(fCols, "processing_fee", "fee_percent", "processing_fee_percent");
         String amtCol = pickFirst(fCols, "fee_amount", "calculated_fee", "amount");
-        String paidCol = pickFirst(fCols, "amount_received", "amount_paid", "paid_amount");
-        String statusCol = pickFirst(fCols, "status", "fee_status");
-        String dateCol = pickFirst(fCols, "paid_on", "paid_date", "updated_at");
+        String paidCol = pickFirst(fCols, "fee_amount_received", "amount_received", "amount_paid", "paid_amount");
+        String statusCol = pickFirst(fCols, "payment_status", "status", "fee_status");
+        String dateCol = pickFirst(fCols, "paid_date", "paid_on", "updated_at");
         String modeCol = pickFirst(fCols, "payment_mode", "payment_method");
         String refCol = pickFirst(fCols, "payment_reference", "reference_number");
         String collCol = pickFirst(fCols, "collected_by", "updated_by");

@@ -141,52 +141,61 @@ public class GroupLoanMigrationService {
 
             List<Map<String, Object>> disbRows = disbByLoanCode.getOrDefault(finalLoanCode, List.of());
             List<Map<String, Object>> emiRows = emisByLoanCode.getOrDefault(finalLoanCode, List.of());
-
-            Long targetAppId;
-            try {
-                targetAppId = perLoanTx.execute(status -> applicationCopier.upsertApplicationAndStages(
-                    runId, legacyId, legacyKey, finalLoanCode, ml, upperStatus, isDisbursed,
-                    targetMemberId, targetCentreId, targetBranchId, productId,
-                    validGroupStages, loanCols, disbRows, userMapByLegacyId, userMapByCode
-                ));
-            } catch (MigrationSkipException ex) {
-                support.recordDiff(runId, "GROUP", ex.entityKind(), legacyKey,
-                    ex.figure(), ex.legacyValue(), "SKIPPED", ex.diffCode());
-                loansQuarantined++;
-                log.warn("T-14 skipped application {} reason={}", legacyKey, ex.diffCode());
-                continue;
-            } catch (RuntimeException ex) {
-                String code = safeErrorCode(ex);
-                support.recordDiff(runId, "GROUP", "APP_CONFLICT", legacyKey, "insert", "INVALID", "SKIPPED", code);
-                loansQuarantined++;
-                log.warn("T-14 skipped application {} reason={}", legacyKey, code);
-                continue;
-            }
-            if (targetAppId == null) {
-                loansQuarantined++;
-                continue;
-            }
-            appsCopied++;
+            String migStr = String.valueOf(legacyId);
 
             if (!isDisbursed) {
+                try {
+                    Long targetAppId = perLoanTx.execute(status -> applicationCopier.upsertApplicationAndStages(
+                        runId, legacyId, legacyKey, finalLoanCode, ml, upperStatus, false,
+                        targetMemberId, targetCentreId, targetBranchId, productId,
+                        validGroupStages, loanCols, disbRows, userMapByLegacyId, userMapByCode
+                    ));
+                    if (targetAppId != null) {
+                        appsCopied++;
+                    } else {
+                        loansQuarantined++;
+                    }
+                } catch (MigrationSkipException ex) {
+                    support.recordDiff(runId, "GROUP", ex.entityKind(), legacyKey,
+                        ex.figure(), ex.legacyValue(), "SKIPPED", ex.diffCode());
+                    loansQuarantined++;
+                    log.warn("T-14 skipped application {} reason={}", legacyKey, ex.diffCode());
+                } catch (RuntimeException ex) {
+                    String code = safeErrorCode(ex);
+                    support.recordDiff(runId, "GROUP", "APP_CONFLICT", legacyKey, "insert", "INVALID", "SKIPPED", code);
+                    loansQuarantined++;
+                    log.warn("T-14 skipped application {} reason={}", legacyKey, code);
+                }
                 continue;
             }
-            String migStr = String.valueOf(legacyId);
+
             if (alreadyMigratedLoans.contains(migStr)) {
                 loansSkippedExisting++;
+                appsCopied++;
                 continue;
             }
 
             Set<String> pendingRefs = new HashSet<>();
             try {
-                LoanMigrationOutcome out = perLoanTx.execute(status -> replaySupport.replayLoan(
-                    legacyId, finalLoanCode, targetAppId, targetMemberId, targetBranchId, branchCode,
-                    productId, ml, upperStatus, disbRows, emiRows, userMapByLegacyId, userMapByCode,
-                    committedNonCashRefs, pendingRefs, replaySources, runId
-                ));
+                LoanMigrationOutcome out = perLoanTx.execute(status -> {
+                    Long targetAppId = applicationCopier.upsertApplicationAndStages(
+                        runId, legacyId, legacyKey, finalLoanCode, ml, upperStatus, true,
+                        targetMemberId, targetCentreId, targetBranchId, productId,
+                        validGroupStages, loanCols, disbRows, userMapByLegacyId, userMapByCode
+                    );
+                    if (targetAppId == null) {
+                        return null;
+                    }
+                    return replaySupport.replayLoan(
+                        legacyId, finalLoanCode, targetAppId, targetMemberId, targetBranchId, branchCode,
+                        productId, ml, upperStatus, disbRows, emiRows, userMapByLegacyId, userMapByCode,
+                        committedNonCashRefs, pendingRefs, replaySources, runId
+                    );
+                });
                 if (out != null) {
                     committedNonCashRefs.addAll(pendingRefs);
                     alreadyMigratedLoans.add(migStr);
+                    appsCopied++;
                     loansMigrated++;
                     installments += out.installments();
                     charges += out.charges();
@@ -197,6 +206,8 @@ public class GroupLoanMigrationService {
                     if (out.closed()) {
                         closed++;
                     }
+                } else {
+                    loansQuarantined++;
                 }
             } catch (MigrationSkipException ex) {
                 support.recordDiff(runId, "GROUP", ex.entityKind(), legacyKey,

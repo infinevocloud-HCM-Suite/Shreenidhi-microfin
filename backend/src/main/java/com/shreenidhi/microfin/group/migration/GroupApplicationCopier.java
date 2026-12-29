@@ -180,9 +180,6 @@ class GroupApplicationCopier {
         Set<String> validGroupStages
     ) {
         if (rawStage == null || rawStage.isBlank()) {
-            if (isDisbursed && validGroupStages.contains("DISBURSEMENT")) {
-                return "DISBURSEMENT";
-            }
             support.recordDiff(runId, "GROUP", "APP_STAGE_NOT_SET", legacyKey,
                 "current_stage", "MISSING", "NULL", "STAGE_NOT_SET");
             return null;
@@ -235,8 +232,8 @@ class GroupApplicationCopier {
         List<String> cols = c.loanColumns();
         String statusCol = pickFirst(cols, "status", "loan_status");
         String stageCol = pickFirst(cols, "stage", "current_stage");
-        String appliedCol = pickFirst(cols, "applied_on", "application_date");
-        String createdCol = pickFirst(cols, "created_at", "applied_on");
+        String appliedCol = pickFirst(cols, "applied_date", "applied_on", "application_date");
+        String createdCol = pickFirst(cols, "created_at", "applied_date", "applied_on");
         String rejCol = pickFirst(cols, "rejection_reason");
         String purpCol = pickFirst(cols, "loan_purpose", "purpose");
         String miscCol = pickFirst(cols, "miscellenous_fee", "miscellaneous_fee");

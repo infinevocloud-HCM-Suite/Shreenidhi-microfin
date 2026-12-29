@@ -64,6 +64,35 @@ async function compareGroupMasters(pool, runId, bump) {
       String(Number(nomLegacy.cnt) - Number(nomSkipped.cnt)), String(nomNew.cnt))).status);
   }
 
+  const hasCmm = await tableExists(pool, 'sn_legacy', 'center_member_mapping');
+  const [[cmmLegacy]] = hasCmm ? await pool.query(`SELECT COUNT(*) AS cnt FROM sn_legacy.center_member_mapping`) : [{ cnt: 0 }];
+  const [[cmmNew]] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_group.centre_member WHERE migrated_from IS NOT NULL`);
+  const [[cmmSkipped]] = await pool.query(
+    `SELECT COALESCE((SELECT COUNT(DISTINCT legacy_key) FROM sn_legacy.migration_diff
+              WHERE run_id = (SELECT COALESCE(MAX(id), 0) FROM sn_legacy.migration_run WHERE step_name = '03b-group-masters')
+                AND entity_kind IN ('CENTRE_MEMBER_SKIPPED', 'CENTRE_MEMBER_MISSING_DATE', 'CENTRE_MEMBER_CONFLICT')), 0)
+          + COALESCE((SELECT SUM(CAST(legacy_value AS UNSIGNED)) FROM sn_legacy.migration_diff
+              WHERE run_id = (SELECT COALESCE(MAX(id), 0) FROM sn_legacy.migration_run WHERE step_name = '03b-group-masters')
+                AND entity_kind = 'MEMBER_DOUBLE_ACTIVE_CENTRE' AND legacy_value REGEXP '^[0-9]+$'), 0) AS cnt`
+  );
+  if (Number(cmmLegacy.cnt) - Number(cmmSkipped.cnt) !== Number(cmmNew.cnt)) {
+    bump((await recordDiff(pool, runId, 'GROUP', 'COUNT', 'ALL', 'memberships',
+      String(Number(cmmLegacy.cnt) - Number(cmmSkipped.cnt)), String(cmmNew.cnt))).status);
+  }
+
+  const hasSr = await tableExists(pool, 'sn_legacy', 'center_size_request');
+  const [[srLegacy]] = hasSr ? await pool.query(`SELECT COUNT(*) AS cnt FROM sn_legacy.center_size_request`) : [{ cnt: 0 }];
+  const [[srNew]] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_group.centre_size_request WHERE migrated_from IS NOT NULL`);
+  const [[srSkipped]] = await pool.query(
+    `SELECT COUNT(DISTINCT legacy_key) AS cnt FROM sn_legacy.migration_diff
+      WHERE run_id = (SELECT COALESCE(MAX(id), 0) FROM sn_legacy.migration_run WHERE step_name = '03b-group-masters')
+        AND entity_kind IN ('SIZE_REQ_SKIPPED', 'SIZE_REQ_INVALID', 'SIZE_REQ_CONFLICT')`
+  );
+  if (Number(srLegacy.cnt) - Number(srSkipped.cnt) !== Number(srNew.cnt)) {
+    bump((await recordDiff(pool, runId, 'GROUP', 'COUNT', 'ALL', 'size_requests',
+      String(Number(srLegacy.cnt) - Number(srSkipped.cnt)), String(srNew.cnt))).status);
+  }
+
   let groupSettingsKeys = 0;
   if (await tableExists(pool, 'sn_legacy', 'settings')) {
     const sCols = await columnSet(pool, 'sn_legacy', 'settings');
@@ -78,7 +107,12 @@ async function compareGroupMasters(pool, runId, bump) {
     groupCentresMigrated: Number(ctrNew.cnt),
     groupMembersLegacy: Number(memLegacy.cnt),
     groupMembersMigrated: Number(memNew.cnt),
+    groupNomineesLegacy: Number(nomLegacy.cnt),
     groupNomineesMigrated: Number(nomNew.cnt),
+    groupMembershipsLegacy: Number(cmmLegacy.cnt),
+    groupMembershipsMigrated: Number(cmmNew.cnt),
+    groupSizeRequestsLegacy: Number(srLegacy.cnt),
+    groupSizeRequestsMigrated: Number(srNew.cnt),
     groupSettingsKeysListed: groupSettingsKeys
   };
 }
@@ -155,8 +189,10 @@ async function compareGroupLoans(pool, runId, bump) {
     const rCols = await columnSet(pool, 'sn_legacy', 'loan_collection_receipt');
     const amtCol = pickCol(rCols, 'total_amount', 'amount');
     if (amtCol) {
-      const emiAppSel = rCols.has('emi_applied') ? 'COALESCE(SUM(emi_applied), 0)' : 'NULL';
-      const penAppSel = rCols.has('penalty_applied') ? 'COALESCE(SUM(penalty_applied), 0)' : 'NULL';
+      const emiCol = pickCol(rCols, 'emi_applied_amount', 'emi_applied');
+      const penCol = pickCol(rCols, 'penalty_applied_amount', 'penalty_applied');
+      const emiAppSel = emiCol ? `COALESCE(SUM(${emiCol}), 0)` : 'NULL';
+      const penAppSel = penCol ? `COALESCE(SUM(${penCol}), 0)` : 'NULL';
       const [rows] = await pool.query(
         `SELECT member_loan_id, COALESCE(SUM(${amtCol}), 0) AS total_amt, ${emiAppSel} AS emi_amt, ${penAppSel} AS pen_amt
            FROM sn_legacy.loan_collection_receipt GROUP BY member_loan_id`
@@ -334,11 +370,143 @@ async function compareGroupLoans(pool, runId, bump) {
       groupJournalDr.toFixed(2), groupJournalCr.toFixed(2))).status);
   }
 
+  // Rule 18 table count lines (applications by status, loans, receipts, penalties, foreclosures)
+  const appStatusByLegacyId = new Map();
+  const groupAppsByStatusLegacy = { IN_PROGRESS: 0, REJECTED: 0, DISBURSED: 0 };
+  const skippedByAppStatus = { IN_PROGRESS: 0, REJECTED: 0, DISBURSED: 0 };
+  for (const ml of legacyLoans) {
+    const legSt = String(ml.legacy_status || '').trim().toUpperCase();
+    const mappedAppSt = legSt === 'APPLIED' ? 'IN_PROGRESS' : legSt === 'REJECTED' ? 'REJECTED' : 'DISBURSED';
+    appStatusByLegacyId.set(`ML-${ml.id}`, mappedAppSt);
+    groupAppsByStatusLegacy[mappedAppSt]++;
+  }
+  for (const qk of quarantinedKeys) {
+    const mapped = appStatusByLegacyId.get(qk);
+    if (mapped) skippedByAppStatus[mapped]++;
+  }
+  const [newAppStatusRows] = await pool.query(
+    `SELECT status, COUNT(*) AS cnt FROM sn_group.member_loan_application WHERE migrated_from IS NOT NULL GROUP BY status`
+  );
+  const groupAppsByStatusMigrated = { IN_PROGRESS: 0, APPROVED: 0, REJECTED: 0, DISBURSED: 0 };
+  for (const r of newAppStatusRows) {
+    groupAppsByStatusMigrated[String(r.status)] = Number(r.cnt);
+  }
+  for (const stKey of ['IN_PROGRESS', 'REJECTED', 'DISBURSED']) {
+    const expected = groupAppsByStatusLegacy[stKey] - skippedByAppStatus[stKey];
+    if (expected !== groupAppsByStatusMigrated[stKey]) {
+      bump((await recordDiff(pool, runId, 'GROUP', 'COUNT', 'ALL', `apps_${stKey.toLowerCase()}`,
+        String(expected), String(groupAppsByStatusMigrated[stKey]))).status);
+    }
+  }
+
+  const migratedCodes = new Set(
+    legacyLoans.filter((ml) => newByLegacyId.has(String(ml.id))).map((ml) => String(ml.member_loan_id || `ML-${ml.id}`))
+  );
+  const migratedCodeList = [...migratedCodes];
+  const codePlaceholders = migratedCodeList.map(() => '?').join(', ');
+
+  let groupReceiptsLegacy = 0;
+  if (migratedCodeList.length) {
+    if (hasRcpt) {
+      const rCols = await columnSet(pool, 'sn_legacy', 'loan_collection_receipt');
+      const rAmtCol = pickCol(rCols, 'total_amount', 'amount');
+      if (rAmtCol) {
+        const [[rr]] = await pool.query(
+          `SELECT COUNT(*) AS cnt FROM sn_legacy.loan_collection_receipt WHERE member_loan_id IN (${codePlaceholders}) AND COALESCE(${rAmtCol}, 0) > 0`,
+          migratedCodeList
+        );
+        groupReceiptsLegacy += Number(rr.cnt || 0);
+      }
+    }
+    if (hasColl) {
+      const cCols = await columnSet(pool, 'sn_legacy', 'loan_collection');
+      const amtCol = pickCol(cCols, 'collected_amount', 'amount');
+      if (amtCol) {
+        if (cCols.has('receipt_id')) {
+          const [[cr]] = await pool.query(
+            `SELECT COUNT(*) AS cnt FROM sn_legacy.loan_collection WHERE member_loan_id IN (${codePlaceholders}) AND (receipt_id IS NULL OR receipt_id = '') AND COALESCE(${amtCol}, 0) > 0`,
+            migratedCodeList
+          );
+          groupReceiptsLegacy += Number(cr.cnt || 0);
+        } else {
+          const [[cr]] = await pool.query(
+            `SELECT COUNT(*) AS cnt FROM sn_legacy.loan_collection lc
+              WHERE lc.member_loan_id IN (${codePlaceholders}) AND COALESCE(lc.${amtCol}, 0) > 0
+                AND NOT EXISTS (SELECT 1 FROM sn_legacy.loan_collection_receipt r WHERE r.member_loan_id = lc.member_loan_id)`,
+            migratedCodeList
+          );
+          groupReceiptsLegacy += Number(cr.cnt || 0);
+        }
+      }
+    }
+  }
+  const [[recMigRow]] = await pool.query(
+    `SELECT COUNT(*) AS cnt FROM sn_group.loan_receipt r
+       LEFT JOIN sn_group.foreclosure f ON f.receipt_id = r.id
+      WHERE r.migrated_from IS NOT NULL AND f.id IS NULL`
+  );
+  const groupReceiptsMigrated = Number(recMigRow.cnt || 0);
+  if (groupReceiptsLegacy !== groupReceiptsMigrated) {
+    bump((await recordDiff(pool, runId, 'GROUP', 'COUNT', 'ALL', 'receipts',
+      String(groupReceiptsLegacy), String(groupReceiptsMigrated))).status);
+  }
+
+  let groupPenaltiesLegacy = 0;
+  if (hasPen && migratedCodeList.length) {
+    const [[pr]] = await pool.query(
+      `SELECT COUNT(*) AS cnt FROM sn_legacy.loan_penalty WHERE member_loan_id IN (${codePlaceholders}) AND COALESCE(penalty_amount, 0) > 0`,
+      migratedCodeList
+    );
+    groupPenaltiesLegacy = Number(pr.cnt || 0);
+  }
+  const [[penMigRow]] = await pool.query(
+    `SELECT COUNT(*) AS cnt FROM sn_group.loan_charge WHERE charge_type = 'PENALTY' AND migrated_from IS NOT NULL`
+  );
+  const groupPenaltiesMigrated = Number(penMigRow.cnt || 0);
+  if (groupPenaltiesLegacy !== groupPenaltiesMigrated) {
+    bump((await recordDiff(pool, runId, 'GROUP', 'COUNT', 'ALL', 'penalties',
+      String(groupPenaltiesLegacy), String(groupPenaltiesMigrated))).status);
+  }
+
+  let groupForeclosuresLegacy = 0;
+  const migratedForeclosedCodes = legacyLoans
+    .filter((ml) => newByLegacyId.has(String(ml.id)) && String(ml.legacy_status || '').trim().toUpperCase() === 'FORECLOSED')
+    .map((ml) => String(ml.member_loan_id || `ML-${ml.id}`));
+  if (hasFcl && migratedForeclosedCodes.length) {
+    const fPlaceholders = migratedForeclosedCodes.map(() => '?').join(', ');
+    const [[fr]] = await pool.query(
+      `SELECT COUNT(DISTINCT member_loan_id) AS cnt FROM sn_legacy.loan_foreclosure WHERE member_loan_id IN (${fPlaceholders})`,
+      migratedForeclosedCodes
+    );
+    groupForeclosuresLegacy = Number(fr.cnt || 0);
+  }
+  const [[fclMigRow]] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_group.foreclosure`);
+  const groupForeclosuresMigrated = Number(fclMigRow.cnt || 0);
+  if (groupForeclosuresLegacy !== groupForeclosuresMigrated) {
+    bump((await recordDiff(pool, runId, 'GROUP', 'COUNT', 'ALL', 'foreclosures',
+      String(groupForeclosuresLegacy), String(groupForeclosuresMigrated))).status);
+  }
+
+  const groupLoansQuarantinedDisbursed = skippedByAppStatus.DISBURSED;
+  if (loansChecked - groupLoansQuarantinedDisbursed !== newAccounts.length) {
+    bump((await recordDiff(pool, runId, 'GROUP', 'COUNT', 'ALL', 'loans',
+      String(loansChecked - groupLoansQuarantinedDisbursed), String(newAccounts.length))).status);
+  }
+
   return {
+    groupAppsByStatusLegacy,
+    groupAppsByStatusMigrated,
+    groupLoansLegacy: loansChecked,
     groupLoansChecked: loansChecked,
     groupLoansMigrated: newAccounts.length,
     groupLoansReconciled: loansReconciled,
     groupLoanDiffs: loanDiffs,
+    groupReceiptsLegacy,
+    groupReceiptsMigrated,
+    groupPenaltiesLegacy,
+    groupPenaltiesMigrated,
+    groupForeclosuresLegacy,
+    groupForeclosuresMigrated,
     groupSumPrincipal: Number(sumNewPrincipal.toFixed(2)),
     groupSumReceipts: Number(sumNewReceipts.toFixed(2)),
     groupSumOutstanding: Number(sumNewOutstanding.toFixed(2)),
