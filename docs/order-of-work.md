@@ -90,7 +90,7 @@ Columns: **Covers** = feature rows in features.md. **Depends on** = tickets (mus
 
 Order inside D: T-28 and T-30 as soon as the Azure names are given (one person, in parallel with A); T-45 as soon as
 T-07 is merged, so the legacy dump sits in `sn_legacy` from the start; T-46 as soon as T-33 is merged; T-13 as soon as
-T-08 is merged, so the first real loan comparison happens while the money rules are fresh; T-29 after T-28 and T-33.
+T-08 is merged, so the first real loan comparison happens while the money rules are fresh; T-29 after T-28 and T-33 (Part A merged, PR #103); T-29 Part B (copy of legacy files) after T-45 Part B.
 
 | # | ID | Ticket | Size | Covers | Depends on | From page |
 |---|---|---|---|---|---|---|
