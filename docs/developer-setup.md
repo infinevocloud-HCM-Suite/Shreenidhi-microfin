@@ -101,9 +101,14 @@ npm ci
 node migrate.js --step 01-restore --mode full --dump /path/to/local-dump.sql
 node migrate.js --step 02-preflight --mode full
 node migrate.js --step 03-masters --mode full
+node migrate.js --step 03b-group-masters --mode full   # T-14: GL-STD settings, centres, agents, members, nominees, memberships, size requests
 node migrate.js --step 05-compare --mode full
 npm test    # M1-M7; the database tests are SKIPPED unless FLYWAY_USER/FLYWAY_PASSWORD are set (CI fails if they are)
 ```
+
+`--loan-type business|group|all` (default `all`) selects which steps `--step all` runs: `group` skips `03-masters` /
+`03-trial-masters` and `04-loans-replay`; `business` skips `03b-group-masters`. The group loan replay (`04b-group-loans-replay`,
+T-14 Part 2) is not built yet.
 
 Non-local `DB_HOST` values are refused unless `--target prod --mode full --confirm-backup <backup-id>` is passed
 (go-live `T-31a` only). `01-restore` is local only and needs `MYSQL_ROOT_PASSWORD` (and `MYSQL_ROOT_USER` if not
