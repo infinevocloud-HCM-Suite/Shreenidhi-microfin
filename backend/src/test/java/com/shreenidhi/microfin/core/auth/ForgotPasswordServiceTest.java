@@ -150,6 +150,17 @@ class ForgotPasswordServiceTest {
             .isInstanceOf(RuleViolationException.class)
             .extracting("code")
             .isEqualTo(ForgotPasswordService.CODE_TOKEN_INVALID);
+
+        PasswordResetToken revoked = new PasswordResetToken();
+        revoked.setLoginId(10L);
+        revoked.setExpiresAt(now.plusMinutes(10));
+        revoked.setRevokedAt(now.minusMinutes(1));
+        when(tokenRepository.findForUpdateByTokenHash(RefreshTokens.hash("tok-rev"))).thenReturn(Optional.of(revoked));
+
+        assertThatThrownBy(() -> service.completeReset("tok-rev", "Cedar2026forest", "127.0.0.1"))
+            .isInstanceOf(RuleViolationException.class)
+            .extracting("code")
+            .isEqualTo(ForgotPasswordService.CODE_TOKEN_INVALID);
     }
 
     private static UserLogin activeLogin(Long id, String email) {

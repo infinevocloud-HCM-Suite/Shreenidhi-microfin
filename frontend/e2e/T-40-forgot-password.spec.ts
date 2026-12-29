@@ -74,4 +74,25 @@ test.describe('T-40 forgot password and reset password', () => {
     ).toBeVisible();
     await expect(page.getByRole('link', { name: 'Request a new reset link' })).toBeVisible();
   });
+
+  test('P4: /reset-password without a token shows the invalid-link message and never calls the API', async ({
+    page,
+  }) => {
+    let resetCalls = 0;
+    await page.route('**/api/auth/reset-password', async (route) => {
+      resetCalls += 1;
+      await route.fulfill({ status: 204 });
+    });
+
+    await page.goto('/reset-password');
+    await expect(
+      page.getByText('This password reset link is invalid or incomplete.'),
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Request a new reset link' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reset password' })).toHaveCount(0);
+    expect(resetCalls).toBe(0);
+
+    await page.getByRole('link', { name: 'Request a new reset link' }).click();
+    await expect(page).toHaveURL(/\/forgot-password$/);
+  });
 });

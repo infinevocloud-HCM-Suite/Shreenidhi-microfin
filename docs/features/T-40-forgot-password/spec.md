@@ -116,11 +116,10 @@ questions).
 Also add `"password_reset_token"` to `AppGrantsFlywayCallback.MUTABLE_TABLES` for `"sn_core"` so `sn_app` receives
 `SELECT, INSERT, UPDATE, DELETE` on it.
 
-Next free Flyway version after `V28__T-41_group_member_permissions_menu.sql` is **V29** (renumber at build time if
-another ticket takes V29 first).
+Flyway version is **V30**: develop ends at `V28` and T-49 (reviewed in the same session, 2026-12-29) takes `V29`.
 
 ```sql
--- backend/src/main/resources/db/migration/V29__T-40_password_reset_token.sql
+-- backend/src/main/resources/db/migration/V30__T-40_password_reset_token.sql
 -- T-40: single-use, hashed password reset tokens for self-service forgot-password by email.
 
 CREATE TABLE sn_core.password_reset_token (
@@ -188,8 +187,8 @@ Acting user is unauthenticated; `JobActor` is set explicitly per rule 10 and cle
 1. Normalize `email = email.trim()`.
 2. Look up `userLoginRepository.findByEmail(email)`. If absent, `id == 1`, or `!login.isActive()` → return immediately.
 3. Load `userRepository.findByLoginId(login.getId())`. If absent or `!user.isActive()` → return immediately.
-4. Set `JobActor` to `SystemUser.ID` (with `try { ... } finally { JobActor.clear(); }`).
-5. Check cooldown: if `passwordResetTokenRepository.existsLiveCreatedAfter(login.getId(), now.minusSeconds(cooldownSeconds), now)` → return immediately.
+4. Check cooldown: if `passwordResetTokenRepository.existsLiveCreatedAfter(login.getId(), now.minusSeconds(cooldownSeconds), now)` → return immediately. (Checked before `JobActor` is set; this path writes nothing.)
+5. Set `JobActor` to `SystemUser.ID` (with `try { ... } finally { JobActor.clear(); }`).
 6. Revoke prior unused tokens: `passwordResetTokenRepository.revokeUnusedByLoginId(login.getId(), now, SystemUser.ID)`.
 7. Generate 32 random bytes (`SecureRandom`), Base64URL encode without padding → `rawToken`; compute `tokenHash = sha256Hex(rawToken)`.
 8. Save `PasswordResetToken(loginId, tokenHash, expiresAt = now.plusMinutes(ttlMinutes), requestedIp = truncate(ip, 45))`.
@@ -262,6 +261,7 @@ Note: `EndpointSecurityTest` / `PublicEndpoints` coverage verifies `/api/auth/fo
 | P1 | Anonymous | On `/login`, click "Forgot password?", submit email (mocked `200`) | Navigates to `/forgot-password`, shows neutral confirmation message |
 | P2 | Anonymous | Open `/reset-password?token=abc`, enter mismatched passwords, then valid matching passwords (mocked `204`) | Mismatch shows validation error; valid submit shows success and link to `/login` |
 | P3 | Anonymous | Open `/reset-password?token=expired` (mocked `400 RESET_TOKEN_INVALID`) | Shows expired/invalid link error and link to `/forgot-password` |
+| P4 | Anonymous | Open `/reset-password` with no `?token=` | Invalid-link message and link to `/forgot-password`; no form, no call to `/api/auth/reset-password` |
 
 **Manual**
 | ID | Steps | Expected |
@@ -286,7 +286,7 @@ Data impact: none (only transient reset tokens are dropped; `user_login` passwor
    `Mailer` implementation is handled separately or via environment configuration unless requested in §15.
 2. Users without an email address on `sn_core.user_login` (`email IS NULL`) continue to use admin password reset
    (`T-01`).
-3. Flyway version `V29` is assumed; if another ticket claims `V29` before T-40 is built, T-40 takes the next free
+3. Flyway version `V30` (renumbered from `V29` at review on 2026-12-29 because T-49 took `V29`); if another ticket claims it first, T-40 takes the next free
    version.
 
 ## 15. Open questions

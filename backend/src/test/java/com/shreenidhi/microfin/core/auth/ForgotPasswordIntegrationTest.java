@@ -199,6 +199,7 @@ class ForgotPasswordIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.accepted").value(true));
         assertThat(capturingMailer.sent).hasSize(1);
+        assertThat(tokenRepository.count()).isEqualTo(1);
 
         // Invalid email format -> 400 VALIDATION_FAILED
         mockMvc.perform(post("/api/auth/forgot-password")
@@ -234,6 +235,7 @@ class ForgotPasswordIntegrationTest {
                 .content(objectMapper.writeValueAsString(Map.of("token", rawToken, "newPassword", "short"))))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        assertThat(tokenRepository.findAll().getFirst().getUsedAt()).isNull();
 
         // I4: valid password -> 204, unlocks account, revokes sessions, writes audit, allows login
         mockMvc.perform(post("/api/auth/reset-password")
@@ -257,6 +259,18 @@ class ForgotPasswordIntegrationTest {
             "SELECT COUNT(*) FROM sn_core.login_audit WHERE login_id = ? AND event = ?",
             Integer.class, login.getId(), LoginEvent.PASSWORD_RESET.name());
         assertThat(auditCount).isEqualTo(1);
+
+        Integer auditLogCount = jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.audit_log WHERE schema_name = 'sn_core' AND table_name = 'user_login' "
+                + "AND row_id = ? AND action = 'UPDATE' AND reason = 'forgot password reset'",
+            Integer.class, login.getId());
+        assertThat(auditLogCount).isEqualTo(1);
+
+        var usedToken = tokenRepository.findAll().stream()
+            .filter(t -> t.getLoginId().equals(login.getId()))
+            .findFirst().orElseThrow();
+        assertThat(usedToken.getUsedAt()).isNotNull();
+        assertThat(usedToken.getUsedIp()).isNotBlank();
 
         // Login with new password succeeds
         mockMvc.perform(post("/api/auth/login")
@@ -344,6 +358,7 @@ class ForgotPasswordIntegrationTest {
         jdbcTemplate.update("DELETE FROM sn_core.password_reset_token");
         jdbcTemplate.update("DELETE FROM sn_core.refresh_token");
         jdbcTemplate.update("DELETE FROM sn_core.login_audit");
+        jdbcTemplate.update("DELETE FROM sn_core.audit_log WHERE table_name = 'user_login' AND reason = 'forgot password reset'");
         jdbcTemplate.update("DELETE FROM sn_core.user_branch");
         jdbcTemplate.update("DELETE FROM sn_core.user_role");
         jdbcTemplate.update("DELETE FROM sn_core.users WHERE id <> 1");
