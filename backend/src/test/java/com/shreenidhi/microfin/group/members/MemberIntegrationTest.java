@@ -176,8 +176,9 @@ class MemberIntegrationTest {
         assertThat(byCode.get("member.view").get("parent_code")).isNull();
         assertThat(byCode.get("member.lookup").get("kind")).isEqualTo("API");
         assertThat(byCode.get("member.lookup").get("parent_code")).isNull();
-        assertThat(((Number) byCode.get("member.lookup").get("scope_applies")).intValue()).isZero();
-        assertThat(((Number) byCode.get("member.view_full_id").get("scope_applies")).intValue()).isZero();
+        // scope_applies is BIT(1): the driver returns Boolean
+        assertThat(scopeApplies(byCode.get("member.lookup"))).isFalse();
+        assertThat(scopeApplies(byCode.get("member.view_full_id"))).isFalse();
         for (String button : List.of("member.create", "member.edit", "member.edit_identity", "member.status", "member.view_full_id")) {
             assertThat(byCode.get(button).get("kind")).as(button).isEqualTo("BUTTON");
             assertThat(byCode.get(button).get("parent_code")).as(button).isEqualTo("member.view");
@@ -559,8 +560,9 @@ class MemberIntegrationTest {
                 .with(authentication(auth1)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.url").isNotEmpty())
-            .andExpect(jsonPath("$.fileName").value("nominee-aadhaar.png"))
-            .andExpect(jsonPath("$.contentType").value("image/png"));
+            // T-25 FileUploadService re-encodes every image as JPEG, so the stored name and type change
+            .andExpect(jsonPath("$.fileName").value("nominee-aadhaar.jpg"))
+            .andExpect(jsonPath("$.contentType").value("image/jpeg"));
         fileAudits = auditLogRepository
             .findBySchemaNameAndTableNameAndRowIdOrderByAtAsc("sn_group", "member_file", fileId);
         assertThat(fileAudits).extracting(AuditLog::getAction)
@@ -673,6 +675,12 @@ class MemberIntegrationTest {
         mockMvc.perform(multipart("/api/group/members/1/files").file(file).param("fileType", "PHOTO").param("appliesTo", "MEMBER").with(authentication(noPerm))).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/group/members/1/files/1/link").with(authentication(noPerm))).andExpect(status().isForbidden());
         mockMvc.perform(post("/api/group/members/1/files/1/remove").with(authentication(noPerm)).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
+    }
+
+    /** {@code scope_applies} is BIT(1); the MySQL driver returns Boolean, older rows may come back as a number. */
+    private static boolean scopeApplies(Map<String, Object> row) {
+        Object v = row.get("scope_applies");
+        return v instanceof Boolean b ? b : ((Number) v).intValue() != 0;
     }
 
     private static String memberCreateJson(
