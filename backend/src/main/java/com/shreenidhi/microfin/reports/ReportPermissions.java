@@ -4,7 +4,7 @@ import com.shreenidhi.microfin.common.security.PermissionDef;
 import com.shreenidhi.microfin.common.security.PermissionKind;
 import com.shreenidhi.microfin.common.security.RoleLoanType;
 
-/** Permission action codes for Reports, Report Schedules, and Download Log (T-26 rule 1, seeded in V27). */
+/** Permission action codes for Reports, Report Schedules, and Download Log (T-26 rule 1, seeded in V29). */
 public final class ReportPermissions {
 
     @PermissionDef(

@@ -40,3 +40,6 @@ Logs: `.claude/results/2026-12-24T15-23-18-988Z`
 - Schedule save maps only the duplicate key (`uk_report_schedule`, MySQL 1062) to 409; other integrity errors propagate.
 - Outbox: a malformed `payload_json` counts as an attempt and ends in `FAILED` after the retries (I10 extended).
 - Scheduled exports use `SystemUser.ID`; report tabs show "My branches" for BRANCH-scoped users (P2 extended).
+
+### Owner review 2026-12-29 — renumbering
+- `develop` merged in (T-52 took `V27`, PR #113); migration renamed `V27__T-26_reports_seeds.sql` → `V29__T-26_reports_seeds.sql` (`V28` reserved by T-41). References in `ReportPermissions`, `ReportSeedAndMenuIntegrationTest`, checklist and spec §5 updated. Full suite re-run on this state recorded below.

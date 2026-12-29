@@ -346,10 +346,10 @@ legacy**), `FM` = `fe-main/src`, `FG` = `fe-gl/src`.
 | `sn_core.menu_item` | New rows | group `reports` (500); items `reports-hub` (510), `report-schedules` (520), `report-downloads` (530) |
 | `sn_core.app_setting` | New rows | `report.email_max_retries` (INT, 3), `report.email_alert_recipients` (TEXT, null), `report.email_allowed_domains` (TEXT, null) |
 
-**File number:** `V27` is also drafted on the unmerged `T-35` and `T-52` branches, so `V27__T-26_reports_seeds.sql` uses `V27` while `develop` stops at `V26` (`T-54`); if either merges first, renumber to the next free version on `develop`.
+**File number:** `V27` went to T-52 (merged 2026-12-29) and `V28` is reserved by T-41, so the file is `V29__T-26_reports_seeds.sql` (renumbered at owner review 2026-12-29).
 
 ```sql
--- backend/src/main/resources/db/migration/V27__T-26_reports_seeds.sql
+-- backend/src/main/resources/db/migration/V29__T-26_reports_seeds.sql
 -- T-26: download-log branch column, report permissions, ADMIN grants, Reports menu, mail settings.
 -- report_schedule and report_download_log were created in V26 (T-54). created_by = 1 (system user, T-07).
 

@@ -20,7 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.mysql.MySQLContainer;
 
-/** Integration tests for V27 seeds, menu items, settings, and insert-only download log (T-26 I1). */
+/** Integration tests for V29 seeds, menu items, settings, and insert-only download log (T-26 I1). */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")

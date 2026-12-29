@@ -1,4 +1,4 @@
--- backend/src/main/resources/db/migration/V27__T-26_reports_seeds.sql
+-- backend/src/main/resources/db/migration/V29__T-26_reports_seeds.sql
 -- T-26: download-log branch column, report permissions, ADMIN grants, Reports menu, mail settings.
 -- Spec drafted this as V29 assuming T-35/T-52 merged first; V27 is the next free version on develop.
 -- report_schedule and report_download_log were created in V26 (T-54). created_by = 1 (system user, T-07).
