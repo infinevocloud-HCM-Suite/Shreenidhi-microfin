@@ -36,17 +36,23 @@ export function FeeStageForm({ application, fee, onUpdated, onConflict }: Props)
   const canAct = useCan('pipeline.fee.act');
   const canWaive = useCan('pipeline.fee.waive');
   const canOverride = useCan('loan.override_terms');
-  const isActionable = canAct && application.currentStage === 'FEE' && fee.status === 'UNPAID';
+  const isActionable = canAct && application.currentStage === 'FEE' && fee.status === 'DUE';
 
   const [modes, setModes] = useState<LookupValueDto[]>([]);
   const [action, setAction] = useState<FeeAction>('PAY');
   const [feePercent, setFeePercent] = useState(String(fee.feePercent));
+  const [amountPaid, setAmountPaid] = useState(String(fee.totalDue));
   const [paidOn, setPaidOn] = useState(new Date().toISOString().slice(0, 10));
   const [paymentMode, setPaymentMode] = useState('CASH');
   const [paymentReference, setPaymentReference] = useState('');
   const [remarks, setRemarks] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFeePercent(String(fee.feePercent));
+    setAmountPaid(String(fee.totalDue));
+  }, [fee.feePercent, fee.totalDue]);
 
   useEffect(() => {
     if (!isActionable) return;
@@ -66,7 +72,7 @@ export function FeeStageForm({ application, fee, onUpdated, onConflict }: Props)
         version: fee.version,
         action,
         feePercent: canOverride ? Number(feePercent) : undefined,
-        amountPaid: action === 'PAY' ? fee.totalDue : undefined,
+        amountPaid: action === 'PAY' ? (canOverride ? Number(amountPaid) : fee.totalDue) : undefined,
         paidOn: action === 'PAY' ? paidOn : undefined,
         paymentMode: action === 'PAY' ? paymentMode : undefined,
         paymentReference: action === 'PAY' && paymentReference.trim() ? paymentReference.trim() : undefined,
@@ -119,13 +125,24 @@ export function FeeStageForm({ application, fee, onUpdated, onConflict }: Props)
           </RadioGroup>
 
           {canOverride && action === 'PAY' && (
-            <TextField
-              size="small"
-              type="number"
-              label={t('pipeline:fee.feePercent')}
-              value={feePercent}
-              onChange={(e) => setFeePercent(e.target.value)}
-            />
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+              <TextField
+                size="small"
+                type="number"
+                label={t('pipeline:fee.feePercent')}
+                value={feePercent}
+                onChange={(e) => setFeePercent(e.target.value)}
+                fullWidth
+              />
+              <TextField
+                size="small"
+                type="number"
+                label={t('pipeline:fee.totalDue')}
+                value={amountPaid}
+                onChange={(e) => setAmountPaid(e.target.value)}
+                fullWidth
+              />
+            </Stack>
           )}
 
           {action === 'PAY' && (

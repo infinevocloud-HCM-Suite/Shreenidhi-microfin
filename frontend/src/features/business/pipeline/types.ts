@@ -11,7 +11,7 @@ export type TelePerson = 'APPLICANT' | 'GUARANTOR_1' | 'GUARANTOR_2';
 export type TeleCallResult = 'VERIFIED' | 'NO_ANSWER' | 'WRONG_NUMBER' | 'REFUSED' | 'CALLBACK';
 export type TeleAction = 'LOG_ATTEMPT' | 'COMPLETE' | 'SEND_BACK' | 'REJECT';
 export type FeeAction = 'PAY' | 'WAIVE';
-export type ProcessingFeeStatus = 'UNPAID' | 'PAID' | 'WAIVED';
+export type ProcessingFeeStatus = 'DUE' | 'PAID' | 'WAIVED';
 export type ShopVerificationResult = 'APPROVED' | 'REJECTED';
 export type ShopRejectCause =
   | 'SHOP_NOT_FOUND'

@@ -319,6 +319,33 @@ test('P1: Admin opens Loan Pipeline, verifies tabs, creates application with Quo
       },
     })
   );
+  let uploadedGuarantorFile = false;
+  await page.route('**/api/business/applications/501/files', async (route) => {
+    if (route.request().method() === 'POST') {
+      uploadedGuarantorFile = true;
+      await route.fulfill({
+        status: 201,
+        json: {
+          id: 81,
+          source: 'APPLICATION_FILE',
+          guarantorId: 701,
+          appliesTo: 'GUARANTOR',
+          fileType: 'AADHAAR',
+          fileTypeLabel: 'Aadhaar',
+          fileName: 'guarantor-aadhaar.pdf',
+          contentType: 'application/pdf',
+          sizeBytes: 128,
+          uploadedAt: '2026-12-29T10:05:00',
+          uploadedByName: 'Pipeline Tester',
+          active: true,
+          removedAt: null,
+          removeReason: null,
+        },
+      });
+      return;
+    }
+    await route.fallback();
+  });
   let createStatus = 0;
   await page.route('**/api/business/applications', async (route) => {
     if (route.request().method() === 'POST') {
@@ -348,14 +375,21 @@ test('P1: Admin opens Loan Pipeline, verifies tabs, creates application with Quo
   await page.getByRole('option', { name: /6 months/i }).click();
   await expect(page.getByTestId('quote-box')).toBeVisible();
 
-  // Fill guarantor 1
+  // Fill guarantor 1 and attach guarantor document
   await page.getByLabel('Full Name').fill('Suresh Kumar');
   await page.getByRole('textbox', { name: 'Phone', exact: true }).fill('9876500001');
   await page.getByLabel('Aadhaar Number').fill('123412341234');
+  await page.locator('input[type="file"]').first().setInputFiles({
+    name: 'guarantor-aadhaar.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4\n%%EOF'),
+  });
+  await expect(page.getByText('guarantor-aadhaar.pdf')).toBeVisible();
 
   await page.getByTestId('submit-apply-form').click();
   await expect(page.getByTestId('application-detail-drawer')).toBeVisible();
   expect(createStatus).toBe(201);
+  expect(uploadedGuarantorFile).toBe(true);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('application-detail-drawer')).toBeHidden();
   await page.getByTestId('stage-tab-DOCUMENTS').click();
@@ -404,11 +438,58 @@ test('P2: Verifier approves Documents and completes Tele-verification', async ({
       },
     })
   );
+  const historyEvents: Record<string, unknown>[] = [
+    {
+      id: 1,
+      seq: 1,
+      kind: 'START',
+      fromStage: null,
+      fromStatus: null,
+      toStage: 'APPLY',
+      toStatus: 'PENDING',
+      applicationStatus: 'IN_PROGRESS',
+      at: '2026-12-29T10:00:00',
+      byUserId: 1,
+      byUserName: 'Pipeline Tester',
+      remarks: null,
+    },
+  ];
+  await page.route('**/api/pipeline/applications/501/history', (route) =>
+    route.fulfill({ json: historyEvents })
+  );
   await page.route('**/api/business/applications/501/documents/verify', async (route) => {
+    historyEvents.push({
+      id: 2,
+      seq: 2,
+      kind: 'COMPLETE',
+      fromStage: 'DOCUMENTS',
+      fromStatus: 'PENDING',
+      toStage: 'TELE_VERIFICATION',
+      toStatus: 'PENDING',
+      applicationStatus: 'IN_PROGRESS',
+      at: '2026-12-29T10:15:00',
+      byUserId: 1,
+      byUserName: 'Pipeline Tester',
+      remarks: 'Documents verified',
+    });
     currentAppRef.value = makeAppDetail({ currentStage: 'TELE_VERIFICATION', version: 2 });
     await route.fulfill({ json: currentAppRef.value });
   });
   await page.route('**/api/business/applications/501/tele-verification', async (route) => {
+    historyEvents.push({
+      id: 3,
+      seq: 3,
+      kind: 'COMPLETE',
+      fromStage: 'TELE_VERIFICATION',
+      fromStatus: 'PENDING',
+      toStage: 'FEE',
+      toStatus: 'PENDING',
+      applicationStatus: 'IN_PROGRESS',
+      at: '2026-12-29T10:25:00',
+      byUserId: 1,
+      byUserName: 'Pipeline Tester',
+      remarks: 'Tele verified',
+    });
     currentAppRef.value = makeAppDetail({ currentStage: 'FEE', version: 3 });
     await route.fulfill({
       json: {
@@ -425,22 +506,36 @@ test('P2: Verifier approves Documents and completes Tele-verification', async ({
     });
   });
 
+  await page.route('**/api/lookups/PAYMENT_MODE', (route) =>
+    route.fulfill({ json: [{ code: 'CASH', label: 'Cash', active: true }] })
+  );
+  await page.route('**/api/business/applications/501/fee', (route) =>
+    route.fulfill({ json: { applicationId: 501, version: 3, sanctionedAmount: 50000, defaultFeePercent: 3, feePercent: 3, feePercentOverriddenBy: null, feeAmount: 1500, gstPercent: 18, gstAmount: 270, totalDue: 1770, status: 'DUE', amountPaid: null, paidOn: null, paymentMode: null, paymentReference: null, collectedBy: null, remarks: null, chargeId: null, receiptId: null } })
+  );
+
   await page.goto('/app/pipeline?tab=DOCUMENTS&appId=501');
   await expect(page.getByTestId('documents-stage-form')).toBeVisible();
   await expect(page.getByTestId('documents-rounds-list')).toContainText('Blur scan');
   await expect(page.getByTestId('stage-history-list')).toBeVisible();
+  // Preview document via DocumentPreviewDialog (triggers FILE_VIEW link endpoint)
+  await page.getByTestId('documents-stage-form').getByRole('button', { name: 'Preview' }).click();
+  await expect(page.getByTestId('preview-pdf-frame')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('preview-pdf-frame')).toBeHidden();
   // Generic Send Back / Reject must be hidden on DOCUMENTS
   await expect(page.getByTestId('application-detail-drawer').getByRole('button', { name: 'Send Back', exact: true })).toHaveCount(0);
   await expect(page.getByTestId('application-detail-drawer').getByRole('button', { name: 'Reject', exact: true })).toHaveCount(0);
   await page.getByTestId('submit-documents-verify').click();
 
   await expect(page.getByTestId('tele-stage-form')).toBeVisible();
+  await expect(page.getByTestId('stage-history-list')).toContainText('DOCUMENTS → TELE_VERIFICATION');
   // Generic Send Back / Reject buttons must be hidden on TELE_VERIFICATION
   // (only the dedicated tele-send-back / tele-reject buttons inside tele-stage-form exist)
   await expect(page.getByTestId('application-detail-drawer').getByRole('button', { name: 'Reject', exact: true })).toHaveCount(0);
   await expect(page.getByTestId('tele-stage-form').getByTestId('tele-send-back')).toBeVisible();
   await expect(page.getByTestId('application-detail-drawer').getByRole('button', { name: 'Send Back', exact: true })).toHaveCount(1);
   await page.getByTestId('tele-complete').click();
+  await expect(page.getByTestId('stage-history-list')).toContainText('TELE_VERIFICATION → FEE');
   expect(consoleErrors).toEqual([]);
   expect(serverErrors).toEqual([]);
 });
@@ -449,19 +544,47 @@ test('P3: Fee, Shop Verification, and Disbursement complete the loan', async ({ 
   const currentAppRef = { value: makeAppDetail({ currentStage: 'FEE' }) };
   const { consoleErrors, serverErrors } = await setupCommonMocks(page, FULL_ACTIONS, currentAppRef);
 
+  let feeStatus: 'DUE' | 'PAID' = 'DUE';
+  let shopPhotoUploaded = false;
+  let proofUploaded = false;
   await page.route('**/api/lookups/PAYMENT_MODE', (route) =>
     route.fulfill({ json: [{ code: 'CASH', label: 'Cash', active: true }] })
   );
   await page.route('**/api/business/agent-assignments/eligible-agents*', (route) =>
-    route.fulfill({ json: [{ userId: 7, username: 'agent1', displayName: 'Arjun Agent', branchId: 1, branchName: 'Main Branch', activeLoansCount: 2 }] })
+    route.fulfill({
+      json: [
+        { userId: 7, username: 'agent1', displayName: 'Arjun Agent', branchId: 1, branchName: 'Main Branch', activeLoansCount: 2 },
+        { userId: 8, username: 'agent2', displayName: 'Meera Agent', branchId: 1, branchName: 'Main Branch', activeLoansCount: 1 },
+      ],
+    })
   );
+  await page.route('**/api/business/applications/501/files', async (route) => {
+    if (route.request().method() === 'POST') {
+      if (currentAppRef.value.currentStage === 'SHOP_VERIFICATION') {
+        shopPhotoUploaded = true;
+        await route.fulfill({
+          status: 201,
+          json: { id: 89, source: 'APPLICATION_FILE', guarantorId: null, appliesTo: 'SHOP', fileType: 'SHOP_PHOTO', fileTypeLabel: 'Shop Photo', fileName: 'shop-front.pdf', contentType: 'application/pdf', sizeBytes: 128, uploadedAt: '2026-12-29T10:10:00', uploadedByName: 'Tester', active: true, removedAt: null, removeReason: null },
+        });
+        return;
+      }
+      proofUploaded = true;
+      await route.fulfill({
+        status: 201,
+        json: { id: 99, source: 'APPLICATION_FILE', guarantorId: null, appliesTo: 'DISBURSEMENT', fileType: 'DISBURSEMENT_PROOF', fileTypeLabel: 'Disbursement Proof', fileName: 'proof.pdf', contentType: 'application/pdf', sizeBytes: 128, uploadedAt: '2026-12-29T10:20:00', uploadedByName: 'Tester', active: true, removedAt: null, removeReason: null },
+      });
+      return;
+    }
+    await route.fallback();
+  });
   await page.route('**/api/business/applications/501/fee', async (route) => {
     if (route.request().method() === 'POST') {
+      feeStatus = 'PAID';
       currentAppRef.value = makeAppDetail({ currentStage: 'SHOP_VERIFICATION', version: 2 });
       await route.fulfill({ json: { applicationId: 501, version: 2, sanctionedAmount: 50000, defaultFeePercent: 3, feePercent: 3, feePercentOverriddenBy: null, feeAmount: 1500, gstPercent: 18, gstAmount: 270, totalDue: 1770, status: 'PAID', amountPaid: 1770, paidOn: '2026-12-29', paymentMode: 'CASH', paymentReference: null, collectedBy: 1, remarks: null, chargeId: null, receiptId: null } });
       return;
     }
-    await route.fulfill({ json: { applicationId: 501, version: 1, sanctionedAmount: 50000, defaultFeePercent: 3, feePercent: 3, feePercentOverriddenBy: null, feeAmount: 1500, gstPercent: 18, gstAmount: 270, totalDue: 1770, status: 'UNPAID', amountPaid: null, paidOn: null, paymentMode: null, paymentReference: null, collectedBy: null, remarks: null, chargeId: null, receiptId: null } });
+    await route.fulfill({ json: { applicationId: 501, version: feeStatus === 'PAID' ? 2 : 1, sanctionedAmount: 50000, defaultFeePercent: 3, feePercent: 3, feePercentOverriddenBy: null, feeAmount: 1500, gstPercent: 18, gstAmount: 270, totalDue: 1770, status: feeStatus, amountPaid: feeStatus === 'PAID' ? 1770 : null, paidOn: feeStatus === 'PAID' ? '2026-12-29' : null, paymentMode: feeStatus === 'PAID' ? 'CASH' : null, paymentReference: null, collectedBy: feeStatus === 'PAID' ? 1 : null, remarks: null, chargeId: null, receiptId: null } });
   });
   await page.route('**/api/business/applications/501/shop-verification', async (route) => {
     if (route.request().method() === 'POST') {
@@ -474,7 +597,7 @@ test('P3: Fee, Shop Verification, and Disbursement complete the loan', async ({ 
   await page.route('**/api/business/applications/501/disbursement', async (route) => {
     if (route.request().method() === 'POST') {
       currentAppRef.value = makeAppDetail({ currentStage: 'DISBURSEMENT', stageStatus: 'DONE', status: 'DISBURSED', version: 4 });
-      await route.fulfill({ json: { applicationId: 501, loanId: 901, loanNumber: 'B001/26/00901', disbursedAmount: 50000, disbursedOn: '2026-12-29', mode: 'CASH', collectionAgentUserId: 7, currentStage: 'DISBURSEMENT', stageStatus: 'DONE', status: 'DISBURSED' } });
+      await route.fulfill({ json: { applicationId: 501, loanId: 901, loanNumber: 'B001/26/00901', disbursedAmount: 50000, disbursedOn: '2026-12-29', mode: 'CASH', collectionAgentUserId: 8, currentStage: 'DISBURSEMENT', stageStatus: 'DONE', status: 'DISBURSED' } });
       return;
     }
     await route.fulfill({
@@ -483,7 +606,7 @@ test('P3: Fee, Shop Verification, and Disbursement complete the loan', async ({ 
         version: 3,
         sanctionedAmount: 50000,
         backdateLimitDays: 3,
-        suggestedAgentUserId: 7,
+        suggestedAgentUserId: null,
         disbursed: currentAppRef.value.status === 'DISBURSED',
         loanId: currentAppRef.value.status === 'DISBURSED' ? 901 : null,
         loanNumber: currentAppRef.value.status === 'DISBURSED' ? 'B001/26/00901' : null,
@@ -492,8 +615,8 @@ test('P3: Fee, Shop Verification, and Disbursement complete the loan', async ({ 
         mode: 'CASH',
         reference: null,
         remarks: null,
-        proofFileId: 99,
-        collectionAgentUserId: 7,
+        proofFileId: null,
+        collectionAgentUserId: 8,
         disbursedBy: 1,
       },
     });
@@ -504,11 +627,35 @@ test('P3: Fee, Shop Verification, and Disbursement complete the loan', async ({ 
   await page.getByTestId('submit-fee-action').click();
 
   await expect(page.getByTestId('shop-stage-form')).toBeVisible();
+  // Upload shop photo
+  await page.getByTestId('shop-stage-form').locator('input[type="file"]').first().setInputFiles({
+    name: 'shop-front.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4\n%%EOF'),
+  });
+  await page.getByTestId('upload-shop-photo').click();
+  expect(shopPhotoUploaded).toBe(true);
+  // Verify the 3 flags are checked (toggle off and back on)
+  await page.getByLabel('Shop address verified').uncheck();
+  await page.getByLabel('Shop address verified').check();
+  await page.getByLabel('Business activity matches application').check();
+  await page.getByLabel('Shop exists and is operating').check();
   await page.getByLabel('Remarks').fill('Shop verified in person');
   await page.getByTestId('submit-shop-verification').click();
 
   await expect(page.getByTestId('disbursement-stage-form')).toBeVisible();
-  await expect(page.getByTestId('disbursement-fee-status')).toContainText('UNPAID');
+  await expect(page.getByTestId('disbursement-fee-status')).toContainText('PAID');
+  // Upload disbursement proof and pick collection agent
+  await page.getByTestId('disbursement-stage-form').locator('input[type="file"]').first().setInputFiles({
+    name: 'proof.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4\n%%EOF'),
+  });
+  await page.getByTestId('upload-disbursement-proof').click();
+  await expect(page.getByText('Proof #99')).toBeVisible();
+  expect(proofUploaded).toBe(true);
+  await page.getByTestId('disbursement-stage-form').getByRole('combobox').nth(1).click();
+  await page.getByRole('option', { name: /Meera Agent/i }).click();
   await page.getByTestId('submit-disbursement').click();
   await expect(page.getByTestId('disbursed-loan-link')).toHaveAttribute('href', '/app/loans/901');
   expect(consoleErrors).toEqual([]);
@@ -520,7 +667,7 @@ test('P4: View-only user sees list and details without stage action buttons', as
   const currentAppRef = { value: makeAppDetail({ currentStage: 'FEE' }) };
   const { consoleErrors, serverErrors } = await setupCommonMocks(page, viewOnlyActions, currentAppRef);
   await page.route('**/api/business/applications/501/fee', (route) =>
-    route.fulfill({ json: { applicationId: 501, version: 1, sanctionedAmount: 50000, defaultFeePercent: 3, feePercent: 3, feePercentOverriddenBy: null, feeAmount: 1500, gstPercent: 18, gstAmount: 270, totalDue: 1770, status: 'UNPAID', amountPaid: null, paidOn: null, paymentMode: null, paymentReference: null, collectedBy: null, remarks: null, chargeId: null, receiptId: null } })
+    route.fulfill({ json: { applicationId: 501, version: 1, sanctionedAmount: 50000, defaultFeePercent: 3, feePercent: 3, feePercentOverriddenBy: null, feeAmount: 1500, gstPercent: 18, gstAmount: 270, totalDue: 1770, status: 'DUE', amountPaid: null, paidOn: null, paymentMode: null, paymentReference: null, collectedBy: null, remarks: null, chargeId: null, receiptId: null } })
   );
 
   await page.goto('/app/pipeline?tab=FEE&appId=501');

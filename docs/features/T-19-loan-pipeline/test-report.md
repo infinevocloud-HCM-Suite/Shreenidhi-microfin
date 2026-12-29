@@ -26,3 +26,17 @@ None (the spec itself was updated in Fix loop 1 so `pipeline.application.view` i
   - Updated `PipelineMenuIntegrationTest.java` and `spec.md` to match `phone_bar_allowed = 0`.
   - Removed duplicate `accessToken` in `e2e/T-19-loan-pipeline.spec.ts`.
 - **Result:** All 666 backend tests, 50 frontend unit tests, lint, build, and 183 Playwright E2E tests passed.
+
+## Fix loop 2 (self-review findings) — 2026-12-29
+- **Fixes:**
+  1. Fixed real backend mismatch in `frontend/src/features/business/pipeline/types.ts` and `FeeStageForm.tsx`: changed `ProcessingFeeStatus` from `'UNPAID'` to `'DUE'` to match `ProcessingFeeStatus.java` (`DUE`/`PAID`/`WAIVED`). Without this, `FeeStageForm` would never be actionable against the real backend.
+  2. Added editable `amountPaid` input (defaulting to `fee.totalDue`) in `FeeStageForm.tsx` when `loan.override_terms` is held so overridden `feePercent` submissions don't send the stale un-overridden total.
+  3. Updated `ApplicationDetailDrawer.tsx` generic Send Back / Reject handlers to trigger `setConflict(true)` on `409` responses.
+  4. Aligned `spec.md` §2.7 (`addressVerified`, `activityVerified`, `existenceVerified` matching `ShopVerificationRequest.java`) and cleaned up stale `kind = 'API'` wording in §14 / §15; refreshed `checklist.md`.
+  5. Strengthened `frontend/e2e/T-19-loan-pipeline.spec.ts`: P1 uploads guarantor file, P2 opens `DocumentPreviewDialog` and verifies stage history updates + mocks `fee`/`PAYMENT_MODE` for the actionable `DUE` state, P3 transitions fee mock `DUE → PAID` and verifies `PAID` on disbursement plus shop photo upload, 3 flag checks, proof upload, and agent selection, P4 uses `DUE`.
+- **Targeted checks run:**
+  - `node .claude/scripts/check-harness.js`: PASS (0 findings)
+  - `npm run lint`: PASS
+  - `VITE_API_BASE_URL=/api npm run build`: PASS (`built in 13.88s`)
+  - `npx playwright test e2e/T-19-loan-pipeline.spec.ts`: PASS (5 passed, 0 failed)
+- **Note:** No backend code changed after Fix loop 1 (666 backend tests passed). Full `run-tests.js` was not re-run in this targeted fix pass.

@@ -39,7 +39,7 @@ Loan officers, verifiers, branch managers, and admins need one **Loan Pipeline**
    - Money figures use `BigDecimal` / `formatCurrency` (scale 2, `HALF_UP`); no client-side float arithmetic.
 7. **Shop verification (`ShopStageForm`):**
    - Business workspace only; actionable when `currentStage == SHOP_VERIFICATION` and the caller holds `pipeline.shop_verification.act`.
-   - Displays previous rounds (`GET /api/business/applications/{id}/shop-verification`), allows uploading `SHOP` photos via `FileUploadField` (`POST /api/business/applications/{id}/files`), and records the three verification flags (`shopExists`, `stockMatches`, `operatingNormally`), result (`APPROVED` / `REJECTED`), and remarks/rejectCause (`POST /api/business/applications/{id}/shop-verification`).
+   - Displays previous rounds (`GET /api/business/applications/{id}/shop-verification`), allows uploading `SHOP` photos via `FileUploadField` (`POST /api/business/applications/{id}/files`), and records the three verification flags (`addressVerified`, `activityVerified`, `existenceVerified`), result (`APPROVED` / `REJECTED`), and remarks/rejectCause (`POST /api/business/applications/{id}/shop-verification`).
 8. **Disbursement (`DisbursementStageForm`):**
    - Actionable only when `currentStage == DISBURSEMENT`, status is `IN_PROGRESS` or `APPROVED`, and the caller holds `pipeline.disbursement.act`.
    - Displays approved amount, fee status (`PAID` / `WAIVED`), `DISBURSEMENT_PROOF` file upload (`FileUploadField`), disbursement date (within `backdate_limit_days`), mode/reference, and collection agent picker (from eligible branch agents).
@@ -199,10 +199,10 @@ Data impact: None (no schema or transactional data changes).
 
 ## 14. Assumptions
 1. `V31__T-19_loan_pipeline_screen.sql` seeds `loan-pipeline` with `loan_type = 'BUSINESS'` so `GROUP`-workspace users do not see an empty pipeline before `T-43` / `T-44` build group applications. `T-43` will update `loan_type` to `'BOTH'`.
-2. `pipeline.application.view` remains `kind = 'API'` in `sn_core.permission` (from `V24`) so existing `T-34` / `T-47` permission tests and `Roles` screen behaviour are unaffected; if it should become `SCREEN` with child permissions, that can be decided before approval.
+2. `pipeline.application.view` is promoted to `kind = 'SCREEN'` in `sn_core.permission` via `V31__T-19_loan_pipeline_screen.sql` (and `PipelinePermissions.java`) so `MenuSeedIntegrationTest` accepts the `loan-pipeline` menu item.
 3. No separate `GET /api/business/applications/counts` endpoint is added in `T-19`; stage tabs render clean labels without cross-tab badge counts, keeping backend changes to `V31` only.
 
 ## 15. Open questions
 1. Should `loan-pipeline` menu item be `loan_type = 'BUSINESS'` for now (until `T-43`) or `'BOTH'`? *(Suggested: `'BUSINESS'`, widened in `T-43`.)*
-2. Should `pipeline.application.view` stay `kind = 'API'` (no migration change to `sn_core.permission`) or be promoted to `kind = 'SCREEN'` in `V31`? *(Suggested: keep `'API'` to avoid breaking existing permission tree expectations unless desired.)*
+2. Should `pipeline.application.view` stay `kind = 'API'` or be promoted to `kind = 'SCREEN'` in `V31`? *(Resolved in Fix loop 1: promoted to `'SCREEN'` in `V31` and `PipelinePermissions.java`.)*
 3. Do you want per-stage badge counts on the tabs (which would require a small new `GET /api/business/applications/counts` endpoint), or are plain stage tabs sufficient? *(Suggested: plain stage tabs first.)*

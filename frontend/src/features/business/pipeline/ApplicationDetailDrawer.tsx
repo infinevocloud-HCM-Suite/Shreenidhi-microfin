@@ -181,6 +181,12 @@ export function ApplicationDetailDrawer({ applicationId, onClose, onChanged, onE
       setReason('');
       await handleStageUpdated();
     } catch (err) {
+      const apiErr = toApiError(err);
+      if (apiErr.status === 409) {
+        setSendBackOpen(false);
+        setConflict(true);
+        return;
+      }
       notify.apiError(err);
     } finally {
       setActing(false);
@@ -200,6 +206,12 @@ export function ApplicationDetailDrawer({ applicationId, onClose, onChanged, onE
       setReason('');
       await handleStageUpdated();
     } catch (err) {
+      const apiErr = toApiError(err);
+      if (apiErr.status === 409) {
+        setRejectOpen(false);
+        setConflict(true);
+        return;
+      }
       notify.apiError(err);
     } finally {
       setActing(false);
