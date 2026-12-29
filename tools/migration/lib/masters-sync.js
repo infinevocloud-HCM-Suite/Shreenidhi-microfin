@@ -334,6 +334,8 @@ async function copyLocations(conn, pool, runId, { sampleLimit = null, recordIdMa
 module.exports = {
   recordDiff,
   upsertIdMap,
+  getProductSnapshot,
+  syncProductFromLegacy,
   syncSettingsWithAudit,
   copyLocations
 };
