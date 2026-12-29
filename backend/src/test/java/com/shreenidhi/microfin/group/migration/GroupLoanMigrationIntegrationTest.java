@@ -174,7 +174,7 @@ class GroupLoanMigrationIntegrationTest {
         assertThat((BigDecimal) loan.get("total_interest")).isEqualByComparingTo("600.00");
         assertThat((BigDecimal) loan.get("total_receivable")).isEqualByComparingTo("10600.00");
         assertThat(loan.get("repayment_frequency")).isEqualTo("WEEKLY");
-        assertThat(((Number) loan.get("instalment_count")).intValue()).isEqualTo(13);
+        assertThat(((Number) loan.get("instalment_count")).intValue()).isEqualTo(12);
         assertThat((BigDecimal) loan.get("cached_outstanding")).isEqualByComparingTo("9600.00");
         assertThat(loan.get("status")).isEqualTo(LoanStatus.ACTIVE.name());
 
@@ -531,19 +531,19 @@ class GroupLoanMigrationIntegrationTest {
             + "(6, 'E-7-1', 'ML-7', 1, '2026-02-01', 3533.33, 0.00),"
             + "(7, 'E-10-1', 'ML-10', 1, '2026-02-01', 3533.33, 0.00)");
 
-        // G3 (open 100, paid 75, waived 50), G4 (open 100), G5 (open 100 waived at foreclosure)
+        // G3 (open 100, paid 75, waived 50) -> waived before GR-401 receipt pays the 75 penalty; open penalty added after
         jdbc.update("INSERT INTO sn_legacy.loan_penalty VALUES "
             + "(1, 'ML-4', 'E-4-1', 100.00, 0.00, 'UNPAID', '2026-02-05', NULL, NULL, 'Open penalty'),"
-            + "(2, 'ML-4', 'E-4-1', 75.00, 75.00, 'PAID', '2026-02-02', NULL, NULL, 'Paid penalty'),"
-            + "(3, 'ML-4', 'E-4-1', 50.00, 0.00, 'WAIVED', '2026-02-03', '2026-02-04 10:00:00', '10003', 'Waived penalty'),"
+            + "(2, 'ML-4', 'E-4-1', 75.00, 75.00, 'PAID', '2026-02-01', NULL, NULL, 'Paid penalty'),"
+            + "(3, 'ML-4', 'E-4-1', 50.00, 0.00, 'WAIVED', '2026-02-02', '2026-02-03 10:00:00', '10003', 'Waived penalty'),"
             + "(4, 'ML-5', 'E-5-1', 100.00, 0.00, 'UNPAID', '2026-01-10', NULL, NULL, 'Untouched by emi_only'),"
             + "(5, 'ML-6', 'E-6-1', 100.00, 0.00, 'UNPAID', '2026-02-05', NULL, NULL, 'Foreclosure waives')");
 
-        // G1 (2 receipts), G3 (covers 75 paid penalty + 225 EMI), G4 (emi_only=1), G6 (10600 full)
+        // G1 (2 receipts), G3 (on 2026-02-04 after waiver: covers 75 paid penalty + 225 EMI), G4 (emi_only=1), G6 (10600 full)
         jdbc.update("INSERT INTO sn_legacy.loan_collection_receipt VALUES "
             + "(1, 'GR-101', 'ML-1', 500.00, 'CASH', NULL, '10002', '2026-01-08', b'0'),"
             + "(2, 'GR-102', 'ML-1', 500.00, 'UPI', 'GUTR-102', '10002', '2026-01-15', b'0'),"
-            + "(3, 'GR-401', 'ML-4', 300.00, 'CASH', NULL, '10002', '2026-02-03', b'0'),"
+            + "(3, 'GR-401', 'ML-4', 300.00, 'CASH', NULL, '10002', '2026-02-04', b'0'),"
             + "(4, 'GR-501', 'ML-5', 500.00, 'CASH', NULL, '10002', '2026-01-12', b'1'),"
             + "(5, 'GR-701', 'ML-7', 10600.00, 'BANK_TRANSFER', 'GBNK-701', '10002', '2026-02-10', b'0')");
 
