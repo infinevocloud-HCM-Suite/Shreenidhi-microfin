@@ -101,9 +101,14 @@ npm ci
 node migrate.js --step 01-restore --mode full --dump /path/to/local-dump.sql
 node migrate.js --step 02-preflight --mode full
 node migrate.js --step 03-masters --mode full
+node migrate.js --step 03b-group-masters --mode full   # T-14: GL-STD settings, centres, agents, members, nominees, memberships, size requests
 node migrate.js --step 05-compare --mode full
 npm test    # M1-M7; the database tests are SKIPPED unless FLYWAY_USER/FLYWAY_PASSWORD are set (CI fails if they are)
 ```
+
+`--loan-type business|group|all` (default `all`) selects which steps `--step all` runs: `group` skips `03-masters` /
+`03-trial-masters` and `04-loans-replay`; `business` skips `03b-group-masters`. The group loan replay (`04b-group-loans-replay`,
+T-14 Part 2) is not built yet.
 
 Non-local `DB_HOST` values are refused unless `--target prod --mode full --confirm-backup <backup-id>` is passed
 (go-live `T-31a` only). `01-restore` is local only and needs `MYSQL_ROOT_PASSWORD` (and `MYSQL_ROOT_USER` if not
@@ -131,7 +136,8 @@ or `blob` in production — when `blob`, set `FILE_STORE_BLOB_ENDPOINT` and `FIL
 `loan-docs`), `FILE_STORE_DIR` (default `./data/files`, gitignored), `FILE_STORE_SIGNING_KEY` (required, ≥ 32 chars,
 outside `dev`/`test`), `MAIL_PROVIDER` (`log`; `smtp` outside `dev`/`test`), `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`,
 `MAIL_HOST`, `MAIL_PORT` (`587`), `MAIL_USERNAME`, `MAIL_PASSWORD`, `REPORT_DB_HOST` (required in `prod` unless
-`migrate`), `REPORT_DB_USER` (`sn_report`), `REPORT_DB_PASSWORD`, `JOB_STALE_AFTER` (`PT6H`). File preview and upload settings
+`migrate`), `REPORT_DB_USER` (`sn_report`), `REPORT_DB_PASSWORD`, `JOB_STALE_AFTER` (`PT6H`), `APP_PUBLIC_BASE_URL` (default
+`http://localhost:5173`; the frontend origin used to build the password-reset link in T-40 emails). File preview and upload settings
 (`T-25`, optional; the defaults shown apply unless you set them in your `.env`): `FILE_VIEW_TTL` (`PT5M`), `FILE_MAX_IMAGE_INPUT_BYTES` (`15728640`, 15 MB),
 `FILE_MAX_IMAGE_STORED_BYTES` (`1048576`, 1 MB), `FILE_MAX_PDF_BYTES` (`10485760`, 10 MB), `FILE_MAX_CONCURRENT_IMAGE_COMPRESSIONS` (`2`, images decoded at once). Backend tests run with
 `-Duser.timezone=Asia/Kolkata` (surefire), the same zone the app sets at start-up.

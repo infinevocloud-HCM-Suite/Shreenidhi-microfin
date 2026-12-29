@@ -19,6 +19,7 @@ public final class ImplicitGrants {
     public static final String ACCOUNT_MENU_VIEW = "account.menu.view";
     public static final String ACCOUNT_BRANCHES = "account.branches";
     public static final String ACCOUNT_FILE_VIEW = "account.file.view";
+    public static final String ACCOUNT_LANGUAGE_CHANGE = "account.language.change";
 
     public static final Set<String> PWD_CODES = Set.of(
         ACCOUNT_VIEW,
@@ -40,7 +41,8 @@ public final class ImplicitGrants {
         ACCOUNT_LOGOUT,
         ACCOUNT_MENU_VIEW,
         ACCOUNT_BRANCHES,
-        ACCOUNT_FILE_VIEW
+        ACCOUNT_FILE_VIEW,
+        ACCOUNT_LANGUAGE_CHANGE
     );
 
     private ImplicitGrants() {

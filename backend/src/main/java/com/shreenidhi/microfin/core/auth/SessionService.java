@@ -61,7 +61,7 @@ public class SessionService {
                 null,
                 null,
                 0,
-                new SessionUser(user.getId(), login.getUsername(), displayName, allowed, List.of(), null, Map.of()),
+                new SessionUser(user.getId(), login.getUsername(), displayName, allowed, List.of(), null, user.getPreferredLanguage(), Map.of()),
                 null,
                 actions,
                 true
@@ -88,7 +88,7 @@ public class SessionService {
             issued.value(),
             issued.expiresAt(),
             sessionSettings.idleMinutes(ctx.clientKind()),
-            new SessionUser(user.getId(), login.getUsername(), displayName, allowed, List.of(), null, roleMap),
+            new SessionUser(user.getId(), login.getUsername(), displayName, allowed, List.of(), null, user.getPreferredLanguage(), roleMap),
             null,
             actions,
             false
@@ -182,6 +182,7 @@ public class SessionService {
                 allowed,
                 branchIds,
                 defaultWorkspace,
+                user.getPreferredLanguage(),
                 workspaceRoles
             ),
             workspace,

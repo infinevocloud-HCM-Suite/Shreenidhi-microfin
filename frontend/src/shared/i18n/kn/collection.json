@@ -1,0 +1,129 @@
+{
+  "title": "ವಸೂಲಾತಿ",
+  "tabs": {
+    "dues": "ಬಾಕಿಗಳು",
+    "history": "ಇತಿಹಾಸ"
+  },
+  "summary": {
+    "todayEmiDue": "ಇಂದಿನ EMI ಬಾಕಿ",
+    "overdueEarlierDue": "ಹಿಂದಿನ ಬಾಕಿ",
+    "penaltyDue": "ದಂಡ ಬಾಕಿ",
+    "totalDue": "ಒಟ್ಟು ಬಾಕಿ",
+    "collectedToday": "ಇಂದು ವಸೂಲಾದದ್ದು",
+    "priorDayReversed": "ಇಂದು ರದ್ದಾದ ಹಿಂದಿನ ರಸೀದಿಗಳು",
+    "netMovement": "ಇಂದಿನ ನಿವ್ವಳ ಚಲನೆ",
+    "loadFailed": "ಸಾರಾಂಶ ಅಂಕಿಅಂಶಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+    "retry": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
+    "cashByMeToday": "ಇಂದು ನಾನು ವಸೂಲಿ ಮಾಡಿದ ನಗದು",
+    "loansDueCount": "ಬಾಕಿ ಸಾಲಗಳು",
+    "loansCollectedCount": "ಇಂದು ವಸೂಲಾದವು",
+    "loansPendingCount": "ಬಾಕಿ ಇರುವ ಸಾಲಗಳು"
+  },
+  "status": {
+    "ALL": "ಎಲ್ಲಾ ಸ್ಥಿತಿಗಳು",
+    "DUE": "ಬಾಕಿ",
+    "OVERDUE": "ಅವಧಿ ಮೀರಿದೆ",
+    "PARTIAL": "ಭಾಗಶಃ",
+    "PAID_TODAY": "ಇಂದು ಪಾವತಿಸಲಾಗಿದೆ",
+    "NOT_DUE": "ಬಾಕಿ ಇಲ್ಲ",
+    "ADVANCE": "ಮುಂಗಡ"
+  },
+  "dues": {
+    "filters": {
+      "q": "ಸಾಲ # / ಗ್ರಾಹಕ / ಫೋನ್",
+      "status": "ಸ್ಥಿತಿ",
+      "branchId": "ಶಾಖೆ",
+      "heldBy": "ಹೊಂದಿರುವವರು",
+      "allHolders": "ಎಲ್ಲಾ ಹೊಂದಿರುವವರು",
+      "pickBranchFirst": "ಮೊದಲು ಶಾಖೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ"
+    },
+    "sortLabel": "ವಿಂಗಡಿಸಿ",
+    "sorts": {
+      "totalDueDesc": "ಒಟ್ಟು ಬಾಕಿ (ಹೆಚ್ಚು → ಕಡಿಮೆ)",
+      "loanNumberAsc": "ಸಾಲ # (A → Z)",
+      "overdueInstalmentsDesc": "ಅವಧಿ ಮೀರಿದ ಕಂತುಗಳು"
+    },
+    "columns": {
+      "loanNumber": "ಸಾಲ #",
+      "borrower": "ಸಾಲಗಾರ",
+      "branch": "ಶಾಖೆ",
+      "heldBy": "ಹೊಂದಿರುವವರು",
+      "loanStatus": "ಸಾಲದ ಸ್ಥಿತಿ",
+      "todayEmi": "ಇಂದಿನ EMI",
+      "overdueEarlier": "ಹಿಂದಿನ ಬಾಕಿ",
+      "penalty": "ದಂಡ",
+      "totalDue": "ಒಟ್ಟು ಬಾಕಿ",
+      "paidToday": "ಇಂದು ಪಾವತಿಸಿದ",
+      "status": "ಸ್ಥಿತಿ",
+      "actions": "ಕ್ರಿಯೆಗಳು"
+    },
+    "empty": "ಆಯ್ಕೆಮಾಡಿದ ಫಿಲ್ಟರ್‌ಗಳಿಗೆ ಯಾವುದೇ ಸಾಲಗಳು ಹೊಂದಿಕೆಯಾಗುವುದಿಲ್ಲ.",
+    "pastTenure": "ಅವಧಿ ಮುಗಿದಿದೆ"
+  },
+  "history": {
+    "filters": {
+      "q": "ರಸೀದಿ # / ಸಾಲ # / ಗ್ರಾಹಕ",
+      "dateRange": "ರಸೀದಿ ದಿನಾಂಕ",
+      "from": "ಇಂದ",
+      "to": "ವರೆಗೆ",
+      "branchId": "ಶಾಖೆ",
+      "collectedBy": "ವಸೂಲಿ ಮಾಡಿದವರು",
+      "allCollectors": "ಎಲ್ಲಾ ವಸೂಲಿದಾರರು",
+      "mode": "ವಿಧಾನ",
+      "includeReversed": "ರದ್ದಾದವುಗಳನ್ನು ಸೇರಿಸಿ"
+    },
+    "columns": {
+      "receiptNumber": "ರಸೀದಿ #",
+      "date": "ದಿನಾಂಕ",
+      "loanNumber": "ಸಾಲ #",
+      "borrower": "ಸಾಲಗಾರ",
+      "branch": "ಶಾಖೆ",
+      "collectedBy": "ವಸೂಲಿ ಮಾಡಿದವರು",
+      "mode": "ವಿಧಾನ",
+      "amount": "ಮೊತ್ತ",
+      "status": "ಸ್ಥಿತಿ"
+    },
+    "empty": "ಆಯ್ಕೆಮಾಡಿದ ಫಿಲ್ಟರ್‌ಗಳಿಗೆ ಯಾವುದೇ ರಸೀದಿಗಳು ಹೊಂದಿಕೆಯಾಗುವುದಿಲ್ಲ."
+  },
+  "actions": {
+    "collect": "ವಸೂಲಿ ಮಾಡಿ",
+    "penalties": "ದಂಡಗಳು",
+    "call": "ಕರೆ ಮಾಡಿ",
+    "close": "ಮುಚ್ಚಿ",
+    "done": "ಮುಗಿದಿದೆ"
+  },
+  "dialogs": {
+    "collectTitle": "ವಸೂಲಿ — {{loanNumber}}",
+    "penaltiesTitle": "ದಂಡಗಳು — {{loanNumber}}"
+  },
+  "offline": {
+    "storageUnavailable": "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಆಫ್‌ಲೈನ್ ಸಂಗ್ರಹ ಲಭ್ಯವಿಲ್ಲ. ರಸೀದಿಗಳನ್ನು ಆನ್‌ಲೈನ್‌ನಲ್ಲಿ ಮಾತ್ರ ದಾಖಲಿಸಬಹುದು.",
+    "offlineTitle": "ಆಫ್‌ಲೈನ್ — ರಸೀದಿಗಳನ್ನು ಈ ಫೋನ್‌ನಲ್ಲಿ ಸರತಿಗೆ ಸೇರಿಸಲಾಗುತ್ತದೆ",
+    "queueTitle": "ಆಫ್‌ಲೈನ್ ವಸೂಲಾತಿ ಸರತಿ",
+    "summaryLine": "{{pending}} ಬಾಕಿ ({{amount}}) · {{failed}} ವಿಫಲ · {{synced}} ಸಿಂಕ್ ಆಗಿದೆ",
+    "syncNow": "ಈಗಲೇ ಸಿಂಕ್ ಮಾಡಿ",
+    "syncing": "ಸಿಂಕ್ ಆಗುತ್ತಿದೆ...",
+    "viewQueue": "ಸರತಿ ನೋಡಿ",
+    "drawerTitle": "ಆಫ್‌ಲೈನ್ ವಸೂಲಾತಿ ಸರತಿ",
+    "emptyQueue": "ಸರತಿಯಲ್ಲಿ ರಸೀದಿಗಳಿಲ್ಲ.",
+    "clearSynced": "ಸಿಂಕ್ ಆದವುಗಳನ್ನು ತೆರವುಗೊಳಿಸಿ",
+    "clear": "ತೆರವುಗೊಳಿಸಿ",
+    "retry": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
+    "discard": "ತಿರಸ್ಕರಿಸಿ",
+    "discardConfirmTitle": "ಸರತಿಯಲ್ಲಿರುವ ರಸೀದಿಯನ್ನು ತಿರಸ್ಕರಿಸಬೇಕೇ?",
+    "discardConfirmMessage": "{{loanNumber}} ಗಾಗಿ ಸರತಿಯಲ್ಲಿರುವ {{amount}} ರಸೀದಿಯನ್ನು ತೆಗೆದುಹಾಕಬೇಕೇ? ಇದನ್ನು ಹಿಂತಿರುಗಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.",
+    "queuedAt": "{{time}} ಕ್ಕೆ ಸರತಿಗೆ ಸೇರಿಸಲಾಗಿದೆ",
+    "syncedReceipt": "{{receiptNumber}} ಆಗಿ ಸಿಂಕ್ ಆಗಿದೆ",
+    "queuedChip": "ಸರತಿಯಲ್ಲಿದೆ ({{amount}})",
+    "cachedDuesBanner": "ಆಫ್‌ಲೈನ್ — {{time}} ರ ಸಂಗ್ರಹಿತ ಬಾಕಿಗಳನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ",
+    "saveToQueue": "ಆಫ್‌ಲೈನ್ ಸರತಿಗೆ ಉಳಿಸಿ",
+    "queuedToast": "{{loanNumber}} ಗಾಗಿ ರಸೀದಿಯನ್ನು ಆಫ್‌ಲೈನ್ ಸರತಿಗೆ ಉಳಿಸಲಾಗಿದೆ.",
+    "duesUnavailableOffline": "ಆಫ್‌ಲೈನ್ — ನೇರ ಬಾಕಿ ವಿವರ ಲಭ್ಯವಿಲ್ಲ. ಸರತಿಗೆ ಸೇರಿಸಲು ವಸೂಲಾದ ಮೊತ್ತವನ್ನು ನಮೂದಿಸಿ.",
+    "status": {
+      "PENDING": "ಬಾಕಿ",
+      "SYNCING": "ಸಿಂಕ್ ಆಗುತ್ತಿದೆ",
+      "SYNCED": "ಸಿಂಕ್ ಆಗಿದೆ",
+      "FAILED": "ವಿಫಲ"
+    }
+  }
+}

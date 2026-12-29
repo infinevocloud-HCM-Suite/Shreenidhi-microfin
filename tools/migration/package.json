@@ -7,7 +7,7 @@
   "scripts": {
     "migrate": "node migrate.js",
     "decide": "node decide.js",
-    "test": "node --test test/migration.test.js"
+    "test": "node --test test/migration.test.js test/group-masters.test.js"
   },
   "dependencies": {
     "mysql2": "^3.11.4"

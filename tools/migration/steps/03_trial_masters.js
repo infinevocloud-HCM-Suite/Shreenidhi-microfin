@@ -7,7 +7,7 @@ async function run({ pool, opts }) {
   try {
     await conn.beginTransaction();
 
-    const settingsCounts = await syncSettingsWithAudit(conn);
+    const settingsCounts = await syncSettingsWithAudit(conn, opts.loanType);
     const { counts: locCounts } = await copyLocations(conn, pool, runId, {
       sampleLimit: opts.sampleLimit,
       recordIdMap: false
