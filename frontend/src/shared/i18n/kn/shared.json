@@ -1,0 +1,69 @@
+{
+  "filters": {
+    "search": "ಹುಡುಕಿ",
+    "branch": "ಶಾಖೆ",
+    "allBranches": "ಎಲ್ಲಾ ಶಾಖೆಗಳು",
+    "allOptions": "ಎಲ್ಲಾ",
+    "from": "ಇಂದ",
+    "to": "ವರೆಗೆ",
+    "clear": "ತೆರವುಗೊಳಿಸಿ",
+    "apply": "ಅನ್ವಯಿಸಿ",
+    "filtersButton": "ಫಿಲ್ಟರ್‌ಗಳು",
+    "dateRangeOrder": "ಪ್ರಾರಂಭ ದಿನಾಂಕವು ಅಂತ್ಯ ದಿನಾಂಕಕ್ಕಿಂತ ಮೊದಲು ಅಥವಾ ಸಮನಾಗಿರಬೇಕು.",
+    "dateRangeSpan": "ದಿನಾಂಕದ ವ್ಯಾಪ್ತಿ {{days}} ದಿನಗಳನ್ನು ಮೀರಬಾರದು."
+  },
+  "preview": {
+    "countOf": "{{current}} / {{total}}",
+    "zoomIn": "ಜೂಮ್ ಇನ್",
+    "zoomOut": "ಜೂಮ್ ಔಟ್",
+    "rotateLeft": "ಎಡಕ್ಕೆ ತಿರುಗಿಸಿ",
+    "rotateRight": "ಬಲಕ್ಕೆ ತಿರುಗಿಸಿ",
+    "download": "ಡೌನ್‌ಲೋಡ್",
+    "close": "ಮುಚ್ಚಿ",
+    "previous": "ಹಿಂದಿನ",
+    "next": "ಮುಂದಿನ",
+    "openPdf": "ತೆರೆಯಿರಿ",
+    "pdfMobileHint": "PDF ಪೂರ್ವವೀಕ್ಷಣೆ ನಿಮ್ಮ ಸಾಧನದ ವೀಕ್ಷಕದಲ್ಲಿ ತೆರೆಯುತ್ತದೆ.",
+    "tryAgain": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
+    "loadError": "ದಾಖಲೆಯನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ."
+  },
+  "upload": {
+    "upload": "ಅಪ್‌ಲೋಡ್",
+    "camera": "ಕ್ಯಾಮೆರಾ",
+    "files": "ಫೈಲ್‌ಗಳು",
+    "chooseSource": "ಅಪ್‌ಲೋಡ್ ಮೂಲವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+    "preparing": "ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ…",
+    "remove": "ತೆಗೆದುಹಾಕಿ",
+    "errorType": "JPEG, PNG ಮತ್ತು PDF ಫೈಲ್‌ಗಳಿಗೆ ಮಾತ್ರ ಅನುಮತಿ ಇದೆ.",
+    "errorTooLargeImage": "ಚಿತ್ರವು 15 MB ಅಥವಾ ಅದಕ್ಕಿಂತ ಕಡಿಮೆ ಇರಬೇಕು.",
+    "errorTooLargePdf": "PDF 10 MB ಅಥವಾ ಅದಕ್ಕಿಂತ ಕಡಿಮೆ ಇರಬೇಕು.",
+    "selectedSize": "{{size}} KB"
+  },
+  "confirm": {
+    "confirm": "ದೃಢೀಕರಿಸಿ",
+    "cancel": "ರದ್ದುಮಾಡಿ",
+    "reasonLabel": "ಕಾರಣ",
+    "reasonRequired": "ಮುಂದುವರಿಯಲು ಕಾರಣವನ್ನು ನಮೂದಿಸಿ."
+  },
+  "notify": {
+    "ref": "ಉಲ್ಲೇಖ: {{id}}"
+  },
+  "devKit": {
+    "title": "ಹಂಚಿದ UI ಕಿಟ್",
+    "status": "ಸ್ಥಿತಿ",
+    "active": "ಸಕ್ರಿಯ",
+    "closed": "ಮುಚ್ಚಲಾಗಿದೆ",
+    "previewBtn": "ಪೂರ್ವವೀಕ್ಷಣೆ ತೆರೆಯಿರಿ",
+    "previewBrokenBtn": "ಮುರಿದ ಪೂರ್ವವೀಕ್ಷಣೆ ತೆರೆಯಿರಿ",
+    "notifySuccessBtn": "ಯಶಸ್ಸು ತಿಳಿಸಿ",
+    "notifyApiErrorBtn": "API ದೋಷ ತಿಳಿಸಿ",
+    "notifySuccessMsg": "ಶುದ್ಧವಾಗಿ ಉಳಿಸಲಾಗಿದೆ",
+    "confirmBtn": "ಕ್ರಿಯೆ ದೃಢೀಕರಿಸಿ",
+    "confirmTitle": "ಅಂಶವನ್ನು ತಿರಸ್ಕರಿಸಿ",
+    "confirmMsg": "ಈ ಅಂಶವನ್ನು ತಿರಸ್ಕರಿಸಲು ಕಾರಣವನ್ನು ನೀಡಿ.",
+    "confirmReasonLabel": "ಕಾರಣ",
+    "uploadLabel": "ಪೂರಕ ದಾಖಲೆ",
+    "uploadSubmitBtn": "ಅಪ್‌ಲೋಡ್ ಕಳುಹಿಸಿ",
+    "uploadInfo": "{{name}} ({{type}}, {{size}} B)"
+  }
+}

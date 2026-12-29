@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import CloseIcon from '@mui/icons-material/Close';
 import {
+  Alert,
   Box,
   Button,
   Dialog,
@@ -16,15 +17,20 @@ import {
 import { useTranslation } from 'react-i18next';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
 import { useCan } from '../../core/auth/useCan';
+import type { LookupValueDto } from '../../core/settings/api';
 import { ReceiptCard } from '../receipts/ReceiptCard';
 import { type CollectorOption, RecordReceiptForm } from '../receipts/RecordReceiptForm';
-import type { ReceiptResponse } from '../receipts/receiptsApi';
+import type { PostReceiptRequest, ReceiptResponse } from '../receipts/receiptsApi';
 import { useDues } from '../receipts/useDues';
 import { collectionApi, type DueLoanRow } from './collectionApi';
 
 interface CollectSheetDialogProps {
   row: DueLoanRow | null;
   isOwnScope: boolean;
+  isOffline?: boolean;
+  cachedModes?: LookupValueDto[];
+  onModesLoaded?: (modes: LookupValueDto[]) => void;
+  onQueueOffline?: (row: DueLoanRow, payload: PostReceiptRequest) => Promise<void>;
   onClose: () => void;
   onSuccess: (receipt: ReceiptResponse) => void;
 }
@@ -32,6 +38,10 @@ interface CollectSheetDialogProps {
 export function CollectSheetDialog({
   row,
   isOwnScope,
+  isOffline = false,
+  cachedModes,
+  onModesLoaded,
+  onQueueOffline,
   onClose,
   onSuccess,
 }: CollectSheetDialogProps) {
@@ -47,7 +57,7 @@ export function CollectSheetDialog({
   const [createdReceipt, setCreatedReceipt] = useState<ReceiptResponse | null>(null);
 
   const duesResult = useDues({
-    loanId: row && !createdReceipt ? row.loanId : null,
+    loanId: row && !createdReceipt && !isOffline ? row.loanId : null,
     amount: preview.amount,
     asOf: preview.asOf,
     emiOnly: preview.emiOnly,
@@ -112,19 +122,37 @@ export function CollectSheetDialog({
           createdReceipt ? (
             <ReceiptCard receipt={createdReceipt} />
           ) : (
-            <RecordReceiptForm
-              loanId={row.loanId}
-              branchId={row.branchId}
-              dues={duesResult.dues}
-              duesLoading={duesResult.loading}
-              duesErrorMessage={duesErrorMessage}
-              onPreviewChange={setPreview}
-              collectors={canRecordForOther ? collectors : undefined}
-              onSuccess={(receipt) => {
-                setCreatedReceipt(receipt);
-                onSuccess(receipt);
-              }}
-            />
+            <Stack spacing={2}>
+              {isOffline ? (
+                <Alert severity="info" data-testid="offline-dues-notice">
+                  {t('collection:offline.duesUnavailableOffline')}
+                </Alert>
+              ) : null}
+              <RecordReceiptForm
+                loanId={row.loanId}
+                branchId={row.branchId}
+                dues={duesResult.dues}
+                duesLoading={isOffline ? false : duesResult.loading}
+                duesErrorMessage={isOffline ? null : duesErrorMessage}
+                onPreviewChange={setPreview}
+                collectors={canRecordForOther ? collectors : undefined}
+                cachedModes={cachedModes}
+                onModesLoaded={onModesLoaded}
+                isOffline={isOffline}
+                onQueueOffline={
+                  onQueueOffline
+                    ? async (payload) => {
+                        await onQueueOffline(row, payload);
+                        onClose();
+                      }
+                    : undefined
+                }
+                onSuccess={(receipt) => {
+                  setCreatedReceipt(receipt);
+                  onSuccess(receipt);
+                }}
+              />
+            </Stack>
           )
         ) : null}
       </DialogContent>

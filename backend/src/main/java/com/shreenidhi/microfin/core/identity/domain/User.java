@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.core.identity.domain;
 
 import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.SupportedLanguage;
 import com.shreenidhi.microfin.common.persistence.AuditedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -44,6 +45,10 @@ public class User extends AuditedEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "default_workspace", length = 30)
     private LoanType defaultWorkspace;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "preferred_language", nullable = false, length = 10)
+    private SupportedLanguage preferredLanguage = SupportedLanguage.en;
 
     @Column(name = "active", nullable = false)
     private boolean active = true;

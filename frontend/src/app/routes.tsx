@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { AccountPage } from '../features/core/account/AccountPage';
 import { ChangePasswordPage } from '../features/core/auth/ChangePasswordPage';
+import { ForgotPasswordPage } from '../features/core/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/core/auth/LoginPage';
+import { ResetPasswordPage } from '../features/core/auth/ResetPasswordPage';
 import { SelectWorkspacePage } from '../features/core/auth/SelectWorkspacePage';
 import { HomePage } from '../features/core/home/HomePage';
 import { LandingPage } from '../features/core/home/LandingPage';
@@ -108,6 +110,14 @@ export const router = createBrowserRouter([
   {
     path: '/login',
     element: <LoginPage />,
+  },
+  {
+    path: '/forgot-password',
+    element: <ForgotPasswordPage />,
+  },
+  {
+    path: '/reset-password',
+    element: <ResetPasswordPage />,
   },
   {
     path: '/select-workspace',

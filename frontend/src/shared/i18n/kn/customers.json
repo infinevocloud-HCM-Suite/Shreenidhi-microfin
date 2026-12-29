@@ -1,0 +1,179 @@
+{
+  "title": "ಗ್ರಾಹಕರು",
+  "subtitle": "ವ್ಯಾಪಾರ ಸಾಲ ಗ್ರಾಹಕ ಮಾಸ್ಟರ್ ಮತ್ತು KYC ಪ್ರೊಫೈಲ್‌ಗಳು",
+  "actions": {
+    "add": "ಗ್ರಾಹಕರನ್ನು ಸೇರಿಸಿ",
+    "edit": "ವಿವರಗಳನ್ನು ಸಂಪಾದಿಸಿ",
+    "changeIdentity": "ಗುರುತಿನ ವಿವರಗಳನ್ನು ಬದಲಾಯಿಸಿ",
+    "changeStatus": "ಸ್ಥಿತಿ ಬದಲಾಯಿಸಿ",
+    "backToList": "ಗ್ರಾಹಕರಿಗೆ ಹಿಂತಿರುಗಿ",
+    "save": "ಉಳಿಸಿ",
+    "cancel": "ರದ್ದುಮಾಡಿ",
+    "upload": "ಫೈಲ್ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ",
+    "remove": "ತೆಗೆದುಹಾಕಿ",
+    "preview": "ನೋಡಿ",
+    "viewReceipts": "ರಸೀದಿಗಳು"
+  },
+  "filters": {
+    "search": "ಹೆಸರು, ಸಂಖ್ಯೆ, ಫೋನ್ ಅಥವಾ ಆಧಾರ್ ಮೂಲಕ ಹುಡುಕಿ",
+    "branch": "ಶಾಖೆ",
+    "status": "ಸ್ಥಿತಿ",
+    "needsReview": "ಪರಿಶೀಲನೆ ಅಗತ್ಯವಿರುವವು ಮಾತ್ರ"
+  },
+  "columns": {
+    "customerNumber": "ಗ್ರಾಹಕ #",
+    "name": "ಹೆಸರು",
+    "phone": "ಫೋನ್",
+    "aadhaar": "ಆಧಾರ್",
+    "branch": "ಶಾಖೆ",
+    "status": "ಸ್ಥಿತಿ",
+    "activeLoans": "ಸಕ್ರಿಯ ಸಾಲಗಳು"
+  },
+  "status": {
+    "ACTIVE": "ಸಕ್ರಿಯ",
+    "INACTIVE": "ನಿಷ್ಕ್ರಿಯ",
+    "BLACKLISTED": "ಕಪ್ಪುಪಟ್ಟಿ"
+  },
+  "gender": {
+    "MALE": "ಪುರುಷ",
+    "FEMALE": "ಮಹಿಳೆ",
+    "OTHER": "ಇತರೆ"
+  },
+  "maritalStatus": {
+    "SINGLE": "ಅವಿವಾಹಿತ",
+    "MARRIED": "ವಿವಾಹಿತ",
+    "DIVORCED": "ವಿಚ್ಛೇದಿತ",
+    "WIDOWED": "ವಿಧವೆ/ವಿಧುರ"
+  },
+  "fileTypes": {
+    "PHOTO": "ಸಾಲಗಾರರ ಭಾವಚಿತ್ರ",
+    "AADHAAR": "ಆಧಾರ್ ಕಾರ್ಡ್",
+    "PAN": "PAN ಕಾರ್ಡ್",
+    "ADDRESS_PROOF": "ವಿಳಾಸ ಪುರಾವೆ",
+    "SIGNATURE": "ಸಹಿ",
+    "BANK_STATEMENT": "ಬ್ಯಾಂಕ್ ಸ್ಟೇಟ್‌ಮೆಂಟ್",
+    "CHEQUE": "ಸಹಿ ಮಾಡಿದ ಚೆಕ್",
+    "OTHER": "ಇತರೆ KYC"
+  },
+  "badges": {
+    "needsReview": "ಪರಿಶೀಲನೆ ಅಗತ್ಯ",
+    "removed": "ತೆಗೆದುಹಾಕಲಾಗಿದೆ"
+  },
+  "empty": "ಯಾವುದೇ ಗ್ರಾಹಕರು ಕಂಡುಬಂದಿಲ್ಲ",
+  "dialogs": {
+    "createTitle": "ಗ್ರಾಹಕರನ್ನು ಸೇರಿಸಿ",
+    "editTitle": "ಗ್ರಾಹಕರನ್ನು ಸಂಪಾದಿಸಿ",
+    "identityTitle": "ಗುರುತಿನ ವಿವರಗಳನ್ನು ಬದಲಾಯಿಸಿ",
+    "statusTitle": "ಗ್ರಾಹಕರ ಸ್ಥಿತಿ ಬದಲಾಯಿಸಿ",
+    "removeFileTitle": "KYC ಫೈಲ್ ತೆಗೆದುಹಾಕಿ"
+  },
+  "sections": {
+    "personal": "ವೈಯಕ್ತಿಕ ವಿವರಗಳು",
+    "contact": "ವಿಳಾಸ ಮತ್ತು ಸಂಪರ್ಕ",
+    "business": "ವ್ಯಾಪಾರ ವಿವರಗಳು"
+  },
+  "fields": {
+    "branch": "ಮುಖ್ಯ ಶಾಖೆ",
+    "name": "ಪೂರ್ಣ ಹೆಸರು",
+    "gender": "ಲಿಂಗ",
+    "maritalStatus": "ವೈವಾಹಿಕ ಸ್ಥಿತಿ",
+    "dateOfBirth": "ಜನ್ಮ ದಿನಾಂಕ",
+    "aadhaar": "ಆಧಾರ್ ಸಂಖ್ಯೆ",
+    "pan": "PAN ಸಂಖ್ಯೆ",
+    "phone": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
+    "email": "ಇಮೇಲ್ (ಐಚ್ಛಿಕ)",
+    "address": "ವಿಳಾಸ",
+    "district": "ಜಿಲ್ಲೆ",
+    "state": "ರಾಜ್ಯ",
+    "pincode": "ಪಿನ್‌ಕೋಡ್",
+    "businessName": "ವ್ಯಾಪಾರದ ಹೆಸರು",
+    "businessType": "ವ್ಯಾಪಾರ ಪ್ರಕಾರ",
+    "status": "ಹೊಸ ಸ್ಥಿತಿ",
+    "reason": "ಕಾರಣ (5–200 ಅಕ್ಷರಗಳು)",
+    "fileType": "ದಾಖಲೆ ಪ್ರಕಾರ"
+  },
+  "lookup": {
+    "alreadyCustomer": "ಈಗಾಗಲೇ ಗ್ರಾಹಕರಾಗಿದ್ದಾರೆ: {{customerNumber}} ({{branchName}})",
+    "viewProfile": "ಪ್ರೊಫೈಲ್ ತೆರೆಯಿರಿ",
+    "blacklistedWarning": "ಎಚ್ಚರಿಕೆ: ಈ ಗ್ರಾಹಕರು ಕಪ್ಪುಪಟ್ಟಿಯಲ್ಲಿದ್ದಾರೆ ಮತ್ತು ಸಾಲಕ್ಕೆ ಅರ್ಜಿ ಸಲ್ಲಿಸಲು ಅಥವಾ ಜಾಮೀನುದಾರರಾಗಲು ಸಾಧ್ಯವಿಲ್ಲ."
+  },
+  "profile": {
+    "tabs": {
+      "details": "ವಿವರಗಳು",
+      "documents": "ದಾಖಲೆಗಳು",
+      "loans": "ಸಾಲಗಳು",
+      "applications": "ಅರ್ಜಿಗಳು"
+    },
+    "applicationsTitle": "ಸಾಲದ ಅರ್ಜಿಗಳು",
+    "guaranteesTitle": "ಜಾಮೀನುದಾರರು",
+    "noApplications": "ಇನ್ನೂ ಯಾವುದೇ ಸಾಲದ ಅರ್ಜಿಗಳಿಲ್ಲ",
+    "noGuarantees": "ಯಾವುದೇ ಅರ್ಜಿಯಲ್ಲಿ ಜಾಮೀನುದಾರರಾಗಿಲ್ಲ",
+    "applicationColumns": {
+      "applicationNumber": "ಅರ್ಜಿ #",
+      "product": "ಉತ್ಪನ್ನ",
+      "amount": "ಮೊತ್ತ",
+      "stage": "ಹಂತ",
+      "stageStatus": "ಹಂತದ ಸ್ಥಿತಿ",
+      "status": "ಸ್ಥಿತಿ",
+      "appliedOn": "ಅರ್ಜಿ ದಿನಾಂಕ"
+    },
+    "guaranteeColumns": {
+      "applicationNumber": "ಅರ್ಜಿ #",
+      "borrower": "ಸಾಲಗಾರ",
+      "status": "ಸ್ಥಿತಿ",
+      "appliedOn": "ಅರ್ಜಿ ದಿನಾಂಕ"
+    },
+    "showRemoved": "ತೆಗೆದುಹಾಕಿದ ಫೈಲ್‌ಗಳನ್ನು ತೋರಿಸಿ",
+    "noFiles": "ಇನ್ನೂ ಯಾವುದೇ KYC ದಾಖಲೆಗಳನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿಲ್ಲ",
+    "noLoans": "ಇನ್ನೂ ಯಾವುದೇ ವ್ಯಾಪಾರ ಸಾಲಗಳಿಲ್ಲ",
+    "loanColumns": {
+      "loanNumber": "ಸಾಲ #",
+      "branch": "ಶಾಖೆ",
+      "status": "ಸ್ಥಿತಿ",
+      "principal": "ಅಸಲು",
+      "disbursedOn": "ವಿತರಿಸಲಾಗಿದೆ",
+      "endDate": "ಅಂತ್ಯ ದಿನಾಂಕ",
+      "agent": "ಏಜೆಂಟ್",
+      "totalDue": "ಒಟ್ಟು ಬಾಕಿ",
+      "instalmentOutstanding": "ಕಂತು ಬಾಕಿ"
+    },
+    "receiptColumns": {
+      "receiptNumber": "ರಸೀದಿ #",
+      "date": "ದಿನಾಂಕ",
+      "amount": "ಮೊತ್ತ",
+      "mode": "ವಿಧಾನ",
+      "status": "ಸ್ಥಿತಿ"
+    },
+    "noReceipts": "ಯಾವುದೇ ರಸೀದಿಗಳು ದಾಖಲಾಗಿಲ್ಲ"
+  },
+  "messages": {
+    "created": "ಗ್ರಾಹಕರನ್ನು ರಚಿಸಲಾಗಿದೆ",
+    "updated": "ಗ್ರಾಹಕರ ವಿವರಗಳನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ",
+    "identityUpdated": "ಗುರುತಿನ ವಿವರಗಳನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ",
+    "statusUpdated": "ಗ್ರಾಹಕರ ಸ್ಥಿತಿಯನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ",
+    "fileUploaded": "ದಾಖಲೆ ಅಪ್‌ಲೋಡ್ ಮಾಡಲಾಗಿದೆ",
+    "fileRemoved": "ದಾಖಲೆ ತೆಗೆದುಹಾಕಲಾಗಿದೆ"
+  },
+  "validation": {
+    "required": "ಅಗತ್ಯವಿದೆ",
+    "INVALID_AADHAAR": "ಆಧಾರ್ ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ; ಇದು ಮಾನ್ಯವಾಗಿಲ್ಲ",
+    "INVALID_PHONE": "6–9 ರಿಂದ ಪ್ರಾರಂಭವಾಗುವ ಮಾನ್ಯ 10-ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ",
+    "INVALID_PAN": "PAN 5 ಅಕ್ಷರಗಳು, 4 ಅಂಕಿಗಳು, 1 ಅಕ್ಷರವಾಗಿರಬೇಕು (ಉದಾ. ABCDE1234F)",
+    "INVALID_PINCODE": "ಮಾನ್ಯ 6-ಅಂಕಿಯ ಪಿನ್‌ಕೋಡ್ ನಮೂದಿಸಿ",
+    "INVALID_EMAIL": "ಮಾನ್ಯ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ",
+    "UNDER_AGE": "ಗ್ರಾಹಕರು ಕನಿಷ್ಠ 18 ವರ್ಷ ವಯಸ್ಸಿನವರಾಗಿರಬೇಕು",
+    "REASON_LENGTH": "ಕಾರಣ 5 ರಿಂದ 200 ಅಕ್ಷರಗಳ ನಡುವೆ ಇರಬೇಕು",
+    "NOTHING_TO_CHANGE": "ಕನಿಷ್ಠ ಒಂದು ಗುರುತಿನ ಕ್ಷೇತ್ರವನ್ನು ಬದಲಾಯಿಸಿ",
+    "AADHAAR_EXISTS": "ಆಧಾರ್ ಈಗಾಗಲೇ ನೋಂದಾಯಿತವಾಗಿದೆ",
+    "PHONE_IN_USE": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಈಗಾಗಲೇ ಬೇರೆ ಗ್ರಾಹಕರ ಬಳಕೆಯಲ್ಲಿದೆ",
+    "PAN_EXISTS": "PAN ಈಗಾಗಲೇ ನೋಂದಾಯಿತವಾಗಿದೆ",
+    "STATUS_UNCHANGED": "ಗ್ರಾಹಕರು ಈಗಾಗಲೇ ಆ ಸ್ಥಿತಿಯಲ್ಲಿದ್ದಾರೆ",
+    "REASON_REQUIRED": "ಕಾರಣ 5 ರಿಂದ 200 ಅಕ್ಷರಗಳ ನಡುವೆ ಇರಬೇಕು",
+    "CUSTOMER_FILE_LIMIT": "ಗ್ರಾಹಕರು ಈಗಾಗಲೇ ಗರಿಷ್ಠ 30 ಸಕ್ರಿಯ ಫೈಲ್‌ಗಳನ್ನು ಹೊಂದಿದ್ದಾರೆ",
+    "FILE_TYPE_NOT_ALLOWED_HERE": "ಗ್ರಾಹಕ KYC ಗೆ ಈ ದಾಖಲೆ ಪ್ರಕಾರವನ್ನು ಅನುಮತಿಸಲಾಗುವುದಿಲ್ಲ",
+    "FILE_ALREADY_REMOVED": "ಈ ದಾಖಲೆಯನ್ನು ಈಗಾಗಲೇ ತೆಗೆದುಹಾಕಲಾಗಿದೆ",
+    "UNKNOWN_STATE": "ಆಯ್ಕೆಮಾಡಿದ ರಾಜ್ಯ ಕಾಣೆಯಾಗಿದೆ ಅಥವಾ ನಿಷ್ಕ್ರಿಯವಾಗಿದೆ",
+    "UNKNOWN_BUSINESS_TYPE": "ಆಯ್ಕೆಮಾಡಿದ ವ್ಯಾಪಾರ ಪ್ರಕಾರ ಸಕ್ರಿಯವಾಗಿಲ್ಲ",
+    "INACTIVE_BRANCH": "ಆಯ್ಕೆಮಾಡಿದ ಶಾಖೆ ನಿಷ್ಕ್ರಿಯವಾಗಿದೆ ಅಥವಾ ವ್ಯಾಪಾರ ಸಾಲಗಳನ್ನು ಬೆಂಬಲಿಸುವುದಿಲ್ಲ"
+  }
+}

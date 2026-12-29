@@ -1,0 +1,80 @@
+{
+  "menu": {
+    "home": "ಮುಖಪುಟ",
+    "admin": "ಆಡಳಿತ",
+    "settings": "ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
+    "users": "ಬಳಕೆದಾರರು",
+    "roles": "ಪಾತ್ರಗಳು",
+    "locations": "ಸ್ಥಳಗಳು",
+    "loan-settings": "ಸಾಲದ ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
+    "emi-calculator": "EMI ಕ್ಯಾಲ್ಕುಲೇಟರ್",
+    "collection": "ವಸೂಲಾತಿ",
+    "collection-screen": "ವಸೂಲಾತಿ",
+    "ledger": "ಲೆಡ್ಜರ್",
+    "record-receipt": "ರಸೀದಿ ದಾಖಲಿಸಿ",
+    "cash-handover": "ನಗದು ಹಸ್ತಾಂತರ",
+    "receipt-reversals": "ರಸೀದಿ ರದ್ದತಿ",
+    "foreclosures": "ಮುಂಚಿತ ಮುಕ್ತಾಯ",
+    "agent-allocation": "ಏಜೆಂಟ್ ಹಂಚಿಕೆ",
+    "customers": "ಗ್ರಾಹಕರು",
+    "members": "ಸದಸ್ಯರು",
+    "penalties": "ದಂಡಗಳು",
+    "loan-accounts": "ಸಾಲದ ಖಾತೆಗಳು",
+    "loan-status": "ಸಾಲದ ಸ್ಥಿತಿ",
+    "trial-balance": "ಟ್ರಯಲ್ ಬ್ಯಾಲೆನ್ಸ್",
+    "reports": "ವರದಿಗಳು",
+    "reports-hub": "ವರದಿಗಳು",
+    "report-schedules": "ವರದಿ ವೇಳಾಪಟ್ಟಿಗಳು",
+    "report-downloads": "ಡೌನ್‌ಲೋಡ್ ದಾಖಲೆ",
+    "more": "ಇನ್ನಷ್ಟು",
+    "loadFailed": "ಮೆನುವನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ",
+    "retry": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ"
+  },
+  "topbar": {
+    "accountMenu": "ಖಾತೆ ಮೆನು",
+    "myAccount": "ನನ್ನ ಖಾತೆ",
+    "switchWorkspace": "ಕಾರ್ಯಕ್ಷೇತ್ರ ಬದಲಾಯಿಸಿ",
+    "language": "ಭಾಷೆ",
+    "logout": "ಲಾಗ್ ಔಟ್"
+  },
+  "login": {
+    "title": "ಸೈನ್ ಇನ್",
+    "subtitle": "ಶ್ರೀನಿಧಿ ಮೈಕ್ರೋಫೈನಾನ್ಸ್‌ಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ",
+    "username": "ಬಳಕೆದಾರ ಹೆಸರು ಅಥವಾ ಇಮೇಲ್",
+    "password": "ಪಾಸ್‌ವರ್ಡ್",
+    "submit": "ಸೈನ್ ಇನ್",
+    "submitting": "ಸೈನ್ ಇನ್ ಆಗುತ್ತಿದೆ...",
+    "downloadApp": "Android ಆ್ಯಪ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ",
+    "forgotPassword": "ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿರಾ?"
+  },
+  "workspace": {
+    "title": "ಕಾರ್ಯಕ್ಷೇತ್ರ ಆಯ್ಕೆಮಾಡಿ",
+    "subtitle": "ನೀವು ತೆರೆಯಲು ಬಯಸುವ ಸಾಲದ ಕಾರ್ಯಕ್ಷೇತ್ರವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+    "businessDescription": "ಅಂಗಡಿ ಮತ್ತು ಸಣ್ಣ ವ್ಯಾಪಾರ ದೈನಂದಿನ ಸಾಲಗಳು",
+    "groupDescription": "ಕೇಂದ್ರ ಆಧಾರಿತ ಗುಂಪು ಸಾಲಗಳು",
+    "asRoles": "ಪಾತ್ರ: {{roles}}",
+    "alwaysStartHere": "ಯಾವಾಗಲೂ ಇಲ್ಲಿಂದ ಪ್ರಾರಂಭಿಸಿ",
+    "saveDefaultFailed": "ಪ್ರಾರಂಭದ ಕಾರ್ಯಕ್ಷೇತ್ರವನ್ನು ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ"
+  },
+  "home": {
+    "title": "ಮುಖಪುಟ",
+    "greeting": "ಸ್ವಾಗತ, {{name}}",
+    "workspaceLabel": "ಸಕ್ರಿಯ ಕಾರ್ಯಕ್ಷೇತ್ರ",
+    "sampleAmountLabel": "ಮಾದರಿ ಮೊತ್ತ",
+    "sampleDateLabel": "ಮಾದರಿ ದಿನಾಂಕ",
+    "placeholderNote": "ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಸಿದ್ಧವಾಗಿದೆ. ವೈಶಿಷ್ಟ್ಯಗಳು ಸೇರ್ಪಡೆಯಾದಂತೆ ಮಾಡ್ಯೂಲ್‌ಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.",
+    "checkConnection": "ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ"
+  },
+  "unauthorized": {
+    "title": "ಪ್ರವೇಶ ನಿರಾಕರಿಸಲಾಗಿದೆ",
+    "message": "ಈ ಪುಟವನ್ನು ನೋಡಲು ನಿಮಗೆ ಅನುಮತಿ ಇಲ್ಲ.",
+    "backHome": "ಮುಖಪುಟಕ್ಕೆ ಹೋಗಿ",
+    "switchWorkspace": "ಕಾರ್ಯಕ್ಷೇತ್ರ ಬದಲಾಯಿಸಿ",
+    "logout": "ಲಾಗ್ ಔಟ್"
+  },
+  "notFound": {
+    "title": "ಪುಟ ಕಂಡುಬಂದಿಲ್ಲ",
+    "message": "ನೀವು ವಿನಂತಿಸಿದ ಪುಟ ಅಸ್ತಿತ್ವದಲ್ಲಿಲ್ಲ.",
+    "backHome": "ಮುಖಪುಟಕ್ಕೆ ಹೋಗಿ"
+  }
+}

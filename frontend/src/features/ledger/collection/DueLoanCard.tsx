@@ -19,6 +19,7 @@ import type { DueLoanRow } from './collectionApi';
 
 interface DueLoanCardProps {
   row: DueLoanRow;
+  queuedAmount?: number;
   canRecord: boolean;
   canViewPenalty: boolean;
   canViewLoanStatus: boolean;
@@ -28,6 +29,7 @@ interface DueLoanCardProps {
 
 export function DueLoanCard({
   row,
+  queuedAmount = 0,
   canRecord,
   canViewPenalty,
   canViewLoanStatus,
@@ -64,6 +66,17 @@ export function DueLoanCard({
                   defaultValue: row.collectionStatus,
                 })}
               />
+              {queuedAmount > 0 ? (
+                <Chip
+                  size="small"
+                  color="warning"
+                  variant="outlined"
+                  data-testid={`due-card-queued-${row.loanNumber}`}
+                  label={t('collection:offline.queuedChip', {
+                    amount: formatMoney(queuedAmount),
+                  })}
+                />
+              ) : null}
               {canViewLoanStatus ? (
                 <Box
                   component={RouterLink}
