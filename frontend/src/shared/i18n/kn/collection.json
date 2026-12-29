@@ -95,5 +95,35 @@
   "dialogs": {
     "collectTitle": "ವಸೂಲಿ — {{loanNumber}}",
     "penaltiesTitle": "ದಂಡಗಳು — {{loanNumber}}"
+  },
+  "offline": {
+    "storageUnavailable": "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಆಫ್‌ಲೈನ್ ಸಂಗ್ರಹ ಲಭ್ಯವಿಲ್ಲ. ರಸೀದಿಗಳನ್ನು ಆನ್‌ಲೈನ್‌ನಲ್ಲಿ ಮಾತ್ರ ದಾಖಲಿಸಬಹುದು.",
+    "offlineTitle": "ಆಫ್‌ಲೈನ್ — ರಸೀದಿಗಳನ್ನು ಈ ಫೋನ್‌ನಲ್ಲಿ ಸರತಿಯಲ್ಲಿ ಇಡಲಾಗುತ್ತದೆ",
+    "queueTitle": "ಆಫ್‌ಲೈನ್ ವಸೂಲಿ ಸರತಿ",
+    "summaryLine": "{{pending}} ಬಾಕಿ ({{amount}}) · {{failed}} ವಿಫಲ · {{synced}} ಸಿಂಕ್ ಆಗಿದೆ",
+    "syncNow": "ಈಗ ಸಿಂಕ್ ಮಾಡಿ",
+    "syncing": "ಸಿಂಕ್ ಆಗುತ್ತಿದೆ...",
+    "viewQueue": "ಸರತಿ ನೋಡಿ",
+    "drawerTitle": "ಆಫ್‌ಲೈನ್ ವಸೂಲಿ ಸರತಿ",
+    "emptyQueue": "ಸರತಿಯಲ್ಲಿ ರಸೀದಿಗಳಿಲ್ಲ.",
+    "clearSynced": "ಸಿಂಕ್ ಆದವುಗಳನ್ನು ತೆರವುಗೊಳಿಸಿ",
+    "clear": "ತೆರವುಗೊಳಿಸಿ",
+    "retry": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
+    "discard": "ತ್ಯಜಿಸಿ",
+    "discardConfirmTitle": "ಸರತಿಯಲ್ಲಿರುವ ರಸೀದಿಯನ್ನು ತ್ಯಜಿಸಬೇಕೇ?",
+    "discardConfirmMessage": "{{loanNumber}} ಗಾಗಿ ಸರತಿಯಲ್ಲಿರುವ {{amount}} ರಸೀದಿಯನ್ನು ತೆಗೆದುಹಾಕಬೇಕೇ? ಇದನ್ನು ಹಿಂತಿರುಗಿಸಲಾಗುವುದಿಲ್ಲ.",
+    "queuedAt": "ಸರತಿಗೆ ಸೇರಿಸಿದ್ದು {{time}}",
+    "syncedReceipt": "{{receiptNumber}} ಆಗಿ ಸಿಂಕ್ ಆಗಿದೆ",
+    "queuedChip": "ಸರತಿಯಲ್ಲಿ ({{amount}})",
+    "cachedDuesBanner": "ಆಫ್‌ಲೈನ್ — {{time}} ರ ಉಳಿಸಿದ ಬಾಕಿಗಳನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ",
+    "saveToQueue": "ಆಫ್‌ಲೈನ್ ಸರತಿಗೆ ಉಳಿಸಿ",
+    "queuedToast": "{{loanNumber}} ಗಾಗಿ ರಸೀದಿಯನ್ನು ಆಫ್‌ಲೈನ್ ಸರತಿಗೆ ಉಳಿಸಲಾಗಿದೆ.",
+    "duesUnavailableOffline": "ಆಫ್‌ಲೈನ್ — ನೇರ ಬಾಕಿ ವಿವರ ಲಭ್ಯವಿಲ್ಲ. ಸರತಿಗೆ ಸೇರಿಸಲು ವಸೂಲಿ ಮಾಡಿದ ಮೊತ್ತವನ್ನು ನಮೂದಿಸಿ.",
+    "status": {
+      "PENDING": "ಬಾಕಿ",
+      "SYNCING": "ಸಿಂಕ್ ಆಗುತ್ತಿದೆ",
+      "SYNCED": "ಸಿಂಕ್ ಆಗಿದೆ",
+      "FAILED": "ವಿಫಲ"
+    }
   }
 }
