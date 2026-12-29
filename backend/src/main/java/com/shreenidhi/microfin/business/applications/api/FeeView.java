@@ -16,6 +16,7 @@ public record FeeView(
     BigDecimal gstPercent,
     BigDecimal gstAmount,
     BigDecimal totalDue,
+    int backdateLimitDays,
     ProcessingFeeStatus status,
     BigDecimal amountPaid,
     LocalDate paidOn,

@@ -1,6 +1,6 @@
--- backend/src/main/resources/db/migration/V33__T-55_period_due_permissions.sql
+-- backend/src/main/resources/db/migration/V34__T-55_period_due_permissions.sql
 -- T-55: Period Due List report permission and ADMIN grant.
--- Next free version after V32__T-40_password_reset_token.sql. created_by = 1 (system user, T-07).
+-- Next free version after V33__T-19_loan_pipeline_screen.sql. created_by = 1 (system user, T-07).
 
 SET @now = CURRENT_TIMESTAMP(3);
 SET @report_view = (SELECT id FROM sn_core.permission WHERE code = 'report.view');

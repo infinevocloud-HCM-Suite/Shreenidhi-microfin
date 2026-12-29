@@ -101,7 +101,7 @@ No schema/table changes. All required tables (`loan_account`, `loan_installment`
 | `sn_core.role_permission` | Changed (seed row) | Grants `report.period_due.view` with scope `ALL` to `ADMIN` |
 
 ```sql
--- backend/src/main/resources/db/migration/V33__T-55_period_due_permissions.sql
+-- backend/src/main/resources/db/migration/V34__T-55_period_due_permissions.sql
 -- T-55: Period Due List report permission and ADMIN grant.
 -- Next free version after V32__T-40_password_reset_token.sql. created_by = 1 (system user, T-07).
 
@@ -252,7 +252,7 @@ DELETE FROM sn_core.permission WHERE code = 'report.period_due.view';
 - Period due list is **not** schedulable via `report_schedule` in T-55 (`ReportCode.PERIOD_DUE.isSchedulable() == false`).
 - Uses live `loan_installment.paid_amount` and `amount_due` rather than historical `asOf` snapshots (matching T-20 D13).
 - Borrower search (`q`) will resolve borrower names inside the active schema (`sn_business.customer` / `sn_group.group_member`) or via `BorrowerNamePort` without any cross-import between `business` and `group`.
-- Next free Flyway version is `V33` (after `V32__T-40_password_reset_token.sql`).
+- Next free Flyway version is `V34` (after `V33__T-19_loan_pipeline_screen.sql`).
 
 ## 15. Open questions
 1. **Default date window:** Should the default range be `today` to `today + 6` (next 7 days), or `today` to end of current month?
