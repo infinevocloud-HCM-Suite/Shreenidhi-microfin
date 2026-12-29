@@ -13,14 +13,14 @@ Working days count Monday to Saturday.
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 13 |
+| NOT-STARTED | 12 |
 | APPROVED | 2 |
 | IN-BUILD | 1 |
-| MERGED | 34 |
+| MERGED | 35 |
 | ABANDONED | 9 |
 | **Total** | **59** |
 
-Progress: 276 of 380 estimated days merged (73%).
+Progress: 278 of 380 estimated days merged (73%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
@@ -32,7 +32,7 @@ Progress: 276 of 380 estimated days merged (73%).
 | E. Polish | 1 | 1 | 0 | 1 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
 | F. Group loans | 7 | 1 | 1 | 48 |
-| G. Later | 4 | 1 | 0 | 18 |
+| G. Later | 4 | 2 | 0 | 18 |
 <!-- summary:end -->
 
 ## Tickets
@@ -86,7 +86,7 @@ Progress: 276 of 380 estimated days merged (73%).
 | T-44 | Group fee and disbursement on meeting day; schedule by frequency | Group | High | F. Group loans | M | 4 | T-43, T-09, T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
 | T-14 | Copy group loans and members; comparison | Group | High | F. Group loans | L | 8 | T-45, T-54; decision 9 | APPROVED | Mohit |  | 2026-12-23 |  |  |  |  |  |  | smaller: no nightly job; copies into the T-54 tables (schema first, owner 2026-12-23); copy order: members, applications, then loan accounts (links enforced by T-54); developer Mohit (owner 2026-12-23, first Aishwariya); depends on T-45 and T-54 only, since T-54 creates the group tables that T-42 and T-44 used to provide; spec [T-14](features/T-14-group-migration/spec.md) drafted 2026-12-23 against the approved, unmerged T-45 and T-54; no Flyway, no endpoint; open questions answered by the owner 2026-12-23 |
 | T-31b | Group switch | Group | High | F. Group loans | M | 4 | T-41 to T-14 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
-| T-40 | Forgot password by email link | Both | Low | G. Later | S | 2 | T-01 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-40 | Forgot password by email link | Both | Low | G. Later | S | 2 | T-01 | MERGED | Sarthak | S Banerjee (owner) | 2026-12-28 | 2026-12-28 | #123 | 2026-12-29 | 2026-12-29 |  | 1 | spec approved by the owner inside the build session 2026-12-28 (never went through `/approve`; the owner confirmed proceeding at review 2026-12-29); built in one commit; review 2026-12-29: migration V29 → V32, audit/used_at/revoked assertions, P4 missing-token test, Kannada strings, `APP_PUBLIC_BASE_URL` documented; merged #123 2026-12-29 |
 | T-48 | Receipt to customer by SMS or WhatsApp via outbox | Both | Low | G. Later | M | 4 | T-08, T-26 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-49 | Kannada and per-user language | Both | Low | G. Later | M | 4 | T-00 | MERGED | Krushna | S Banerjee (owner) | 2026-12-28 | 2026-12-28 | #118 | 2026-12-29 | 2026-12-29 |  | 1 | new; spec [T-49](features/T-49-kannada-user-language/spec.md) drafted and approved 2026-12-28; review 2026-12-29: migration V27 → V31 (three merges to develop in between), Kannada files for members/reports/landing, E4 revert test; merged #118 2026-12-29 |
 | T-50 | Offline collection queue on the phone | Both | Low | G. Later | L | 8 | T-20 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
@@ -126,6 +126,6 @@ are not counted against the developer. Read the figures with the ticket mix in m
 | Krushna Sonalkar | 0 | 4 | 26 | 16 | 163% | 0.3 | 1.3 | 0 | 0 |
 | Mohit | 2 | 1 | 1 | 5 | 20% | 0.0 | 0.0 | 0 | 0 |
 | S Banerjee | 0 | 0 | 0 | - | - | - | - | 0 | 0 |
-| Sarthak | 0 | 9 | 74 | 18 | 411% | 0.3 | 1.4 | 0 | 0 |
+| Sarthak | 0 | 10 | 76 | 20 | 380% | 0.3 | 1.4 | 0 | 0 |
 | Sayeed | 0 | 7 | 81 | 13 | 623% | 0.1 | 1.0 | 0 | 0 |
 <!-- perf:end -->

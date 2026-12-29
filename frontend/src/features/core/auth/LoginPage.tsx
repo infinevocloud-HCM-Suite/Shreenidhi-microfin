@@ -12,7 +12,7 @@ import {
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
-import { Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Link as RouterLink, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
 import type { AppDispatch, RootState } from '../../../app/store';
@@ -160,6 +160,11 @@ export function LoginPage() {
               >
                 {submitting ? t('shell:login.submitting') : t('shell:login.submit')}
               </Button>
+              <Box sx={{ textAlign: 'center', mt: 2 }}>
+                <Link component={RouterLink} to="/forgot-password" variant="body2">
+                  {t('shell:login.forgotPassword')}
+                </Link>
+              </Box>
               {import.meta.env.VITE_SHOW_APK_LINK === '1' ? (
                 <Link
                   href="/downloads/shreenidhi-finance.apk"

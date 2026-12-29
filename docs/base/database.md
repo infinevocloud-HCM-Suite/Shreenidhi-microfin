@@ -43,6 +43,7 @@ Legend in the tables below: **PK** primary key · **FK→** foreign key · **U**
 | `user_branch` | Branches a user may see | `id` PK · `user_id` FK→users · `branch_id` FK→branch · `primary_branch` TINYINT · U(user_id, branch_id) |
 | `refresh_token` | Revocable sessions: one row per issued refresh token, a **session** = a `family_id` | `id` PK · `login_id` FK→user_login · `family_id` CHAR(36) I (= JWT `sid`) · `client_kind` (WEB, APP; CHECK `ck_refresh_token_client`) · `workspace` ∅ (BUSINESS, GROUP; CHECK) · `token_hash` U (SHA-256 hex of a 43-char base64url value; the value is never stored) · `device` ∅ (User-Agent cut to 120) · `issued_at` · `session_started_at` DATETIME(3) · `expires_at` = min(issued + idle, started + `session.max_hours`) · `revoked_at` ∅ · `revoke_reason` ∅ (ROTATED, LOGOUT, SESSION_LIMIT, REUSE, PASSWORD_CHANGED, PASSWORD_RESET, ADMIN_ENDED, DEACTIVATED, ACCESS_CHANGED; CHECK, and `(revoked_at IS NULL) = (revoke_reason IS NULL)`) · `ip` ∅ · index `(login_id, revoked_at, expires_at)`. Rotated on every refresh, workspace pick and password change; purged 30 days after expiry by job `refresh-token-purge` (02:30 IST) _(T-04, V7)_ |
 | `login_audit` | Login and logout trail | `id` PK · `login_id` FK→user_login ∅ (NULL for an unknown login id) · `username_tried` (input cut to 60) · `event` (LOGIN_OK, LOGIN_FAIL, LOGOUT, LOCKED, PASSWORD_RESET, and SESSION_ENDED, TOKEN_REUSE _(T-04, V7)_; CHECK `ck_login_audit_event`) · `ip` ∅ (`getRemoteAddr`, forward headers) · `at` DATETIME I. Written by `LoginAuditWriter` for every login, failure, lock (5th failure writes LOGIN_FAIL then LOCKED), logout, own password change and admin reset _(T-01)_ |
+| `password_reset_token` | Self-service forgot-password links: one row per emailed link, only the newest unused one is valid | `id` PK · `login_id` FK→user_login · `token_hash` CHAR(64) U (SHA-256 hex of the raw token; the raw token lives only in the email) · `expires_at` (15 min) · `used_at` ∅ · `revoked_at` ∅ (set on older unused rows when a new link is issued after the 60 s cooldown) · `requested_ip` ∅ · `used_ip` ∅ · who-did-it columns; index `ix_prt_login_live (login_id, used_at, revoked_at, expires_at)`; rows purged 30 days after expiry by `PasswordResetPurgeJob` (02:45 IST); `sn_app` gets SELECT/INSERT/UPDATE/DELETE via the `AppGrantsFlywayCallback` allowlist (V32 _(T-40)_) |
 
 Seeds added after T-06: V29 _(T-26)_ permissions `report.view`, `report.loan.view`, `report.daily_collection.view`, `report.overdue_emi.view`, `report.agent_efficiency.view`, `report.export`, `report.schedule.view`, `report.schedule.manage`, `report.download_log.view` with ADMIN grants, menu group `reports` (500) with items `reports-hub` (510), schedules and downloads, `app_setting` keys `report.email_max_retries` (3), `report.email_alert_recipients`, `report.email_allowed_domains`; V30 _(T-41)_ permissions `member.view`, `member.create`, `member.edit`, `member.edit_identity`, `member.status`, `member.lookup`, `member.view_full_id` with ADMIN grants, menu item `members` (GROUP, 310), `lookup_value` `OCCUPATION` (6 values). No table change in either.
 
@@ -177,12 +178,12 @@ the `migration-runner` agent reads; it holds no names or identity numbers.
 
 | Schema | Tables | Of which money |
 |---|---|---|
-| `sn_core` | 33 | 0 |
+| `sn_core` | 34 | 0 |
 | `sn_business` | 24 | 9 |
 | `sn_group` | 23 | 9 |
-| **Total** | **80** | 18 |
+| **Total** | **81** | 18 |
 
-All 80 exist on `develop` since V26 _(T-54)_; `sn_core` also holds `flyway_schema_history`.
+All 80 exist on `develop` since V26 _(T-54)_, plus `sn_core.password_reset_token` since V32 _(T-40)_; `sn_core` also holds `flyway_schema_history`.
 
 Legacy had 58 tables in one schema. The rise comes from products, lookups, histories and the outbox, each of which
 replaces something hard-coded or missing; the ten legacy money tables shrink to seven per loan type with one shape.

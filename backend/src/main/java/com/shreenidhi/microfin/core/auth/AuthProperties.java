@@ -10,6 +10,7 @@ public class AuthProperties {
     private Password password = new Password();
     private BootstrapAdmin bootstrapAdmin = new BootstrapAdmin();
     private Refresh refresh = new Refresh();
+    private PasswordReset passwordReset = new PasswordReset();
     private long sessionCheckSeconds = 30;
 
     public Lockout getLockout() {
@@ -42,6 +43,14 @@ public class AuthProperties {
 
     public void setRefresh(Refresh refresh) {
         this.refresh = refresh;
+    }
+
+    public PasswordReset getPasswordReset() {
+        return passwordReset;
+    }
+
+    public void setPasswordReset(PasswordReset passwordReset) {
+        this.passwordReset = passwordReset;
     }
 
     public long getSessionCheckSeconds() {
@@ -155,6 +164,46 @@ public class AuthProperties {
 
         public void setPassword(String password) {
             this.password = password;
+        }
+    }
+
+    /** Self-service forgot-password email link configuration (T-40). */
+    public static class PasswordReset {
+        private String baseUrl = "http://localhost:5173";
+        private long ttlMinutes = 15;
+        private long cooldownSeconds = 60;
+        private int purgeAfterDays = 30;
+
+        public String getBaseUrl() {
+            return baseUrl;
+        }
+
+        public void setBaseUrl(String baseUrl) {
+            this.baseUrl = baseUrl;
+        }
+
+        public long getTtlMinutes() {
+            return ttlMinutes;
+        }
+
+        public void setTtlMinutes(long ttlMinutes) {
+            this.ttlMinutes = ttlMinutes;
+        }
+
+        public long getCooldownSeconds() {
+            return cooldownSeconds;
+        }
+
+        public void setCooldownSeconds(long cooldownSeconds) {
+            this.cooldownSeconds = cooldownSeconds;
+        }
+
+        public int getPurgeAfterDays() {
+            return purgeAfterDays;
+        }
+
+        public void setPurgeAfterDays(int purgeAfterDays) {
+            this.purgeAfterDays = purgeAfterDays;
         }
     }
 }
