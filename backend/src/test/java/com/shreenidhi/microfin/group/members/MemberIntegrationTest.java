@@ -211,7 +211,7 @@ class MemberIntegrationTest {
         assertThat(menu.get("icon")).isEqualTo("people");
         assertThat(menu.get("loan_type")).isEqualTo("GROUP");
         assertThat(((Number) menu.get("sort_order")).intValue()).isEqualTo(310);
-        assertThat(((Number) menu.get("phone_bar_allowed")).intValue()).isZero();
+        assertThat(bit(menu.get("phone_bar_allowed"))).isFalse();
         assertThat(menu.get("perm")).isEqualTo("member.view");
     }
 
@@ -584,7 +584,7 @@ class MemberIntegrationTest {
             .andExpect(jsonPath("$.removeReason").value("Blurry scan replaced"));
         Map<String, Object> removedRow = appJdbc.queryForMap(
             "SELECT active, removed_at, removed_by, remove_reason, storage_key FROM sn_group.member_file WHERE id = ?", fileId);
-        assertThat(((Number) removedRow.get("active")).intValue()).isZero();
+        assertThat(bit(removedRow.get("active"))).isFalse();
         assertThat(removedRow.get("removed_at")).isNotNull();
         assertThat(((Number) removedRow.get("removed_by")).longValue()).isEqualTo(staff1.getId());
         assertThat(removedRow.get("remove_reason")).isEqualTo("Blurry scan replaced");
@@ -679,7 +679,11 @@ class MemberIntegrationTest {
 
     /** {@code scope_applies} is BIT(1); the MySQL driver returns Boolean, older rows may come back as a number. */
     private static boolean scopeApplies(Map<String, Object> row) {
-        Object v = row.get("scope_applies");
+        return bit(row.get("scope_applies"));
+    }
+
+    /** BIT(1) columns come back as Boolean from the MySQL driver (CI) or as a number (some local setups). */
+    private static boolean bit(Object v) {
         return v instanceof Boolean b ? b : ((Number) v).intValue() != 0;
     }
 

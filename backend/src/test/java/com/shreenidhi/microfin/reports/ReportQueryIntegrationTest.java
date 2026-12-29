@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.reports;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.clearInvocations;
@@ -653,14 +654,15 @@ class ReportQueryIntegrationTest {
             .andExpect(jsonPath("$.totalRows").value(1))
             .andExpect(jsonPath("$.rows[0].loanNumber").value("B002/26/004"));
 
-        // GROUP reads sn_group (shows G001/26/001 with "—" borrower and agent), and honors BRANCH scope
+        // GROUP reads sn_group (shows G001/26/001 with the member's name via T-41 MemberBorrowerNamePort, and "—"
+        // agent because group loans have no agent assignment), and honors BRANCH scope
         mockMvc.perform(get("/api/reports/overdue-emi")
                 .param("asOf", today.toString())
                 .with(authentication(allGrp)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.totalRows").value(1))
             .andExpect(jsonPath("$.rows[0].loanNumber").value("G001/26/001"))
-            .andExpect(jsonPath("$.rows[0].borrowerName").value("—"))
+            .andExpect(jsonPath("$.rows[0].borrowerName").value(matchesPattern("Member\\d+ Synthetic")))
             .andExpect(jsonPath("$.rows[0].agentName").value("—"));
 
         mockMvc.perform(get("/api/reports/overdue-emi")

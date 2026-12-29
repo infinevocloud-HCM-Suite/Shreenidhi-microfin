@@ -436,8 +436,11 @@ class ReportScheduleAndMailIntegrationTest {
             .anyMatch(o -> "alerts@shreenidhi.in".equals(o.getToAddress())
                 && "report-schedule-failed".equals(o.getTemplateCode()));
 
-        // Malformed payload_json counts as an attempt (review fix): PENDING, attempts = 1, send_after +15 min
-        NotificationOutbox badRow = saveOutboxRow(Channel.EMAIL, "bad@shreenidhi.in", "report-scheduled", "{not json", now.minusSeconds(5));
+        // Malformed payload_json counts as an attempt (review fix): PENDING, attempts = 1, send_after +15 min.
+        // payload_json is a JSON column, so MySQL refuses syntactically invalid text; "malformed" here means
+        // well-formed JSON that does not map to OutboxMailPayload (model must be an object).
+        NotificationOutbox badRow = saveOutboxRow(Channel.EMAIL, "bad@shreenidhi.in", "report-scheduled",
+            "{\"model\":\"not an object\"}", now.minusSeconds(5));
         outboxDispatchJob.run();
         NotificationOutbox badAfter = outboxRepository.findById(badRow.getId()).orElseThrow();
         assertThat(badAfter.getStatus()).isEqualTo(OutboxStatus.PENDING);
