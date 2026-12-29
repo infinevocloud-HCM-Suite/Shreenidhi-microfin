@@ -14,29 +14,20 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.LocalDate;
-import java.util.HexFormat;
-import java.util.Locale;
 import java.util.Optional;
-import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 /** Local filesystem {@link FileStore} implementation for development and tests. */
 @Component
+@ConditionalOnProperty(name = "app.files.store", havingValue = "local", matchIfMissing = true)
 @EnableConfigurationProperties(FileStoreProperties.class)
 public class LocalFileStore implements FileStore {
-
-    private static final Pattern EXTENSION = Pattern.compile(".*\\.([A-Za-z0-9]{1,8})$");
-    private static final HexFormat HEX = HexFormat.of();
 
     private final Path baseDir;
     private final LinkSignature linkSignature;
@@ -61,11 +52,11 @@ public class LocalFileStore implements FileStore {
         InputStream in,
         long size
     ) {
-        String key = buildKey(category, originalName, AppTime.today(clock));
+        String key = FileStoreSupport.buildKey(category, originalName, AppTime.today(clock));
         Path target = resolvePath(key);
         try {
             Files.createDirectories(target.getParent());
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            var digest = FileStoreSupport.sha256Digest();
             long written = 0L;
             try (OutputStream out = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW)) {
                 byte[] buffer = new byte[8192];
@@ -76,14 +67,11 @@ public class LocalFileStore implements FileStore {
                     written += read;
                 }
             }
-            String sha256 = HEX.formatHex(digest.digest());
-            return new StoredFile(key, written, contentType, sha256);
+            return new StoredFile(key, written, contentType, FileStoreSupport.hex(digest));
         } catch (FileAlreadyExistsException ex) {
             throw new ConflictException("File key already exists");
         } catch (IOException ex) {
             throw new UncheckedIOException("Failed to store file", ex);
-        } catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 unavailable", ex);
         }
     }
 
@@ -130,11 +118,7 @@ public class LocalFileStore implements FileStore {
 
     @Override
     public URI viewLink(String key, Duration ttl, long userId) {
-        validateKey(key);
-        long exp = clock.instant().plus(ttl).getEpochSecond();
-        String sig = linkSignature.sign(key, exp, userId);
-        String encodedKey = URLEncoder.encode(key, StandardCharsets.UTF_8);
-        return URI.create("/api/files/view?key=" + encodedKey + "&exp=" + exp + "&sig=" + sig);
+        return FileStoreSupport.viewLink(linkSignature, clock, key, ttl, userId);
     }
 
     /** Verifies an HMAC signature and expiry produced by {@link #viewLink(String, Duration, long)}. */
@@ -142,41 +126,12 @@ public class LocalFileStore implements FileStore {
         return linkSignature.verify(key, exp, userId, sig) && clock.instant().getEpochSecond() <= exp;
     }
 
-    private static String buildKey(FileCategory category, String originalName, LocalDate today) {
-        String ext = extractExtension(originalName);
-        String key = "%s/%04d/%02d/%s%s".formatted(
-            category.folderName(),
-            today.getYear(),
-            today.getMonthValue(),
-            UUID.randomUUID(),
-            ext);
-        validateKey(key);
-        return key;
-    }
-
-    private static String extractExtension(String originalName) {
-        if (originalName == null) {
-            return "";
-        }
-        Matcher matcher = EXTENSION.matcher(originalName.trim());
-        if (!matcher.matches()) {
-            return "";
-        }
-        return "." + matcher.group(1).toLowerCase(Locale.ROOT);
-    }
-
     private Path resolvePath(String key) {
-        validateKey(key);
+        FileStoreSupport.validateKey(key);
         Path resolved = baseDir.resolve(key).normalize();
         if (!resolved.startsWith(baseDir)) {
             throw new IllegalArgumentException("Invalid file key path");
         }
         return resolved;
-    }
-
-    private static void validateKey(String key) {
-        if (key == null || !LinkSignature.VALID_KEY.matcher(key).matches()) {
-            throw new IllegalArgumentException("Invalid file key format");
-        }
     }
 }
