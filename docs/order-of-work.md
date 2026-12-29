@@ -116,7 +116,7 @@ T-08 is merged, so the first real loan comparison happens while the money rules 
 | F2 | T-42 | Centres: meeting day and time, agent with history, members with join and leave, leader, size requests, min and max size | L | F2–F5, I3 | T-41, T-36 (scope join) | **New** (legacy feature) |
 | F3 | T-43 | Group application, documents, tele-verification with attempts | L | G1–G3, G6 | T-42, T-47 | **New** rules |
 | F4 | T-44 | Group fee and disbursement: fee as charge and receipt, disbursement on meeting day, schedule by frequency | M | G4, G5 | T-43, T-09, T-08 | **New** rules |
-| F5 | T-14 | Copy group loans and members; comparison | L | M4, M5 | T-45, T-42, T-44; decision 9 | T-14, smaller |
+| F5 | T-14 | Copy group loans and members; comparison | L | M4, M5 | T-45, T-54; decision 9 (T-54 creates the group tables, so T-42 and T-44 are not needed) | T-14, smaller; Part 1 merged 2026-12-29 |
 | F6 | T-31b | Group switch | M | M7 | F1–F5 | T-31 |
 
 ### G. Later

@@ -7,6 +7,7 @@ import com.shreenidhi.microfin.common.security.CurrentUsers;
 import com.shreenidhi.microfin.core.auth.AccountPermissions;
 import com.shreenidhi.microfin.core.auth.ClientKind;
 import com.shreenidhi.microfin.core.auth.DefaultWorkspaceService;
+import com.shreenidhi.microfin.core.auth.ForgotPasswordService;
 import com.shreenidhi.microfin.core.auth.LanguagePreferenceService;
 import com.shreenidhi.microfin.core.auth.LoginOutcome;
 import com.shreenidhi.microfin.core.auth.LoginService;
@@ -49,6 +50,7 @@ public class AuthController {
     private final LogoutService logoutService;
     private final SessionService sessionService;
     private final PasswordService passwordService;
+    private final ForgotPasswordService forgotPasswordService;
     private final ProfileService profileService;
     private final DefaultWorkspaceService defaultWorkspaceService;
     private final LanguagePreferenceService languagePreferenceService;
@@ -160,6 +162,26 @@ public class AuthController {
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest httpRequest, Authentication authentication) {
         logoutService.logout(CurrentUsers.require(), extractSid(authentication), httpRequest.getRemoteAddr());
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ForgotPasswordResponse> forgotPassword(
+        @Valid @RequestBody ForgotPasswordRequest request,
+        HttpServletRequest httpRequest
+    ) {
+        forgotPasswordService.requestReset(request.email(), httpRequest.getRemoteAddr());
+        return ResponseEntity.ok()
+            .cacheControl(CacheControl.noStore())
+            .body(new ForgotPasswordResponse(true));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Void> resetPassword(
+        @Valid @RequestBody ResetPasswordRequest request,
+        HttpServletRequest httpRequest
+    ) {
+        forgotPasswordService.completeReset(request.token(), request.newPassword(), httpRequest.getRemoteAddr());
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 

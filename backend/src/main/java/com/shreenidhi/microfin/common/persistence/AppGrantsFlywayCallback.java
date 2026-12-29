@@ -34,7 +34,7 @@ public class AppGrantsFlywayCallback implements Callback {
     private static final Map<String, Set<String>> MUTABLE_TABLES = Map.of(
         "sn_core", Set.of(
             "job_run_log", "user_login", "users", "roles", "permission", "role_permission",
-            "user_role", "user_branch", "refresh_token", "login_audit", "state", "region",
+            "user_role", "user_branch", "refresh_token", "password_reset_token", "login_audit", "state", "region",
             "branch", "number_sequence", "stage", "notification_outbox",
             "loan_product", "loan_product_range", "penalty_rule", "penalty_slab", "product_document",
             "app_setting", "holiday", "financial_year", "lookup_type", "lookup_value",

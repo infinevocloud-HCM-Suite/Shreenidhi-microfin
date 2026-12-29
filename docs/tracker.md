@@ -13,9 +13,10 @@ Working days count Monday to Saturday.
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 13 |
-| APPROVED | 2 |
-| IN-BUILD | 2 |
+| NOT-STARTED | 11 |
+| SPEC-DRAFT | 1 |
+| APPROVED | 1 |
+| IN-BUILD | 4 |
 | MERGED | 33 |
 | ABANDONED | 9 |
 | **Total** | **59** |
@@ -26,13 +27,13 @@ Progress: 272 of 380 estimated days merged (72%).
 | --- | --- | --- | --- | --- |
 | A. Foundation | 12 | 12 | 0 | 76 |
 | B. Money | 8 | 8 | 0 | 58 |
-| C. Business loans | 11 | 7 | 0 | 113 |
+| C. Business loans | 11 | 7 | 1 | 113 |
 | D. Migration and Azure | 6 | 4 | 2 | 62 |
 | Dropped | 9 | 0 | 0 | 0 |
 | E. Polish | 1 | 1 | 0 | 1 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
 | F. Group loans | 7 | 1 | 1 | 48 |
-| G. Later | 4 | 0 | 1 | 18 |
+| G. Later | 4 | 0 | 2 | 18 |
 <!-- summary:end -->
 
 ## Tickets
@@ -66,7 +67,7 @@ Progress: 272 of 380 estimated days merged (72%).
 | T-19 | Loan Pipeline screen with a tab per stage | Both | Medium | C. Business loans | XL | 18 | T-47, T-34, T-52, T-35, T-25 | NOT-STARTED |  |  |  |  |  |  |  |  |  | gains the four business stage forms (apply, documents, tele-verification, shop) from T-34/T-52, owner 2026-12-22; re-check estimate at /design |
 | T-20 | Collection screen with scope, receipts, penalty list; phone layout | Both | Medium | C. Business loans | XL | 16 | T-08, T-10, T-11, T-21, T-25, T-33, T-36, T-37, T-38, T-06 | MERGED | Sayeed | S Banerjee (owner) | 2026-12-22 | 2026-12-22 | #97 | 2026-12-23 | 2026-12-23 | 0 | 1 | spec [T-20](features/T-20-collection-screen/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; Flyway V25 (as the spec; T-21 took V23, T-34 V24); built stacked on T-21; B5 centre sheet moved to T-53, period due lists to T-26; built by Sayeed on a side branch; owner review 2026-12-23: migration renamed V24 to V25 after T-34, I8 query bound amended to 12 by the owner, SMALL fixed in session (missing §11 assertions, reversal figures on the summary, phone summary strip, summary error state with Retry, i18n), no LARGE; dues load in chunks of 500 loan ids is KNOWN_GAPS 54; merged PR #97 2026-12-23, CI all green |
 | T-21 | Loan Accounts list and loan statement (per-instalment rows, Excel, PDF); shared exporter in reports | Both | Medium | C. Business loans | XL | 12 | T-08, T-10, T-11, T-12, T-25, T-33, T-36, T-38 | MERGED | Sayeed | S Banerjee (owner) | 2026-12-22 | 2026-12-22 | #91 | 2026-12-23 | 2026-12-23 | 1 | 1 | spec [T-21](features/T-21-loan-accounts-statement/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; resized L to XL; Flyway V24; builds the shared pieces T-20 uses and the reports exporter T-26 extends; built by Sayeed on a side branch (V23, built before T-34); owner review 2026-12-23: export guard kept as the spec's single `hasAuthority('loan.account.export')` (EndpointSecurityTest grants the scope parent of a scopeless BUTTON code), SMALL fixed in session (streaming exports, charge allocations, receipt status/reason, stronger I2/I3 and e2e, OFL licence), no LARGE; merged PR #91 2026-12-23 with CI secret-scan red from the unmerged T-30 branch (KNOWN_GAPS 52) |
-| T-22 | Dashboard | Both | Low | C. Business loans | L | 8 | T-11, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-22 | Dashboard | Both | Low | C. Business loans | L | 8 | T-11, T-36 | SPEC-DRAFT |  |  |  |  |  |  |  |  |  | spec [T-22](features/T-22-dashboard/spec.md) drafted 2026-12-29: one Home screen (`/app/home`, `home.view` kept), three scoped actions `dashboard.portfolio.view` / `dashboard.collection.view` / `dashboard.pipeline.view` under `home.view`, figures from the T-26 rules in `reports`, Flyway V31 (permissions only); open questions 1-4 for the owner |
 | T-26 | Reports, Report Schedules, download log, branded exports, mail via outbox | Both | Medium | C. Business loans | XL | 21 | T-08, T-11, T-36, T-54 | MERGED | Sayeed | S Banerjee (owner) | 2026-12-24 | 2026-12-24 | #117 | 2026-12-29 | 2026-12-29 |  | 1 | spec [T-26](features/T-26-reports/spec.md) drafted 2026-12-23 by Sayeed; owner review 2026-12-24 (spec only, sent for revision); revised by Claude for the owner 2026-12-24: legacy rules read and cited, all open questions decided by the owner (K2 holder on the day, K3 all history flagged, K4 3 retries then alert, 5,000 cap, allowed recipient domains, SCREEN log on page 0); takes the T-21 export retro-fit (download log, read-only datasource; KNOWN_GAPS 49, 50) and the letterhead; builds the outbox dispatcher and SMTP mailer (+3 days, 18 to 21); period due list moved to T-55, auditor export to T-56; tables exist from T-54 (`V26`); Flyway number is the next free at build (`V27` is on the T-35 and T-52 branches); PR #105 merged the spec only; build by Sayeed on `feature/T-26-reports` from 2026-12-24 (V27, endpoints, U1-U6, I1-I15), no PR yet (tracker sync 2026-12-27); **owner review 2026-12-29: 3 blocking + 8 warnings fixed in session, migration renumbered `V27` → `V29`, KNOWN_GAPS 63 added; merged with T-41 and T-45 Part B through integration PR #117 (one CI run), resolves KNOWN_GAPS 49, 50** |
 | T-55 | Period due list: instalments due in a period (H12), screen and export | Both | Low | C. Business loans | M | 4 | T-26, T-20 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new (owner 2026-12-24, moved out of T-26; T-20 D13 had moved it there) |
 | T-56 | Auditor export (decision A6): journal, trial balance and loan statements from the read-only datasource | Both | Medium | C. Business loans | M | 4 | T-26, T-08, T-21 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new (owner 2026-12-24, moved out of T-26) |
@@ -84,9 +85,9 @@ Progress: 272 of 380 estimated days merged (72%).
 | T-53 | Group centre collection sheet (B5): bulk collection per centre | Group | Medium | F. Group loans | L | 8 | T-42, T-20 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new (owner 2026-12-22, moved out of T-20) |
 | T-43 | Group application, documents, tele-verification with attempts | Group | High | F. Group loans | L | 8 | T-42, T-47 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs; the group loan_account link to the application is also in T-54, no ALTER needed here |
 | T-44 | Group fee and disbursement on meeting day; schedule by frequency | Group | High | F. Group loans | M | 4 | T-43, T-09, T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
-| T-14 | Copy group loans and members; comparison | Group | High | F. Group loans | L | 8 | T-45, T-54; decision 9 | APPROVED | Mohit |  | 2026-12-23 |  |  |  |  |  |  | smaller: no nightly job; copies into the T-54 tables (schema first, owner 2026-12-23); copy order: members, applications, then loan accounts (links enforced by T-54); developer Mohit (owner 2026-12-23, first Aishwariya); depends on T-45 and T-54 only, since T-54 creates the group tables that T-42 and T-44 used to provide; spec [T-14](features/T-14-group-migration/spec.md) drafted 2026-12-23 against the approved, unmerged T-45 and T-54; no Flyway, no endpoint; open questions answered by the owner 2026-12-23 |
+| T-14 | Copy group loans and members; comparison | Group | High | F. Group loans | L | 8 | T-45, T-54; decision 9 | IN-BUILD | Mohit | S Banerjee (owner) | 2026-12-23 | 2026-12-24 | #115 | 2026-12-29 |  |  | 1 | smaller: no nightly job; copies into the T-54 tables (schema first, owner 2026-12-23); copy order: members, applications, then loan accounts (links enforced by T-54); developer Mohit (owner 2026-12-23, first Aishwariya); depends on T-45 and T-54 only, since T-54 creates the group tables that T-42 and T-44 used to provide; spec [T-14](features/T-14-group-migration/spec.md) drafted 2026-12-23 against the approved, unmerged T-45 and T-54; no Flyway, no endpoint; open questions answered by the owner 2026-12-23; **Part 1 merged 2026-12-29 (PR #115)**: `03b-group-masters` step, `--loan-type`, normalisers, fixtures, N1-N3/N5/N6, built by Mohit; owner review 2026-12-29: 0 LARGE, SMALL fixed in session (rule 4/6/7 assertions, `CENTRE_SKIPPED` vs `MISSING_CENTRE`, skipped agent and defaulted remark listed, KNOWN_GAPS 64), CI all green; Part 2 (`04b-group-loans-replay`, preflight and compare group parts, G1-G11, N4) unblocked by T-45 Part B; stays IN-BUILD until Part 2 merges |
 | T-31b | Group switch | Group | High | F. Group loans | M | 4 | T-41 to T-14 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
-| T-40 | Forgot password by email link | Both | Low | G. Later | S | 2 | T-01 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-40 | Forgot password by email link | Both | Low | G. Later | S | 2 | T-01 | IN-BUILD |  |  | 2026-12-28 | 2026-12-28 |  |  |  |  |  | spec [T-40](features/T-40-forgot-password/spec.md) approved 2026-12-28 |
 | T-48 | Receipt to customer by SMS or WhatsApp via outbox | Both | Low | G. Later | M | 4 | T-08, T-26 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-49 | Kannada and per-user language | Both | Low | G. Later | M | 4 | T-00 | IN-BUILD |  |  | 2026-12-28 | 2026-12-28 |  |  |  |  |  | new; spec [T-49](features/T-49-kannada-user-language/spec.md) drafted and approved 2026-12-28 |
 | T-50 | Offline collection queue on the phone | Both | Low | G. Later | L | 8 | T-20 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |

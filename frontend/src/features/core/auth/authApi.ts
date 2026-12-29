@@ -45,4 +45,18 @@ export const authApi = {
   refresh(refreshToken: string): Promise<Session> {
     return callRefreshEndpoint(refreshToken);
   },
+
+  async forgotPassword(email: string): Promise<{ accepted: boolean }> {
+    const response = await apiClient.post<{ accepted: boolean }>('/auth/forgot-password', {
+      email: email.trim(),
+    });
+    return response.data;
+  },
+
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    await apiClient.post('/auth/reset-password', {
+      token: token.trim(),
+      newPassword,
+    });
+  },
 };

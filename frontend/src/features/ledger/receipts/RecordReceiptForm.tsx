@@ -47,6 +47,10 @@ export interface RecordReceiptFormProps {
   onPreviewChange: (params: { amount?: number; asOf?: string; emiOnly: boolean }) => void;
   onSuccess: (receipt: ReceiptResponse) => void;
   collectors?: CollectorOption[];
+  cachedModes?: LookupValueDto[];
+  onModesLoaded?: (modes: LookupValueDto[]) => void;
+  isOffline?: boolean;
+  onQueueOffline?: (payload: PostReceiptRequest) => Promise<void>;
 }
 
 function createRequestId(): string {
@@ -65,8 +69,12 @@ export function RecordReceiptForm({
   onPreviewChange,
   onSuccess,
   collectors: collectorsProp,
+  cachedModes,
+  onModesLoaded,
+  isOffline = false,
+  onQueueOffline,
 }: RecordReceiptFormProps) {
-  const { t } = useTranslation(['ledger', 'errors']);
+  const { t } = useTranslation(['ledger', 'errors', 'collection']);
   const notify = useContext(NotifyContext);
   const authUser = useSelector((state: RootState) => state.auth.user);
 
@@ -106,12 +114,22 @@ export function RecordReceiptForm({
           return;
         }
         setModes(list);
+        onModesLoaded?.(list);
         if (!list.some((item) => item.code === mode)) {
           setMode(list[0].code);
         }
       })
       .catch(() => {
-        if (active) setModesError(true);
+        if (!active) return;
+        if (cachedModes && cachedModes.length > 0) {
+          setModes(cachedModes);
+          if (!cachedModes.some((item) => item.code === mode)) {
+            setMode(cachedModes[0].code);
+          }
+          setModesError(false);
+        } else {
+          setModesError(true);
+        }
       });
     return () => {
       active = false;
@@ -194,7 +212,7 @@ export function RecordReceiptForm({
     }
 
     const effectiveEmiOnly = canEmiOnly ? emiOnly : false;
-    const effectiveDate = canBackdate && receiptDate ? receiptDate : null;
+    const effectiveDate = canBackdate && isBackdated && receiptDate ? receiptDate : null;
     const effectiveCollector =
       canRecordForOther && collectedBy !== '' && Number(collectedBy) !== authUser?.id
         ? Number(collectedBy)
@@ -230,11 +248,25 @@ export function RecordReceiptForm({
 
     setSubmitting(true);
     try {
+      if (isOffline && onQueueOffline) {
+        await onQueueOffline(body);
+        requestIdRef.current = null;
+        return;
+      }
       const saved = await receiptsApi.postReceipt(loanId, body);
       requestIdRef.current = null;
       onSuccess(saved);
     } catch (err) {
       const apiErr = toApiError(err);
+      if (apiErr.status === 0 && onQueueOffline) {
+        try {
+          await onQueueOffline(body);
+          requestIdRef.current = null;
+          return;
+        } catch {
+          // Fall through to normal error display if queue storage fails.
+        }
+      }
       if (apiErr.code === 'CASH_LIMIT_EXCEEDED') {
         const heldVal = apiErr.properties?.held as number | string | undefined;
         const limitVal = apiErr.properties?.limit as number | string | undefined;
@@ -433,15 +465,17 @@ export function RecordReceiptForm({
             type="submit"
             variant="contained"
             size="large"
-            disabled={submitting || duesLoading || modesError || !modes.length}
+            disabled={submitting || (!isOffline && duesLoading) || modesError || !modes.length}
             fullWidth
             data-testid="submit-receipt-btn"
           >
             {submitting
               ? t('ledger:record.submitting')
-              : canRetry
-                ? t('ledger:record.retry')
-                : t('ledger:record.submit')}
+              : isOffline && onQueueOffline
+                ? t('collection:offline.saveToQueue')
+                : canRetry
+                  ? t('ledger:record.retry')
+                  : t('ledger:record.submit')}
           </Button>
         </Stack>
       </CardContent>
