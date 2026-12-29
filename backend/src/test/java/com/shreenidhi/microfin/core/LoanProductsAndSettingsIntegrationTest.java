@@ -121,7 +121,7 @@ class LoanProductsAndSettingsIntegrationTest {
         assertThat(count("SELECT COUNT(*) FROM sn_core.penalty_slab")).isEqualTo(3);
         assertThat(count("SELECT COUNT(*) FROM sn_core.product_document")).isEqualTo(10);
         assertThat(count("SELECT COUNT(*) FROM sn_core.lookup_type")).isEqualTo(6);
-        assertThat(count("SELECT COUNT(*) FROM sn_core.lookup_value")).isEqualTo(30);
+        assertThat(count("SELECT COUNT(*) FROM sn_core.lookup_value")).isEqualTo(31);
         assertThat(count("SELECT COUNT(*) FROM sn_core.financial_year")).isEqualTo(2);
         assertThat(count("SELECT COUNT(*) FROM sn_core.financial_year WHERE current_year = 1 AND code = '26-27'"))
             .isEqualTo(1);
@@ -140,6 +140,7 @@ class LoanProductsAndSettingsIntegrationTest {
             .containsExactly("ADDRESS_PROOF_TYPE", "BUSINESS_TYPE", "FILE_TYPE", "OCCUPATION", "PAYMENT_MODE", "RELATION");
         assertThat(jdbcTemplate.queryForList("SELECT setting_key FROM sn_core.app_setting ORDER BY setting_key", String.class))
             .containsExactly("cash.limit_per_agent", "golive.business_date", "golive.group_date",
+                "pipeline.tele_max_attempts",
                 "receipt.bounce_charge", "receipt.bounce_window_days", "receipt.reversal_window_days",
                 "session.idle_minutes_app", "session.idle_minutes_office", "session.max_active", "session.max_hours");
     }
