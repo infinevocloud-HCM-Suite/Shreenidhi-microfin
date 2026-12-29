@@ -304,7 +304,7 @@ class TrialBalanceIntegrationTest {
                 .with(authentication(auth(staffId, LoanType.BUSINESS, Set.of(branch.getId()),
                     Map.of(LedgerPermissions.TRIAL_BALANCE_VIEW, DataScope.ALL)))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.rows.length()").value(12))
+            .andExpect(jsonPath("$.rows.length()").value(13))
             .andReturn();
 
         JsonNode json = objectMapper.readTree(tbRes.getResponse().getContentAsString());

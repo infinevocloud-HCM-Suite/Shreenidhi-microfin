@@ -1,5 +1,5 @@
 import { apiClient, callRefreshEndpoint } from '../../../shared/api/client';
-import type { LoanType, ProfileView, Session } from '../../../shared/api/types';
+import type { LoanType, ProfileView, Session, SupportedLanguage } from '../../../shared/api/types';
 
 export const authApi = {
   async login(username: string, password: string): Promise<Session> {
@@ -17,6 +17,11 @@ export const authApi = {
 
   async setDefaultWorkspace(choice: LoanType | null): Promise<ProfileView> {
     const response = await apiClient.put<ProfileView>('/auth/default-workspace', { choice });
+    return response.data;
+  },
+
+  async setLanguage(language: SupportedLanguage): Promise<ProfileView> {
+    const response = await apiClient.put<ProfileView>('/auth/language', { language });
     return response.data;
   },
 

@@ -1,5 +1,6 @@
 package com.shreenidhi.microfin.business.applications.domain;
 
+import com.shreenidhi.microfin.core.products.api.DocumentAppliesTo;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -8,6 +9,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface ApplicationFileRepository extends JpaRepository<ApplicationFile, Long> {
 
     List<ApplicationFile> findByApplicationIdAndActiveTrueOrderByUploadedAtDescIdDesc(Long applicationId);
+
+    List<ApplicationFile> findByApplicationIdAndAppliesToAndActiveTrueOrderByIdAsc(
+        Long applicationId, DocumentAppliesTo appliesTo);
 
     long countByApplicationIdAndActiveTrue(Long applicationId);
 

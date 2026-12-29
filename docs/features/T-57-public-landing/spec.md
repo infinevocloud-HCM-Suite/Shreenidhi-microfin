@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | E. Polish (new, owner 2026-12-24) |
 | Loan type | Core |
 | Branch | `feature/T-57-public-landing` (from `develop`) |
-| PR | #… |
+| PR | #110 |
 | Depends on | T-30 (MERGED — APK download URL and `/downloads/shreenidhi-finance.apk` exist) |
 | Approved by / date | Owner, 2026-12-24 |
 
@@ -40,6 +40,7 @@ Used by the public and by field staff fetching the APK; no data access.
 | One landing page only; no About/Contact pages, no image carousel | Keep scope minimal (owner asked for "home page with Login and APK link"); more pages can be their own ticket |
 | Static hero text (no 5-second rotation, no legacy images) | Legacy images are legacy assets; new page uses the MUI theme and plain text; avoids copying binaries from the reference repo |
 | Explicit **Download app** button (legacy had none) | The APK is distributed from this host since T-30 |
+| App detection is `Capacitor.isNativePlatform()` **or** the `VITE_CLIENT_KIND=APP` build flag (legacy: `isMobileApp` only) | T-30 moved native detection to the build flag; the flag also lets Playwright's `app` project test the redirect |
 
 ## 5. Database
 N/A — frontend-only; no tables, no migration, no action codes.
@@ -54,8 +55,10 @@ N/A — no new endpoints. The page links to the existing static file `/downloads
 ## 8. Service logic
 N/A — no backend change. Frontend routing only:
 - `frontend/src/app/routes.tsx`: replace `path: '/' → <Navigate to="/app" replace />` with
-  `path: '/' → <LandingPage />` when running in a browser; when `Capacitor.isNativePlatform()` (same check the
-  app shell already uses), keep `<Navigate to="/app" replace />`.
+  `path: '/' → <LandingPage />` when running in a browser; when `Capacitor.isNativePlatform()` **or**
+  `import.meta.env.VITE_CLIENT_KIND === 'APP'` (the build flag the API client already uses for app detection since
+  T-30, `frontend/src/shared/api/client.ts`), keep `<Navigate to="/app" replace />`. Helper:
+  `frontend/src/app/routing/isAppShell.ts` (synchronous, unit-tested).
 - New `frontend/src/features/core/home/LandingPage.tsx`: MUI page, company name "Shreenidhi Finance", short
   hero copy (adapted from the legacy pitch), primary button **Login** (`/login`), secondary button
   **Download app** (plain `<a href="/downloads/shreenidhi-finance.apk">`). Footer line with the company name.
@@ -82,12 +85,12 @@ N/A — no backend change. Frontend routing only:
 | P1 | anonymous | open `/` | landing page renders: company name, Login and Download app buttons; no console errors, no API request fired |
 | P2 | anonymous | click **Login** | lands on `/login` form |
 | P3 | anonymous | read **Download app** href | equals `/downloads/shreenidhi-finance.apk` |
-| P4 | signed-in user | open `/` then click Login | reaches `/app` (existing authenticated forwarding) |
+| P4 | signed-in user | open `/` then click Login | reaches `/app` (existing authenticated forwarding; the index redirect then lands on the first menu item, e.g. `/app/home`) |
 
 **Manual**
 | ID | Steps | Expected |
 |---|---|---|
-| M1 | Open the installed Android app | opens on login (never the landing page) |
+| M1 | Open the installed Android app | opens on login (never the landing page). Pending until the release APK smoke test (review 2026-12-29) |
 
 ## 12. Rollback
 Revert the routing change (`/` back to `<Navigate to="/app" />`) and delete `LandingPage.tsx`; no data impact.

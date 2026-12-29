@@ -8,6 +8,7 @@ import com.shreenidhi.microfin.core.auth.AccountPermissions;
 import com.shreenidhi.microfin.core.auth.ClientKind;
 import com.shreenidhi.microfin.core.auth.DefaultWorkspaceService;
 import com.shreenidhi.microfin.core.auth.ForgotPasswordService;
+import com.shreenidhi.microfin.core.auth.LanguagePreferenceService;
 import com.shreenidhi.microfin.core.auth.LoginOutcome;
 import com.shreenidhi.microfin.core.auth.LoginService;
 import com.shreenidhi.microfin.core.auth.LogoutService;
@@ -52,6 +53,7 @@ public class AuthController {
     private final ForgotPasswordService forgotPasswordService;
     private final ProfileService profileService;
     private final DefaultWorkspaceService defaultWorkspaceService;
+    private final LanguagePreferenceService languagePreferenceService;
     private final Validator validator;
 
     @PostMapping("/login")
@@ -120,6 +122,14 @@ public class AuthController {
             CurrentUsers.require(),
             request == null ? null : request.choice()
         );
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(view);
+    }
+
+    @PreAuthorize("hasAuthority('" + AccountPermissions.ACCOUNT_LANGUAGE_CHANGE + "')")
+    @PutMapping("/language")
+    public ResponseEntity<ProfileView> language(@RequestBody LanguagePreferenceRequest request) {
+        validate(request);
+        ProfileView view = languagePreferenceService.set(CurrentUsers.require(), request.language());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(view);
     }
 
