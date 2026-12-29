@@ -51,7 +51,7 @@ class PipelineMenuIntegrationTest {
         assertThat(row.get("icon")).isEqualTo("document");
         assertThat(row.get("loan_type")).isEqualTo("BUSINESS");
         assertThat(((Number) row.get("sort_order")).intValue()).isEqualTo(320);
-        assertThat(row.get("phone_bar_allowed")).isIn(true, 1, 1L);
+        assertThat(row.get("phone_bar_allowed")).isIn(false, 0, 0L);
         assertThat(row.get("permission_code")).isEqualTo(PipelinePermissions.PIPELINE_APPLICATION_VIEW);
 
         Authentication auth = AccessAuthentications.from(

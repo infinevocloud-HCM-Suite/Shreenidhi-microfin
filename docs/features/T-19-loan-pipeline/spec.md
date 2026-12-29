@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | C. Business loans (`docs/order-of-work.md`) |
 | Loan type | Both (screen mounted at `/app/pipeline`; Business stage forms delivered here, Group stage forms deferred to T-43 / T-44) |
 | Branch | `feature/T-19-loan-pipeline` (from `develop`) |
@@ -75,12 +75,19 @@ No new tables or columns. All pipeline, application, verification, fee, shop, an
 
 SET @now = CURRENT_TIMESTAMP(3);
 
+UPDATE sn_core.permission
+   SET kind = 'SCREEN',
+       updated_at = @now,
+       updated_by = 1
+ WHERE code = 'pipeline.application.view'
+   AND kind <> 'SCREEN';
+
 INSERT INTO sn_core.menu_item (
     item_key, kind, parent_id, label_key, label, path, icon, permission_id, loan_type,
     sort_order, phone_bar_allowed, created_at, created_by
 )
 SELECT 'loan-pipeline', 'ITEM', NULL, 'menu.loan-pipeline', 'Loan Pipeline',
-       '/app/pipeline', 'document', p.id, 'BUSINESS', 320, 1, @now, 1
+       '/app/pipeline', 'document', p.id, 'BUSINESS', 320, 0, @now, 1
   FROM sn_core.permission p
  WHERE p.code = 'pipeline.application.view'
    AND NOT EXISTS (SELECT 1 FROM sn_core.menu_item m WHERE m.item_key = 'loan-pipeline');
@@ -141,7 +148,7 @@ Frontend state & flow in `frontend/src/features/business/pipeline/`:
 |---|---|
 | Screen | `frontend/src/features/business/pipeline/PipelinePage.tsx`, `ApplicationDetailDrawer.tsx`, `ApplyStageForm.tsx`, `DocumentsStageForm.tsx`, `TeleVerificationStageForm.tsx`, `FeeStageForm.tsx`, `ShopStageForm.tsx`, `DisbursementStageForm.tsx`, `StageHistoryPanel.tsx`, `pipelineApi.ts` |
 | Route + required action | `/app/pipeline` (`pipeline.application.view`, `fallbackLanding: true`) in `frontend/src/app/appRoutes.ts` |
-| Menu entry | `loan-pipeline` (`Loan Pipeline`, `/app/pipeline`, icon `document`, `BUSINESS`, `sort_order = 320`, `phone_bar_allowed = 1`) |
+| Menu entry | `loan-pipeline` (`Loan Pipeline`, `/app/pipeline`, icon `document`, `BUSINESS`, `sort_order = 320`, `phone_bar_allowed = 0`) |
 | Replaces legacy screens | `LoanApplication.jsx`, `DocumentVerification.jsx`, `Televerification.jsx`, `ProcessingFee.jsx`, `ShopVerification.jsx`, `Disbursement.jsx` |
 
 ## 10. Edge cases

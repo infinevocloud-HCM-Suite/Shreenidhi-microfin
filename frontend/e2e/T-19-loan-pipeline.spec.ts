@@ -133,7 +133,7 @@ async function setupCommonMocks(page: Page, actions: string[], currentAppRef: { 
     route.fulfill({ json: makeSession(actions).user })
   );
   await page.route('**/api/auth/refresh', (route) =>
-    route.fulfill({ json: { accessToken: 'test-token', ...makeSession(actions) } })
+    route.fulfill({ json: makeSession(actions) })
   );
   await page.route('**/api/me/menu', (route) =>
     route.fulfill({

@@ -17,7 +17,7 @@ public final class PipelinePermissions {
     public static final String PIPELINE_STAGE_VIEW = "pipeline.stage.view";
 
     @PermissionDef(
-        kind = PermissionKind.API,
+        kind = PermissionKind.SCREEN,
         label = "Applications: list and read",
         loanType = RoleLoanType.BOTH,
         sortOrder = 602,
