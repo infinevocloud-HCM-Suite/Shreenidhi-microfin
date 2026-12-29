@@ -8,7 +8,7 @@
 | Branch | `feature/T-19-loan-pipeline` (from `develop`) |
 | PR | #… |
 | Depends on | T-47 (MERGED), T-34 (MERGED), T-52 (MERGED), T-35 (MERGED), T-25 (MERGED) |
-| Approved by / date | Owner, 2026-12-29 |
+| Approved by / date | Owner, 2026-12-29; corrections §16 (1-6) approved by the owner in review, 2026-12-29 |
 
 ## 1. Requirement
 Loan officers, verifiers, branch managers, and admins need one **Loan Pipeline** screen (`/app/pipeline`) with a tab per pipeline stage (`APPLY`, `DOCUMENTS`, `TELE_VERIFICATION`, `FEE`, `SHOP_VERIFICATION`, `DISBURSEMENT`, plus an `All` view) to list, filter, inspect, and act on loan applications from initial submission through disbursement. This ticket builds the Pipeline screen, the URL-synced filter bar, the application detail drawer with stage history, and the five business stage forms whose backend rules and endpoints were delivered in `T-34`, `T-52`, and `T-35`.
@@ -48,7 +48,7 @@ Loan officers, verifiers, branch managers, and admins need one **Loan Pipeline**
 9. **Generic Send-back / Reject & Stage History:**
    - Stage history (`GET /api/pipeline/applications/{id}/history`) is shown in the detail drawer when the caller holds `pipeline.history.view`.
    - Generic **Send back** (`POST /api/pipeline/applications/{id}/send-back`) and **Reject** (`POST /api/pipeline/applications/{id}/reject`) buttons are shown only on stages that allow generic commands (`FEE`, `SHOP_VERIFICATION`, `DISBURSEMENT`) when the caller holds the current stage's `pipeline.<stage>.act` permission.
-10. **Group workspace behaviour:** In `GROUP` workspace, the menu item is hidden until `T-43` / `T-44` deliver group application endpoints (seeded with `loan_type = 'BUSINESS'` in `V31`; `T-43` will widen to `'BOTH'`).
+10. **Group workspace behaviour:** In `GROUP` workspace, the menu item is hidden until `T-43` / `T-44` deliver group application endpoints (seeded with `loan_type = 'BUSINESS'` in `V33`; `T-43` will widen to `'BOTH'`).
 
 ## 3. Legacy behaviour (reference)
 | # | Rule as the legacy app does it | Legacy code (`file:line`) | Kept? |
@@ -69,8 +69,9 @@ Loan officers, verifiers, branch managers, and admins need one **Loan Pipeline**
 No new tables or columns. All pipeline, application, verification, fee, shop, and disbursement tables exist from `V4`, `V24`, `V26`, `V27`, and `V28`.
 
 ```sql
--- backend/src/main/resources/db/migration/V31__T-19_loan_pipeline_screen.sql
--- T-19: Loan Pipeline menu item under top-level navigation (BUSINESS until T-43 adds group applications).
+-- backend/src/main/resources/db/migration/V33__T-19_loan_pipeline_screen.sql
+-- T-19: promote pipeline.application.view to SCREEN (menu items need a SCREEN/MENU permission) and seed the
+-- Loan Pipeline menu item under top-level navigation (BUSINESS until T-43 adds group applications).
 -- created_by = 1 (system user, T-07).
 
 SET @now = CURRENT_TIMESTAMP(3);
@@ -93,7 +94,7 @@ SELECT 'loan-pipeline', 'ITEM', NULL, 'menu.loan-pipeline', 'Loan Pipeline',
    AND NOT EXISTS (SELECT 1 FROM sn_core.menu_item m WHERE m.item_key = 'loan-pipeline');
 ```
 
-Action seeds: All required permissions (`pipeline.stage.view`, `pipeline.application.view`, `pipeline.history.view`, `pipeline.apply.act`, `pipeline.documents.act`, `pipeline.tele_verification.act`, `pipeline.fee.act`, `pipeline.fee.waive`, `pipeline.shop_verification.act`, `pipeline.disbursement.act`, `loan.rate.override`, `loan.override_terms`, `loan.quote`, `customer.view`, `customer.lookup`, `customer.view_full_id`, `agent_assignment.view`) are already seeded in `V4`, `V5`, `V11`, `V16`, `V19`, `V24`, and `V28`.
+Action seeds: All required permissions (`pipeline.stage.view`, `pipeline.application.view`, `pipeline.history.view`, `pipeline.apply.act`, `pipeline.documents.act`, `pipeline.tele_verification.act`, `pipeline.fee.act`, `pipeline.fee.waive`, `pipeline.shop_verification.act`, `pipeline.disbursement.act`, `loan.rate.override`, `loan.override_terms`, `loan.quote`, `customer.view`, `customer.lookup`, `customer.view_full_id`, `product.read`, `lookup.read`, `agent_assignment.view`) are already seeded in `V4`, `V5`, `V11`, `V16`, `V19`, `V24`, and `V28`.
 
 Data from legacy: N/A — UI screen ticket; data migration is handled by `T-45`.
 
@@ -120,13 +121,16 @@ All endpoints are already implemented in `PipelineController`, `BusinessApplicat
 | POST | `/api/business/applications/{id}/files/{fileId}/remove` | stage act authority | `{reason}` | `ApplicationFileView` | 400, 403, 404 |
 | GET | `/api/business/applications/{id}/verification` | `pipeline.application.view` | — | `VerificationSummary` | 403, 404 |
 | POST | `/api/business/applications/{id}/documents/verify` | `pipeline.documents.act` | `DocumentVerifyRequest` | `BusinessApplicationDetail` | 400, 403, 409 |
-| POST | `/api/business/applications/{id}/tele-verification` | `pipeline.tele_verification.act` | `TeleVerificationRequest` | `VerificationSummary` | 400, 403, 409 |
+| POST | `/api/business/applications/{id}/tele-verification` | `pipeline.tele_verification.act` | `TeleVerificationRequest` | `BusinessApplicationDetail` | 400, 403, 409 |
 | GET | `/api/business/applications/{id}/fee` | `pipeline.application.view` | — | `FeeView` | 403, 404 |
 | POST | `/api/business/applications/{id}/fee` | `pipeline.fee.act` (+ `pipeline.fee.waive` for waive) | `FeeActionRequest` | `FeeView` | 400, 403, 409 |
 | GET | `/api/business/applications/{id}/shop-verification` | `pipeline.application.view` | — | `ShopVerificationView` | 403, 404 |
 | POST | `/api/business/applications/{id}/shop-verification` | `pipeline.shop_verification.act` | `ShopVerificationRequest` | `ShopVerificationView` | 400, 403, 409 |
 | GET | `/api/business/applications/{id}/disbursement` | `pipeline.application.view` | — | `DisbursementView` | 403, 404 |
 | POST | `/api/business/applications/{id}/disbursement` | `pipeline.disbursement.act` | `DisbursementRequest` | `DisbursementResponse` | 400, 403, 409 |
+| GET | `/api/products` | `product.read` | — | `List<OfferedProduct>` (Apply form product list, as `T-09`) | 401, 403 |
+| GET | `/api/lookups/{typeCode}` | `lookup.read` | `PAYMENT_MODE` | `List<LookupValue>` | 401, 403 |
+| GET | `/api/business/agent-assignments/eligible-agents` | `agent_assignment.view` (was `.manage`; read-only list, loosened in `T-19`) | `branchId` | `List<EligibleAgent>` | 401, 403 |
 
 ## 8. Service logic
 No new backend service logic is added; all business rules, locks, and transitions are executed by the existing `StageEngine`, `BusinessApplicationService`, `DocumentVerificationService`, `TeleVerificationService`, `ProcessingFeeService`, `ShopVerificationService`, and `DisbursementService`.
@@ -198,11 +202,23 @@ Data impact: None (no schema or transactional data changes).
 - [ ] `docs/KNOWN_GAPS.md` (only if any gaps are discovered)
 
 ## 14. Assumptions
-1. `V31__T-19_loan_pipeline_screen.sql` seeds `loan-pipeline` with `loan_type = 'BUSINESS'` so `GROUP`-workspace users do not see an empty pipeline before `T-43` / `T-44` build group applications. `T-43` will update `loan_type` to `'BOTH'`.
-2. `pipeline.application.view` is promoted to `kind = 'SCREEN'` in `sn_core.permission` via `V31__T-19_loan_pipeline_screen.sql` (and `PipelinePermissions.java`) so `MenuSeedIntegrationTest` accepts the `loan-pipeline` menu item.
-3. No separate `GET /api/business/applications/counts` endpoint is added in `T-19`; stage tabs render clean labels without cross-tab badge counts, keeping backend changes to `V31` only.
+1. `V33__T-19_loan_pipeline_screen.sql` seeds `loan-pipeline` with `loan_type = 'BUSINESS'` so `GROUP`-workspace users do not see an empty pipeline before `T-43` / `T-44` build group applications. `T-43` will update `loan_type` to `'BOTH'`.
+2. `pipeline.application.view` is promoted from `kind = 'API'` (`V24`) to `'SCREEN'` in `V33` and in `PipelinePermissions.java`: `sn_core.menu_item` rows must point at a `SCREEN` or `MENU` permission (`MenuSeedIntegrationTest`). It has no child permissions, so the `Roles` screen shows it as a screen node with the existing scope choices. Decided during build, 2026-12-29 (see §16).
+3. No separate `GET /api/business/applications/counts` endpoint is added in `T-19`; stage tabs render clean labels without cross-tab badge counts, keeping backend changes to `V33` only.
 
 ## 15. Open questions
-1. Should `loan-pipeline` menu item be `loan_type = 'BUSINESS'` for now (until `T-43`) or `'BOTH'`? *(Suggested: `'BUSINESS'`, widened in `T-43`.)*
-2. Should `pipeline.application.view` stay `kind = 'API'` or be promoted to `kind = 'SCREEN'` in `V31`? *(Resolved in Fix loop 1: promoted to `'SCREEN'` in `V31` and `PipelinePermissions.java`.)*
-3. Do you want per-stage badge counts on the tabs (which would require a small new `GET /api/business/applications/counts` endpoint), or are plain stage tabs sufficient? *(Suggested: plain stage tabs first.)*
+1. **Decided (owner, 2026-12-29):** `loan-pipeline` is seeded with `loan_type = 'BUSINESS'`; `T-43` widens it to `'BOTH'`.
+2. **Decided (build, 2026-12-29):** `pipeline.application.view` is promoted to `kind = 'SCREEN'` in `V33` (menu seed rule, see §14.2 and §16).
+3. **Decided (owner, 2026-12-29):** plain stage tabs, no counts endpoint in `T-19`.
+
+## 16. Changes after approval
+| # | Approved spec said | Now | Why |
+|---|---|---|---|
+| 1 | Migration `V31__T-19_loan_pipeline_screen.sql` | `V33__T-19_loan_pipeline_screen.sql` | `V31` (T-49) and `V32` (T-40) merged to `develop` on 2026-12-29 before this branch |
+| 2 | `pipeline.application.view` stays `kind = 'API'` | promoted to `'SCREEN'` in `V33` and `PipelinePermissions.java` | `MenuSeedIntegrationTest` requires every `menu_item` permission to be `SCREEN` or `MENU` |
+| 3 | `loan-pipeline` has `phone_bar_allowed = 1` | `phone_bar_allowed = 0` | the phone bar is for collection-day screens; `MenuIntegrationTest` expects exactly four phone-bar options (`home`, `collection-screen`, `record-receipt`, `cash-handover`) |
+| 4 | §2.7 flags `shopExists`, `stockMatches`, `operatingNormally` | `addressVerified`, `activityVerified`, `existenceVerified` | the names the merged `T-35` `ShopVerificationRequest` uses; spec typo |
+| 5 | §7 tele-verification `POST` returns `VerificationSummary` | returns `BusinessApplicationDetail` | what the merged `T-52` controller returns; the drawer needs the detail to refresh the stage |
+| 6 | §5 action list without `product.read`, `lookup.read`; eligible agents under `agent_assignment.view` | `product.read` (Apply form uses `GET /api/products`, not the settings endpoint), `lookup.read` (payment modes) added; `GET .../eligible-agents` guard loosened from `agent_assignment.manage` to `agent_assignment.view` with its test | the forms call these endpoints; a disbursement officer must not need the reassignment power to see the agent list |
+
+All six accepted by the owner in the review session, 2026-12-29.
