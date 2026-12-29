@@ -4,7 +4,9 @@ const http = require('node:http');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { execFile, execFileSync } = require('node:child_process');
+const { promisify } = require('node:util');
+const execFileAsync = promisify(execFile);
 const {
   MIGRATION_ROOT,
   parseCliArgs,
@@ -922,7 +924,7 @@ test('T-29 (06-files + 05-compare): copies files via Java runner, reconciles cou
     execFileSync(process.execPath, [migrateJs, '--step', '04b-group-loans-replay', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
 
     // Empty legacy file tables succeed cleanly without failing
-    const outEmpty = execFileSync(process.execPath, [migrateJs, '--step', '06-files', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
+    const { stdout: outEmpty } = await execFileAsync(process.execPath, [migrateJs, '--step', '06-files', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
     assert.match(outEmpty, /06-files: PASS/);
     assert.match(outEmpty, /"filesCopied":0/);
 
@@ -963,16 +965,16 @@ test('T-29 (06-files + 05-compare): copies files via Java runner, reconciles cou
               (2, 'ML-SYN-003', 'MEMBER', 'MEMBER_PAN', 'PENDING', NULL)`
     );
 
-    const outPreflight = execFileSync(process.execPath, [migrateJs, '--step', '02-preflight', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
+    const { stdout: outPreflight } = await execFileAsync(process.execPath, [migrateJs, '--step', '02-preflight', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
     assert.match(outPreflight, /"businessLoanFilesCount":6/);
     assert.match(outPreflight, /"groupMemberFilesCount":1/);
 
-    const outTrial = execFileSync(process.execPath, [migrateJs, '--step', '06-files', '--mode', 'trial', '--file-sample-limit', '1'], { encoding: 'utf8', env: childEnv });
+    const { stdout: outTrial } = await execFileAsync(process.execPath, [migrateJs, '--step', '06-files', '--mode', 'trial', '--file-sample-limit', '1'], { encoding: 'utf8', env: childEnv });
     assert.match(outTrial, /06-files: PASS/);
     assert.match(outTrial, /"headChecked":/);
     assert.match(outTrial, /"headBroken":1/);
 
-    const outFull1 = execFileSync(process.execPath, [migrateJs, '--step', '06-files', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
+    const { stdout: outFull1 } = await execFileAsync(process.execPath, [migrateJs, '--step', '06-files', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
     assert.match(outFull1, /06-files: PASS/);
     assert.match(outFull1, /"filesSkippedFailed":3/);
 
@@ -992,7 +994,7 @@ test('T-29 (06-files + 05-compare): copies files via Java runner, reconciles cou
     const [[docStats]] = await pool.query(`SELECT COUNT(*) AS total FROM sn_group.loan_document WHERE verification_status = 'OK'`);
     assert.equal(Number(docStats.total), 1);
 
-    const outCompare = execFileSync(process.execPath, [migrateJs, '--step', '05-compare', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
+    const { stdout: outCompare } = await execFileAsync(process.execPath, [migrateJs, '--step', '05-compare', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
     assert.match(outCompare, /05-compare: PASS/);
     assert.match(outCompare, /"customer_file":3/);
     assert.match(outCompare, /"application_file":3/);
@@ -1000,7 +1002,7 @@ test('T-29 (06-files + 05-compare): copies files via Java runner, reconciles cou
     assert.match(outCompare, /"loan_document":1/);
     assert.match(outCompare, /"totalBytesCopied":[1-9]/);
 
-    const outFull2 = execFileSync(process.execPath, [migrateJs, '--step', '06-files', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
+    const { stdout: outFull2 } = await execFileAsync(process.execPath, [migrateJs, '--step', '06-files', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
     assert.match(outFull2, /"filesCopied":0/);
     assert.match(outFull2, /"filesSkippedExisting":9/);
 

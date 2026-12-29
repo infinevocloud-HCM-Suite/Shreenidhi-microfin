@@ -4,6 +4,7 @@ import static com.shreenidhi.microfin.common.migration.MigrationFileSupport.pick
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.asString;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.resolveStaffId;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toLong;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toNullableLong;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.trimMax;
 
 import com.shreenidhi.microfin.common.files.FileCategory;
@@ -279,7 +280,7 @@ class GroupFileCopySupport {
                 skippedExistingOut.merge("skipped", 1, Integer::sum);
                 continue;
             }
-            Long legacyNomId = toLong(r.get("nom_ref"));
+            Long legacyNomId = toNullableLong(r.get("nom_ref"));
             NomineeRef nomRef = legacyNomId == null ? null : nomineeByLegacyId.get(legacyNomId);
             if (nomRef == null) {
                 fileSupport.recordDiff(runId, "GROUP", "FILE_PREREQ_MISSING", codedKey,
@@ -301,11 +302,11 @@ class GroupFileCopySupport {
         Map<String, Long> memberFileByMig,
         Map<String, Long> memberFileByKey
     ) {
-        Long mfId = toLong(docRow.get("mf_ref"));
+        Long mfId = toNullableLong(docRow.get("mf_ref"));
         if (mfId != null && memberFileByMig.containsKey("M-" + mfId)) {
             return memberFileByMig.get("M-" + mfId);
         }
-        Long nfId = toLong(docRow.get("nf_ref"));
+        Long nfId = toNullableLong(docRow.get("nf_ref"));
         if (nfId != null && memberFileByMig.containsKey("N-" + nfId)) {
             return memberFileByMig.get("N-" + nfId);
         }
@@ -319,7 +320,7 @@ class GroupFileCopySupport {
         Map<Long, NomineeRef> out = new HashMap<>();
         for (Map<String, Object> row : jdbc.queryForList(
             "SELECT id, member_id, migrated_from FROM sn_group.nominee WHERE migrated_from IS NOT NULL")) {
-            Long legId = toLong(row.get("migrated_from"));
+            Long legId = toNullableLong(row.get("migrated_from"));
             if (legId != null) {
                 out.put(legId, new NomineeRef(toLong(row.get("id")), toLong(row.get("member_id"))));
             }

@@ -3,6 +3,7 @@ package com.shreenidhi.microfin.business.migration;
 import static com.shreenidhi.microfin.common.migration.MigrationFileSupport.pickCol;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.asString;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toLong;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toNullableLong;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.trimMax;
 
 import com.shreenidhi.microfin.common.files.FileCategory;
@@ -165,7 +166,7 @@ class BusinessFileCopySupport {
         for (Map<String, Object> r : rows) {
             long id = toLong(r.get("id"));
             String codedKey = "LF-" + id;
-            Long legacyAppId = toLong(r.get("app_id"));
+            Long legacyAppId = toNullableLong(r.get("app_id"));
             AppCustomerRef appRef = legacyAppId == null ? null : appMap.get(legacyAppId);
             String rawType = asString(r.get("ftype"));
             MappedLoanFileType mapped = mapLoanFileType(rawType);
@@ -257,7 +258,7 @@ class BusinessFileCopySupport {
                 skippedExistingOut.merge("skipped", 1, Integer::sum);
                 continue;
             }
-            Long legacyAppId = toLong(r.get("app_id"));
+            Long legacyAppId = toNullableLong(r.get("app_id"));
             AppCustomerRef appRef = legacyAppId == null ? null : appMap.get(legacyAppId);
             if (appRef == null) {
                 fileSupport.recordDiff(runId, "BUSINESS", "FILE_PREREQ_MISSING", codedKey,
@@ -314,7 +315,7 @@ class BusinessFileCopySupport {
                 skippedExistingOut.merge("skipped", 1, Integer::sum);
                 continue;
             }
-            Long legacyAppId = toLong(r.get("app_id"));
+            Long legacyAppId = toNullableLong(r.get("app_id"));
             AppCustomerRef appRef = legacyAppId == null ? null : appMap.get(legacyAppId);
             if (appRef == null) {
                 fileSupport.recordDiff(runId, "BUSINESS", "FILE_PREREQ_MISSING", codedKey,
@@ -334,7 +335,7 @@ class BusinessFileCopySupport {
         Map<Long, AppCustomerRef> out = new HashMap<>();
         for (Map<String, Object> row : jdbc.queryForList(
             "SELECT id, customer_id, migrated_from FROM sn_business.loan_application WHERE migrated_from IS NOT NULL")) {
-            Long legId = toLong(row.get("migrated_from"));
+            Long legId = toNullableLong(row.get("migrated_from"));
             if (legId != null) {
                 out.put(legId, new AppCustomerRef(toLong(row.get("id")), toLong(row.get("customer_id"))));
             }

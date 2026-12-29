@@ -146,7 +146,8 @@ class FileMigrationIntegrationTest {
                     Map.entry("app.files.signing-key", SIGNING_KEY)
                 ))))
             .run()) {
-            assertThat(fwCtx.isRunning()).isTrue();
+            assertThat(fwCtx.containsBean("fileMigrationRunner")).isFalse();
+            assertThat(fwCtx.containsBean("fileMigrationCoordinator")).isFalse();
         }
 
         seedTargetsAndLegacyFiles();
