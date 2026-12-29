@@ -338,6 +338,7 @@ test.describe('T-22 dashboard screen', () => {
       ...ALL_DASHBOARD_ACTIONS,
       'loan.account.view',
       'collection.view',
+      'report.view',
       'report.overdue_emi.view',
     ]);
     await page.route('**/api/me/branches**', async (route) => {

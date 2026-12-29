@@ -71,7 +71,7 @@ export function DashboardSectionFrame({
           ))}
         </Grid>
       ) : scopeEmpty ? (
-        <Alert severity="info">{scopeEmptyMessage}</Alert>
+        <Alert severity="info" role="status">{scopeEmptyMessage}</Alert>
       ) : (
         <Grid container spacing={2}>
           {children}

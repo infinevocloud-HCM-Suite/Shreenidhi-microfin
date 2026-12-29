@@ -184,7 +184,7 @@ export function DashboardPage() {
 
       {!anySectionVisible ? (
         <Stack spacing={2}>
-          <Alert severity="info" data-testid="dashboard-no-sections">
+          <Alert severity="info" role="status" data-testid="dashboard-no-sections">
             {t('dashboard:noSections')}
           </Alert>
           {permittedLandingRoutes.length > 0 ? (
