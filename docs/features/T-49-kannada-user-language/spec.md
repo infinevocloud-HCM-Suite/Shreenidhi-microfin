@@ -35,6 +35,7 @@ Staff members in Karnataka branches need to use the application in **Kannada (`k
 |---|---|---|---|
 | 1 | English-only + hard-coded Hindi labels; no language switcher | Full English (`en`) and Kannada (`kn`) UI via `i18next` | Open question D4 / `docs/architecture.md` (2026-12-03) |
 | 2 | No per-user language preference | `sn_core.users.preferred_language` synced across devices via `SessionView` / `ProfileView` / `PUT /api/auth/language` | T-49 requirement ("Kannada and per-user language") |
+| 3 | — | `SupportedLanguage` lives in `com.shreenidhi.microfin.common`, not `core.auth.api` as first drafted | `core.identity.domain.User` maps the column to the enum and `common` must not import `core` (review, 2026-12-29) |
 
 ## 5. Database
 | Schema.table | New/Changed | Columns / notes |
@@ -44,8 +45,8 @@ Staff members in Karnataka branches need to use the application in **Kannada (`k
 | `sn_core.role_permission` | Changed (seed) | Grant `account.language.change` to `ADMIN` |
 
 ```sql
--- backend/src/main/resources/db/migration/V27__T-49_user_language.sql
--- (Renumber to next free V<n> if V27 is taken when T-49 is built.)
+-- backend/src/main/resources/db/migration/V29__T-49_user_language.sql
+-- (V27 was taken by T-52 on develop; renumbered to V29 at review, 2026-12-29.)
 
 ALTER TABLE sn_core.users
     ADD COLUMN preferred_language VARCHAR(10) NOT NULL DEFAULT 'en' AFTER default_workspace,
@@ -74,7 +75,7 @@ Data from legacy (for migration tickets): N/A — new preference column defaults
 ## 6. Domain / DTOs
 | Class | Package | New/Changed | Fields |
 |---|---|---|---|
-| `SupportedLanguage` | `com.shreenidhi.microfin.core.auth.api` | New | Enum: `en`, `kn` (lowercase to match BCP-47 / `i18next` codes, or `@JsonValue` `"en"` / `"kn"`) |
+| `SupportedLanguage` | `com.shreenidhi.microfin.common` (see Differs #3) | New | Enum: `en`, `kn` (lowercase to match BCP-47 / `i18next` codes, or `@JsonValue` `"en"` / `"kn"`) |
 | `LanguagePreferenceRequest` | `com.shreenidhi.microfin.core.auth.api` | New | `record LanguagePreferenceRequest(@NotNull SupportedLanguage language)` |
 | `User` | `com.shreenidhi.microfin.core.identity.domain` | Changed | Add `@Enumerated(EnumType.STRING) @Column(name = "preferred_language", nullable = false, length = 10) private SupportedLanguage preferredLanguage = SupportedLanguage.en;` |
 | `ProfileView` | `com.shreenidhi.microfin.core.auth.api` | Changed | Add `String preferredLanguage` (or `SupportedLanguage preferredLanguage`) |
@@ -114,7 +115,7 @@ Acting user comes from `CurrentUsers.require()`, never from the payload.
 - User switches language in topbar while offline or `PUT /api/auth/language` fails → revert `i18n.changeLanguage(previousLang)` and show error notification.
 - Two sessions for the same user on different devices: next `refresh` / `login` / `/me` syncs the latest `preferredLanguage`.
 - Login screen before authentication: `sn.lang` controls login form language; upon successful login, `user.preferredLanguage` takes precedence.
-- Kannada text overflow on mobile bottom bar / buttons / table headers: Playwright tests verify no horizontal overflow or clipped labels at mobile (`375px`) and desktop (`1280px`) viewports.
+- Kannada text overflow on mobile bottom bar / buttons / table headers: Playwright E4 runs at the mobile viewport (`375px`) and asserts no horizontal overflow (`scrollWidth <= clientWidth`); E1–E3 run at the desktop default.
 
 ## 11. Tests
 **Backend unit**
@@ -145,6 +146,7 @@ Acting user comes from `CurrentUsers.require()`, never from the payload.
 | E1 | Staff user | Log in, switch language to `ಕನ್ನಡ` from topbar menu | UI text switches to Kannada, `document.documentElement.lang === 'kn'`, `PUT /api/auth/language` returns `200` |
 | E2 | Same staff user | Reload page, then log out and log back in | App loads in Kannada (`kn`) from persisted `preferredLanguage` |
 | E3 | Same staff user | Go to `/account`, change Language back to `English` | Snackbar shown, UI returns to English, persisted across reload |
+| E4 | Staff user, 375px viewport | Switch to `ಕನ್ನಡ` from topbar while `PUT /api/auth/language` returns `500` | UI reverts to `en`, error snackbar shown, no horizontal overflow in Kannada or English |
 
 **Manual**
 | ID | Steps | Expected |
@@ -158,8 +160,8 @@ DB:
 ALTER TABLE sn_core.users
     DROP CHECK chk_users_preferred_language,
     DROP COLUMN preferred_language;
-DELETE FROM sn_core.role_action_mapping WHERE action_code = 'account.language.change';
-DELETE FROM sn_core.actions WHERE code = 'account.language.change';
+DELETE FROM sn_core.role_permission WHERE permission_id = (SELECT id FROM sn_core.permission WHERE code = 'account.language.change');
+DELETE FROM sn_core.permission WHERE code = 'account.language.change';
 ```
 Data impact: Drops per-user `preferred_language` values; users revert to English (`en`) default.
 

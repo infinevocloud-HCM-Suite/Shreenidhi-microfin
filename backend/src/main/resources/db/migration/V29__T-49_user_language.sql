@@ -1,4 +1,4 @@
--- backend/src/main/resources/db/migration/V27__T-49_user_language.sql
+-- backend/src/main/resources/db/migration/V29__T-49_user_language.sql
 -- T-49: per-user preferred language (en / kn) and implicit account.language.change permission.
 
 ALTER TABLE sn_core.users

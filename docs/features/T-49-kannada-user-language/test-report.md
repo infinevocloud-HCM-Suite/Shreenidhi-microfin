@@ -13,4 +13,6 @@
 
 ## Deliberate differences from spec
 
-1. **Migration table names (`sn_core.permission` / `sn_core.role_permission`):** Spec §5 originally drafted `sn_core.actions` / `sn_core.role_action_mapping`; updated spec §5 and `V27__T-49_user_language.sql` to use the actual `sn_core.permission` and `sn_core.role_permission` tables.
+0. **Review 2026-12-29:** migration renumbered `V27` → `V29` (V27 taken by T-52 on develop); `SupportedLanguage` recorded in spec §4 as living in `common`; spec §12 rollback corrected to `permission` / `role_permission`; E4 (revert on failed PUT, 375px overflow) and `kn/app.json` landing keys (from T-57) added. Results below re-run on the merged branch — see bottom.
+
+1. **Migration table names (`sn_core.permission` / `sn_core.role_permission`):** Spec §5 originally drafted `sn_core.actions` / `sn_core.role_action_mapping`; updated spec §5 and `V29__T-49_user_language.sql` to use the actual `sn_core.permission` and `sn_core.role_permission` tables.

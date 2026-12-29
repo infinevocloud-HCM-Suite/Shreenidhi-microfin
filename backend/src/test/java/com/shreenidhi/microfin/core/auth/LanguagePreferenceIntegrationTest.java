@@ -212,9 +212,11 @@ class LanguagePreferenceIntegrationTest {
 
         List<AuditLog> audits = auditLogRepository.findAll();
         assertThat(audits).anySatisfy(a -> {
+            assertThat(a.getSchemaName()).isEqualTo("sn_core");
             assertThat(a.getTableName()).isEqualTo("users");
             assertThat(a.getRowId()).isEqualTo(user.getId());
             assertThat(a.getAction()).isEqualTo(AuditAction.UPDATE);
+            assertThat(a.getBeforeJson()).contains("\"preferredLanguage\"").contains("\"en\"");
             assertThat(a.getAfterJson()).contains("\"preferredLanguage\"").contains("\"kn\"");
         });
 

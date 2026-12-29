@@ -218,4 +218,63 @@ test.describe('T-49 Kannada and per-user language', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.getByRole('heading', { name: 'My account' })).toBeVisible();
   });
+
+  test('E4: at 375px, a failed PUT /api/auth/language reverts to English with an error snackbar and no overflow', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 740 });
+    const state: { language: 'en' | 'kn' } = { language: 'en' };
+    await mockCommonRoutes(page, state);
+    let languagePutCount = 0;
+    await page.route('**/api/auth/language', async (route) => {
+      languagePutCount += 1;
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'INTERNAL_ERROR', message: 'boom', requestId: 'req-1' }),
+      });
+    });
+
+    await page.addInitScript(
+      ({ key, value }) => {
+        window.localStorage.setItem(key, JSON.stringify(value));
+      },
+      { key: SESSION_STORAGE_KEY, value: makeStoredAuth('en') },
+    );
+
+    await page.goto('/app/home');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+    await page.getByRole('button', { name: 'Language' }).click();
+    await page.getByRole('menuitem', { name: 'ಕನ್ನಡ' }).click();
+
+    // Optimistic switch is rolled back once the server fails
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.getByRole('heading', { name: /Welcome/ })).toBeVisible();
+    expect(languagePutCount).toBe(1);
+
+    // No horizontal overflow at the phone width, in either language
+    const overflowEn = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflowEn).toBeLessThanOrEqual(0);
+
+    await page.unroute('**/api/auth/language');
+    await page.route('**/api/auth/language', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(makeProfile('kn')),
+      });
+    });
+    await page.getByRole('button', { name: 'Language' }).click();
+    await page.getByRole('menuitem', { name: 'ಕನ್ನಡ' }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'kn');
+    await expect(page.getByRole('heading', { name: /ಸ್ವಾಗತ/ })).toBeVisible();
+    const overflowKn = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflowKn).toBeLessThanOrEqual(0);
+  });
 });
