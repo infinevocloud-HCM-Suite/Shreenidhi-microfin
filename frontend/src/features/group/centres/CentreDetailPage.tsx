@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Alert,
   Box,
   Button,
   Chip,
@@ -57,6 +58,7 @@ export function CentreDetailPage() {
   const notify = useNotify();
 
   const [centre, setCentre] = useState<CentreDetailResponse | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<'members' | 'agents' | 'requests'>('members');
   const [editOpen, setEditOpen] = useState(false);
 
@@ -82,11 +84,14 @@ export function CentreDetailPage() {
 
   const load = useCallback(async () => {
     if (!centreId) return;
+    setLoadError(null);
     try {
       const data = await centresApi.get(centreId);
       setCentre(data);
     } catch (err) {
-      notify.error(resolveErrorMessage(toApiError(err), t));
+      const msg = resolveErrorMessage(toApiError(err), t);
+      setLoadError(msg);
+      notify.error(msg);
     }
   }, [centreId, notify, t]);
 
@@ -123,6 +128,24 @@ export function CentreDetailPage() {
       setMemberMatches([]);
     }
   };
+
+  if (loadError) {
+    return (
+      <Box sx={{ p: 3 }}>
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {loadError}
+        </Alert>
+        <Stack direction="row" spacing={1}>
+          <Button variant="outlined" onClick={() => navigate('/app/group/centres')}>
+            {t('centres:back')}
+          </Button>
+          <Button variant="contained" onClick={() => void load()}>
+            {t('centres:actions.retry')}
+          </Button>
+        </Stack>
+      </Box>
+    );
+  }
 
   if (!centre) {
     return (
@@ -386,7 +409,7 @@ export function CentreDetailPage() {
                             size="small"
                             onClick={async () => {
                               try {
-                                await centresApi.approveSizeRequest(r.id, 'Approved');
+                                await centresApi.approveSizeRequest(r.id);
                                 notify.success(t('centres:messages.sizeApproved'));
                                 void load();
                               } catch (err) {

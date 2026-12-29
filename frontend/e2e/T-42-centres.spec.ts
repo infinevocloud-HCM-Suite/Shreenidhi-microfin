@@ -174,6 +174,15 @@ test.describe('T-42 Centres', () => {
       await route.fulfill({ json: detail });
     });
 
+    await page.route('**/api/group/centres/101/members/501/remove', async (route) => {
+      detail = {
+        ...detail,
+        activeMemberCount: 0,
+        members: [],
+      };
+      await route.fulfill({ json: detail });
+    });
+
     await page.route('**/api/group/centres/101/leader', async (route) => {
       detail = {
         ...detail,
@@ -253,6 +262,11 @@ test.describe('T-42 Centres', () => {
     await page.getByRole('button', { name: 'Set Leader' }).click();
     await expect(page.getByText('Leader', { exact: true })).toBeVisible();
 
+    await page.getByRole('button', { name: 'Remove' }).click();
+    await page.getByRole('dialog').getByLabel('Reason').fill('Moved to another village');
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+    await expect(page.getByText('No active members in this centre')).toBeVisible();
+
     // P3: Change agent and verify history
     await page.getByRole('button', { name: 'Change Agent' }).click();
     await page.getByLabel('New Agent').click();
@@ -270,7 +284,7 @@ test.describe('T-42 Centres', () => {
 
     await page.getByRole('tab', { name: /Size Requests/ }).click();
     await page.getByRole('button', { name: 'Approve' }).click();
-    await expect(page.getByText('1 / 10')).toBeVisible();
+    await expect(page.getByText('0 / 10')).toBeVisible();
 
     expect(consoleErrors).toEqual([]);
   });

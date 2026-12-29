@@ -216,11 +216,28 @@ class CentreIntegrationTest {
         long centreId = createCentre(admin, groupBranch1.getId(), "Vidya Nagar", "SAT", agent1.getId(), 1, 2)
             .path("id").asLong();
 
+        mockMvc.perform(get("/api/group/centres/eligible-agents")
+                .param("branchId", String.valueOf(groupBranch1.getId()))
+                .with(authentication(admin)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(2));
+
+        mockMvc.perform(get("/api/group/centres")
+                .param("status", "UNKNOWN")
+                .with(authentication(admin)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("INVALID_FILTER"));
+
         mockMvc.perform(get("/api/group/centres/{id}", centreId).with(authentication(admin)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.centreNumber").value("G01/26-27/00001"))
             .andExpect(jsonPath("$.currentAgentUserId").value(agent1.getId()))
             .andExpect(jsonPath("$.agentHistory.length()").value(1));
+
+        Integer insertAuditCount = appJdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.audit_log WHERE table_name = 'centre' AND row_id = ? AND action = 'INSERT'",
+            Integer.class, centreId);
+        assertThat(insertAuditCount).isEqualTo(1);
 
         // Update + stale version 409
         mockMvc.perform(put("/api/group/centres/{id}", centreId).with(authentication(admin))
@@ -239,7 +256,15 @@ class CentreIntegrationTest {
                     """))
             .andExpect(status().isConflict());
 
-        // Change agent -> closes old row, opens new row
+        // Change agent -> AGENT_UNCHANGED, ineligible agent, then closes old row & opens new row + audit_log
+        mockMvc.perform(post("/api/group/centres/{id}/agent", centreId).with(authentication(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"agentUserId":%d,"reason":"Same agent check"}
+                    """.formatted(agent1.getId())))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("AGENT_UNCHANGED"));
+
         mockMvc.perform(post("/api/group/centres/{id}/agent", centreId).with(authentication(admin))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -257,6 +282,11 @@ class CentreIntegrationTest {
             .andExpect(jsonPath("$.agentHistory.length()").value(2))
             .andExpect(jsonPath("$.agentHistory[1].endDate").value("2026-12-29"));
 
+        Integer agentAuditCount = appJdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.audit_log WHERE table_name = 'centre' AND row_id = ? AND action = 'UPDATE' AND reason = 'Area reassignment'",
+            Integer.class, centreId);
+        assertThat(agentAuditCount).isEqualTo(1);
+
         assertThat(centreReadService.currentAgentId(centreId)).contains(agent2.getId());
     }
 
@@ -272,6 +302,14 @@ class CentreIntegrationTest {
         Member m2 = saveMember(groupBranch1.getId(), "G01/26-27/00002", "345678901238", MemberStatus.ACTIVE, agent2.getId());
         Member m3 = saveMember(groupBranch1.getId(), "G01/26-27/00003", "456789012341", MemberStatus.ACTIVE, agent2.getId());
         Member wrongBranch = saveMember(groupBranch2.getId(), "G02/26-27/00001", "567890123454", MemberStatus.ACTIVE, agent2.getId());
+        Member inactiveMember = saveMember(groupBranch1.getId(), "G01/26-27/00004", "678901234561", MemberStatus.INACTIVE, agent2.getId());
+
+        // Inactive member -> 409 MEMBER_NOT_ACTIVE
+        mockMvc.perform(post("/api/group/centres/{id}/members", centre1).with(authentication(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"memberId\":" + inactiveMember.getId() + "}"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("MEMBER_NOT_ACTIVE"));
 
         // Wrong branch -> 400
         mockMvc.perform(post("/api/group/centres/{id}/members", centre1).with(authentication(admin))
@@ -290,7 +328,8 @@ class CentreIntegrationTest {
         mockMvc.perform(post("/api/group/centres/{id}/members", centre2).with(authentication(admin))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"memberId\":" + m1.getId() + "}"))
-            .andExpect(status().isConflict());
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("MEMBER_ALREADY_IN_CENTRE"));
 
         mockMvc.perform(post("/api/group/centres/{id}/members", centre1).with(authentication(admin))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -301,7 +340,8 @@ class CentreIntegrationTest {
         mockMvc.perform(post("/api/group/centres/{id}/members", centre1).with(authentication(admin))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"memberId\":" + m3.getId() + "}"))
-            .andExpect(status().isConflict());
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("CENTRE_FULL"));
 
         // Set leader m1, then switch to m2
         mockMvc.perform(put("/api/group/centres/{id}/leader", centre1).with(authentication(admin))
@@ -319,27 +359,91 @@ class CentreIntegrationTest {
             .andExpect(jsonPath("$.members[0].leader").value(true))
             .andExpect(jsonPath("$.members[1].leader").value(false));
 
+        // Clear leader with memberId = null
+        mockMvc.perform(put("/api/group/centres/{id}/leader", centre1).with(authentication(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"memberId\":null}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.members[?(@.leader == true)]").isEmpty());
+
         // Active loan blocks removal of m2
         seedActiveGroupLoan(m2.getId(), groupBranch1.getId(), centre1);
         mockMvc.perform(post("/api/group/centres/{id}/members/{mid}/remove", centre1, m2.getId())
                 .with(authentication(admin))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"reason\":\"Moved away\"}"))
-            .andExpect(status().isConflict());
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("MEMBER_HAS_ACTIVE_LOAN"));
+
+        // Open application blocks removal of m1
+        LoanProduct groupProduct = loanProductRepository.findAll().stream()
+            .filter(p -> p.getLoanType() == LoanType.GROUP).findFirst().orElseThrow();
+        long openAppId = TestGroupApplications.insert(appJdbc, m1.getId(), groupBranch1.getId(), groupProduct.getId());
+        appJdbc.update("UPDATE sn_group.member_loan_application SET status = 'IN_PROGRESS' WHERE id = ?", openAppId);
+        mockMvc.perform(post("/api/group/centres/{id}/members/{mid}/remove", centre1, m1.getId())
+                .with(authentication(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Open app block\"}"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("MEMBER_HAS_OPEN_APPLICATION"));
+        appJdbc.update("DELETE FROM sn_group.member_loan_application WHERE id = ?", openAppId);
 
         // Close blocked while members active
         mockMvc.perform(put("/api/group/centres/{id}/status", centre1).with(authentication(admin))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"status\":\"CLOSED\",\"reason\":\"Done\"}"))
-            .andExpect(status().isConflict());
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("CENTRE_HAS_ACTIVE_MEMBERS"));
 
-        // Remove m1 (no loan)
+        // Remove m1 (no loan, no open app) and verify DB columns
         mockMvc.perform(post("/api/group/centres/{id}/members/{mid}/remove", centre1, m1.getId())
                 .with(authentication(admin))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"reason\":\"Left group\"}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.activeMemberCount").value(1));
+
+        Map<String, Object> removedRow = appJdbc.queryForMap(
+            "SELECT left_on, is_leader, leave_reason FROM sn_group.centre_member WHERE centre_id = ? AND member_id = ?",
+            centre1, m1.getId());
+        assertThat(removedRow.get("left_on").toString()).isEqualTo("2026-12-29");
+        assertThat((Boolean) removedRow.get("is_leader")).isFalse();
+        assertThat(removedRow.get("leave_reason")).isEqualTo("Left group");
+
+        // STATUS_UNCHANGED, ACTIVE -> INACTIVE (blocks addMember), INACTIVE -> ACTIVE, and CLOSED on centre2
+        mockMvc.perform(put("/api/group/centres/{id}/status", centre2).with(authentication(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"ACTIVE\",\"reason\":\"Same\"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("STATUS_UNCHANGED"));
+
+        mockMvc.perform(put("/api/group/centres/{id}/status", centre2).with(authentication(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"INACTIVE\",\"reason\":\"Pause\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("INACTIVE"));
+
+        mockMvc.perform(post("/api/group/centres/{id}/members", centre2).with(authentication(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"memberId\":" + m3.getId() + "}"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("CENTRE_NOT_ACTIVE"));
+
+        mockMvc.perform(put("/api/group/centres/{id}/status", centre2).with(authentication(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"ACTIVE\",\"reason\":\"Resume\"}"))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(put("/api/group/centres/{id}/status", centre2).with(authentication(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"CLOSED\",\"reason\":\"Closing empty centre\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("CLOSED"));
+
+        Integer statusAuditCount = appJdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.audit_log WHERE table_name = 'centre' AND row_id = ? AND action = 'STATUS'",
+            Integer.class, centre2);
+        assertThat(statusAuditCount).isEqualTo(3);
     }
 
     @Test // I9, I10
@@ -363,7 +467,16 @@ class CentreIntegrationTest {
         mockMvc.perform(post("/api/group/centres/{id}/size-requests", centre1).with(authentication(admin))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"requestedSize\":15,\"reason\":\"Duplicate\"}"))
-            .andExpect(status().isConflict());
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("PENDING_SIZE_REQUEST_EXISTS"));
+
+        mockMvc.perform(get("/api/group/centre-size-requests")
+                .param("mineOnly", "true")
+                .param("status", "PENDING")
+                .with(authentication(admin)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content.length()").value(1))
+            .andExpect(jsonPath("$.content[0].id").value(reqId));
 
         mockMvc.perform(post("/api/group/centre-size-requests/{reqId}/approve", reqId)
                 .with(authentication(admin))
@@ -371,6 +484,27 @@ class CentreIntegrationTest {
                 .content("{\"remarks\":\"Approved\"}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("APPROVED"));
+
+        Integer approveAuditCount = appJdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.audit_log WHERE table_name = 'centre' AND row_id = ? AND action = 'UPDATE' AND reason LIKE 'Size request%'",
+            Integer.class, centre1);
+        assertThat(approveAuditCount).isEqualTo(1);
+
+        // Reject size request over HTTP on centre2
+        MvcResult rejectCreate = mockMvc.perform(post("/api/group/centres/{id}/size-requests", centre2)
+                .with(authentication(fullAuth(agent2, DataScope.ALL, Set.of())))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"requestedSize\":8,\"reason\":\"Need room\"}"))
+            .andExpect(status().isCreated())
+            .andReturn();
+        long rejectReqId = objectMapper.readTree(rejectCreate.getResponse().getContentAsString()).path("id").asLong();
+        mockMvc.perform(post("/api/group/centre-size-requests/{reqId}/reject", rejectReqId)
+                .with(authentication(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"remarks\":\"Capacity sufficient for now\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("REJECTED"))
+            .andExpect(jsonPath("$.decisionRemarks").value("Capacity sufficient for now"));
 
         mockMvc.perform(get("/api/group/centres/{id}", centre1).with(authentication(admin)))
             .andExpect(status().isOk())
@@ -426,6 +560,11 @@ class CentreIntegrationTest {
             m.setPhone("9876543210");
             m.setBranchId(branchId);
             m.setStatus(status);
+            if (status != MemberStatus.ACTIVE) {
+                m.setStatusReason("Test status");
+                m.setStatusChangedAt(LocalDateTime.of(2026, 12, 29, 10, 0));
+                m.setStatusChangedBy(createdBy);
+            }
             return memberRepository.saveAndFlush(m);
         } finally {
             JobActor.set(SystemUser.ID);

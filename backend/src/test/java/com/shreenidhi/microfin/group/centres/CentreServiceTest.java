@@ -150,6 +150,7 @@ class CentreServiceTest {
         pending.setId(9L);
         pending.setCentreId(5L);
         pending.setStatus(SizeRequestStatus.PENDING);
+        when(sizeRequestRepository.findById(9L)).thenReturn(Optional.of(pending));
         when(sizeRequestRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(pending));
 
         assertThatThrownBy(() -> service.rejectSizeRequest(9L, new CentreSizeRequestDecision("no")))

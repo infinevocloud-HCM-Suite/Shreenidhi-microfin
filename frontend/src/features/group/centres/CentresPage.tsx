@@ -267,7 +267,7 @@ export function CentresPage() {
                           size="small"
                           onClick={async () => {
                             try {
-                              await centresApi.approveSizeRequest(r.id, 'Approved');
+                              await centresApi.approveSizeRequest(r.id);
                               notify.success(t('centres:messages.sizeApproved'));
                               void loadRequests();
                             } catch (err) {

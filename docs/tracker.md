@@ -13,10 +13,10 @@ Working days count Monday to Saturday.
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 10 |
+| NOT-STARTED | 9 |
 | SPEC-DRAFT | 1 |
 | APPROVED | 1 |
-| IN-BUILD | 2 |
+| IN-BUILD | 3 |
 | MERGED | 36 |
 | ABANDONED | 9 |
 | **Total** | **59** |
@@ -32,7 +32,7 @@ Progress: 286 of 380 estimated days merged (75%).
 | Dropped | 9 | 0 | 0 | 0 |
 | E. Polish | 1 | 1 | 0 | 1 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
-| F. Group loans | 7 | 1 | 1 | 48 |
+| F. Group loans | 7 | 1 | 2 | 48 |
 | G. Later | 4 | 3 | 0 | 18 |
 <!-- summary:end -->
 
@@ -129,4 +129,5 @@ are not counted against the developer. Read the figures with the ticket mix in m
 | S Banerjee | 0 | 0 | 0 | - | - | - | - | 0 | 0 |
 | Sarthak | 0 | 10 | 76 | 20 | 380% | 0.3 | 1.4 | 0 | 0 |
 | Sayeed | 0 | 7 | 81 | 13 | 623% | 0.1 | 1.0 | 0 | 0 |
+| sarthak-infinevo | 1 | 0 | 0 | - | - | - | - | 0 | 0 |
 <!-- perf:end -->

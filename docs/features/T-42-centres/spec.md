@@ -171,12 +171,12 @@ changes are required in T-42.
 | `sn_group.centre_agent` | Existing (T-54 V26) | `id`, `centre_id`, `agent_user_id`, `start_date`, `end_date`, `reason`, `open_centre_id` (generated U), `migrated_from`, audit cols |
 | `sn_group.centre_member` | Existing (T-54 V26) | `id`, `centre_id`, `member_id`, `is_leader`, `joined_on`, `left_on`, `leave_reason`, `active_member_id` (generated U), `migrated_from`, `version`, audit cols |
 | `sn_group.centre_size_request` | Existing (T-54 V26) | `id`, `centre_id`, `current_size`, `requested_size`, `reason`, `status`, `requested_by`, `requested_at`, `decided_by`, `decided_at`, `decision_remarks`, `pending_centre_id` (generated U), `migrated_from`, `version`, audit cols |
-| `sn_core.permission` | New rows (V31) | 7 permissions (`centre.view`, `centre.create`, `centre.edit`, `centre.members.manage`, `centre.size.request`, `centre.size.approve`, `centre.hold`), `ADMIN` grants |
-| `sn_core.app_setting` | New rows (V31) | `centre.default_min_members` (`1`), `centre.default_max_members` (`10`) |
-| `sn_core.menu_item` | New row (V31) | `centres` (`/app/group/centres`, `GROUP`, `sort_order = 320`) |
+| `sn_core.permission` | New rows (V33) | 7 permissions (`centre.view`, `centre.create`, `centre.edit`, `centre.members.manage`, `centre.size.request`, `centre.size.approve`, `centre.hold`), `ADMIN` grants |
+| `sn_core.app_setting` | New rows (V33) | `centre.default_min_members` (`1`), `centre.default_max_members` (`10`) |
+| `sn_core.menu_item` | New row (V33) | `centres` (`/app/group/centres`, `GROUP`, `sort_order = 320`) |
 
 ```sql
--- backend/src/main/resources/db/migration/V31__T-42_group_centre_permissions_menu.sql
+-- backend/src/main/resources/db/migration/V33__T-42_group_centre_permissions_menu.sql
 -- T-42: permissions, ADMIN grants, default size settings, and menu item for group centres.
 -- Tables sn_group.centre, centre_agent, centre_member, centre_size_request already exist from V26 (T-54).
 SET @now = CURRENT_TIMESTAMP(3);
@@ -276,7 +276,8 @@ Acting user always comes from `CurrentUsers.require()`, never from the request p
 4. **Remove member (`@Transactional`):**
    - Lock `Centre` (`FOR UPDATE`), check branch scope (`centre.members.manage`), find active `CentreMember` for `(centreId, memberId)`.
    - Check `GroupLoanAccountRepository.countByBorrowerIdAndStatusIn(memberId, [ACTIVE, OVERDUE, NPA]) == 0` and
-     no open `member_loan_application` (`IN_PROGRESS`, `APPROVED`) for `memberId`.
+     no open `member_loan_application` (`IN_PROGRESS`, `APPROVED`) for `memberId` via native SQL query on
+     `sn_group.member_loan_application` (until T-43 adds a repository).
    - Set `leftOn = today`, `leaveReason = reason`, `isLeader = false`.
 5. **Set leader (`@Transactional`):**
    - Lock `Centre` (`FOR UPDATE`), check branch scope (`centre.members.manage`), verify `centre.status != CLOSED`.
@@ -284,14 +285,15 @@ Acting user always comes from `CurrentUsers.require()`, never from the request p
      `centreId` and set `isLeader = true`.
 6. **Size request & decision (`@Transactional`):**
    - Request: lock `Centre`, verify `ACTIVE`, `requestedSize > centre.maxMembers`, no `PENDING` request; insert `PENDING` row.
-   - Approve: lock `CentreSizeRequest` and `Centre`, verify `PENDING`, update `centre.maxMembers = requestedSize`, mark `APPROVED`,
-     write `audit_log`.
-   - Reject: lock `CentreSizeRequest`, verify `PENDING`, require `remarks` (5–500 chars), mark `REJECTED`.
+   - Approve: read `CentreSizeRequest` to get `centreId`, lock `Centre` (`FOR UPDATE`) first, then lock `CentreSizeRequest`
+     (`FOR UPDATE`), verify `PENDING`, update `centre.maxMembers = requestedSize`, mark `APPROVED`, write `audit_log`.
+   - Reject: read `CentreSizeRequest` to get `centreId`, lock `Centre` (`FOR UPDATE`) first, then lock `CentreSizeRequest`
+     (`FOR UPDATE`), verify `PENDING`, require `remarks` (5–500 chars), mark `REJECTED`.
 
 ## 9. Screens
 | Item | Detail |
 |---|---|
-| Screen | `frontend/src/features/group/centres/CentresPage.tsx`, `CentreDetailPage.tsx`, `CentreDialog.tsx`, `CentreAgentDialog.tsx`, `CentreAddMemberDialog.tsx`, `CentreSizeRequestDialog.tsx`, `centresApi.ts` |
+| Screen | `frontend/src/features/group/centres/CentresPage.tsx`, `CentreDetailPage.tsx` (includes inlined Change Agent, Add Member, Remove Member, Size Request, and Reject dialogs), `CentreDialog.tsx`, `centresApi.ts` |
 | Route + required action | `/app/group/centres` (`centre.view`), `/app/group/centres/:id` (`centre.view`) |
 | Menu entry | `Centres` (`menu.centres`, `GROUP`, `sort_order = 320`, icon `groups`) |
 | Replaces legacy screens | `Center Management` + 9 centre/size-request pop-ups (`docs/review/03-screens.md`) |
@@ -308,7 +310,7 @@ Acting user always comes from `CurrentUsers.require()`, never from the request p
 **Backend unit**
 | ID | Class/method | Given / When / Then |
 |---|---|---|
-| U1 | `CentreServiceTest` | Validation of `minMembers`/`maxMembers`, `meetingDay`, reason lengths, and status transitions |
+| U1 | `CentreServiceTest` | Validation of `minMembers`/`maxMembers`, `AGENT_NOT_ELIGIBLE`, `STATUS_UNCHANGED`, and `CENTRE_HAS_ACTIVE_MEMBERS` |
 | U2 | `CentreServiceTest` | Size request validation (`requestedSize <= maxMembers`, missing rejection remarks) |
 
 **Backend integration (Testcontainers)**: including a 403 per endpoint for a user without the action
@@ -331,7 +333,7 @@ Acting user always comes from `CurrentUsers.require()`, never from the request p
 | P1 | Admin/Manager | Open Centres → create centre → verify in list | Centre created with generated `centreNumber` |
 | P2 | Admin/Manager | Open centre detail → add member → set leader → remove member | Roster and leader badge update; removed member leaves active roster |
 | P3 | Admin/Manager | Change agent on centre detail → check Agent History tab | Old agent row has `endDate`, new agent row is current |
-| P4 | Staff + Manager | Request size increase → approve request | `maxMembers` updates to `requestedSize` |
+| P4 | Staff + Manager (single user with all actions against mocked routes, repo convention) | Request size increase → approve request | `maxMembers` updates to `requestedSize` |
 
 **Manual**
 | ID | Steps | Expected |
@@ -358,4 +360,4 @@ Data impact: none on `sn_group.centre*` tables (created in V26).
 - `app_setting` keys `centre.default_min_members` (1) and `centre.default_max_members` (10) provide the default bounds when creating a centre if not overridden in the request.
 
 ## 15. Open questions
-- None. (`centre.hold` is seeded on `ADMIN` only in V31; owner confirmed 2026-12-29.)
+- None. (`centre.hold` is seeded on `ADMIN` only in V33; owner confirmed 2026-12-29.)

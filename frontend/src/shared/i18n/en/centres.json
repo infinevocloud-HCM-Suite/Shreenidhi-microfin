@@ -90,7 +90,8 @@
     "save": "Save",
     "create": "Create",
     "add": "Add",
-    "submit": "Submit"
+    "submit": "Submit",
+    "retry": "Retry"
   },
   "dialogs": {
     "changeAgentTitle": "Change Collection Agent",

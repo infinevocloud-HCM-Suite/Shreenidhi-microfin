@@ -2,6 +2,7 @@ package com.shreenidhi.microfin.group.centres;
 
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.error.NotFoundException;
+import com.shreenidhi.microfin.common.error.RuleViolationException;
 import com.shreenidhi.microfin.common.security.CurrentUsers;
 import com.shreenidhi.microfin.common.security.DataScopes;
 import com.shreenidhi.microfin.common.security.ScopeFilter;
@@ -265,7 +266,7 @@ public class CentreQueryService {
         int page,
         int size
     ) {
-        ScopeFilter scope = CurrentUsers.require().scopes().containsKey(CentrePermissions.SIZE_APPROVE)
+        ScopeFilter scope = CurrentUsers.require().hasAction(CentrePermissions.SIZE_APPROVE)
             ? DataScopes.filter(CentrePermissions.SIZE_APPROVE)
             : DataScopes.filter(CentrePermissions.VIEW);
 
@@ -376,7 +377,7 @@ public class CentreQueryService {
         );
     }
 
-    static Set<CentreStatus> parseStatuses(Collection<String> raw) {
+    public static Set<CentreStatus> parseStatuses(Collection<String> raw) {
         if (raw == null || raw.isEmpty()) {
             return Set.of();
         }
@@ -388,7 +389,11 @@ public class CentreQueryService {
             for (String token : item.split(",")) {
                 String trimmed = token.trim();
                 if (!trimmed.isEmpty()) {
-                    parsed.add(CentreStatus.valueOf(trimmed.toUpperCase()));
+                    try {
+                        parsed.add(CentreStatus.valueOf(trimmed.toUpperCase(java.util.Locale.ROOT)));
+                    } catch (IllegalArgumentException ex) {
+                        throw new RuleViolationException("INVALID_FILTER", "Unsupported status filter");
+                    }
                 }
             }
         }

@@ -221,16 +221,15 @@ public class CentreService {
         if (centre.getStatus() == CentreStatus.CLOSED) {
             throw new ConflictException("CENTRE_CLOSED", "Cannot change agent on a closed centre");
         }
+        CentreAgent current = centreAgentRepository.findByCentreIdAndEndDateIsNull(id).orElse(null);
+        if (current != null && Objects.equals(current.getAgentUserId(), req.agentUserId())) {
+            throw new RuleViolationException("AGENT_UNCHANGED", "Selected agent already holds this centre");
+        }
         if (!staffReadService.holdsPermissionInBranch(
                 req.agentUserId(), LoanType.GROUP, CentrePermissions.HOLD, centre.getBranchId())) {
             throw new FieldValidationException(List.of(new FieldValidationError(
                 "agentUserId", "AGENT_NOT_ELIGIBLE",
                 "Selected agent is not active in this branch or cannot hold centres")));
-        }
-
-        CentreAgent current = centreAgentRepository.findByCentreIdAndEndDateIsNull(id).orElse(null);
-        if (current != null && Objects.equals(current.getAgentUserId(), req.agentUserId())) {
-            throw new RuleViolationException("AGENT_UNCHANGED", "Selected agent already holds this centre");
         }
 
         LocalDate today = AppTime.today(clock);
@@ -418,10 +417,12 @@ public class CentreService {
     @Transactional
     public CentreSizeRequestRow approveSizeRequest(Long requestId, CentreSizeRequestDecision req) {
         Long actorId = CurrentUsers.require().userId();
+        CentreSizeRequest lookup = sizeRequestRepository.findById(requestId)
+            .orElseThrow(() -> new NotFoundException("SIZE_REQUEST_NOT_FOUND", "Size request not found"));
+        Centre centre = lockCentre(lookup.getCentreId());
+        DataScopes.filter(CentrePermissions.SIZE_APPROVE).assertBranch(centre.getBranchId());
         CentreSizeRequest sizeReq = sizeRequestRepository.findByIdForUpdate(requestId)
             .orElseThrow(() -> new NotFoundException("SIZE_REQUEST_NOT_FOUND", "Size request not found"));
-        Centre centre = lockCentre(sizeReq.getCentreId());
-        DataScopes.filter(CentrePermissions.SIZE_APPROVE).assertBranch(centre.getBranchId());
 
         if (sizeReq.getStatus() != SizeRequestStatus.PENDING) {
             throw new ConflictException("SIZE_REQUEST_ALREADY_DECIDED", "Size request has already been decided");
@@ -449,10 +450,12 @@ public class CentreService {
     @Transactional
     public CentreSizeRequestRow rejectSizeRequest(Long requestId, CentreSizeRequestDecision req) {
         Long actorId = CurrentUsers.require().userId();
+        CentreSizeRequest lookup = sizeRequestRepository.findById(requestId)
+            .orElseThrow(() -> new NotFoundException("SIZE_REQUEST_NOT_FOUND", "Size request not found"));
+        Centre centre = lockCentre(lookup.getCentreId());
+        DataScopes.filter(CentrePermissions.SIZE_APPROVE).assertBranch(centre.getBranchId());
         CentreSizeRequest sizeReq = sizeRequestRepository.findByIdForUpdate(requestId)
             .orElseThrow(() -> new NotFoundException("SIZE_REQUEST_NOT_FOUND", "Size request not found"));
-        Centre centre = lockCentre(sizeReq.getCentreId());
-        DataScopes.filter(CentrePermissions.SIZE_APPROVE).assertBranch(centre.getBranchId());
 
         if (sizeReq.getStatus() != SizeRequestStatus.PENDING) {
             throw new ConflictException("SIZE_REQUEST_ALREADY_DECIDED", "Size request has already been decided");

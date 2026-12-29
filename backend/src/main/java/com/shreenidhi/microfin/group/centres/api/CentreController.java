@@ -6,7 +6,6 @@ import com.shreenidhi.microfin.core.identity.StaffReadService.StaffRef;
 import com.shreenidhi.microfin.group.centres.CentrePermissions;
 import com.shreenidhi.microfin.group.centres.CentreQueryService;
 import com.shreenidhi.microfin.group.centres.CentreService;
-import com.shreenidhi.microfin.group.centres.domain.CentreStatus;
 import com.shreenidhi.microfin.group.centres.domain.MeetingDay;
 import com.shreenidhi.microfin.group.centres.domain.SizeRequestStatus;
 import jakarta.validation.ConstraintViolation;
@@ -49,14 +48,8 @@ public class CentreController {
         @RequestParam(defaultValue = "20") int size,
         @RequestParam(defaultValue = "name") String sort
     ) {
-        Set<CentreStatus> statuses = status == null ? Set.of() : status.stream()
-            .filter(s -> s != null && !s.isBlank())
-            .flatMap(s -> java.util.Arrays.stream(s.split(",")))
-            .map(String::trim)
-            .filter(s -> !s.isEmpty())
-            .map(s -> CentreStatus.valueOf(s.toUpperCase()))
-            .collect(java.util.stream.Collectors.toSet());
-        return queryService.list(q, branchId, statuses, meetingDay, agentUserId, page, size, sort);
+        return queryService.list(
+            q, branchId, CentreQueryService.parseStatuses(status), meetingDay, agentUserId, page, size, sort);
     }
 
     @GetMapping("/centres/{id}")
