@@ -190,6 +190,8 @@ class PeriodDueReportIntegrationTest {
         g.setStartDate(today.minusDays(20));
         g.setEndDate(today.plusMonths(4));
         g.setStatus(LoanStatus.ACTIVE);
+        g.setStatusChangedAt(today.minusDays(20).atStartOfDay());
+        g.setCachedOutstanding(new BigDecimal("4000.00"));
         g = grpAccounts.saveAndFlush(g);
 
         GroupLoanInstallment gi = new GroupLoanInstallment();
@@ -427,6 +429,7 @@ class PeriodDueReportIntegrationTest {
         b.setRegionId(regionId);
         b.setCode(code);
         b.setName(name);
+        b.setLoanType(RoleLoanType.BOTH);
         b.setActive(true);
         return branchRepository.saveAndFlush(b);
     }
@@ -434,13 +437,13 @@ class PeriodDueReportIntegrationTest {
     private User createStaff(String username, String first, String last, Long branchId) {
         UserLogin login = new UserLogin();
         login.setUsername(username);
-        login.setPasswordHash("$2a$10$hash");
-        login.setDefaultLoanType(RoleLoanType.BUSINESS);
+        login.setPasswordHash("$2a$10$dummyhashfordevtestingonly00000000000000000000000000");
+        login.setMustResetPassword(false);
         login.setActive(true);
         login = userLoginRepository.saveAndFlush(login);
 
         User u = new User();
-        u.setUserLoginId(login.getId());
+        u.setLoginId(login.getId());
         u.setFirstName(first);
         u.setLastName(last);
         u.setActive(true);
@@ -449,26 +452,27 @@ class PeriodDueReportIntegrationTest {
         UserBranch ub = new UserBranch();
         ub.setUserId(u.getId());
         ub.setBranchId(branchId);
+        ub.setPrimaryBranch(true);
         userBranchRepository.saveAndFlush(ub);
         return u;
     }
 
-    private Long insertCustomer(String code, String name, String mobile, Long branchId, int suffix) {
+    private Long insertCustomer(String custNo, String name, String phone, Long branchId, int seq) {
         KeyHolder kh = new GeneratedKeyHolder();
         jdbc.update(con -> {
-            PreparedStatement ps = con.prepareStatement("""
-                INSERT INTO sn_business.customer
-                    (customer_code, full_name, mobile, aadhaar_last4, aadhaar_hash, pan_last4, pan_hash,
-                     branch_id, blacklisted, created_at, created_by)
-                VALUES (?, ?, ?, '1234', ?, 'ABCD', ?, ?, 0, ?, 1)
-                """, Statement.RETURN_GENERATED_KEYS);
-            ps.setString(1, code);
-            ps.setString(2, name);
-            ps.setString(3, mobile);
-            ps.setString(4, "aadhaar-hash-t55-" + suffix);
-            ps.setString(5, "pan-hash-t55-" + suffix);
+            PreparedStatement ps = con.prepareStatement(
+                "INSERT INTO sn_business.customer "
+                    + "(customer_number, aadhaar_number, pan_number, name, gender, date_of_birth, marital_status, "
+                    + "phone, address, district, state_id, pincode, branch_id, status, needs_review, created_at, created_by) "
+                    + "VALUES (?, ?, ?, ?, 'FEMALE', '1990-01-01', 'MARRIED', ?, 'Addr', 'BLR', 1, '560001', ?, 'ACTIVE', 0, ?, 1)",
+                Statement.RETURN_GENERATED_KEYS);
+            ps.setString(1, custNo);
+            ps.setString(2, String.format("7%011d", seq));
+            ps.setString(3, String.format("PDDXX%04dY", seq % 10000));
+            ps.setString(4, name);
+            ps.setString(5, phone);
             ps.setLong(6, branchId);
-            ps.setTimestamp(7, Timestamp.from(Instant.now()));
+            ps.setTimestamp(7, Timestamp.from(Instant.parse("2026-12-01T10:00:00Z")));
             return ps;
         }, kh);
         return kh.getKey().longValue();
@@ -477,7 +481,7 @@ class PeriodDueReportIntegrationTest {
     private BusinessLoanAccount saveBizLoan(
         String loanNumber, Long borrowerId, Long branchId, LoanStatus status, String migratedFrom
     ) {
-        long appId = TestBusinessApplications.insertApproved(jdbc, borrowerId, branchId, bizProdId);
+        long appId = TestBusinessApplications.insert(jdbc, borrowerId, branchId, bizProdId);
         BusinessLoanAccount la = new BusinessLoanAccount();
         la.setApplicationId(appId);
         la.setLoanNumber(loanNumber);
@@ -498,7 +502,9 @@ class PeriodDueReportIntegrationTest {
         la.setStartDate(today.minusDays(30));
         la.setEndDate(today.plusMonths(10));
         la.setStatus(status);
+        la.setStatusChangedAt(today.minusDays(30).atStartOfDay());
         la.setMigratedFrom(migratedFrom);
+        la.setCachedOutstanding(new BigDecimal("10000.00"));
         return bizAccounts.saveAndFlush(la);
     }
 
@@ -523,7 +529,7 @@ class PeriodDueReportIntegrationTest {
         AgentLoanAssignment a = new AgentLoanAssignment();
         a.setLoanId(loanId);
         a.setAgentUserId(agentId);
-        a.setKind(AssignmentKind.PRIMARY);
+        a.setKind(AssignmentKind.PERMANENT);
         a.setStartDate(from);
         assignmentRepository.saveAndFlush(a);
     }
