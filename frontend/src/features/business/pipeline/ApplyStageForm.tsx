@@ -5,6 +5,7 @@ import {
   Alert,
   Button,
   Checkbox,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -26,11 +27,16 @@ import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
 import { useNotify } from '../../../shared/feedback/useNotify';
 import { FileUploadField, type FileFieldValue } from '../../../shared/files/FileUploadField';
+import { useDocumentPreview } from '../../../shared/files/useDocumentPreview';
 import { useMyBranches } from '../../../shared/filters/useMyBranches';
 import { useCan } from '../../core/auth/useCan';
 import { QuoteBox } from '../../ledger/quote/QuoteBox';
 import { useQuote } from '../../ledger/quote/useQuote';
-import { customersApi, type CustomerSummary } from '../customers/customersApi';
+import {
+  customersApi,
+  type CustomerFileResponse,
+  type CustomerSummary,
+} from '../customers/customersApi';
 import { pipelineApi, type LookupValueDto, type ProductOption } from './pipelineApi';
 import type {
   BusinessApplicationDetail,
@@ -60,6 +66,7 @@ const EMPTY_GUARANTOR: GuarantorInput = {
 export function ApplyStageForm({ open, editing, onClose, onSaved }: Props) {
   const { t } = useTranslation(['pipeline', 'errors']);
   const notify = useNotify();
+  const openPreview = useDocumentPreview();
   const canOverrideRate = useCan('loan.rate.override');
   const { branches } = useMyBranches('pipeline.apply.act', open);
 
@@ -67,6 +74,7 @@ export function ApplyStageForm({ open, editing, onClose, onSaved }: Props) {
   const [relations, setRelations] = useState<LookupValueDto[]>([]);
   const [lookupQuery, setLookupQuery] = useState('');
   const [customer, setCustomer] = useState<CustomerSummary | null>(null);
+  const [customerFiles, setCustomerFiles] = useState<CustomerFileResponse[]>([]);
   const [customerId, setCustomerId] = useState<number | null>(editing?.customerId ?? null);
   const [branchId, setBranchId] = useState<number | ''>(editing?.branchId ?? '');
   const [productId, setProductId] = useState<number | ''>(editing?.productId ?? '');
@@ -120,6 +128,46 @@ export function ApplyStageForm({ open, editing, onClose, onSaved }: Props) {
 
   useEffect(() => {
     if (!open) return;
+    setError(null);
+    setLookupQuery('');
+    setCustomer(null);
+    setCustomerFiles([]);
+    setCustomerId(editing?.customerId ?? null);
+    setBranchId(editing?.branchId ?? '');
+    setProductId(editing?.productId ?? '');
+    setRequestedAmount(editing ? String(editing.requestedAmount) : '50000');
+    setTenureMonths(editing?.tenureMonths ?? '');
+    setFrequency(editing?.repaymentFrequency ?? 'DAILY');
+    setOverrideRate(editing ? String(editing.interestRate) : '');
+    setRateBasis(editing?.rateBasis ?? 'MONTHLY');
+    setLoanPurpose(editing?.loanPurpose ?? '');
+    setShopAddress(editing?.shopAddress ?? '');
+    setYearsInBusiness(editing?.yearsInBusiness != null ? String(editing.yearsInBusiness) : '');
+    setMonthlyIncome(editing?.monthlyIncome != null ? String(editing.monthlyIncome) : '');
+    setHasExistingLoan(editing?.hasExistingLoan ?? false);
+    setExistingLoanAmount(editing?.existingLoanAmount != null ? String(editing.existingLoanAmount) : '');
+    setExistingLoanProvider(editing?.existingLoanProvider ?? '');
+    setExistingLoanEndDate(editing?.existingLoanEndDate ?? '');
+    setTermsAccepted(editing?.termsAccepted ?? true);
+    setGuarantors(
+      editing && editing.guarantors.length > 0
+        ? editing.guarantors.map((g) => ({
+            name: g.name,
+            phone: g.phone,
+            aadhaarNumber: g.aadhaarNumber,
+            panNumber: g.panNumber ?? '',
+            relation: g.relation,
+            relationOther: g.relationOther ?? '',
+            occupation: g.occupation ?? '',
+            address: g.address ?? '',
+          }))
+        : [{ ...EMPTY_GUARANTOR }]
+    );
+    setGuarantorFiles({});
+  }, [open, editing]);
+
+  useEffect(() => {
+    if (!open) return;
     pipelineApi.listProducts().then((list) => {
       setProducts(list);
       if (!editing && productId === '' && list.length > 0) {
@@ -158,6 +206,13 @@ export function ApplyStageForm({ open, editing, onClose, onSaved }: Props) {
   }, [selectedProduct, requestedAmount]);
 
   const showRateOverride = Boolean(canOverrideRate && selectedProduct?.allowRateOverride);
+  const customerInactive = Boolean(!editing && customer && customer.status !== 'ACTIVE');
+
+  useEffect(() => {
+    if (tenureMonths !== '' && !allowedTenures.includes(Number(tenureMonths))) {
+      setTenureMonths('');
+    }
+  }, [allowedTenures, tenureMonths]);
 
   const quoteReq = useMemo(() => {
     const amt = Number(requestedAmount);
@@ -186,6 +241,7 @@ export function ApplyStageForm({ open, editing, onClose, onSaved }: Props) {
       const found = await customersApi.lookup(isAadhaar ? { aadhaar: trimmed } : { phone: trimmed });
       if (!found.found || !found.inScope || !found.customer) {
         setCustomer(null);
+        setCustomerFiles([]);
         setCustomerId(null);
         setError(t('pipeline:apply.customerIneligible'));
         return;
@@ -195,14 +251,22 @@ export function ApplyStageForm({ open, editing, onClose, onSaved }: Props) {
       if (found.customer.branchId) {
         setBranchId(found.customer.branchId);
       }
+      if (found.customer.status !== 'ACTIVE') {
+        setError(t('pipeline:apply.customerNotActive'));
+      }
+      customersApi
+        .listFiles(found.customer.id, false)
+        .then((list) => setCustomerFiles(list.filter((f) => f.active)))
+        .catch(() => setCustomerFiles([]));
     } catch (err) {
       setCustomer(null);
+      setCustomerFiles([]);
       setError(resolveErrorMessage(toApiError(err), t));
     }
   }
 
   async function handleSubmit() {
-    if (!customerId || !branchId || !productId || !tenureMonths) return;
+    if (!customerId || !branchId || !productId || !tenureMonths || customerInactive) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -286,13 +350,61 @@ export function ApplyStageForm({ open, editing, onClose, onSaved }: Props) {
           )}
 
           {customer && (
-            <Alert severity={customer.status === 'ACTIVE' ? 'info' : 'warning'}>
+            <Alert severity={customer.status === 'ACTIVE' ? 'info' : 'error'} data-testid="apply-customer-alert">
               {t('pipeline:apply.customerSelected', {
                 name: customer.name,
                 number: customer.customerNumber,
                 status: customer.status,
               })}
             </Alert>
+          )}
+
+          {((!editing && customerFiles.length > 0) || (editing && editing.applicantFiles.length > 0)) && (
+            <Stack spacing={0.5} data-testid="apply-kyc-files">
+              <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                {t('pipeline:apply.applicantKycFiles')}
+              </Typography>
+              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                {editing
+                  ? editing.applicantFiles
+                      .filter((f) => f.active)
+                      .map((f) => (
+                        <Chip
+                          key={`${f.source}-${f.id}`}
+                          size="small"
+                          label={`${f.fileType}: ${f.fileName}`}
+                          onClick={() =>
+                            openPreview([
+                              {
+                                id: f.id,
+                                fileName: f.fileName,
+                                contentType: f.contentType,
+                                getLink: () => pipelineApi.fileLink(editing.id, f.id, f.source),
+                              },
+                            ])
+                          }
+                        />
+                      ))
+                  : customerFiles.map((f) => (
+                      <Chip
+                        key={f.id}
+                        size="small"
+                        label={`${f.fileType}: ${f.fileName}`}
+                        onClick={() =>
+                          customer &&
+                          openPreview([
+                            {
+                              id: f.id,
+                              fileName: f.fileName,
+                              contentType: f.contentType,
+                              getLink: () => customersApi.fileLink(customer.id, f.id),
+                            },
+                          ])
+                        }
+                      />
+                    ))}
+              </Stack>
+            </Stack>
           )}
 
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
@@ -604,7 +716,7 @@ export function ApplyStageForm({ open, editing, onClose, onSaved }: Props) {
         <Button
           variant="contained"
           onClick={handleSubmit}
-          disabled={submitting || !customerId || !branchId || !productId || !tenureMonths}
+          disabled={submitting || !customerId || !branchId || !productId || !tenureMonths || customerInactive}
           data-testid="submit-apply-form"
         >
           {editing ? t('pipeline:apply.resubmit') : t('pipeline:apply.submit')}

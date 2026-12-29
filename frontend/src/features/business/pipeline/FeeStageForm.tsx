@@ -49,13 +49,14 @@ export function FeeStageForm({ application, fee, onUpdated, onConflict }: Props)
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isActionable) return;
     pipelineApi.lookupValues('PAYMENT_MODE').then((list) => {
       setModes(list);
       if (list.length > 0 && !list.some((m) => m.code === paymentMode)) {
         setPaymentMode(list[0].code);
       }
     }).catch(() => {});
-  }, [paymentMode]);
+  }, [isActionable, paymentMode]);
 
   async function handleSubmit() {
     setSubmitting(true);

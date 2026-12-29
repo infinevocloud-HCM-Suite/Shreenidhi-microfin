@@ -17,6 +17,7 @@ import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
 import { useNotify } from '../../../shared/feedback/useNotify';
 import { useDocumentPreview } from '../../../shared/files/useDocumentPreview';
+import { formatDateTime } from '../../../shared/format';
 import { useCan } from '../../core/auth/useCan';
 import { pipelineApi } from './pipelineApi';
 import type {
@@ -122,7 +123,13 @@ export function DocumentsStageForm({ application, summary, onUpdated, onConflict
                 </Typography>
                 <Chip
                   size="small"
-                  label={item.satisfied ? 'Uploaded' : item.mandatory ? 'Missing (Mandatory)' : 'Optional'}
+                  label={
+                    item.satisfied
+                      ? t('pipeline:documents.uploaded')
+                      : item.mandatory
+                        ? t('pipeline:documents.missingMandatory')
+                        : t('pipeline:documents.optional')
+                  }
                   color={item.satisfied ? 'success' : item.mandatory ? 'error' : 'default'}
                 />
               </Stack>
@@ -208,6 +215,27 @@ export function DocumentsStageForm({ application, summary, onUpdated, onConflict
           >
             {t('pipeline:documents.submit')}
           </Button>
+        </Stack>
+      )}
+
+      {summary.documentRounds.length > 0 && (
+        <Stack spacing={1} data-testid="documents-rounds-list">
+          <Typography variant="caption" color="text.secondary" fontWeight={600}>
+            {t('pipeline:documents.rounds')}
+          </Typography>
+          {summary.documentRounds.map((r) => (
+            <Paper key={r.id} variant="outlined" sx={{ p: 1 }}>
+              <Typography variant="caption">
+                {t('pipeline:documents.roundLine', {
+                  roundNo: r.roundNo,
+                  result: r.result,
+                  date: formatDateTime(r.verifiedAt),
+                  user: r.verifiedByName,
+                })}
+                {r.remarks ? `: ${r.remarks}` : ''}
+              </Typography>
+            </Paper>
+          ))}
         </Stack>
       )}
     </Stack>

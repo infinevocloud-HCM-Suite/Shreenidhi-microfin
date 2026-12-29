@@ -102,7 +102,7 @@ export function ApplicationDetailDrawer({ applicationId, onClose, onChanged, onE
           pipelineApi.getVerification(applicationId).then(setVerification).catch(() => setVerification(null))
         );
       }
-      if (app.currentStage === 'FEE') {
+      if (app.currentStage === 'FEE' || app.currentStage === 'DISBURSEMENT' || app.status === 'DISBURSED') {
         stagePromises.push(
           pipelineApi.getFee(applicationId).then(setFee).catch(() => setFee(null))
         );
@@ -399,6 +399,7 @@ export function ApplicationDetailDrawer({ applicationId, onClose, onChanged, onE
               <DisbursementStageForm
                 application={detail}
                 disbursement={disbursement}
+                feeStatus={fee?.status ?? null}
                 onUpdated={handleStageUpdated}
                 onConflict={() => setConflict(true)}
               />

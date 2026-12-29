@@ -186,8 +186,8 @@ export function ShopStageForm({ application, shop, onUpdated, onConflict }: Prop
           />
 
           <RadioGroup row value={result} onChange={(e) => setResult(e.target.value as ShopVerificationResult)}>
-            <FormControlLabel value="APPROVED" control={<Radio />} label="APPROVED" />
-            <FormControlLabel value="REJECTED" control={<Radio />} label="REJECTED" />
+            <FormControlLabel value="APPROVED" control={<Radio />} label={t('pipeline:shop.resultAPPROVED')} />
+            <FormControlLabel value="REJECTED" control={<Radio />} label={t('pipeline:shop.resultREJECTED')} />
           </RadioGroup>
 
           {result === 'REJECTED' && (

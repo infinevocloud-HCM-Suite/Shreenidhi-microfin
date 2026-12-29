@@ -20,16 +20,17 @@ import { FileUploadField, type FileFieldValue } from '../../../shared/files/File
 import { formatMoney } from '../../../shared/format';
 import { useCan } from '../../core/auth/useCan';
 import { pipelineApi, type EligibleAgentDto, type LookupValueDto } from './pipelineApi';
-import type { BusinessApplicationDetail, DisbursementView } from './types';
+import type { BusinessApplicationDetail, DisbursementView, ProcessingFeeStatus } from './types';
 
 interface Props {
   application: BusinessApplicationDetail;
   disbursement: DisbursementView;
+  feeStatus?: ProcessingFeeStatus | null;
   onUpdated: () => Promise<void>;
   onConflict: () => void;
 }
 
-export function DisbursementStageForm({ application, disbursement, onUpdated, onConflict }: Props) {
+export function DisbursementStageForm({ application, disbursement, feeStatus, onUpdated, onConflict }: Props) {
   const { t } = useTranslation(['pipeline', 'errors']);
   const notify = useNotify();
   const canAct = useCan('pipeline.disbursement.act');
@@ -130,6 +131,11 @@ export function DisbursementStageForm({ application, disbursement, onUpdated, on
           <Typography variant="body2">
             {t('pipeline:disbursement.sanctionedAmount')}: <strong>{formatMoney(disbursement.sanctionedAmount)}</strong>
           </Typography>
+          {feeStatus && (
+            <Typography variant="body2" data-testid="disbursement-fee-status">
+              {t('pipeline:disbursement.feeStatus')}: <strong>{feeStatus}</strong>
+            </Typography>
+          )}
           {disbursement.disbursed && disbursement.loanId && (
             <Button
               component={RouterLink}

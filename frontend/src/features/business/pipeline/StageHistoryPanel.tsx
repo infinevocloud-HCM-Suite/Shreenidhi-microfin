@@ -1,4 +1,5 @@
 import { Alert, Chip, CircularProgress, Stack, Typography } from '@mui/material';
+import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../../../shared/format';
 import type { StageEventView } from './types';
 
@@ -9,6 +10,7 @@ interface Props {
 }
 
 export function StageHistoryPanel({ events, loading, error }: Props) {
+  const { t } = useTranslation(['pipeline']);
   if (loading) {
     return <CircularProgress size={20} />;
   }
@@ -18,7 +20,7 @@ export function StageHistoryPanel({ events, loading, error }: Props) {
   if (events.length === 0) {
     return (
       <Typography variant="body2" color="text.secondary">
-        —
+        {t('pipeline:drawer.historyEmpty')}
       </Typography>
     );
   }

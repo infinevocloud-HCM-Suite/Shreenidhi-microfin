@@ -59,6 +59,7 @@
     "files": "Files",
     "stageAction": "Stage Action",
     "history": "Stage History",
+    "historyEmpty": "No stage events yet.",
     "viewLoan": "View Loan {{number}}",
     "tenureMonthsShort": "{{count}}m",
     "tenureMonthsLong": "{{count}} months",
@@ -101,6 +102,8 @@
     "guarantorOccupation": "Occupation",
     "guarantorAddress": "Address",
     "guarantorFiles": "Guarantor Documents",
+    "applicantKycFiles": "Applicant KYC Files",
+    "customerNotActive": "Only ACTIVE customers can apply for a loan.",
     "fileType": "Document Type",
     "uploadFile": "Upload File",
     "submit": "Submit Application",
@@ -111,6 +114,11 @@
   "documents": {
     "title": "Document Verification",
     "checklist": "Checklist",
+    "uploaded": "Uploaded",
+    "missingMandatory": "Missing (Mandatory)",
+    "optional": "Optional",
+    "rounds": "Previous Verification Rounds",
+    "roundLine": "#{{roundNo}} {{result}} ({{date}}) · {{user}}",
     "preview": "Preview",
     "verified": "Verify",
     "rejected": "Reject",
@@ -167,6 +175,8 @@
     "photos": "Shop Photos",
     "uploadPhoto": "Upload Shop Photo",
     "result": "Result",
+    "resultAPPROVED": "Approved",
+    "resultREJECTED": "Rejected",
     "rejectCause": "Reject Cause",
     "remarks": "Remarks",
     "submit": "Submit Shop Verification",
@@ -177,6 +187,7 @@
   "disbursement": {
     "title": "Disbursement",
     "sanctionedAmount": "Sanctioned Amount",
+    "feeStatus": "Fee Status",
     "disbursedAmount": "Disbursed Amount (₹)",
     "disbursedOn": "Disbursement Date",
     "mode": "Payment Mode",
@@ -187,8 +198,7 @@
     "proofUploaded": "Proof #{{id}}",
     "remarks": "Remarks",
     "submit": "Disburse Loan",
-    "completed": "Loan {{number}} disbursed successfully.",
-    "viewLoan": "Open Loan Statement"
+    "completed": "Loan {{number}} disbursed successfully."
   },
   "actions": {
     "sendBackTitle": "Send Application Back",

@@ -176,10 +176,12 @@ async function setupCommonMocks(page: Page, actions: string[], currentAppRef: { 
       ],
     })
   );
-  await page.route('**/api/business/applications?**', (route) =>
-    route.fulfill({
-      json: {
-        content: [
+  await page.route('**/api/business/applications?**', (route) => {
+    const url = new URL(route.request().url());
+    const stageFilter = url.searchParams.get('stage');
+    const matchesStage = !stageFilter || stageFilter === 'ALL' || stageFilter === currentAppRef.value.currentStage;
+    const content = matchesStage
+      ? [
           {
             id: currentAppRef.value.id,
             applicationNumber: currentAppRef.value.applicationNumber,
@@ -198,16 +200,30 @@ async function setupCommonMocks(page: Page, actions: string[], currentAppRef: { 
             createdBy: 1,
             createdByName: 'Pipeline Tester',
           },
-        ],
-        totalElements: 1,
-        totalPages: 1,
+        ]
+      : [];
+    route.fulfill({
+      json: {
+        content,
+        totalElements: content.length,
+        totalPages: content.length > 0 ? 1 : 0,
         number: 0,
         size: 20,
       },
-    })
-  );
+    });
+  });
   await page.route('**/api/business/applications/501', (route) =>
     route.fulfill({ json: currentAppRef.value })
+  );
+  await page.route('**/api/business/applications/501/files/*/link*', (route) =>
+    route.fulfill({
+      json: {
+        url: 'data:application/pdf;base64,JVBERi0xLjQK',
+        expiresAt: '2026-12-29T11:00:00Z',
+        contentType: 'application/pdf',
+        fileName: 'aadhaar.pdf',
+      },
+    })
   );
 
   return { consoleErrors, serverErrors };
@@ -269,8 +285,44 @@ test('P1: Admin opens Loan Pipeline, verifies tabs, creates application with Quo
       },
     })
   );
+  await page.route('**/api/business/customers/10/files*', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 41,
+          fileType: 'AADHAAR',
+          fileTypeLabel: 'Aadhaar',
+          fileName: 'kyc-aadhaar.pdf',
+          contentType: 'application/pdf',
+          sizeBytes: 1200,
+          uploadedAt: '2026-12-29T09:00:00',
+          uploadedByName: 'Tester',
+          active: true,
+          removedAt: null,
+          removeReason: null,
+        },
+      ],
+    })
+  );
+  await page.route('**/api/business/applications/501/verification', (route) =>
+    route.fulfill({
+      json: {
+        applicationId: 501,
+        currentStage: 'DOCUMENTS',
+        stageStatus: 'PENDING',
+        version: 1,
+        maxTeleAttempts: 3,
+        checklist: [],
+        documentRounds: [],
+        teleAttempts: [],
+        teleSubjects: [],
+      },
+    })
+  );
+  let createStatus = 0;
   await page.route('**/api/business/applications', async (route) => {
     if (route.request().method() === 'POST') {
+      createStatus = 201;
       await route.fulfill({ status: 201, json: currentAppRef.value });
       return;
     }
@@ -282,11 +334,13 @@ test('P1: Admin opens Loan Pipeline, verifies tabs, creates application with Quo
   for (const s of STAGES) {
     await expect(page.getByTestId(`stage-tab-${s.code}`)).toBeVisible();
   }
+  await expect(page.getByTestId('pipeline-empty-state')).toBeVisible();
 
   await page.getByTestId('new-application-btn').click();
   await page.getByTestId('apply-customer-lookup').locator('input').fill('9876543210');
   await page.getByTestId('apply-customer-lookup-btn').click();
   await expect(page.getByText(/Kavita Traders \(CUST-010\)/)).toBeVisible();
+  await expect(page.getByTestId('apply-kyc-files')).toBeVisible();
   await expect(page.getByTestId('rate-override-fields')).toBeVisible();
 
   // Select tenure 6 months
@@ -301,6 +355,11 @@ test('P1: Admin opens Loan Pipeline, verifies tabs, creates application with Quo
 
   await page.getByTestId('submit-apply-form').click();
   await expect(page.getByTestId('application-detail-drawer')).toBeVisible();
+  expect(createStatus).toBe(201);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('application-detail-drawer')).toBeHidden();
+  await page.getByTestId('stage-tab-DOCUMENTS').click();
+  await expect(page.getByTestId('pipeline-row-501')).toBeVisible();
   expect(consoleErrors).toEqual([]);
   expect(serverErrors).toEqual([]);
 });
@@ -329,7 +388,17 @@ test('P2: Verifier approves Documents and completes Tele-verification', async ({
             files: [{ fileSource: 'CUSTOMER_FILE', fileId: 91, fileType: 'AADHAAR', fileName: 'aadhaar.pdf', contentType: 'application/pdf', uploadedAt: '2026-12-29T10:00:00' }],
           },
         ],
-        documentRounds: [],
+        documentRounds: [
+          {
+            id: 11,
+            roundNo: 1,
+            result: 'CORRECTION',
+            remarks: 'Blur scan',
+            verifiedByName: 'Verifier One',
+            verifiedAt: '2026-12-29T09:30:00',
+            checks: [],
+          },
+        ],
         teleAttempts: [],
         teleSubjects: [{ person: 'APPLICANT', guarantorId: null, name: 'Kavita Traders', currentPhone: '9876543210', status: 'PENDING', failedCount: 0, attemptsLeft: 3 }],
       },
@@ -358,9 +427,19 @@ test('P2: Verifier approves Documents and completes Tele-verification', async ({
 
   await page.goto('/app/pipeline?tab=DOCUMENTS&appId=501');
   await expect(page.getByTestId('documents-stage-form')).toBeVisible();
+  await expect(page.getByTestId('documents-rounds-list')).toContainText('Blur scan');
+  await expect(page.getByTestId('stage-history-list')).toBeVisible();
+  // Generic Send Back / Reject must be hidden on DOCUMENTS
+  await expect(page.getByTestId('application-detail-drawer').getByRole('button', { name: 'Send Back', exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('application-detail-drawer').getByRole('button', { name: 'Reject', exact: true })).toHaveCount(0);
   await page.getByTestId('submit-documents-verify').click();
 
   await expect(page.getByTestId('tele-stage-form')).toBeVisible();
+  // Generic Send Back / Reject buttons must be hidden on TELE_VERIFICATION
+  // (only the dedicated tele-send-back / tele-reject buttons inside tele-stage-form exist)
+  await expect(page.getByTestId('application-detail-drawer').getByRole('button', { name: 'Reject', exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('tele-stage-form').getByTestId('tele-send-back')).toBeVisible();
+  await expect(page.getByTestId('application-detail-drawer').getByRole('button', { name: 'Send Back', exact: true })).toHaveCount(1);
   await page.getByTestId('tele-complete').click();
   expect(consoleErrors).toEqual([]);
   expect(serverErrors).toEqual([]);
@@ -429,8 +508,9 @@ test('P3: Fee, Shop Verification, and Disbursement complete the loan', async ({ 
   await page.getByTestId('submit-shop-verification').click();
 
   await expect(page.getByTestId('disbursement-stage-form')).toBeVisible();
+  await expect(page.getByTestId('disbursement-fee-status')).toContainText('UNPAID');
   await page.getByTestId('submit-disbursement').click();
-  await expect(page.getByTestId('disbursed-loan-link')).toBeVisible();
+  await expect(page.getByTestId('disbursed-loan-link')).toHaveAttribute('href', '/app/loans/901');
   expect(consoleErrors).toEqual([]);
   expect(serverErrors).toEqual([]);
 });
@@ -445,6 +525,7 @@ test('P4: View-only user sees list and details without stage action buttons', as
 
   await page.goto('/app/pipeline?tab=FEE&appId=501');
   await expect(page.getByTestId('pipeline-page')).toBeVisible();
+  await expect(page.getByText(/XXXX-XXXX-9012/)).toBeVisible();
   await expect(page.getByTestId('new-application-btn')).toHaveCount(0);
   await expect(page.getByTestId('submit-fee-action')).toHaveCount(0);
   expect(consoleErrors).toEqual([]);

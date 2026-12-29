@@ -2,7 +2,7 @@
 
 | item | spec line | code file:line | test file:line | done |
 |---|---|---|---|---|
-| **Migration: `V31__T-19_loan_pipeline_screen.sql`** (`sn_core.menu_item` row `loan-pipeline` at `/app/pipeline`, `BUSINESS`, `sort_order=320`, `phone_bar_allowed=1`, permission `pipeline.application.view`) | §5 L74-L88 | `V31__T-19_loan_pipeline_screen.sql:7-15` | `PipelineMenuIntegrationTest.java:37-50` | yes |
+| **Migration: `V31__T-19_loan_pipeline_screen.sql`** (promote `pipeline.application.view` to `SCREEN`; `sn_core.menu_item` row `loan-pipeline` at `/app/pipeline`, `BUSINESS`, `sort_order=320`, `phone_bar_allowed=0`, permission `pipeline.application.view`) | §5 L74-L96 | `V31__T-19_loan_pipeline_screen.sql:7-22` | `PipelineMenuIntegrationTest.java:37-62` | yes |
 | **Rule 1:** Stage tabs loaded from `GET /api/pipeline/stages` (`pipeline.stage.view`) in `sortOrder` + `All` tab | §2.1 L19 | `PipelinePage.tsx:57-62,211-225` | `T-19-loan-pipeline.spec.ts:280-283` | yes |
 | **Rule 2:** List & detail enforce `pipeline.application.view` scope (`ALL`/`BRANCH`/`OWN`); Aadhaar/PAN masked unless `customer.view_full_id` | §2.2 L20 | `PipelinePage.tsx:52,79-85` | `T-19-loan-pipeline.spec.ts:438-452` | yes |
 | **Rule 3:** `ApplyStageForm` (`pipeline.apply.act`): customer lookup (`ACTIVE` + KYC complete), product ranges, `QuoteBox` / `useQuote`, rate override hidden unless `loan.rate.override` + product allows, 1–2 guarantors + `FileUploadField` (`GUARANTOR`) + `DocumentPreviewDialog`, create (`POST`) & edit/resubmit (`PUT` at `APPLY` + `PENDING`/`SENT_BACK`) | §2.3 L21-L26 | `ApplyStageForm.tsx:1-585` | `T-19-loan-pipeline.spec.ts:216-306` | yes |
