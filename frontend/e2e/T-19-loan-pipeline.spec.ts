@@ -687,3 +687,102 @@ test('P5: User without pipeline.application.view is redirected to /unauthorized'
   await page.goto('/app/pipeline');
   await expect(page).toHaveURL(/\/unauthorized/);
 });
+
+test('P6: Handles 409 conflict reload, clear filters on empty tab, phone layout, and hidden rate override', async ({ page }) => {
+  const noRateOverrideActions = FULL_ACTIONS.filter((a) => a !== 'loan.rate.override');
+  const currentAppRef = { value: makeAppDetail({ currentStage: 'FEE', version: 1 }) };
+  const { consoleErrors, serverErrors } = await setupCommonMocks(page, noRateOverrideActions, currentAppRef);
+
+  await page.route('**/api/settings/products*', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 1,
+          code: 'BL-DEF',
+          name: 'Vyapar Daily',
+          active: true,
+          defaultProduct: true,
+          minAmount: 10000,
+          maxAmount: 300000,
+          interestRate: 1.5,
+          rateBasis: 'MONTHLY',
+          allowRateOverride: true,
+          repaymentFrequencies: ['DAILY'],
+          ranges: [{ minAmount: 10000, maxAmount: 300000, allowedTenuresMonths: [3, 6, 12] }],
+        },
+      ],
+    })
+  );
+  await page.route('**/api/lookups/RELATION', (route) =>
+    route.fulfill({ json: [{ code: 'SPOUSE', label: 'Spouse', active: true }] })
+  );
+  await page.route('**/api/lookups/PAYMENT_MODE', (route) =>
+    route.fulfill({ json: [{ code: 'CASH', label: 'Cash', active: true }] })
+  );
+  await page.route('**/api/business/applications/501/fee', async (route) => {
+    if (route.request().method() === 'POST') {
+      currentAppRef.value = makeAppDetail({ currentStage: 'FEE', version: 2 });
+      await route.fulfill({
+        status: 409,
+        json: { code: 'STALE_VERSION', message: 'Application was modified by another user.' },
+      });
+      return;
+    }
+    await route.fulfill({
+      json: {
+        applicationId: 501,
+        version: currentAppRef.value.version,
+        sanctionedAmount: 50000,
+        defaultFeePercent: 3,
+        feePercent: 3,
+        feePercentOverriddenBy: null,
+        feeAmount: 1500,
+        gstPercent: 18,
+        gstAmount: 270,
+        totalDue: 1770,
+        status: 'DUE',
+        amountPaid: null,
+        paidOn: null,
+        paymentMode: null,
+        paymentReference: null,
+        collectedBy: null,
+        remarks: null,
+        chargeId: null,
+        receiptId: null,
+      },
+    });
+  });
+
+  // 1. 409 conflict banner + reload button
+  await page.goto('/app/pipeline?tab=FEE&appId=501');
+  await expect(page.getByTestId('fee-stage-form')).toBeVisible();
+  await page.getByTestId('submit-fee-action').click();
+  await expect(page.getByTestId('drawer-conflict-alert')).toBeVisible();
+  await page.getByTestId('drawer-reload-btn').click();
+  await expect(page.getByTestId('drawer-conflict-alert')).toBeHidden();
+  await expect(page.getByTestId('fee-stage-form')).toBeVisible();
+  // 2. Rate override fields hidden without loan.rate.override
+  await page.goto('/app/pipeline?tab=FEE');
+  await expect(page.getByTestId('application-detail-drawer')).toBeHidden();
+  await page.getByTestId('new-application-btn').click();
+  await expect(page.getByTestId('rate-override-fields')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
+  // 3. Empty stage tab with active filter shows Clear filters button
+  await page.goto('/app/pipeline?tab=APPLY&q=nonexistent');
+  await expect(page.getByTestId('pipeline-empty-state')).toBeVisible();
+  await expect(page.getByTestId('clear-filters-btn')).toBeVisible();
+  await page.getByTestId('clear-filters-btn').click();
+  await expect(page).not.toHaveURL(/q=nonexistent/);
+
+  // 4. Phone layout (< md) renders cards instead of table
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/app/pipeline?tab=FEE');
+  await expect(page.getByTestId('pipeline-phone-cards')).toBeVisible();
+
+  const unexpectedConsoleErrors = consoleErrors.filter(
+    (msg) => !msg.includes('status of 409 (Conflict)')
+  );
+  expect(unexpectedConsoleErrors).toEqual([]);
+  expect(serverErrors).toEqual([]);
+});

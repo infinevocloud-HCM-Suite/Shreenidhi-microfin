@@ -253,8 +253,9 @@ export function ApplicationDetailDrawer({ applicationId, onClose, onChanged, onE
         {conflict && (
           <Alert
             severity="warning"
+            data-testid="drawer-conflict-alert"
             action={
-              <Button color="inherit" size="small" onClick={loadAll}>
+              <Button color="inherit" size="small" onClick={loadAll} data-testid="drawer-reload-btn">
                 {t('pipeline:drawer.reload')}
               </Button>
             }

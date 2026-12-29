@@ -50,6 +50,7 @@ interface Props {
   editing: BusinessApplicationDetail | null;
   onClose: () => void;
   onSaved: (detail: BusinessApplicationDetail) => Promise<void>;
+  onConflict?: () => Promise<void>;
 }
 
 const EMPTY_GUARANTOR: GuarantorInput = {
@@ -63,7 +64,7 @@ const EMPTY_GUARANTOR: GuarantorInput = {
   address: '',
 };
 
-export function ApplyStageForm({ open, editing, onClose, onSaved }: Props) {
+export function ApplyStageForm({ open, editing, onClose, onSaved, onConflict }: Props) {
   const { t } = useTranslation(['pipeline', 'errors']);
   const notify = useNotify();
   const openPreview = useDocumentPreview();
@@ -125,10 +126,12 @@ export function ApplyStageForm({ open, editing, onClose, onSaved }: Props) {
   const [guarantorFiles, setGuarantorFiles] = useState<Record<number, FileFieldValue>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setConflict(false);
     setLookupQuery('');
     setCustomer(null);
     setCustomerFiles([]);
@@ -318,7 +321,12 @@ export function ApplyStageForm({ open, editing, onClose, onSaved }: Props) {
       );
       await onSaved(saved);
     } catch (err) {
-      setError(resolveErrorMessage(toApiError(err), t));
+      const apiErr = toApiError(err);
+      if (apiErr.status === 409 && editing && onConflict) {
+        setConflict(true);
+        return;
+      }
+      setError(resolveErrorMessage(apiErr, t));
     } finally {
       setSubmitting(false);
     }
@@ -332,6 +340,28 @@ export function ApplyStageForm({ open, editing, onClose, onSaved }: Props) {
       <DialogContent dividers>
         <Stack spacing={2}>
           {error && <Alert severity="error">{error}</Alert>}
+          {conflict && (
+            <Alert
+              severity="warning"
+              data-testid="apply-conflict-alert"
+              action={
+                onConflict && (
+                  <Button
+                    color="inherit"
+                    size="small"
+                    onClick={async () => {
+                      setConflict(false);
+                      await onConflict();
+                    }}
+                  >
+                    {t('pipeline:drawer.reload')}
+                  </Button>
+                )
+              }
+            >
+              {t('pipeline:drawer.staleConflict')}
+            </Alert>
+          )}
 
           {!editing && (
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>

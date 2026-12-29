@@ -58,7 +58,7 @@ export function PipelinePage() {
   useEffect(() => {
     pipelineApi
       .stages()
-      .then(setStages)
+      .then((list) => setStages([...list].sort((a, b) => a.sortOrder - b.sortOrder)))
       .catch((err) => setStagesError(resolveErrorMessage(toApiError(err), t)));
   }, [t]);
 
@@ -229,13 +229,13 @@ export function PipelinePage() {
             {t('pipeline:empty.title')}
           </Typography>
           {activeCount > 0 && (
-            <Button variant="outlined" size="small" onClick={clearAll}>
+            <Button variant="outlined" size="small" onClick={clearAll} data-testid="clear-filters-btn">
               {t('pipeline:empty.clearFilters')}
             </Button>
           )}
         </Paper>
       ) : isPhone ? (
-        <Stack spacing={1.5}>
+        <Stack spacing={1.5} data-testid="pipeline-phone-cards">
           {rows.map((row) => (
             <Card key={row.id} variant="outlined">
               <CardActionArea onClick={() => openDrawer(row.id)}>
@@ -336,6 +336,13 @@ export function PipelinePage() {
         open={applyOpen}
         editing={editingApp}
         onClose={() => setApplyOpen(false)}
+        onConflict={async () => {
+          if (editingApp) {
+            const fresh = await pipelineApi.get(editingApp.id).catch(() => null);
+            if (fresh) setEditingApp(fresh);
+          }
+          await loadList();
+        }}
         onSaved={async (saved) => {
           setApplyOpen(false);
           setEditingApp(null);
