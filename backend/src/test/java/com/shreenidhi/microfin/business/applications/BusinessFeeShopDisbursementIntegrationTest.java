@@ -182,6 +182,7 @@ class BusinessFeeShopDisbursementIntegrationTest {
     @AfterEach
     void tearDown() {
         JobActor.clear();
+        appJdbc.update("UPDATE sn_core.loan_product SET backdate_limit_days = 0, fee_gst_percent = NULL WHERE id = ?", blStdId);
         cleanAll();
     }
 
@@ -654,6 +655,311 @@ class BusinessFeeShopDisbursementIntegrationTest {
                     {"version":0,"action":"PAY","amountPaid":500.00,"paidOn":"2026-12-23","paymentMode":"UPI","paymentReference":"%s"}
                     """.formatted("R".repeat(60))))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test // Review 2026-12-29: fee edge cases (rule 2 override success, rule 3 backdate, GST)
+    void feeBackdateLimitAndOverrideSuccessWithGst() throws Exception {
+        appJdbc.update("UPDATE sn_core.loan_product SET backdate_limit_days = 3, fee_gst_percent = 18.0000 WHERE id = ?", blStdId);
+        BusinessApplication app = createApplication("FEE", StageStatus.PENDING);
+        Authentication overrideActor = auth(
+            staff1.getId(),
+            Set.of(PipelinePermissions.PIPELINE_APPLICATION_VIEW, PipelinePermissions.PIPELINE_FEE_ACT,
+                LoanPermissions.LOAN_OVERRIDE_TERMS),
+            Map.of(
+                PipelinePermissions.PIPELINE_APPLICATION_VIEW, DataScope.ALL,
+                PipelinePermissions.PIPELINE_FEE_ACT, DataScope.ALL
+            )
+        );
+
+        // paidOn 10 days back with a 3-day product limit -> 400 BACKDATE_EXCEEDED
+        mockMvc.perform(post("/api/business/applications/{id}/fee", app.getId())
+                .with(authentication(overrideActor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":0,"action":"PAY","amountPaid":2950.00,"paidOn":"2026-12-13","paymentMode":"CASH"}
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].code").value("BACKDATE_EXCEEDED"));
+
+        // Override to 2% with loan.override_terms: fee 1000.00, GST 180.00, total 1180.00; overridden_by recorded
+        mockMvc.perform(post("/api/business/applications/{id}/fee", app.getId())
+                .with(authentication(overrideActor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":0,"action":"PAY","feePercent":2.0000,"amountPaid":1180.00,"paidOn":"2026-12-21","paymentMode":"CASH"}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("PAID"))
+            .andExpect(jsonPath("$.feePercent").value(2.0))
+            .andExpect(jsonPath("$.feeAmount").value(1000.00))
+            .andExpect(jsonPath("$.gstAmount").value(180.00))
+            .andExpect(jsonPath("$.totalDue").value(1180.00))
+            .andExpect(jsonPath("$.feePercentOverriddenBy").value(staff1.getId().intValue()))
+            .andExpect(jsonPath("$.collectedBy").value(staff1.getId().intValue()));
+    }
+
+    @Test // Review 2026-12-29: rule 6 SHOP_CHECKS_INCOMPLETE and round_no = max + 1
+    void shopChecksIncompleteAndSecondRoundIncrementsRoundNo() throws Exception {
+        BusinessApplication app = createApplication("SHOP_VERIFICATION", StageStatus.PENDING);
+        Authentication shopActor = auth(
+            staff1.getId(),
+            Set.of(PipelinePermissions.PIPELINE_APPLICATION_VIEW, PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT),
+            Map.of(
+                PipelinePermissions.PIPELINE_APPLICATION_VIEW, DataScope.ALL,
+                PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT, DataScope.ALL
+            )
+        );
+        appJdbc.update(
+            "INSERT INTO sn_business.application_file (application_id, guarantor_id, applies_to, file_type, storage_key, file_name, content_type, size_bytes, original_size_bytes, sha256, uploaded_at, active, created_at, created_by) "
+                + "VALUES (?, NULL, 'SHOP', 'SHOP_FRONT', 'k/shop3.jpg', 'shop3.jpg', 'image/jpeg', 1234, 1234, 'abc', NOW(3), 1, NOW(3), ?)",
+            app.getId(), staff1.getId()
+        );
+
+        // APPROVED with one flag false -> 400 SHOP_CHECKS_INCOMPLETE, no row inserted
+        mockMvc.perform(post("/api/business/applications/{id}/shop-verification", app.getId())
+                .with(authentication(shopActor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":0,"addressVerified":true,"activityVerified":false,"existenceVerified":true,"result":"APPROVED","remarks":"Activity unclear"}
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("SHOP_CHECKS_INCOMPLETE"));
+        assertThat(appJdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_business.shop_verification WHERE application_id = ?", Integer.class, app.getId()))
+            .isZero();
+
+        // Round 1 REJECTED -> FAILED; owner re-opens the stage; round 2 APPROVED -> round_no 2, DISBURSEMENT
+        mockMvc.perform(post("/api/business/applications/{id}/shop-verification", app.getId())
+                .with(authentication(shopActor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":0,"addressVerified":false,"activityVerified":false,"existenceVerified":false,"result":"REJECTED","rejectCause":"BUSINESS_CLOSED","remarks":"Closed on visit day"}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.rounds[0].roundNo").value(1));
+
+        appJdbc.update(
+            "UPDATE sn_business.loan_application SET stage_status = 'SENT_BACK', status = 'IN_PROGRESS' WHERE id = ?",
+            app.getId());
+        BusinessApplication reopened = applicationRepository.findById(app.getId()).orElseThrow();
+        mockMvc.perform(post("/api/business/applications/{id}/shop-verification", app.getId())
+                .with(authentication(shopActor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":%d,"visitDate":"2026-12-22","addressVerified":true,"activityVerified":true,"existenceVerified":true,"result":"APPROVED","remarks":"Open and trading","latitude":12.9716,"longitude":77.5946}
+                    """.formatted(reopened.getVersion())))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.rounds.length()").value(2))
+            .andExpect(jsonPath("$.rounds[1].roundNo").value(2))
+            .andExpect(jsonPath("$.rounds[1].result").value("APPROVED"))
+            .andExpect(jsonPath("$.rounds[1].visitDate").value("2026-12-22"));
+        assertThat(appJdbc.queryForObject(
+            "SELECT MAX(round_no) FROM sn_business.shop_verification WHERE application_id = ?", Integer.class, app.getId()))
+            .isEqualTo(2);
+        assertThat(applicationRepository.findById(app.getId()).orElseThrow().getCurrentStage()).isEqualTo("DISBURSEMENT");
+    }
+
+    @Test // Review 2026-12-29: rule 7/8 guards, GST journal lines, proof file, lower amount with override, Q3 receipt date
+    void disbursementGuardsGstLinesProofAndReceiptDate() throws Exception {
+        appJdbc.update("UPDATE sn_core.loan_product SET backdate_limit_days = 3, fee_gst_percent = 18.0000 WHERE id = ?", blStdId);
+        Authentication actor = fullActor(false);
+        Authentication overrideActor = fullActor(true);
+
+        // a) no fee row -> 400 PROCESSING_FEE_NOT_SETTLED
+        Customer cA = createCustomer("31");
+        BusinessApplication appA = createApplication(cA.getId(), "DISBURSEMENT", StageStatus.PENDING);
+        postDisbursement(appA, actor, disbBody(0, "50000.00", "2026-12-23", null))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("PROCESSING_FEE_NOT_SETTLED"));
+
+        // b) customer deactivated after shop approval -> 400 CUSTOMER_NOT_ACTIVE
+        Customer cB = createCustomer("32");
+        BusinessApplication appB = advanceToDisbursement(createApplication(cB.getId(), "FEE", StageStatus.PENDING), actor, "2026-12-23");
+        appJdbc.update("UPDATE sn_business.customer SET status = 'INACTIVE' WHERE id = ?", cB.getId());
+        postDisbursement(appB, actor, disbBody(appB.getVersion(), "50000.00", "2026-12-23", null))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("CUSTOMER_NOT_ACTIVE"));
+
+        // c) active guarantor whose Aadhaar belongs to a blacklisted customer -> 400 GUARANTOR_BLACKLISTED
+        Customer cC = createCustomer("33");
+        Customer blacklisted = createCustomer("34");
+        appJdbc.update("UPDATE sn_business.customer SET status = 'BLACKLISTED' WHERE id = ?", blacklisted.getId());
+        BusinessApplication appC = advanceToDisbursement(createApplication(cC.getId(), "FEE", StageStatus.PENDING), actor, "2026-12-23");
+        appJdbc.update(
+            "INSERT INTO sn_business.guarantor (application_id, seq_no, customer_id, name, phone, aadhaar_number, relation, active, created_at, created_by) "
+                + "VALUES (?, 1, NULL, 'Guarantor One', '9876511111', ?, 'FRIEND', 1, NOW(3), ?)",
+            appC.getId(), blacklisted.getAadhaarNumber(), staff1.getId());
+        postDisbursement(appC, actor, disbBody(appC.getVersion(), "50000.00", "2026-12-23", null))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("GUARANTOR_BLACKLISTED"));
+
+        // d) e) f) amount above sanctioned, backdate past limit, proof file of the wrong category
+        Customer cD = createCustomer("35");
+        BusinessApplication appD = advanceToDisbursement(createApplication(cD.getId(), "FEE", StageStatus.PENDING), actor, "2026-12-21");
+        postDisbursement(appD, overrideActor, disbBody(appD.getVersion(), "50000.01", "2026-12-23", null))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("DISBURSED_AMOUNT_EXCEEDS_SANCTIONED"));
+        postDisbursement(appD, overrideActor, disbBody(appD.getVersion(), "50000.00", "2026-12-13", null))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].code").value("BACKDATE_EXCEEDED"));
+        Long shopFileId = appJdbc.queryForObject(
+            "SELECT id FROM sn_business.application_file WHERE application_id = ? AND applies_to = 'SHOP'", Long.class, appD.getId());
+        postDisbursement(appD, overrideActor, disbBody(appD.getVersion(), "50000.00", "2026-12-23", shopFileId))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("DISBURSEMENT_PROOF_INVALID"));
+
+        // g) happy path: lower amount with loan.override_terms, valid DISBURSEMENT proof, GST lines, receipt_date = paid_on
+        appJdbc.update(
+            "INSERT INTO sn_business.application_file (application_id, guarantor_id, applies_to, file_type, storage_key, file_name, content_type, size_bytes, original_size_bytes, sha256, uploaded_at, active, created_at, created_by) "
+                + "VALUES (?, NULL, 'DISBURSEMENT', 'DISBURSEMENT_PROOF', 'k/proof.pdf', 'proof.pdf', 'application/pdf', 999, 999, 'def', NOW(3), 1, NOW(3), ?)",
+            appD.getId(), staff1.getId());
+        Long proofId = appJdbc.queryForObject(
+            "SELECT id FROM sn_business.application_file WHERE application_id = ? AND applies_to = 'DISBURSEMENT'", Long.class, appD.getId());
+        String disbJson = postDisbursement(appD, overrideActor, disbBody(appD.getVersion(), "40000.00", "2026-12-23", proofId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("DISBURSED"))
+            .andReturn().getResponse().getContentAsString();
+        long loanId = objectMapper.readTree(disbJson).get("loanId").asLong();
+
+        assertThat(new BigDecimal(appJdbc.queryForObject(
+            "SELECT principal FROM sn_business.loan_account WHERE id = ?", String.class, loanId)))
+            .isEqualByComparingTo("40000.00");
+        assertThat(appJdbc.queryForObject(
+            "SELECT proof_file_id FROM sn_business.disbursement WHERE application_id = ?", Long.class, appD.getId()))
+            .isEqualTo(proofId);
+
+        // CHARGE entry: 1130 D 2950.00 = 4030 C 2500.00 + 2200 C 450.00 (5% of 50000 + 18% GST)
+        List<Map<String, Object>> chargeLines = appJdbc.queryForList(
+            "SELECT la.code, jl.direction, jl.amount FROM sn_business.journal_line jl "
+                + "JOIN sn_business.journal_entry je ON je.id = jl.entry_id "
+                + "JOIN sn_core.ledger_account la ON la.id = jl.account_id "
+                + "WHERE je.loan_id = ? AND je.entry_type = 'CHARGE' ORDER BY la.code", loanId);
+        assertThat(chargeLines).extracting(r -> r.get("code") + ":" + r.get("direction") + ":" + new BigDecimal(r.get("amount").toString()).toPlainString())
+            .containsExactly("1130:DEBIT:2950.00", "2200:CREDIT:450.00", "4030:CREDIT:2500.00");
+
+        // Every journal entry of the loan balances
+        List<Map<String, Object>> balance = appJdbc.queryForList(
+            "SELECT je.id, SUM(CASE WHEN jl.direction = 'DEBIT' THEN jl.amount ELSE 0 END) AS d, "
+                + "SUM(CASE WHEN jl.direction = 'CREDIT' THEN jl.amount ELSE 0 END) AS c "
+                + "FROM sn_business.journal_entry je JOIN sn_business.journal_line jl ON jl.entry_id = je.id "
+                + "WHERE je.loan_id = ? GROUP BY je.id", loanId);
+        assertThat(balance).hasSize(3)
+            .allSatisfy(r -> assertThat(new BigDecimal(r.get("d").toString())).isEqualByComparingTo(new BigDecimal(r.get("c").toString())));
+
+        // Q3: fee paid on 2026-12-21, within the 3-day window -> receipt_date = paid_on
+        Long receiptId = appJdbc.queryForObject(
+            "SELECT receipt_id FROM sn_business.processing_fee WHERE application_id = ?", Long.class, appD.getId());
+        assertThat(appJdbc.queryForObject(
+            "SELECT receipt_date FROM sn_business.loan_receipt WHERE id = ?", LocalDate.class, receiptId))
+            .isEqualTo(LocalDate.of(2026, 12, 21));
+
+        // h) Q3 fallback: paid_on now outside the window (limit tightened to 1 day) -> receipt_date = disbursed_on
+        Customer cH = createCustomer("36");
+        BusinessApplication appH = advanceToDisbursement(createApplication(cH.getId(), "FEE", StageStatus.PENDING), actor, "2026-12-21");
+        appJdbc.update("UPDATE sn_core.loan_product SET backdate_limit_days = 1 WHERE id = ?", blStdId);
+        postDisbursement(appH, actor, disbBody(appH.getVersion(), "50000.00", "2026-12-23", null))
+            .andExpect(status().isOk());
+        Long receiptH = appJdbc.queryForObject(
+            "SELECT receipt_id FROM sn_business.processing_fee WHERE application_id = ?", Long.class, appH.getId());
+        assertThat(appJdbc.queryForObject(
+            "SELECT receipt_date FROM sn_business.loan_receipt WHERE id = ?", LocalDate.class, receiptH))
+            .isEqualTo(TODAY);
+    }
+
+    @Test // Review 2026-12-29: §10 zero fee -> no loan_charge / loan_receipt at disbursement
+    void zeroFeeDisbursementPostsOnlyTheDisbursementEntry() throws Exception {
+        Authentication overrideActor = fullActor(true);
+        Customer c = createCustomer("37");
+        BusinessApplication app = createApplication(c.getId(), "FEE", StageStatus.PENDING);
+        mockMvc.perform(post("/api/business/applications/{id}/fee", app.getId())
+                .with(authentication(overrideActor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":0,"action":"PAY","feePercent":0.0000,"amountPaid":0.00,"paidOn":"2026-12-23","paymentMode":"CASH"}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("PAID"))
+            .andExpect(jsonPath("$.totalDue").value(0));
+        approveShop(app, overrideActor);
+        BusinessApplication atDisb = applicationRepository.findById(app.getId()).orElseThrow();
+        String json = postDisbursement(atDisb, overrideActor, disbBody(atDisb.getVersion(), "50000.00", "2026-12-23", null))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        long loanId = objectMapper.readTree(json).get("loanId").asLong();
+
+        assertThat(appJdbc.queryForList(
+            "SELECT entry_type FROM sn_business.journal_entry WHERE loan_id = ? ORDER BY id", String.class, loanId))
+            .containsExactly("DISBURSEMENT");
+        assertThat(appJdbc.queryForObject("SELECT COUNT(*) FROM sn_business.loan_charge WHERE loan_id = ?", Integer.class, loanId)).isZero();
+        assertThat(appJdbc.queryForObject("SELECT COUNT(*) FROM sn_business.loan_receipt WHERE loan_id = ?", Integer.class, loanId)).isZero();
+        Map<String, Object> feeRow = appJdbc.queryForMap(
+            "SELECT charge_id, receipt_id FROM sn_business.processing_fee WHERE application_id = ?", app.getId());
+        assertThat(feeRow.get("charge_id")).isNull();
+        assertThat(feeRow.get("receipt_id")).isNull();
+    }
+
+    private Authentication fullActor(boolean withOverride) {
+        Set<String> actions = new java.util.HashSet<>(Set.of(
+            PipelinePermissions.PIPELINE_APPLICATION_VIEW,
+            PipelinePermissions.PIPELINE_FEE_ACT,
+            PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT,
+            PipelinePermissions.PIPELINE_DISBURSEMENT_ACT));
+        if (withOverride) {
+            actions.add(LoanPermissions.LOAN_OVERRIDE_TERMS);
+        }
+        return auth(staff1.getId(), actions, Map.of(
+            PipelinePermissions.PIPELINE_APPLICATION_VIEW, DataScope.ALL,
+            PipelinePermissions.PIPELINE_FEE_ACT, DataScope.ALL,
+            PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT, DataScope.ALL,
+            PipelinePermissions.PIPELINE_DISBURSEMENT_ACT, DataScope.ALL));
+    }
+
+    /** Pays the default fee on {@code paidOn} and approves the shop visit; returns the application at DISBURSEMENT. */
+    private BusinessApplication advanceToDisbursement(BusinessApplication app, Authentication actor, String paidOn) throws Exception {
+        String feeJson = mockMvc.perform(get("/api/business/applications/{id}/fee", app.getId())
+                .with(authentication(actor)))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        BigDecimal totalDue = objectMapper.readTree(feeJson).get("totalDue").decimalValue();
+        mockMvc.perform(post("/api/business/applications/{id}/fee", app.getId())
+                .with(authentication(actor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":%d,"action":"PAY","amountPaid":%s,"paidOn":"%s","paymentMode":"CASH"}
+                    """.formatted(app.getVersion(), totalDue, paidOn)))
+            .andExpect(status().isOk());
+        approveShop(app, actor);
+        return applicationRepository.findById(app.getId()).orElseThrow();
+    }
+
+    private void approveShop(BusinessApplication app, Authentication actor) throws Exception {
+        appJdbc.update(
+            "INSERT INTO sn_business.application_file (application_id, guarantor_id, applies_to, file_type, storage_key, file_name, content_type, size_bytes, original_size_bytes, sha256, uploaded_at, active, created_at, created_by) "
+                + "VALUES (?, NULL, 'SHOP', 'SHOP_FRONT', ?, 'shop.jpg', 'image/jpeg', 1234, 1234, 'abc', NOW(3), 1, NOW(3), ?)",
+            app.getId(), "k/shop-" + app.getId() + ".jpg", staff1.getId());
+        BusinessApplication atShop = applicationRepository.findById(app.getId()).orElseThrow();
+        mockMvc.perform(post("/api/business/applications/{id}/shop-verification", app.getId())
+                .with(authentication(actor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":%d,"addressVerified":true,"activityVerified":true,"existenceVerified":true,"result":"APPROVED","remarks":"Shop verified"}
+                    """.formatted(atShop.getVersion())))
+            .andExpect(status().isOk());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions postDisbursement(
+        BusinessApplication app, Authentication actor, String body) throws Exception {
+        return mockMvc.perform(post("/api/business/applications/{id}/disbursement", app.getId())
+            .with(authentication(actor))
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
+    }
+
+    private String disbBody(long version, String amount, String disbursedOn, Long proofFileId) {
+        return """
+            {"version":%d,"disbursedAmount":%s,"disbursedOn":"%s","mode":"BANK_TRANSFER","reference":"UTR-%d","collectionAgentUserId":%d%s}
+            """.formatted(version, amount, disbursedOn, version, agent1.getId(),
+            proofFileId == null ? "" : ",\"proofFileId\":" + proofFileId);
     }
 
     private Customer createCustomer(String suffix) {

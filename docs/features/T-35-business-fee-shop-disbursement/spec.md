@@ -126,11 +126,13 @@ Dates IST (`AppTime.today(clock)`); acting user from `CurrentUsers.require()`; m
       `remarks`, `proof_file_id`, `collection_agent_user_id`, `disbursed_by = CurrentUser.userId()`).
    8. Call `AgentAssignmentService.assignAtDisbursement(loanId, collectionAgentUserId, disbursedOn)`.
    9. Call `StageEngine.complete(ref, "DISBURSEMENT", remarks)` → `DISBURSED / DONE`.
-10. **Generic stage endpoints (`T-47`).** `BusinessStageSubjectPort.allowsGenericCommands` returns `false` for `FEE`,
-    `SHOP_VERIFICATION`, and `DISBURSEMENT` as well (same D5 pattern as `T-52`), so `/api/pipeline/applications/{id}/reject`
-    is used for generic reject only where allowed, or `SHOP_VERIFICATION` / `DISBURSEMENT` / `FEE` use their dedicated
-    endpoints (send-back from `SHOP_VERIFICATION` to `TELE_VERIFICATION` or `DISBURSEMENT` to `SHOP_VERIFICATION` stays
-    allowed on `/api/pipeline/applications/{id}/send-back` subject to `T-47` barriers).
+10. **Generic stage endpoints (`T-47`).** Built on `T-52`'s guard (`CommandOrigin`, `StageSubjectPort.allowsGenericCommands`,
+    error `400 USE_STAGE_ENDPOINT`). Because `T-52` blocks both send-back and reject at its stages while this ticket blocks
+    only reject, `StageSubjectPort` gains a kind-aware overload `allowsGenericCommands(stageCode, StageEventKind)` that
+    defaults to the one-argument method; `BusinessStageSubjectPort` returns `false` for `REJECT` at `FEE`,
+    `SHOP_VERIFICATION`, `DISBURSEMENT`, so `/api/pipeline/applications/{id}/reject` answers `400 USE_STAGE_ENDPOINT` there
+    and the dedicated endpoints are used instead. Send-back from `SHOP_VERIFICATION` to `TELE_VERIFICATION` or
+    `DISBURSEMENT` to `SHOP_VERIFICATION` stays allowed on `/api/pipeline/applications/{id}/send-back` subject to `T-47` barriers.
 
 ## 3. Legacy behaviour (reference)
 | # | Rule as the legacy app does it | Legacy code (`file:line`) | Kept? |
@@ -187,7 +189,7 @@ Data from legacy: covered by `T-45` (part B) per `T-54` §5.
 | `ProcessingFee` / `ProcessingFeeRepository` | `business.applications.domain` | New | Maps `sn_business.processing_fee`; `findByApplicationId` |
 | `ShopVerification` / `ShopVerificationRepository` | `business.applications.domain` | New | Maps `sn_business.shop_verification`; `findByApplicationIdOrderByRoundNoAsc`, `findMaxRoundNo` |
 | `Disbursement` / `DisbursementRepository` | `business.applications.domain` | New | Maps `sn_business.disbursement`; `findByApplicationId`, `existsByApplicationId` |
-| `ApplicationFileAppliesTo` / `ApplicationFileService` | `business.applications` | Changed | Support `DISBURSEMENT` category in addition to `GUARANTOR` and `SHOP` |
+| `DocumentAppliesTo` (`core.products.api`) / `ApplicationFileService` | `core.products.api` / `business.applications` | Changed | Support `DISBURSEMENT` category in addition to `GUARANTOR` and `SHOP` |
 | `FeeView`, `FeeActionRequest` | `business.applications.api` | New | Fee amounts, GST, status, payment fields, `version`, `action` (`PAY`/`WAIVE`) |
 | `ShopVerificationView`, `ShopVerificationRequest` | `business.applications.api` | New | Visit history, shop files, flags, `result`, `rejectCause`, `remarks`, `latitude`, `longitude`, `version` |
 | `DisbursementView`, `DisbursementRequest`, `DisbursementResponse` | `business.applications.api` | New | Sanctioned amount, `suggestedAgentId`, `disbursedAmount`, `disbursedOn`, `mode`, `reference`, `proofFileId`, `collectionAgentUserId`, `loanId`, `loanNumber`, `version` |
@@ -206,16 +208,15 @@ Data from legacy: covered by `T-45` (part B) per `T-54` §5.
 Acting user comes from `CurrentUsers.require()`, never from the payload.
 
 ## 8. Service logic
-- **ProcessingFeeService**: `@Transactional` lock `loan_application` → verify stage `FEE`, status `IN_PROGRESS`,
-  `version`, permission + branch/own scope → compute fee & GST (`ProductCatalog`) → check `loan.override_terms` if
+- **ProcessingFeeService**: `@Transactional` lock `loan_application` → permission + branch/own scope (checked first so an
+  out-of-scope caller gets `403`, not `409`) → verify stage `FEE`, status `IN_PROGRESS`, `version` → compute fee & GST (`ProductCatalog`) → check `loan.override_terms` if
   `feePercent != product.processingFeePercent` → validate `PAY` (mode, date, exact `totalDue`) or `WAIVE` (waive
   permission, remarks) → save `processing_fee` → `StageEngine.complete(ref, "FEE", remarks)` → audit log.
-- **ShopVerificationService**: `@Transactional` lock `loan_application` → verify stage `SHOP_VERIFICATION`,
-  `version`, permission + scope → insert `shop_verification` (`round_no = max + 1`) → if `APPROVED`, require all 3
+- **ShopVerificationService**: `@Transactional` lock `loan_application` → permission + scope → verify stage `SHOP_VERIFICATION`,
+  `version` → insert `shop_verification` (`round_no = max + 1`) → if `APPROVED`, require all 3
   flags true + ≥1 active `SHOP` file and call `StageEngine.complete(ref, "SHOP_VERIFICATION", remarks)`; if
   `REJECTED`, require `rejectCause` and call `StageEngine.reject(ref, "SHOP_VERIFICATION", remarks)` → audit log.
-- **DisbursementService**: `@Transactional` lock `loan_application` → verify stage `DISBURSEMENT`, `version`,
-  permission + scope → re-check `canApply`, guarantor blacklist, `processing_fee` settled (`PAID`/`WAIVED`), and
+- **DisbursementService**: `@Transactional` lock `loan_application` → permission + scope → verify stage `DISBURSEMENT`, `version` → re-check `canApply`, guarantor blacklist, `processing_fee` settled (`PAID`/`WAIVED`), and
   no existing disbursement → validate amount (`loan.override_terms` if lower), date, mode, proof file, agent →
   generate `loan_number` → create `BusinessLoanAccount` → `ScheduleService.write(...)` → `JournalService`
   (`DISBURSEMENT`) → post fee `loan_charge` + `loan_receipt` + journal if `PAID` and link `charge_id`/`receipt_id` →
@@ -276,6 +277,9 @@ Data impact: none on existing tables; `processing_fee`, `shop_verification`, and
   `sn_business.loan_receipt` require a `NOT NULL loan_id`, the fee is recorded in `sn_business.processing_fee` at the
   `FEE` stage and posted into `loan_charge`, `loan_receipt`, `loan_allocation`, and `journal_entry` atomically when
   `loan_account` is created at `DISBURSEMENT`.
+- **A1a (No cash-limit check on the deferred fee receipt):** the fee cash moved at the `FEE` stage on `paid_on`; the
+  `loan_receipt` posted at `DISBURSEMENT` therefore skips `CashLimitGuard` (owner, review 2026-12-29). Receipt posting via
+  `/api/collection/receipts` keeps the guard.
 - **A2 (`ApplicationFileService` category):** `T-34`'s `ApplicationFileService` will be extended to accept
   `applies_to = DISBURSEMENT` (permitted in DB since `V26__T-54`) using `FILE_TYPE = DISBURSEMENT_PROOF`.
 - **A3 (Legacy reference):** `D:\shreenidhi-legacy-ref` is not mounted in this workspace, so legacy citations in §3
@@ -286,3 +290,8 @@ All three open questions decided by the owner (2026-12-23, suggestions taken):
 1. **Q1 (Fee waive permission):** Dedicated `pipeline.fee.waive` permission, seeded to `ADMIN` only.
 2. **Q2 (GST ledger account):** Seed `GST_PAYABLE` (`2200`, `LIABILITY`) in `sn_core.ledger_account` + `AccountCode` so tax liability is separated from fee income.
 3. **Q3 (Cash handover / backdate on fee & disbursement):** At disbursement `receipt_id` is posted with `received_on = paid_on` (or `disbursed_on` if `paid_on` is outside the backdate window).
+4. **Review 2026-12-29 (owner):** the developer's post-approval edits are confirmed: `409 INVALID_STAGE` / `STALE_VERSION`
+   codes; `status IN ('IN_PROGRESS', 'APPROVED')` at `DISBURSEMENT`; hard `product.backdateLimitDays` with `400
+   BACKDATE_EXCEEDED` (no override); `loan.override_terms` and `2200 GST_PAYABLE` seeded in `V28`. Rule 10 rebuilt on the
+   `T-52` guard (`USE_STAGE_ENDPOINT`); migration renumbered `V28` because `T-52` took `V27`; cash-limit guard skipped on
+   the deferred fee receipt (A1a).

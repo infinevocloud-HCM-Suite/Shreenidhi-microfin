@@ -415,7 +415,8 @@ public class PostingService {
 
         String normalizedRef = PostingSupport.normalizeReference(fee.paymentReference());
         PaymentMode feeMode = validateFeeModeAndReference(fee.paymentMode(), normalizedRef);
-        cashLimitGuard.check(fee.collectedBy(), feeMode, totalFee);
+        // No cash-limit check here: the cash moved at the FEE stage on receiptDate, possibly days earlier and
+        // into another user's hands; disbursement must not fail on the fee collector's balance today (T-35 §14 A1).
 
         String schemaPrefix = schemaName(loanType);
         LoanChargeBase charge = newCharge(loanType);
