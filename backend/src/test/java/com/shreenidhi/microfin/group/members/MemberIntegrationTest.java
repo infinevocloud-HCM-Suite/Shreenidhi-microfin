@@ -155,7 +155,7 @@ class MemberIntegrationTest {
     }
 
     @Test // I1
-    void migrationV28SeedsPermissionsOccupationAndMenu() {
+    void migrationV30SeedsPermissionsOccupationAndMenu() {
         Integer v28Count = appJdbc.queryForObject(
             "SELECT COUNT(*) FROM sn_core.flyway_schema_history WHERE version = '28' AND success = 1",
             Integer.class);

@@ -199,7 +199,7 @@ and `AppGrantsFlywayCallback.MUTABLE_TABLES` already exist from **T-54 (`V26`)**
 | `sn_core.permission`, `role_permission`, `menu_item`, `lookup_value` | Seed rows | 7 `member.*` permissions, `ADMIN` grants, menu item `members`, 6 `OCCUPATION` values |
 
 ```sql
--- backend/src/main/resources/db/migration/V28__T-41_group_member_permissions_menu.sql
+-- backend/src/main/resources/db/migration/V30__T-41_group_member_permissions_menu.sql
 -- T-41: permissions, ADMIN grants, occupation lookup values, and menu item for group members.
 -- (V27 is reserved by T-35/T-52; renumber at build if needed.)
 -- Tables sn_group.member, nominee, member_file and loan_account FK already exist from V26 (T-54).
@@ -370,7 +370,7 @@ service via `requireReason()` so missing/short reasons consistently return `400 
 |---|---|
 | Screen | `frontend/src/features/group/members/`: `MembersPage.tsx`, `MemberDialog.tsx` (unified add/edit with Member, Family/Address, and Nominee sections), `MemberIdentityDialog.tsx` (member + nominee identity edit with reason), `MemberStatusDialog.tsx`, `MemberProfilePage.tsx` (with error state + retry), `MemberFilesPanel.tsx` (`appliesTo` = Member / Nominee, `FILE_TYPE` options from `/api/lookups/FILE_TYPE`), `membersApi.ts`; `identityPatterns.ts` moved to `frontend/src/shared/identity/identityPatterns.ts` |
 | Route + required action | `/app/group/members` → `member.view` (`fallbackLanding: false`); `/app/group/members/:id` → `member.view`. Added to `APP_ROUTES` and `APP_ROUTE_ELEMENTS` |
-| Menu entry | `members` top-level item, label key `menu.members`, icon `people`, sort 310 (from V28) |
+| Menu entry | `members` top-level item, label key `menu.members`, icon `people`, sort 310 (from V30) |
 | Replaces legacy screens | `MemberManagement`, `AddMember`, `EditMember`, `ViewMember` (`docs/review/03-screens.md:54-57, 98-100`) |
 
 i18n: `shared/i18n/en/members.json` registered in `shared/i18n/index.ts`; `menu.members` in `shell.json`.
@@ -402,7 +402,7 @@ i18n: `shared/i18n/en/members.json` registered in `shared/i18n/index.ts`; `menu.
 **Backend integration (Testcontainers)**: including a 403 per endpoint for a user without the action
 | ID | Call | User/action | Expected |
 |---|---|---|---|
-| I1 | Flyway V28 on empty DB | — | permissions, `ADMIN` grants, `OCCUPATION` seed, `members` menu item exist |
+| I1 | Flyway V30 on empty DB | — | permissions, `ADMIN` grants, `OCCUPATION` seed, `members` menu item exist |
 | I2 | POST create with mandatory nominee | `member.create` BRANCH | 201; `member_number` = `<code>/<FY>/00001`; `audit_log` INSERT with masked Aadhaar/PAN |
 | I3 | POST create: branch outside scope, wrong branch type (BUSINESS), under-age (< 18) | `member.create` BRANCH | 403 (outside scope); 400 `INACTIVE_BRANCH` (wrong type); 400 `UNDER_AGE` |
 | I4 | POST create: duplicate Aadhaar vs duplicate phone/PAN | `member.create` | duplicate Aadhaar → `409 AADHAAR_EXISTS`; duplicate phone/PAN → 201 |
@@ -437,7 +437,7 @@ i18n: `shared/i18n/en/members.json` registered in `shared/i18n/index.ts`; `menu.
 | M1 | On a phone-size screen, add a member and upload a photo | form usable in one column; photo pre-shrunk and accepted |
 
 ## 12. Rollback
-Code: revert the PR. DB (run as `sn_migrate`, then delete the V28 row from `flyway_schema_history`):
+Code: revert the PR. DB (run as `sn_migrate`, then delete the V30 row from `flyway_schema_history`):
 ```sql
 DELETE FROM sn_core.menu_item WHERE item_key = 'members';
 DELETE lv FROM sn_core.lookup_value lv JOIN sn_core.lookup_type lt ON lt.id = lv.lookup_type_id
@@ -463,4 +463,4 @@ DELETE FROM sn_core.permission WHERE code LIKE 'member.%';
 6. Once this spec is approved, `feature/T-41-members-nominees` will be recreated cleanly from `develop` before building.
 
 ## 15. Open questions
-None open. Approved by the owner on 2026-12-24 (V28 seeds the 6 default `OCCUPATION` values).
+None open. Approved by the owner on 2026-12-24 (V30 seeds the 6; renumbered from V28 at owner review 2026-12-29 after T-52 took V27, T-35 V28 and T-26 V29 default `OCCUPATION` values).
