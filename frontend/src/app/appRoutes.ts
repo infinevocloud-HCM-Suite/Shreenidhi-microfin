@@ -28,12 +28,17 @@ export const APP_ROUTES: readonly AppRouteEntry[] = [
   { path: '/app/business/agent-allocation', requiredAction: 'agent_assignment.view', fallbackLanding: true },
   { path: '/app/business/customers', requiredAction: 'customer.view', fallbackLanding: false },
   { path: '/app/business/customers/:id', requiredAction: 'customer.view' },
+  { path: '/app/group/members', requiredAction: 'member.view', fallbackLanding: false },
+  { path: '/app/group/members/:id', requiredAction: 'member.view' },
   { path: '/app/penalties', requiredAction: 'penalty.view', fallbackLanding: true },
   { path: '/app/loans/status', requiredAction: 'loan.status.view', fallbackLanding: true },
   { path: '/app/loans', requiredAction: 'loan.account.view', fallbackLanding: true },
   { path: '/app/loans/:loanId', requiredAction: 'loan.account.view' },
   { path: '/app/receipts/:id', requiredAction: 'collection.view' },
   { path: '/app/ledger/trial-balance', requiredAction: 'ledger.trial_balance.view', fallbackLanding: true },
+  { path: '/app/reports', requiredAction: 'report.view', fallbackLanding: true },
+  { path: '/app/reports/schedules', requiredAction: 'report.schedule.view', fallbackLanding: true },
+  { path: '/app/reports/downloads', requiredAction: 'report.download_log.view', fallbackLanding: true },
   { path: '/app/account', requiredAction: 'account.view' },
   ...(import.meta.env.DEV || import.meta.env.VITE_E2E === '1'
     ? [{ path: '/app/dev/shared-kit', requiredAction: 'home.view' }]
