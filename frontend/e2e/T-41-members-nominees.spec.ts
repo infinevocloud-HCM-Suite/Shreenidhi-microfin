@@ -136,6 +136,18 @@ const SAMPLE_MEMBER = {
   },
 };
 
+const SAMPLE_FILE = {
+  id: 50, appliesTo: 'NOMINEE', fileType: 'AADHAAR', fileTypeLabel: 'Aadhaar card',
+  nomineeId: 11, fileName: 'nominee.png', contentType: 'image/png', sizeBytes: 120,
+  uploadedAt: '2026-12-24T10:00:00', uploadedByName: 'Group Staff', active: true, removedAt: null, removeReason: null,
+};
+
+// 1x1 baseline JPEG (same bytes as the T-25 shared upload tests)
+const TINY_JPEG_BYTES = Buffer.from(
+  '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=',
+  'base64',
+);
+
 test('P1-P2: list members and apply filters', async ({ page }) => {
   await seedSession(page, ['home.view', 'member.view']);
   const listUrls: string[] = [];
@@ -154,12 +166,29 @@ test('P1-P2: list members and apply filters', async ({ page }) => {
     });
   });
 
-  await page.goto('/app/group/members');
+  // P1: list from the menu with masked Aadhaar, status chip and paging
+  await page.goto('/app/home');
+  await page.getByText('Members', { exact: true }).first().click();
+  await expect(page).toHaveURL(/\/app\/group\/members$/);
   await expect(page.getByText('Kavitha Rao')).toBeVisible();
   await expect(page.getByText('•••• •••• 0124')).toBeVisible();
+  await expect(page.getByText('Active', { exact: true })).toBeVisible();
+  await expect(page.getByText('1–1 of 1')).toBeVisible();
+  await expect.poll(() => listUrls.some((u) => u.includes('page=0') && u.includes('size=20'))).toBe(true);
 
+  // P2: filters arrive from the URL, go out on the request, and the URL keeps them when the search changes
+  listUrls.length = 0;
+  await page.goto('/app/group/members?branchId=1&status=ACTIVE&needsReview=true');
+  await expect(page.getByText('Kavitha Rao')).toBeVisible();
+  await expect
+    .poll(() => listUrls.some((u) => u.includes('branchId=1') && u.includes('status=ACTIVE') && u.includes('needsReview=true')))
+    .toBe(true);
   await page.getByLabel(/Search/i).fill('Kavitha');
-  await expect.poll(() => listUrls.some((u) => u.includes('q=Kavitha'))).toBe(true);
+  await expect.poll(() => listUrls.some((u) => u.includes('q=Kavitha') && u.includes('status=ACTIVE'))).toBe(true);
+  await expect(page).toHaveURL(/q=Kavitha/);
+  await expect(page).toHaveURL(/status=ACTIVE/);
+  await expect(page).toHaveURL(/branchId=1/);
+  await expect(page).toHaveURL(/needsReview=true/);
 });
 
 test('P3-P5: create member, inline validation, and lookup warning', async ({ page }) => {
@@ -184,8 +213,10 @@ test('P3-P5: create member, inline validation, and lookup warning', async ({ pag
     }
     return route.fulfill({ json: { found: false, matches: [] } });
   });
+  let postBody: Record<string, unknown> | null = null;
   await page.route('**/api/group/members', async (route) => {
     if (route.request().method() === 'POST') {
+      postBody = route.request().postDataJSON() as Record<string, unknown>;
       await route.fulfill({ status: 201, json: SAMPLE_MEMBER });
     }
   });
@@ -209,44 +240,90 @@ test('P3-P5: create member, inline validation, and lookup warning', async ({ pag
   await expect(page.getByText(/Blacklisted/i)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
 
-  // P4 & P3: switch to non-conflicting valid Aadhaar & fill remaining required fields
+  // switch to a non-conflicting valid Aadhaar & fill the remaining required fields
   await page.route('**/api/group/members/lookup?*', (route) =>
     route.fulfill({ json: { found: false, matches: [] } }),
   );
   await page.getByLabel(/^Aadhaar number/i).fill('456789012341');
   await page.getByLabel(/^Aadhaar number/i).blur();
+  await expect(page.getByText(/Blacklisted/i)).toHaveCount(0);
   await page.getByLabel(/PAN number/i).fill('ABCDE1234F');
   await page.getByLabel(/Present address line 1/i).fill('12 MG Road');
-  await page.getByLabel(/Present pincode/i).fill('560001');
+  await page.getByLabel(/Present pincode/i).fill('560 001');
   await page.getByLabel(/Nominee name/i).fill('Ramesh Rao');
   await page.getByRole('dialog').getByRole('combobox').nth(4).click();
   await page.getByRole('option', { name: 'Spouse' }).click();
   await page.getByLabel(/Nominee date of birth/i).fill('1990-02-15');
   await page.getByLabel(/Nominee mobile/i).fill('9876543211');
-  await page.getByLabel(/Nominee Aadhaar/i).fill('345678901238');
 
+  // P4: invalid phone and nominee Aadhaar equal to the member's own -> inline errors, nothing posted
+  await page.getByLabel(/^Mobile number/i).fill('12345');
+  await page.getByLabel(/Nominee Aadhaar/i).fill('456789012341');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Phone must be 10 digits starting with 6-9')).toBeVisible();
+  await expect(page.getByText('Nominee Aadhaar cannot match member Aadhaar')).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(postBody).toBeNull();
+
+  // P4: invalid Aadhaar (fails the Verhoeff check) is caught inline too
+  await page.getByLabel(/^Aadhaar number/i).fill('123456789012');
+  await page.getByLabel(/^Mobile number/i).fill('+91 98765 43210');
+  await page.getByLabel(/Nominee Aadhaar/i).fill('345678901238');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Check the Aadhaar number; it is not valid')).toBeVisible();
+  expect(postBody).toBeNull();
+
+  // P3: valid values are normalised before POST (phone +91/spaces removed, pincode spaces removed)
+  await page.getByLabel(/^Aadhaar number/i).fill('4567 8901 2341');
+  await page.getByLabel(/^Aadhaar number/i).blur();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page).toHaveURL(/\/app\/group\/members\/1$/);
   await expect(page.getByText('Ramesh Rao').first()).toBeVisible();
+  expect(postBody).not.toBeNull();
+  const body = postBody as unknown as Record<string, unknown> & { nominee: Record<string, unknown> };
+  expect(body.branchId).toBe(1);
+  expect(body.firstName).toBe('Kavitha');
+  expect(body.lastName).toBe('Rao');
+  expect(body.dateOfBirth).toBe('1994-05-10');
+  expect(body.phone).toBe('9876543210');
+  expect(body.aadhaarNumber).toBe('456789012341');
+  expect(body.panNumber).toBe('ABCDE1234F');
+  expect(body.presentPincode).toBe('560001');
+  expect(body.gender).toBeNull();
+  expect(body.maritalStatus).toBeNull();
+  expect(body.nominee.name).toBe('Ramesh Rao');
+  expect(body.nominee.relation).toBe('SPOUSE');
+  expect(body.nominee.dateOfBirth).toBe('1990-02-15');
+  expect(body.nominee.phone).toBe('9876543211');
+  expect(body.nominee.aadhaarNumber).toBe('345678901238');
 });
 
 test('P6-P7: view-only hides actions; edit without view_full_id succeeds with masked nominee', async ({ page }) => {
   await seedSession(page, ['home.view', 'member.view']);
   await page.route('**/api/group/members/1/profile', (route) =>
-    route.fulfill({ json: { member: SAMPLE_MEMBER, files: [], loans: [] } }),
+    route.fulfill({ json: { member: SAMPLE_MEMBER, files: [SAMPLE_FILE], loans: [] } }),
   );
+  await page.route('**/api/group/members/1/files*', (route) => route.fulfill({ json: [SAMPLE_FILE] }));
   await page.goto('/app/group/members/1');
+  await expect(page.getByText('Kavitha Rao').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit details' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Change identity details' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Change status' })).toHaveCount(0);
+  // P6: Documents tab shows the file but no Upload or Remove for a view-only user
+  await page.getByRole('tab', { name: /Documents/i }).click();
+  await expect(page.getByText('nominee.png')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Upload file' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Remove' })).toHaveCount(0);
 
   let current = { ...SAMPLE_MEMBER };
+  let putBody: Record<string, unknown> | null = null;
   await seedSession(page, ['home.view', 'member.view', 'member.edit']);
   await page.route('**/api/group/members/1/profile', (route) =>
     route.fulfill({ json: { member: current, files: [], loans: [] } }),
   );
   await page.route('**/api/group/members/1', async (route) => {
     if (route.request().method() === 'PUT') {
+      putBody = route.request().postDataJSON() as Record<string, unknown>;
       current = { ...current, version: 1, presentAddressLine1: '99 Updated St' };
       await route.fulfill({ json: current });
     }
@@ -254,9 +331,28 @@ test('P6-P7: view-only hides actions; edit without view_full_id succeeds with ma
 
   await page.goto('/app/group/members/1');
   await page.getByRole('button', { name: 'Edit details' }).click();
+  // identity fields are read-only in edit mode
+  await expect(page.getByLabel(/^Aadhaar number/i)).toBeDisabled();
+  await expect(page.getByLabel(/PAN number/i)).toBeDisabled();
   await page.getByLabel(/Present address line 1/i).fill('99 Updated St');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('99 Updated St')).toBeVisible();
+
+  // P7: the PUT body carries no identity fields at all, so masked values can never be re-submitted
+  expect(putBody).not.toBeNull();
+  const put = putBody as unknown as Record<string, unknown> & { nominee: Record<string, unknown> };
+  expect(put.version).toBe(0);
+  expect(put.presentAddressLine1).toBe('99 Updated St');
+  expect(put.gender).toBe('FEMALE');
+  expect(put.maritalStatus).toBe('MARRIED');
+  expect(put).not.toHaveProperty('aadhaarNumber');
+  expect(put).not.toHaveProperty('panNumber');
+  expect(put).not.toHaveProperty('phone');
+  expect(put).not.toHaveProperty('firstName');
+  expect(put).not.toHaveProperty('dateOfBirth');
+  expect(put.nominee.name).toBe('Ramesh Rao');
+  expect(put.nominee).not.toHaveProperty('aadhaarNumber');
+  expect(put.nominee).not.toHaveProperty('panNumber');
 });
 
 test('P8-P11: identity edit, status, documents upload/preview/remove, and unauthorized redirect', async ({ page }) => {
@@ -275,22 +371,36 @@ test('P8-P11: identity edit, status, documents upload/preview/remove, and unauth
     current = { ...current, status: 'BLACKLISTED', version: 2 };
     return route.fulfill({ json: current });
   });
+  let uploadPostData: string | null = null;
+  let removeBody: Record<string, unknown> | null = null;
   await page.route('**/api/group/members/1/files*', async (route) => {
     if (route.request().method() === 'POST') {
-      const f = {
-        id: 50, appliesTo: 'NOMINEE', fileType: 'AADHAAR', fileTypeLabel: 'Aadhaar card',
-        nomineeId: 11, fileName: 'nominee.png', contentType: 'image/png', sizeBytes: 120,
-        uploadedAt: '2026-12-24T10:00:00', uploadedByName: 'Group Staff', active: true, removedAt: null, removeReason: null,
-      };
-      files = [f];
-      await route.fulfill({ status: 201, json: f });
+      uploadPostData = route.request().postData();
+      files = [SAMPLE_FILE];
+      await route.fulfill({ status: 201, json: SAMPLE_FILE });
     } else {
-      await route.fulfill({ json: files });
+      // like the server: removed files only with includeRemoved=true
+      const includeRemoved = route.request().url().includes('includeRemoved=true');
+      await route.fulfill({ json: includeRemoved ? files : files.filter((f) => (f as { active: boolean }).active) });
     }
   });
+  await page.route('**/api/group/members/1/files/50/link', (route) =>
+    route.fulfill({
+      json: {
+        url: '/api/files/view?key=member_document/2026/12/50505050-5050-5050-5050-505050505050.png&exp=9999999999&sig=ok',
+        fileName: 'nominee.png',
+        contentType: 'image/png',
+        expiresAt: '2099-01-01T00:00:00Z',
+      },
+    }),
+  );
+  await page.route(/\/api\/files\/view/, (route) =>
+    route.fulfill({ status: 200, contentType: 'image/jpeg', body: TINY_JPEG_BYTES }),
+  );
   await page.route('**/api/group/members/1/files/50/remove', (route) => {
-    files = [];
-    return route.fulfill({ json: { id: 50, active: false } });
+    removeBody = route.request().postDataJSON() as Record<string, unknown>;
+    files = [{ ...SAMPLE_FILE, active: false, removedAt: '2026-12-24T11:00:00', removeReason: 'Blurry scan replaced' }];
+    return route.fulfill({ json: files[0] });
   });
 
   await page.goto('/app/group/members/1');
@@ -310,9 +420,57 @@ test('P8-P11: identity edit, status, documents upload/preview/remove, and unauth
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Blacklisted')).toBeVisible();
 
-  // P10: documents tab
+  // P10: documents tab: upload a NOMINEE Aadhaar scan, preview it, then soft-remove it with a reason
   await page.getByRole('tab', { name: /Documents/i }).click();
   await expect(page.getByText(/No documents uploaded yet/i)).toBeVisible();
+
+  // MUI selects carry no accessible name: first is "Document belongs to", second is "Document type"
+  const appliesToSelect = page.getByRole('combobox').nth(0);
+  const fileTypeSelect = page.getByRole('combobox').nth(1);
+  await expect(appliesToSelect).toHaveText('Member');
+  await appliesToSelect.click();
+  await page.getByRole('option', { name: 'Nominee' }).click();
+  await expect(appliesToSelect).toHaveText('Nominee');
+  await fileTypeSelect.click();
+  await page.getByRole('option', { name: 'Aadhaar card' }).click();
+  await expect(fileTypeSelect).toHaveText('Aadhaar card');
+  await page.locator('input[type="file"]').first().setInputFiles({
+    name: 'nominee.jpg',
+    mimeType: 'image/jpeg',
+    buffer: TINY_JPEG_BYTES,
+  });
+  await expect(page.getByText('nominee.jpg', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Upload file' }).click();
+  await expect(page.getByText('Document uploaded')).toBeVisible();
+  await expect.poll(() => uploadPostData).not.toBeNull();
+  expect(uploadPostData).toContain('name="appliesTo"');
+  expect(uploadPostData).toContain('NOMINEE');
+  expect(uploadPostData).toContain('name="fileType"');
+  expect(uploadPostData).toContain('AADHAAR');
+  expect(uploadPostData).toContain('name="file"');
+  await expect(page.getByText('nominee.png')).toBeVisible();
+  await expect(page.getByText('Nominee', { exact: true }).first()).toBeVisible();
+
+  // preview opens the signed link in the shared document viewer
+  await page.getByRole('button', { name: 'View' }).click();
+  await expect(page.getByTestId('preview-image')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('preview-image')).toHaveCount(0);
+
+  // soft remove with reason
+  await page.getByRole('button', { name: 'Remove' }).click();
+  await page.getByRole('dialog').getByLabel(/Reason/i).fill('Blurry scan replaced');
+  await page.getByRole('button', { name: 'Confirm removal' }).click();
+  await expect(page.getByText('Document removed')).toBeVisible();
+  await expect.poll(() => removeBody).not.toBeNull();
+  expect((removeBody as unknown as { reason: string }).reason).toBe('Blurry scan replaced');
+  await expect(page.getByText(/No documents uploaded yet/i)).toBeVisible();
+  // the removed file is still reachable with the "include removed" switch, marked Removed with its reason
+  await page.getByLabel(/removed/i).check();
+  await expect(page.getByText('nominee.png')).toBeVisible();
+  await expect(page.getByText('Removed', { exact: true })).toBeVisible();
+  await expect(page.getByText('Blurry scan replaced')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove' })).toHaveCount(0);
 
   // P11: unauthorized
   await seedSession(page, ['home.view']);

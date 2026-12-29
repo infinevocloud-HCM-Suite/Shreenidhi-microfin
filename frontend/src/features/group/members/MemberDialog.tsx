@@ -65,8 +65,8 @@ export function MemberDialog({ open, member, onClose, onSaved, onOpenIdentity }:
   const [fatherName, setFatherName] = useState(member?.fatherName ?? '');
   const [motherName, setMotherName] = useState(member?.motherName ?? '');
   const [spouseName, setSpouseName] = useState(member?.spouseName ?? '');
-  const [gender, setGender] = useState<MemberGender>(member?.gender ?? 'FEMALE');
-  const [maritalStatus, setMaritalStatus] = useState<MemberMaritalStatus>(member?.maritalStatus ?? 'MARRIED');
+  const [gender, setGender] = useState<MemberGender | ''>(member?.gender ?? '');
+  const [maritalStatus, setMaritalStatus] = useState<MemberMaritalStatus | ''>(member?.maritalStatus ?? '');
   const [religion, setReligion] = useState(member?.religion ?? '');
   const [category, setCategory] = useState(member?.category ?? '');
   const [subCaste, setSubCaste] = useState(member?.subCaste ?? '');
@@ -204,8 +204,8 @@ export function MemberDialog({ open, member, onClose, onSaved, onOpenIdentity }:
         fatherName: fatherName.trim() || null,
         motherName: motherName.trim() || null,
         spouseName: spouseName.trim() || null,
-        gender,
-        maritalStatus,
+        gender: gender || null,
+        maritalStatus: maritalStatus || null,
         religion: religion.trim() || null,
         category: category.trim() || null,
         subCaste: subCaste.trim() || null,
@@ -427,7 +427,8 @@ export function MemberDialog({ open, member, onClose, onSaved, onOpenIdentity }:
             <Grid size={{ xs: 12, sm: 4 }}>
               <FormControl fullWidth size="small">
                 <InputLabel>{t('members:fields.gender')}</InputLabel>
-                <Select label={t('members:fields.gender')} value={gender} onChange={(e) => setGender(e.target.value as MemberGender)}>
+                <Select label={t('members:fields.gender')} value={gender} onChange={(e) => setGender(e.target.value as MemberGender | '')}>
+                  <MenuItem value="">—</MenuItem>
                   <MenuItem value="FEMALE">{t('members:gender.FEMALE')}</MenuItem>
                   <MenuItem value="MALE">{t('members:gender.MALE')}</MenuItem>
                   <MenuItem value="OTHER">{t('members:gender.OTHER')}</MenuItem>
@@ -437,7 +438,8 @@ export function MemberDialog({ open, member, onClose, onSaved, onOpenIdentity }:
             <Grid size={{ xs: 12, sm: 4 }}>
               <FormControl fullWidth size="small">
                 <InputLabel>{t('members:fields.maritalStatus')}</InputLabel>
-                <Select label={t('members:fields.maritalStatus')} value={maritalStatus} onChange={(e) => setMaritalStatus(e.target.value as MemberMaritalStatus)}>
+                <Select label={t('members:fields.maritalStatus')} value={maritalStatus} onChange={(e) => setMaritalStatus(e.target.value as MemberMaritalStatus | '')}>
+                  <MenuItem value="">—</MenuItem>
                   <MenuItem value="MARRIED">{t('members:maritalStatus.MARRIED')}</MenuItem>
                   <MenuItem value="SINGLE">{t('members:maritalStatus.SINGLE')}</MenuItem>
                   <MenuItem value="DIVORCED">{t('members:maritalStatus.DIVORCED')}</MenuItem>

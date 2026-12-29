@@ -11,7 +11,6 @@ import com.shreenidhi.microfin.group.members.api.MemberSummary;
 import com.shreenidhi.microfin.group.members.api.NomineeResponse;
 import com.shreenidhi.microfin.group.members.domain.Member;
 import com.shreenidhi.microfin.group.members.domain.Nominee;
-import java.util.Collections;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -149,12 +148,8 @@ class MemberMapper {
     }
 
     Map<String, String> lookupLabels(String typeCode) {
-        try {
-            return lookupService.values(typeCode, true).stream()
-                .collect(Collectors.toMap(LookupValueDto::code, LookupValueDto::label, (a, b) -> a));
-        } catch (RuntimeException ex) {
-            return Collections.emptyMap();
-        }
+        return lookupService.values(typeCode, true).stream()
+            .collect(Collectors.toMap(LookupValueDto::code, LookupValueDto::label, (a, b) -> a));
     }
 
     private String resolveLookupLabel(String typeCode, String code) {

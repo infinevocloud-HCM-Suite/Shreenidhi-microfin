@@ -239,6 +239,39 @@ class MemberServiceTest {
         verify(auditLogService).record(any());
     }
 
+    @Test // U5 (review): self-Aadhaar rule applies to new values only, so a migrated bad pair does not block a phone fix
+    @SuppressWarnings("unchecked")
+    void updateIdentityAllowsUnrelatedFixWhenMigratedNomineeAadhaarEqualsMember() {
+        Member m = new Member();
+        m.setId(10L);
+        m.setBranchId(1L);
+        m.setFirstName("Asha");
+        m.setDateOfBirth(LocalDate.of(1995, 5, 1));
+        m.setAadhaarNumber(VALID_AADHAAR);
+        m.setPhone("9876543210");
+        m.setVersion(0L);
+
+        Nominee nom = new Nominee();
+        nom.setId(20L);
+        nom.setMemberId(10L);
+        nom.setAadhaarNumber(VALID_AADHAAR); // migrated row: same as member
+
+        when(memberRepository.findOne(any(Specification.class))).thenReturn(Optional.of(m));
+        when(nomineeRepository.findByMemberId(10L)).thenReturn(Optional.of(nom));
+        when(memberRepository.saveAndFlush(any(Member.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.updateIdentity(
+            10L, new MemberIdentityRequest(0L, null, null, null, null, null, "9876543299", null, null,
+                null, null, null, "Corrected phone number"));
+        assertThat(m.getPhone()).isEqualTo("9876543299");
+
+        // But supplying the same Aadhaar for the nominee is still refused.
+        assertThatThrownBy(() -> service.updateIdentity(
+            10L, new MemberIdentityRequest(0L, null, null, null, null, null, null, null, null,
+                VALID_AADHAAR, null, null, "Set nominee Aadhaar")))
+            .isInstanceOf(FieldValidationException.class);
+    }
+
     @Test // U6
     @SuppressWarnings("unchecked")
     void changeStatusRejectsSameStatusAndShortReason() {

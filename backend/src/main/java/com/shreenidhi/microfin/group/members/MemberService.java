@@ -413,7 +413,9 @@ public class MemberService {
             errors.add(new FieldValidationError("nomineeAadhaarNumber", "INVALID_AADHAAR",
                 "Check the nominee Aadhaar number; it is not valid"));
         }
-        if (effectiveMemberAadhaar != null && effectiveMemberAadhaar.equals(effectiveNomineeAadhaar)) {
+        // Rule 13 applies to new values only: an untouched migrated pair must not block unrelated identity fixes.
+        boolean aadhaarTouched = newAadhaar != null || newNomineeAadhaar != null;
+        if (aadhaarTouched && effectiveMemberAadhaar != null && effectiveMemberAadhaar.equals(effectiveNomineeAadhaar)) {
             String field = newNomineeAadhaar != null ? "nomineeAadhaarNumber" : "aadhaarNumber";
             errors.add(new FieldValidationError(field, "NOMINEE_SELF_AADHAAR",
                 "Nominee Aadhaar cannot match member Aadhaar"));
