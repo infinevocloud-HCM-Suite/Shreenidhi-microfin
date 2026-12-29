@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | G. Later (`docs/order-of-work.md`) |
 | Loan type | Both |
 | Branch | `feature/T-49-kannada-user-language` (from `develop`) |
-| PR | #… |
+| PR | #118 (merged 2026-12-29) |
 | Depends on | T-00 (MERGED) |
 | Approved by / date | Owner, 2026-12-28 |
 
