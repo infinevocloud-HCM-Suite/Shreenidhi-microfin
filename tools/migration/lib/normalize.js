@@ -92,6 +92,55 @@ function isAgentRoleName(roleName) {
   return /agent/i.test(String(roleName || ''));
 }
 
+const MEETING_DAYS = new Map([
+  ['MON', 'MON'], ['MONDAY', 'MON'],
+  ['TUE', 'TUE'], ['TUESDAY', 'TUE'],
+  ['WED', 'WED'], ['WEDNESDAY', 'WED'],
+  ['THU', 'THU'], ['THURSDAY', 'THU'],
+  ['FRI', 'FRI'], ['FRIDAY', 'FRI'],
+  ['SAT', 'SAT'], ['SATURDAY', 'SAT'],
+  ['SUN', 'SUN'], ['SUNDAY', 'SUN'],
+  ['DAILY', 'DAILY'], ['EVERYDAY', 'DAILY']
+]);
+
+function normalizeMeetingDay(raw) {
+  const key = String(raw || '').trim().toUpperCase();
+  return MEETING_DAYS.get(key) || null;
+}
+
+function normalizeMeetingTime(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  const m24 = /^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(s);
+  if (m24) {
+    return `${m24[1].padStart(2, '0')}:${m24[2]}:${m24[3] || '00'}`;
+  }
+  const m12 = /^(\d{1,2}):([0-5]\d)\s*(AM|PM)$/i.exec(s);
+  if (m12) {
+    let h = Number(m12[1]);
+    if (h < 1 || h > 12) return null;
+    const ampm = m12[3].toUpperCase();
+    if (ampm === 'AM' && h === 12) h = 0;
+    else if (ampm === 'PM' && h < 12) h += 12;
+    return `${String(h).padStart(2, '0')}:${m12[2]}:00`;
+  }
+  return null;
+}
+
+function normalizeGender(raw) {
+  const s = String(raw || '').trim().toUpperCase();
+  if (s === 'M' || s === 'MALE') return 'MALE';
+  if (s === 'F' || s === 'FEMALE') return 'FEMALE';
+  if (s === 'O' || s === 'OTHER') return 'OTHER';
+  return null;
+}
+
+function normalizeMaritalStatus(raw) {
+  const s = String(raw || '').trim().toUpperCase();
+  if (['SINGLE', 'MARRIED', 'DIVORCED', 'WIDOWED'].includes(s)) return s;
+  return null;
+}
+
 module.exports = {
   cleanText,
   normalizeEmail,
@@ -104,5 +153,9 @@ module.exports = {
   normalizeUsername,
   fitsRolePermission,
   fitsBranchWorkspace,
-  isAgentRoleName
+  isAgentRoleName,
+  normalizeMeetingDay,
+  normalizeMeetingTime,
+  normalizeGender,
+  normalizeMaritalStatus
 };
