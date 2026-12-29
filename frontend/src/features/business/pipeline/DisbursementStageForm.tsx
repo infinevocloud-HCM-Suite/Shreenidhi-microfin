@@ -30,6 +30,12 @@ interface Props {
   onConflict: () => void;
 }
 
+function isoDaysAgo(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
 export function DisbursementStageForm({ application, disbursement, feeStatus, onUpdated, onConflict }: Props) {
   const { t } = useTranslation(['pipeline', 'errors']);
   const notify = useNotify();
@@ -45,7 +51,7 @@ export function DisbursementStageForm({ application, disbursement, feeStatus, on
   const [modes, setModes] = useState<LookupValueDto[]>([]);
   const [disbursedAmount, setDisbursedAmount] = useState(String(disbursement.sanctionedAmount));
   const [disbursedOn, setDisbursedOn] = useState(new Date().toISOString().slice(0, 10));
-  const [mode, setMode] = useState('BANK_TRANSFER');
+  const [mode, setMode] = useState('');
   const [reference, setReference] = useState('');
   const [remarks, setRemarks] = useState('');
   const [agentId, setAgentId] = useState<number | ''>(disbursement.suggestedAgentUserId ?? '');
@@ -55,20 +61,46 @@ export function DisbursementStageForm({ application, disbursement, feeStatus, on
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const minDisbursedOn = isoDaysAgo(disbursement.backdateLimitDays);
+  const disbursedAmountNum = Number(disbursedAmount);
+  const disbursedAmountInvalid =
+    !Number.isFinite(disbursedAmountNum) ||
+    disbursedAmountNum <= 0 ||
+    disbursedAmountNum > Number(disbursement.sanctionedAmount);
+
   useEffect(() => {
-    pipelineApi.eligibleAgents(application.branchId).then((list) => {
-      setAgents(list);
-      if (agentId === '' && list.length > 0) {
-        setAgentId(disbursement.suggestedAgentUserId ?? list[0].userId);
-      }
-    }).catch(() => {});
-    pipelineApi.lookupValues('PAYMENT_MODE').then((list) => {
-      setModes(list);
-      if (list.length > 0 && !list.some((m) => m.code === mode)) {
-        setMode(list[0].code);
-      }
-    }).catch(() => {});
-  }, [application.branchId, agentId, disbursement.suggestedAgentUserId, mode]);
+    let active = true;
+    pipelineApi
+      .eligibleAgents(application.branchId)
+      .then((list) => {
+        if (!active) return;
+        setAgents(list);
+        if (list.length > 0) {
+          setAgentId((prev) =>
+            prev !== '' ? prev : (disbursement.suggestedAgentUserId ?? list[0].userId)
+          );
+        }
+      })
+      .catch((err) => {
+        if (active) setError(resolveErrorMessage(toApiError(err), t));
+      });
+    pipelineApi
+      .lookupValues('PAYMENT_MODE')
+      .then((list) => {
+        if (!active) return;
+        setModes(list);
+        if (list.length > 0) {
+          setMode((prev) => (list.some((m) => m.code === prev) ? prev : list[0].code));
+        }
+      })
+      .catch((err) => {
+        if (active) setError(resolveErrorMessage(toApiError(err), t));
+      });
+    return () => {
+      active = false;
+    };
+  }, [application.branchId, disbursement.suggestedAgentUserId, t]);
 
   async function handleUploadProof() {
     if (!(pendingProof instanceof File)) return;
@@ -161,6 +193,8 @@ export function DisbursementStageForm({ application, disbursement, feeStatus, on
               value={disbursedAmount}
               onChange={(e) => setDisbursedAmount(e.target.value)}
               disabled={!canOverride}
+              error={disbursedAmountInvalid}
+              inputProps={{ min: 0.01, max: disbursement.sanctionedAmount, step: '0.01' }}
               fullWidth
             />
             <TextField
@@ -170,6 +204,7 @@ export function DisbursementStageForm({ application, disbursement, feeStatus, on
               value={disbursedOn}
               onChange={(e) => setDisbursedOn(e.target.value)}
               InputLabelProps={{ shrink: true }}
+              inputProps={{ min: minDisbursedOn, max: todayIso }}
               fullWidth
             />
           </Stack>
@@ -182,7 +217,7 @@ export function DisbursementStageForm({ application, disbursement, feeStatus, on
                 value={mode}
                 onChange={(e) => setMode(e.target.value)}
               >
-                {(modes.length > 0 ? modes : [{ code: 'BANK_TRANSFER', label: 'Bank Transfer', active: true }]).map((m) => (
+                {modes.map((m) => (
                   <MenuItem key={m.code} value={m.code}>
                     {m.label}
                   </MenuItem>
@@ -207,7 +242,7 @@ export function DisbursementStageForm({ application, disbursement, feeStatus, on
               >
                 {agents.map((a) => (
                   <MenuItem key={a.userId} value={a.userId}>
-                    {a.displayName} ({a.username})
+                    {a.name} ({a.heldCount})
                   </MenuItem>
                 ))}
               </Select>
@@ -248,7 +283,7 @@ export function DisbursementStageForm({ application, disbursement, feeStatus, on
           <Button
             variant="contained"
             onClick={handleDisburse}
-            disabled={submitting || agentId === ''}
+            disabled={submitting || agentId === '' || !mode || disbursedAmountInvalid}
             data-testid="submit-disbursement"
           >
             {t('pipeline:disbursement.submit')}

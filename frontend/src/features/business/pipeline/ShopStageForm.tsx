@@ -240,7 +240,7 @@ export function ShopStageForm({ application, shop, onUpdated, onConflict }: Prop
                   roundNo: r.roundNo,
                   result: r.result,
                   date: r.visitDate,
-                  user: r.verifiedByName,
+                  user: r.visitedByName,
                   remarks: r.remarks,
                 })}
               </Typography>

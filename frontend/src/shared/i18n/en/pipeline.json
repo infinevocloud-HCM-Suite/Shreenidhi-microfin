@@ -48,6 +48,7 @@
   },
   "drawer": {
     "title": "Application {{number}}",
+    "close": "Close",
     "editResubmit": "Edit & Resubmit",
     "sendBack": "Send Back",
     "reject": "Reject",
@@ -76,6 +77,7 @@
     "branch": "Branch",
     "product": "Loan Product",
     "amount": "Requested Amount (₹)",
+    "amountRangeError": "Amount must be between {{min}} and {{max}}.",
     "tenure": "Tenure (months)",
     "frequency": "Repayment Frequency",
     "overrideRate": "Override Interest Rate (%)",

@@ -29,7 +29,7 @@ export function StageHistoryPanel({ events, loading, error }: Props) {
     <Stack spacing={1.5} data-testid="stage-history-list">
       {events.map((ev) => (
         <Stack
-          key={ev.id}
+          key={ev.seq}
           spacing={0.5}
           sx={{ p: 1.5, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}
         >

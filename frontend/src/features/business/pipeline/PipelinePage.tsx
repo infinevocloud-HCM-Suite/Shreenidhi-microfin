@@ -353,6 +353,7 @@ export function PipelinePage() {
 
       <ApplicationDetailDrawer
         applicationId={selectedAppId}
+        stages={stages}
         onClose={closeDrawer}
         onChanged={loadList}
         onEditApply={(detail) => {

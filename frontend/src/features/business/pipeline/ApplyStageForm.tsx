@@ -80,7 +80,7 @@ export function ApplyStageForm({ open, editing, onClose, onSaved, onConflict }: 
   const [branchId, setBranchId] = useState<number | ''>(editing?.branchId ?? '');
   const [productId, setProductId] = useState<number | ''>(editing?.productId ?? '');
   const [requestedAmount, setRequestedAmount] = useState(
-    editing ? String(editing.requestedAmount) : '50000'
+    editing ? String(editing.requestedAmount) : ''
   );
   const [tenureMonths, setTenureMonths] = useState<number | ''>(editing?.tenureMonths ?? '');
   const [frequency, setFrequency] = useState<RepaymentFrequency>(
@@ -138,7 +138,7 @@ export function ApplyStageForm({ open, editing, onClose, onSaved, onConflict }: 
     setCustomerId(editing?.customerId ?? null);
     setBranchId(editing?.branchId ?? '');
     setProductId(editing?.productId ?? '');
-    setRequestedAmount(editing ? String(editing.requestedAmount) : '50000');
+    setRequestedAmount(editing ? String(editing.requestedAmount) : '');
     setTenureMonths(editing?.tenureMonths ?? '');
     setFrequency(editing?.repaymentFrequency ?? 'DAILY');
     setOverrideRate(editing ? String(editing.interestRate) : '');
@@ -171,15 +171,37 @@ export function ApplyStageForm({ open, editing, onClose, onSaved, onConflict }: 
 
   useEffect(() => {
     if (!open) return;
-    pipelineApi.listProducts().then((list) => {
-      setProducts(list);
-      if (!editing && productId === '' && list.length > 0) {
-        const def = list.find((p) => p.defaultProduct) ?? list[0];
-        setProductId(def.id);
-      }
-    }).catch(() => {});
-    pipelineApi.lookupValues('RELATION').then(setRelations).catch(() => {});
-  }, [open, editing, productId]);
+    let active = true;
+    pipelineApi
+      .listProducts()
+      .then((list) => {
+        if (!active) return;
+        setProducts(list);
+        if (!editing && list.length > 0) {
+          const def = list.find((p) => p.isDefault) ?? list[0];
+          setProductId((prev) => (prev === '' ? def.id : prev));
+          if (def.allowedFrequencies.length > 0) {
+            setFrequency((prev) =>
+              def.allowedFrequencies.includes(prev) ? prev : def.allowedFrequencies[0]
+            );
+          }
+        }
+      })
+      .catch((err) => {
+        if (active) setError(resolveErrorMessage(toApiError(err), t));
+      });
+    pipelineApi
+      .lookupValues('RELATION')
+      .then((list) => {
+        if (active) setRelations(list);
+      })
+      .catch((err) => {
+        if (active) setError(resolveErrorMessage(toApiError(err), t));
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, editing, t]);
 
   useEffect(() => {
     if (open && !editing && branchId === '' && branches.length > 0) {
@@ -193,20 +215,39 @@ export function ApplyStageForm({ open, editing, onClose, onSaved, onConflict }: 
   );
 
   const allowedTenures = useMemo(() => {
-    if (!selectedProduct) return [3, 6, 12];
+    if (!selectedProduct) return [];
     const amt = Number(requestedAmount);
-    const matched = selectedProduct.ranges?.find(
-      (r) => amt >= Number(r.minAmount) && amt <= Number(r.maxAmount)
-    );
-    if (matched && matched.allowedTenuresMonths.length > 0) {
-      return matched.allowedTenuresMonths;
+    const matched = Number.isFinite(amt)
+      ? selectedProduct.ranges?.find((r) => amt >= Number(r.minAmount) && amt <= Number(r.maxAmount))
+      : undefined;
+    if (matched && matched.tenuresMonths.length > 0) {
+      return [...matched.tenuresMonths].sort((a, b) => a - b);
     }
     const all = new Set<number>();
     for (const r of selectedProduct.ranges ?? []) {
-      for (const ten of r.allowedTenuresMonths) all.add(ten);
+      for (const ten of r.tenuresMonths) all.add(ten);
     }
-    return all.size > 0 ? [...all].sort((a, b) => a - b) : [3, 6, 12];
+    return [...all].sort((a, b) => a - b);
   }, [selectedProduct, requestedAmount]);
+
+  const allowedFrequencies = useMemo(
+    () => selectedProduct?.allowedFrequencies ?? [],
+    [selectedProduct]
+  );
+
+  useEffect(() => {
+    if (allowedFrequencies.length > 0 && !allowedFrequencies.includes(frequency)) {
+      setFrequency(allowedFrequencies[0]);
+    }
+  }, [allowedFrequencies, frequency]);
+
+  const amountNumber = Number(requestedAmount);
+  const amountOutOfRange =
+    Boolean(selectedProduct) &&
+    requestedAmount.trim() !== '' &&
+    (!Number.isFinite(amountNumber) ||
+      amountNumber < Number(selectedProduct!.minAmount) ||
+      amountNumber > Number(selectedProduct!.maxAmount));
 
   const showRateOverride = Boolean(canOverrideRate && selectedProduct?.allowRateOverride);
   const customerInactive = Boolean(!editing && customer && customer.status !== 'ACTIVE');
@@ -476,6 +517,20 @@ export function ApplyStageForm({ open, editing, onClose, onSaved, onConflict }: 
               label={t('pipeline:apply.amount')}
               value={requestedAmount}
               onChange={(e) => setRequestedAmount(e.target.value)}
+              error={amountOutOfRange}
+              helperText={
+                selectedProduct && amountOutOfRange
+                  ? t('pipeline:apply.amountRangeError', {
+                      min: selectedProduct.minAmount,
+                      max: selectedProduct.maxAmount,
+                    })
+                  : undefined
+              }
+              inputProps={
+                selectedProduct
+                  ? { min: selectedProduct.minAmount, max: selectedProduct.maxAmount }
+                  : undefined
+              }
               fullWidth
             />
             <FormControl size="small" fullWidth>
@@ -499,7 +554,7 @@ export function ApplyStageForm({ open, editing, onClose, onSaved, onConflict }: 
                 value={frequency}
                 onChange={(e) => setFrequency(e.target.value as RepaymentFrequency)}
               >
-                {(selectedProduct?.repaymentFrequencies ?? ['DAILY']).map((f) => (
+                {allowedFrequencies.map((f) => (
                   <MenuItem key={f} value={f}>
                     {f}
                   </MenuItem>
@@ -689,10 +744,7 @@ export function ApplyStageForm({ open, editing, onClose, onSaved, onConflict }: 
                         )
                       }
                     >
-                      {(relations.length > 0
-                        ? relations
-                        : [{ code: 'SPOUSE', label: 'Spouse', active: true }]
-                      ).map((r) => (
+                      {relations.map((r) => (
                         <MenuItem key={r.code} value={r.code}>
                           {r.label}
                         </MenuItem>
@@ -746,7 +798,16 @@ export function ApplyStageForm({ open, editing, onClose, onSaved, onConflict }: 
         <Button
           variant="contained"
           onClick={handleSubmit}
-          disabled={submitting || !customerId || !branchId || !productId || !tenureMonths || customerInactive}
+          disabled={
+            submitting ||
+            !customerId ||
+            !branchId ||
+            !productId ||
+            !tenureMonths ||
+            !requestedAmount.trim() ||
+            amountOutOfRange ||
+            customerInactive
+          }
           data-testid="submit-apply-form"
         >
           {editing ? t('pipeline:apply.resubmit') : t('pipeline:apply.submit')}

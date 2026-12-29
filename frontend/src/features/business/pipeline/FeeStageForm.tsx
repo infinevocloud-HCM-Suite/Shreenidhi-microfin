@@ -26,11 +26,18 @@ import type { BusinessApplicationDetail, FeeAction, FeeView } from './types';
 interface Props {
   application: BusinessApplicationDetail;
   fee: FeeView;
+  backdateLimitDays?: number;
   onUpdated: () => Promise<void>;
   onConflict: () => void;
 }
 
-export function FeeStageForm({ application, fee, onUpdated, onConflict }: Props) {
+function isoDaysAgo(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
+export function FeeStageForm({ application, fee, backdateLimitDays, onUpdated, onConflict }: Props) {
   const { t } = useTranslation(['pipeline', 'errors']);
   const notify = useNotify();
   const canAct = useCan('pipeline.fee.act');
@@ -43,11 +50,18 @@ export function FeeStageForm({ application, fee, onUpdated, onConflict }: Props)
   const [feePercent, setFeePercent] = useState(String(fee.feePercent));
   const [amountPaid, setAmountPaid] = useState(String(fee.totalDue));
   const [paidOn, setPaidOn] = useState(new Date().toISOString().slice(0, 10));
-  const [paymentMode, setPaymentMode] = useState('CASH');
+  const [paymentMode, setPaymentMode] = useState('');
   const [paymentReference, setPaymentReference] = useState('');
   const [remarks, setRemarks] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const minPaidOn = backdateLimitDays != null ? isoDaysAgo(backdateLimitDays) : undefined;
+  const amountNum = Number(amountPaid);
+  const amountInvalid =
+    action === 'PAY' && canOverride && (!Number.isFinite(amountNum) || amountNum <= 0);
+  const waiveRemarksMissing = action === 'WAIVE' && !remarks.trim();
 
   useEffect(() => {
     setFeePercent(String(fee.feePercent));
@@ -56,13 +70,23 @@ export function FeeStageForm({ application, fee, onUpdated, onConflict }: Props)
 
   useEffect(() => {
     if (!isActionable) return;
-    pipelineApi.lookupValues('PAYMENT_MODE').then((list) => {
-      setModes(list);
-      if (list.length > 0 && !list.some((m) => m.code === paymentMode)) {
-        setPaymentMode(list[0].code);
-      }
-    }).catch(() => {});
-  }, [isActionable, paymentMode]);
+    let active = true;
+    pipelineApi
+      .lookupValues('PAYMENT_MODE')
+      .then((list) => {
+        if (!active) return;
+        setModes(list);
+        if (list.length > 0) {
+          setPaymentMode((prev) => (list.some((m) => m.code === prev) ? prev : list[0].code));
+        }
+      })
+      .catch((err) => {
+        if (active) setError(resolveErrorMessage(toApiError(err), t));
+      });
+    return () => {
+      active = false;
+    };
+  }, [isActionable, t]);
 
   async function handleSubmit() {
     setSubmitting(true);
@@ -140,6 +164,8 @@ export function FeeStageForm({ application, fee, onUpdated, onConflict }: Props)
                 label={t('pipeline:fee.totalDue')}
                 value={amountPaid}
                 onChange={(e) => setAmountPaid(e.target.value)}
+                error={amountInvalid}
+                inputProps={{ min: 0.01, step: '0.01' }}
                 fullWidth
               />
             </Stack>
@@ -154,7 +180,7 @@ export function FeeStageForm({ application, fee, onUpdated, onConflict }: Props)
                   value={paymentMode}
                   onChange={(e) => setPaymentMode(e.target.value)}
                 >
-                  {(modes.length > 0 ? modes : [{ code: 'CASH', label: 'Cash', active: true }]).map((m) => (
+                  {modes.map((m) => (
                     <MenuItem key={m.code} value={m.code}>
                       {m.label}
                     </MenuItem>
@@ -169,6 +195,7 @@ export function FeeStageForm({ application, fee, onUpdated, onConflict }: Props)
                 value={paidOn}
                 onChange={(e) => setPaidOn(e.target.value)}
                 InputLabelProps={{ shrink: true }}
+                inputProps={{ min: minPaidOn, max: todayIso }}
                 fullWidth
               />
 
@@ -195,7 +222,12 @@ export function FeeStageForm({ application, fee, onUpdated, onConflict }: Props)
           <Button
             variant="contained"
             onClick={handleSubmit}
-            disabled={submitting}
+            disabled={
+              submitting ||
+              waiveRemarksMissing ||
+              amountInvalid ||
+              (action === 'PAY' && !paymentMode)
+            }
             data-testid="submit-fee-action"
           >
             {action === 'PAY' ? t('pipeline:fee.submitPay') : t('pipeline:fee.submitWaive')}

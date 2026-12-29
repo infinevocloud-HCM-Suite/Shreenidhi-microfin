@@ -43,11 +43,13 @@ import type {
   FeeView,
   ShopVerificationView,
   StageEventView,
+  StageInfo,
   VerificationSummary,
 } from './types';
 
 interface Props {
   applicationId: number | null;
+  stages: StageInfo[];
   onClose: () => void;
   onChanged: () => Promise<void>;
   onEditApply: (detail: BusinessApplicationDetail) => void;
@@ -55,7 +57,7 @@ interface Props {
 
 const GENERIC_COMMAND_STAGES = new Set(['FEE', 'SHOP_VERIFICATION', 'DISBURSEMENT']);
 
-export function ApplicationDetailDrawer({ applicationId, onClose, onChanged, onEditApply }: Props) {
+export function ApplicationDetailDrawer({ applicationId, stages, onClose, onChanged, onEditApply }: Props) {
   const { t } = useTranslation(['pipeline', 'errors']);
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down('md'));
@@ -79,6 +81,7 @@ export function ApplicationDetailDrawer({ applicationId, onClose, onChanged, onE
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [stageError, setStageError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
 
   const [sendBackOpen, setSendBackOpen] = useState(false);
@@ -91,30 +94,46 @@ export function ApplicationDetailDrawer({ applicationId, onClose, onChanged, onE
     if (applicationId == null) return;
     setLoading(true);
     setError(null);
+    setStageError(null);
     setConflict(false);
     try {
       const app = await pipelineApi.get(applicationId);
       setDetail(app);
 
       const stagePromises: Promise<void>[] = [];
+      const captureStageErr = (err: unknown) => {
+        setStageError(resolveErrorMessage(toApiError(err), t));
+      };
       if (app.currentStage === 'DOCUMENTS' || app.currentStage === 'TELE_VERIFICATION') {
         stagePromises.push(
-          pipelineApi.getVerification(applicationId).then(setVerification).catch(() => setVerification(null))
+          pipelineApi.getVerification(applicationId).then(setVerification).catch((err) => {
+            setVerification(null);
+            captureStageErr(err);
+          })
         );
       }
       if (app.currentStage === 'FEE' || app.currentStage === 'DISBURSEMENT' || app.status === 'DISBURSED') {
         stagePromises.push(
-          pipelineApi.getFee(applicationId).then(setFee).catch(() => setFee(null))
+          pipelineApi.getFee(applicationId).then(setFee).catch((err) => {
+            setFee(null);
+            captureStageErr(err);
+          })
         );
       }
       if (app.currentStage === 'SHOP_VERIFICATION') {
         stagePromises.push(
-          pipelineApi.getShopVerification(applicationId).then(setShop).catch(() => setShop(null))
+          pipelineApi.getShopVerification(applicationId).then(setShop).catch((err) => {
+            setShop(null);
+            captureStageErr(err);
+          })
         );
       }
       if (app.currentStage === 'DISBURSEMENT' || app.status === 'DISBURSED') {
         stagePromises.push(
-          pipelineApi.getDisbursement(applicationId).then(setDisbursement).catch(() => setDisbursement(null))
+          pipelineApi.getDisbursement(applicationId).then(setDisbursement).catch((err) => {
+            setDisbursement(null);
+            captureStageErr(err);
+          })
         );
       }
       await Promise.all(stagePromises);
@@ -224,6 +243,13 @@ export function ApplicationDetailDrawer({ applicationId, onClose, onChanged, onE
     GENERIC_COMMAND_STAGES.has(detail.currentStage) &&
     canActCurrentStage(detail.currentStage);
 
+  const sendBackTargets = (() => {
+    if (!detail) return [];
+    const current = stages.find((s) => s.code === detail.currentStage);
+    if (!current) return [];
+    return stages.filter((s) => s.sortOrder < current.sortOrder);
+  })();
+
   const canResubmit =
     detail != null &&
     detail.currentStage === 'APPLY' &&
@@ -243,13 +269,14 @@ export function ApplicationDetailDrawer({ applicationId, onClose, onChanged, onE
           <Typography variant="h6" fontWeight={700}>
             {detail ? t('pipeline:drawer.title', { number: detail.applicationNumber }) : '...'}
           </Typography>
-          <IconButton onClick={onClose} aria-label="Close">
+          <IconButton onClick={onClose} aria-label={t('pipeline:drawer.close')}>
             <CloseIcon />
           </IconButton>
         </Stack>
 
         {loading && <CircularProgress size={24} />}
         {error && <Alert severity="error">{error}</Alert>}
+        {stageError && <Alert severity="error" data-testid="drawer-stage-error">{stageError}</Alert>}
         {conflict && (
           <Alert
             severity="warning"
@@ -288,7 +315,12 @@ export function ApplicationDetailDrawer({ applicationId, onClose, onChanged, onE
                     variant="outlined"
                     color="warning"
                     size="small"
-                    onClick={() => setSendBackOpen(true)}
+                    onClick={() => {
+                      if (sendBackTargets.length > 0 && !sendBackTargets.some((s) => s.code === toStage)) {
+                        setToStage(sendBackTargets[0].code);
+                      }
+                      setSendBackOpen(true);
+                    }}
                   >
                     {t('pipeline:drawer.sendBack')}
                   </Button>
@@ -442,11 +474,11 @@ export function ApplicationDetailDrawer({ applicationId, onClose, onChanged, onE
                 value={toStage}
                 onChange={(e) => setToStage(e.target.value)}
               >
-                <MenuItem value="APPLY">APPLY</MenuItem>
-                <MenuItem value="DOCUMENTS">DOCUMENTS</MenuItem>
-                <MenuItem value="TELE_VERIFICATION">TELE_VERIFICATION</MenuItem>
-                <MenuItem value="FEE">FEE</MenuItem>
-                <MenuItem value="SHOP_VERIFICATION">SHOP_VERIFICATION</MenuItem>
+                {sendBackTargets.map((s) => (
+                  <MenuItem key={s.code} value={s.code}>
+                    {t(`pipeline:tabs.${s.code}`, { defaultValue: s.name })}
+                  </MenuItem>
+                ))}
               </Select>
             </FormControl>
             <TextField

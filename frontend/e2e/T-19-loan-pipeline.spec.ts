@@ -28,6 +28,7 @@ const FULL_ACTIONS = [
   'loan.quote',
   'loan.rate.override',
   'loan.override_terms',
+  'product.read',
   'customer.view',
   'customer.lookup',
   'agent_assignment.view',
@@ -160,7 +161,6 @@ async function setupCommonMocks(page: Page, actions: string[], currentAppRef: { 
     route.fulfill({
       json: [
         {
-          id: 1,
           seq: 1,
           kind: 'START',
           fromStage: null,
@@ -168,7 +168,7 @@ async function setupCommonMocks(page: Page, actions: string[], currentAppRef: { 
           toStage: 'APPLY',
           toStatus: 'PENDING',
           applicationStatus: 'IN_PROGRESS',
-          at: '2026-12-29T10:00:00',
+          at: '2026-12-29T10:00:00Z',
           byUserId: 1,
           byUserName: 'Pipeline Tester',
           remarks: null,
@@ -233,22 +233,23 @@ test('P1: Admin opens Loan Pipeline, verifies tabs, creates application with Quo
   const currentAppRef = { value: makeAppDetail({ currentStage: 'DOCUMENTS' }) };
   const { consoleErrors, serverErrors } = await setupCommonMocks(page, FULL_ACTIONS, currentAppRef);
 
-  await page.route('**/api/settings/products*', (route) =>
+  await page.route('**/api/products', (route) =>
     route.fulfill({
       json: [
         {
           id: 1,
           code: 'BL-DEF',
           name: 'Vyapar Daily',
-          active: true,
-          defaultProduct: true,
-          minAmount: 10000,
-          maxAmount: 300000,
           interestRate: 1.5,
           rateBasis: 'MONTHLY',
+          allowedFrequencies: ['DAILY', 'WEEKLY'],
+          minAmount: 10000,
+          maxAmount: 300000,
+          processingFeePercent: 3,
+          feeGstPercent: 18,
           allowRateOverride: true,
-          repaymentFrequencies: ['DAILY'],
-          ranges: [{ minAmount: 10000, maxAmount: 300000, allowedTenuresMonths: [3, 6, 12] }],
+          isDefault: true,
+          ranges: [{ minAmount: 10000, maxAmount: 300000, tenuresMonths: [3, 6, 12] }],
         },
       ],
     })
@@ -370,7 +371,8 @@ test('P1: Admin opens Loan Pipeline, verifies tabs, creates application with Quo
   await expect(page.getByTestId('apply-kyc-files')).toBeVisible();
   await expect(page.getByTestId('rate-override-fields')).toBeVisible();
 
-  // Select tenure 6 months
+  // Fill requested amount and select tenure 6 months
+  await page.getByLabel('Requested Amount (₹)').fill('50000');
   await page.getByRole('combobox').nth(2).click();
   await page.getByRole('option', { name: /6 months/i }).click();
   await expect(page.getByTestId('quote-box')).toBeVisible();
@@ -440,7 +442,6 @@ test('P2: Verifier approves Documents and completes Tele-verification', async ({
   );
   const historyEvents: Record<string, unknown>[] = [
     {
-      id: 1,
       seq: 1,
       kind: 'START',
       fromStage: null,
@@ -448,7 +449,7 @@ test('P2: Verifier approves Documents and completes Tele-verification', async ({
       toStage: 'APPLY',
       toStatus: 'PENDING',
       applicationStatus: 'IN_PROGRESS',
-      at: '2026-12-29T10:00:00',
+      at: '2026-12-29T10:00:00Z',
       byUserId: 1,
       byUserName: 'Pipeline Tester',
       remarks: null,
@@ -459,7 +460,6 @@ test('P2: Verifier approves Documents and completes Tele-verification', async ({
   );
   await page.route('**/api/business/applications/501/documents/verify', async (route) => {
     historyEvents.push({
-      id: 2,
       seq: 2,
       kind: 'COMPLETE',
       fromStage: 'DOCUMENTS',
@@ -467,7 +467,7 @@ test('P2: Verifier approves Documents and completes Tele-verification', async ({
       toStage: 'TELE_VERIFICATION',
       toStatus: 'PENDING',
       applicationStatus: 'IN_PROGRESS',
-      at: '2026-12-29T10:15:00',
+      at: '2026-12-29T10:15:00Z',
       byUserId: 1,
       byUserName: 'Pipeline Tester',
       remarks: 'Documents verified',
@@ -475,9 +475,16 @@ test('P2: Verifier approves Documents and completes Tele-verification', async ({
     currentAppRef.value = makeAppDetail({ currentStage: 'TELE_VERIFICATION', version: 2 });
     await route.fulfill({ json: currentAppRef.value });
   });
+  let loggedAttempt = false;
   await page.route('**/api/business/applications/501/tele-verification', async (route) => {
+    const body = route.request().postDataJSON() as { action: string };
+    if (body.action === 'LOG_ATTEMPT') {
+      loggedAttempt = true;
+      currentAppRef.value = makeAppDetail({ currentStage: 'TELE_VERIFICATION', version: 3 });
+      await route.fulfill({ json: currentAppRef.value });
+      return;
+    }
     historyEvents.push({
-      id: 3,
       seq: 3,
       kind: 'COMPLETE',
       fromStage: 'TELE_VERIFICATION',
@@ -485,25 +492,13 @@ test('P2: Verifier approves Documents and completes Tele-verification', async ({
       toStage: 'FEE',
       toStatus: 'PENDING',
       applicationStatus: 'IN_PROGRESS',
-      at: '2026-12-29T10:25:00',
+      at: '2026-12-29T10:25:00Z',
       byUserId: 1,
       byUserName: 'Pipeline Tester',
       remarks: 'Tele verified',
     });
-    currentAppRef.value = makeAppDetail({ currentStage: 'FEE', version: 3 });
-    await route.fulfill({
-      json: {
-        applicationId: 501,
-        currentStage: 'FEE',
-        stageStatus: 'PENDING',
-        version: 3,
-        maxTeleAttempts: 3,
-        checklist: [],
-        documentRounds: [],
-        teleAttempts: [],
-        teleSubjects: [],
-      },
-    });
+    currentAppRef.value = makeAppDetail({ currentStage: 'FEE', version: 4 });
+    await route.fulfill({ json: currentAppRef.value });
   });
 
   await page.route('**/api/lookups/PAYMENT_MODE', (route) =>
@@ -534,6 +529,8 @@ test('P2: Verifier approves Documents and completes Tele-verification', async ({
   await expect(page.getByTestId('application-detail-drawer').getByRole('button', { name: 'Reject', exact: true })).toHaveCount(0);
   await expect(page.getByTestId('tele-stage-form').getByTestId('tele-send-back')).toBeVisible();
   await expect(page.getByTestId('application-detail-drawer').getByRole('button', { name: 'Send Back', exact: true })).toHaveCount(1);
+  await page.getByTestId('tele-log-attempt').click();
+  expect(loggedAttempt).toBe(true);
   await page.getByTestId('tele-complete').click();
   await expect(page.getByTestId('stage-history-list')).toContainText('TELE_VERIFICATION → FEE');
   expect(consoleErrors).toEqual([]);
@@ -553,8 +550,8 @@ test('P3: Fee, Shop Verification, and Disbursement complete the loan', async ({ 
   await page.route('**/api/business/agent-assignments/eligible-agents*', (route) =>
     route.fulfill({
       json: [
-        { userId: 7, username: 'agent1', displayName: 'Arjun Agent', branchId: 1, branchName: 'Main Branch', activeLoansCount: 2 },
-        { userId: 8, username: 'agent2', displayName: 'Meera Agent', branchId: 1, branchName: 'Main Branch', activeLoansCount: 1 },
+        { userId: 7, name: 'Arjun Agent', heldCount: 2 },
+        { userId: 8, name: 'Meera Agent', heldCount: 1 },
       ],
     })
   );
@@ -592,7 +589,31 @@ test('P3: Fee, Shop Verification, and Disbursement complete the loan', async ({ 
       await route.fulfill({ json: { applicationId: 501, version: 3, rounds: [], shopFiles: [] } });
       return;
     }
-    await route.fulfill({ json: { applicationId: 501, version: 2, rounds: [], shopFiles: [{ id: 88, source: 'APPLICATION_FILE', guarantorId: null, appliesTo: 'SHOP', fileType: 'SHOP_PHOTO', fileTypeLabel: 'Shop Photo', fileName: 'shop.jpg', contentType: 'image/jpeg', sizeBytes: 1000, uploadedAt: '2026-12-29T10:00:00', uploadedByName: 'Tester', active: true, removedAt: null, removeReason: null }] } });
+    await route.fulfill({
+      json: {
+        applicationId: 501,
+        version: 2,
+        rounds: [
+          {
+            id: 21,
+            roundNo: 1,
+            visitDate: '2026-12-28',
+            visitedBy: 1,
+            visitedByName: 'Field Officer One',
+            visitedAt: '2026-12-28T11:00:00',
+            addressVerified: true,
+            activityVerified: true,
+            existenceVerified: false,
+            result: 'REJECTED',
+            rejectCause: 'CLOSED_PERMANENTLY',
+            remarks: 'Shutter down',
+            latitude: null,
+            longitude: null,
+          },
+        ],
+        shopFiles: [{ id: 88, source: 'APPLICATION_FILE', guarantorId: null, appliesTo: 'SHOP', fileType: 'SHOP_PHOTO', fileTypeLabel: 'Shop Photo', fileName: 'shop.jpg', contentType: 'image/jpeg', sizeBytes: 1000, uploadedAt: '2026-12-29T10:00:00', uploadedByName: 'Tester', active: true, removedAt: null, removeReason: null }],
+      },
+    });
   });
   await page.route('**/api/business/applications/501/disbursement', async (route) => {
     if (route.request().method() === 'POST') {
@@ -627,6 +648,7 @@ test('P3: Fee, Shop Verification, and Disbursement complete the loan', async ({ 
   await page.getByTestId('submit-fee-action').click();
 
   await expect(page.getByTestId('shop-stage-form')).toBeVisible();
+  await expect(page.getByTestId('shop-stage-form')).toContainText('Field Officer One');
   // Upload shop photo
   await page.getByTestId('shop-stage-form').locator('input[type="file"]').first().setInputFiles({
     name: 'shop-front.pdf',
@@ -655,9 +677,10 @@ test('P3: Fee, Shop Verification, and Disbursement complete the loan', async ({ 
   await expect(page.getByText('Proof #99')).toBeVisible();
   expect(proofUploaded).toBe(true);
   await page.getByTestId('disbursement-stage-form').getByRole('combobox').nth(1).click();
-  await page.getByRole('option', { name: /Meera Agent/i }).click();
+  await page.getByRole('option', { name: /Meera Agent \(1\)/i }).click();
   await page.getByTestId('submit-disbursement').click();
   await expect(page.getByTestId('disbursed-loan-link')).toHaveAttribute('href', '/app/loans/901');
+  await expect(page.getByTestId('application-detail-drawer')).toContainText('Disbursed');
   expect(consoleErrors).toEqual([]);
   expect(serverErrors).toEqual([]);
 });
@@ -689,26 +712,29 @@ test('P5: User without pipeline.application.view is redirected to /unauthorized'
 });
 
 test('P6: Handles 409 conflict reload, clear filters on empty tab, phone layout, and hidden rate override', async ({ page }) => {
-  const noRateOverrideActions = FULL_ACTIONS.filter((a) => a !== 'loan.rate.override');
+  const gatedActions = FULL_ACTIONS.filter(
+    (a) => a !== 'loan.rate.override' && a !== 'pipeline.fee.waive' && a !== 'loan.override_terms'
+  );
   const currentAppRef = { value: makeAppDetail({ currentStage: 'FEE', version: 1 }) };
-  const { consoleErrors, serverErrors } = await setupCommonMocks(page, noRateOverrideActions, currentAppRef);
+  const { consoleErrors, serverErrors } = await setupCommonMocks(page, gatedActions, currentAppRef);
 
-  await page.route('**/api/settings/products*', (route) =>
+  await page.route('**/api/products', (route) =>
     route.fulfill({
       json: [
         {
           id: 1,
           code: 'BL-DEF',
           name: 'Vyapar Daily',
-          active: true,
-          defaultProduct: true,
-          minAmount: 10000,
-          maxAmount: 300000,
           interestRate: 1.5,
           rateBasis: 'MONTHLY',
+          allowedFrequencies: ['DAILY'],
+          minAmount: 10000,
+          maxAmount: 300000,
+          processingFeePercent: 3,
+          feeGstPercent: 18,
           allowRateOverride: true,
-          repaymentFrequencies: ['DAILY'],
-          ranges: [{ minAmount: 10000, maxAmount: 300000, allowedTenuresMonths: [3, 6, 12] }],
+          isDefault: true,
+          ranges: [{ minAmount: 10000, maxAmount: 300000, tenuresMonths: [3, 6, 12] }],
         },
       ],
     })
@@ -753,9 +779,11 @@ test('P6: Handles 409 conflict reload, clear filters on empty tab, phone layout,
     });
   });
 
-  // 1. 409 conflict banner + reload button
+  // 1. WAIVE and fee override gated off without permissions; 409 conflict banner + reload button
   await page.goto('/app/pipeline?tab=FEE&appId=501');
   await expect(page.getByTestId('fee-stage-form')).toBeVisible();
+  await expect(page.getByTestId('fee-stage-form').getByRole('radio', { name: /Waive Fee/i })).toHaveCount(0);
+  await expect(page.getByTestId('fee-stage-form').getByLabel('Fee %')).toHaveCount(0);
   await page.getByTestId('submit-fee-action').click();
   await expect(page.getByTestId('drawer-conflict-alert')).toBeVisible();
   await page.getByTestId('drawer-reload-btn').click();
@@ -785,4 +813,51 @@ test('P6: Handles 409 conflict reload, clear filters on empty tab, phone layout,
   );
   expect(unexpectedConsoleErrors).toEqual([]);
   expect(serverErrors).toEqual([]);
+});
+
+test('P7: WAIVE disabled without remarks and stage fetch error shown in drawer', async ({ page }) => {
+  const currentAppRef = { value: makeAppDetail({ currentStage: 'FEE', version: 1 }) };
+  await setupCommonMocks(page, FULL_ACTIONS, currentAppRef);
+  await page.route('**/api/lookups/PAYMENT_MODE', (route) =>
+    route.fulfill({ json: [{ code: 'CASH', label: 'Cash', active: true }] })
+  );
+  await page.route('**/api/business/applications/501/fee', (route) =>
+    route.fulfill({
+      json: {
+        applicationId: 501,
+        version: 1,
+        sanctionedAmount: 50000,
+        defaultFeePercent: 3,
+        feePercent: 3,
+        feePercentOverriddenBy: null,
+        feeAmount: 1500,
+        gstPercent: 18,
+        gstAmount: 270,
+        totalDue: 1770,
+        status: 'DUE',
+        amountPaid: null,
+        paidOn: null,
+        paymentMode: null,
+        paymentReference: null,
+        collectedBy: null,
+        remarks: null,
+        chargeId: null,
+        receiptId: null,
+      },
+    })
+  );
+
+  await page.goto('/app/pipeline?tab=FEE&appId=501');
+  await expect(page.getByTestId('fee-stage-form')).toBeVisible();
+  await page.getByTestId('fee-stage-form').getByRole('radio', { name: /Waive Fee/i }).check();
+  await expect(page.getByTestId('submit-fee-action')).toBeDisabled();
+  await page.getByLabel('Remarks').fill('Approved waiver');
+  await expect(page.getByTestId('submit-fee-action')).toBeEnabled();
+
+  // Stage fetch 403 error is displayed rather than silently hidden
+  await page.route('**/api/business/applications/501/fee', (route) =>
+    route.fulfill({ status: 403, json: { code: 'FORBIDDEN', message: 'Forbidden' } })
+  );
+  await page.reload();
+  await expect(page.getByTestId('drawer-stage-error')).toBeVisible();
 });

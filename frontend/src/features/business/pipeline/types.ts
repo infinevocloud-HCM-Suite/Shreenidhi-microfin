@@ -30,7 +30,6 @@ export interface StageInfo {
 }
 
 export interface StageEventView {
-  id: number;
   seq: number;
   kind: 'START' | 'COMPLETE' | 'SEND_BACK' | 'REJECT';
   fromStage: string | null;
@@ -323,14 +322,17 @@ export interface ShopVerificationRoundView {
   id: number;
   roundNo: number;
   visitDate: string;
+  visitedBy: number;
+  visitedByName: string;
+  visitedAt: string;
   addressVerified: boolean;
   activityVerified: boolean;
   existenceVerified: boolean;
   result: ShopVerificationResult;
   rejectCause: ShopRejectCause | null;
   remarks: string;
-  verifiedByName: string;
-  verifiedAt: string;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export interface ShopVerificationView {

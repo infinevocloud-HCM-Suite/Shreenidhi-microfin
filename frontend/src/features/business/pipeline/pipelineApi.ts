@@ -44,18 +44,19 @@ export interface ProductOption {
   id: number;
   code: string;
   name: string;
-  active: boolean;
-  defaultProduct: boolean;
-  minAmount: number;
-  maxAmount: number;
   interestRate: number;
   rateBasis: 'MONTHLY' | 'ANNUAL';
+  allowedFrequencies: Array<'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY'>;
+  minAmount: number;
+  maxAmount: number;
+  processingFeePercent: number;
+  feeGstPercent: number;
   allowRateOverride: boolean;
-  repaymentFrequencies: Array<'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY'>;
+  isDefault: boolean;
   ranges: Array<{
     minAmount: number;
     maxAmount: number;
-    allowedTenuresMonths: number[];
+    tenuresMonths: number[];
   }>;
 }
 
@@ -67,11 +68,8 @@ export interface LookupValueDto {
 
 export interface EligibleAgentDto {
   userId: number;
-  username: string;
-  displayName: string;
-  branchId: number;
-  branchName: string;
-  activeLoansCount: number;
+  name: string;
+  heldCount: number;
 }
 
 export const pipelineApi = {
@@ -175,8 +173,11 @@ export const pipelineApi = {
     return res.data;
   },
 
-  async recordTeleVerification(id: number, req: TeleVerificationRequest): Promise<VerificationSummary> {
-    const res = await apiClient.post<VerificationSummary>(
+  async recordTeleVerification(
+    id: number,
+    req: TeleVerificationRequest
+  ): Promise<BusinessApplicationDetail> {
+    const res = await apiClient.post<BusinessApplicationDetail>(
       `/business/applications/${id}/tele-verification`,
       req
     );
@@ -225,9 +226,7 @@ export const pipelineApi = {
   },
 
   async listProducts(): Promise<ProductOption[]> {
-    const res = await apiClient.get<ProductOption[]>('/settings/products', {
-      params: { includeInactive: false },
-    });
+    const res = await apiClient.get<ProductOption[]>('/products');
     return res.data;
   },
 

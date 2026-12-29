@@ -1,4 +1,4 @@
--- backend/src/main/resources/db/migration/V31__T-19_loan_pipeline_screen.sql
+-- backend/src/main/resources/db/migration/V33__T-19_loan_pipeline_screen.sql
 -- T-19: Promote pipeline.application.view to SCREEN and seed Loan Pipeline menu item (BUSINESS until T-43).
 -- created_by = 1 (system user, T-07).
 
