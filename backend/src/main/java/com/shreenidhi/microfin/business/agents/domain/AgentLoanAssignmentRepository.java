@@ -85,6 +85,22 @@ public interface AgentLoanAssignmentRepository extends JpaRepository<AgentLoanAs
         @Param("to") LocalDate to);
 
     @Query("""
+        SELECT a FROM AgentLoanAssignment a
+         WHERE a.loanId IN :loanIds
+           AND a.startDate <= :to
+           AND (a.endDate IS NULL OR a.endDate >= :from)
+           AND (a.plannedEndDate IS NULL OR a.plannedEndDate >= :from)
+         ORDER BY a.loanId ASC,
+                  CASE WHEN a.kind = com.shreenidhi.microfin.business.agents.domain.AssignmentKind.TEMPORARY THEN 0 ELSE 1 END ASC,
+                  a.startDate DESC,
+                  a.id DESC
+        """)
+    List<AgentLoanAssignment> findOverlappingByLoanIdIn(
+        @Param("loanIds") Collection<Long> loanIds,
+        @Param("from") LocalDate from,
+        @Param("to") LocalDate to);
+
+    @Query("""
         SELECT a.id FROM AgentLoanAssignment a
          WHERE a.kind = com.shreenidhi.microfin.business.agents.domain.AssignmentKind.TEMPORARY
            AND a.endedAt IS NULL

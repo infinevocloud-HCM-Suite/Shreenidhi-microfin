@@ -447,16 +447,17 @@ class LoanAccountsIntegrationTest {
 
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(listXlsx.getResponse().getContentAsByteArray()))) {
             Sheet sheet = wb.getSheet("Loan Accounts");
-            assertThat(sheet.getLastRowNum()).isEqualTo(5); // 1 header + 4 rows + 1 Totals row
+            assertThat(sheet.getRow(0).getCell(0).getStringCellValue()).isEqualTo("Shreenidhi Finance");
+            assertThat(sheet.getLastRowNum()).isEqualTo(9); // 4 letterhead rows + 1 header + 4 rows + 1 Totals row
             boolean foundEscaped = false;
-            for (int r = 1; r <= 4; r++) {
+            for (int r = 5; r <= 8; r++) {
                 Row row = sheet.getRow(r);
                 if ("'=Formula Borrower".equals(row.getCell(1).getStringCellValue())) {
                     foundEscaped = true;
                 }
             }
             assertThat(foundEscaped).isTrue();
-            Row totalsRow = sheet.getRow(5);
+            Row totalsRow = sheet.getRow(9);
             assertThat(totalsRow.getCell(0).getStringCellValue()).isEqualTo("Totals");
             assertThat(totalsRow.getCell(9).getNumericCellValue()).isEqualTo(12000.00d);
             assertThat(totalsRow.getCell(10).getNumericCellValue()).isEqualTo(1000.00d);
@@ -481,7 +482,7 @@ class LoanAccountsIntegrationTest {
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(stmtXlsx.getResponse().getContentAsByteArray()))) {
             assertThat(wb.getNumberOfSheets()).isEqualTo(5);
             assertThat(wb.getSheet("Summary")).isNotNull();
-            assertThat(wb.getSheet("Schedule").getRow(2).getCell(0).getCellStyle().getIndention())
+            assertThat(wb.getSheet("Schedule").getRow(6).getCell(0).getCellStyle().getIndention())
                 .isGreaterThan((short) 0);
         }
 
@@ -497,6 +498,12 @@ class LoanAccountsIntegrationTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("EXPORT_LIMIT_EXCEEDED"))
             .andExpect(header().doesNotExist("Content-Disposition"));
+
+        // T-26 I7: T-21 exports log LOAN_ACCOUNTS (XLSX+PDF) and LOAN_STATEMENT (XLSX+PDF); 5,001 failure skips log.
+        Integer logCount = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_core.report_download_log WHERE report_code IN ('LOAN_ACCOUNTS', 'LOAN_STATEMENT')",
+            Integer.class);
+        assertThat(logCount).isEqualTo(4);
     }
 
     @Test // I8
@@ -921,6 +928,7 @@ class LoanAccountsIntegrationTest {
         jdbc.update("DELETE FROM sn_group.member_loan_application");
         jdbc.update("DELETE FROM sn_group.centre");
         jdbc.update("DELETE FROM sn_group.member");
+        jdbc.update("DELETE FROM sn_core.report_download_log");
         jdbc.update("DELETE FROM sn_core.audit_log");
         jdbc.update("DELETE FROM sn_core.number_sequence");
         jdbc.update("DELETE FROM sn_core.loan_product WHERE code LIKE 'T21-%'");

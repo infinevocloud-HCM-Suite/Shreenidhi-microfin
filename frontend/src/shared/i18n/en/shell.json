@@ -21,6 +21,10 @@
     "loan-accounts": "Loan Accounts",
     "loan-status": "Loan status",
     "trial-balance": "Trial balance",
+    "reports": "Reports",
+    "reports-hub": "Reports",
+    "report-schedules": "Report Schedules",
+    "report-downloads": "Download Log",
     "more": "More",
     "loadFailed": "Menu could not be loaded",
     "retry": "Retry"

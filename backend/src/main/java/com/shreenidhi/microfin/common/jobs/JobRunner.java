@@ -90,6 +90,16 @@ public class JobRunner {
         }
     }
 
+    /** Executes {@code body} under the {@link SystemUser#ID} actor when row-level locking replaces {@code job_run_log}. */
+    public <T> T runAsActor(java.util.function.Supplier<T> body) {
+        JobActor.set(SystemUser.ID);
+        try {
+            return body.get();
+        } finally {
+            JobActor.clear();
+        }
+    }
+
     /** Lock outcome: {@code id} of the job_run_log row this run owns, or null with the reason for skipping. */
     private record Lock(Long id, String skipReason) {
         static Lock owned(Long id) {
@@ -118,21 +128,24 @@ public class JobRunner {
             }
             return Lock.owned(created.getId());
         } catch (DataIntegrityViolationException insertFailure) {
-            return tryTakeOverExisting(jobName, runDate, now, insertFailure);
+            Lock lock = tryTakeOverExisting(jobName, runDate, now);
+            if (lock == null) {
+                throw insertFailure;
+            }
+            return lock;
         }
     }
 
     private Lock tryTakeOverExisting(
         String jobName,
         LocalDate runDate,
-        LocalDateTime now,
-        DataIntegrityViolationException insertFailure
+        LocalDateTime now
     ) {
         return requiresNewTx.execute(status -> {
             Optional<JobRunLog> found = repository.findByJobNameAndRunDate(jobName, runDate);
             if (found.isEmpty()) {
-                // not a duplicate key (e.g. job name too long): a real error, never a silent skip
-                throw insertFailure;
+                // not a duplicate key (e.g. job name too long): a real error, caller rethrows insertFailure
+                return null;
             }
             JobRunLog existing = found.get();
             if (existing.getStatus() == JobRunStatus.SUCCESS) {

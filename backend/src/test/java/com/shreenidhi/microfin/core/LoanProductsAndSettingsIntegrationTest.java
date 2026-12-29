@@ -142,6 +142,7 @@ class LoanProductsAndSettingsIntegrationTest {
             .containsExactly("cash.limit_per_agent", "golive.business_date", "golive.group_date",
                 "pipeline.tele_max_attempts",
                 "receipt.bounce_charge", "receipt.bounce_window_days", "receipt.reversal_window_days",
+                "report.email_alert_recipients", "report.email_allowed_domains", "report.email_max_retries",
                 "session.idle_minutes_app", "session.idle_minutes_office", "session.max_active", "session.max_hours");
     }
 
