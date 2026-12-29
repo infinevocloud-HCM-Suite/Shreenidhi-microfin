@@ -363,6 +363,11 @@ test('P1: Admin opens Loan Pipeline, verifies tabs, creates application with Quo
   for (const s of STAGES) {
     await expect(page.getByTestId(`stage-tab-${s.code}`)).toBeVisible();
   }
+  const tabTestIds = await page
+    .getByTestId('pipeline-stage-tabs')
+    .locator('[data-testid^="stage-tab-"]')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')));
+  expect(tabTestIds).toEqual([...STAGES.map((s) => `stage-tab-${s.code}`), 'stage-tab-ALL']);
   await expect(page.getByTestId('pipeline-empty-state')).toBeVisible();
 
   await page.getByTestId('new-application-btn').click();
@@ -506,7 +511,7 @@ test('P2: Verifier approves Documents and completes Tele-verification', async ({
     route.fulfill({ json: [{ code: 'CASH', label: 'Cash', active: true }] })
   );
   await page.route('**/api/business/applications/501/fee', (route) =>
-    route.fulfill({ json: { applicationId: 501, version: 3, sanctionedAmount: 50000, defaultFeePercent: 3, feePercent: 3, feePercentOverriddenBy: null, feeAmount: 1500, gstPercent: 18, gstAmount: 270, totalDue: 1770, status: 'DUE', amountPaid: null, paidOn: null, paymentMode: null, paymentReference: null, collectedBy: null, remarks: null, chargeId: null, receiptId: null } })
+    route.fulfill({ json: { applicationId: 501, version: 3, sanctionedAmount: 50000, defaultFeePercent: 3, feePercent: 3, feePercentOverriddenBy: null, feeAmount: 1500, gstPercent: 18, gstAmount: 270, totalDue: 1770, backdateLimitDays: 3, status: 'DUE', amountPaid: null, paidOn: null, paymentMode: null, paymentReference: null, collectedBy: null, remarks: null, chargeId: null, receiptId: null } })
   );
 
   await page.goto('/app/pipeline?tab=DOCUMENTS&appId=501');
@@ -582,10 +587,10 @@ test('P3: Fee, Shop Verification, and Disbursement complete the loan', async ({ 
     if (route.request().method() === 'POST') {
       feeStatus = 'PAID';
       currentAppRef.value = makeAppDetail({ currentStage: 'SHOP_VERIFICATION', version: 2 });
-      await route.fulfill({ json: { applicationId: 501, version: 2, sanctionedAmount: 50000, defaultFeePercent: 3, feePercent: 3, feePercentOverriddenBy: null, feeAmount: 1500, gstPercent: 18, gstAmount: 270, totalDue: 1770, status: 'PAID', amountPaid: 1770, paidOn: '2026-12-29', paymentMode: 'CASH', paymentReference: null, collectedBy: 1, remarks: null, chargeId: null, receiptId: null } });
+      await route.fulfill({ json: { applicationId: 501, version: 2, sanctionedAmount: 50000, defaultFeePercent: 3, feePercent: 3, feePercentOverriddenBy: null, feeAmount: 1500, gstPercent: 18, gstAmount: 270, totalDue: 1770, backdateLimitDays: 3, status: 'PAID', amountPaid: 1770, paidOn: '2026-12-29', paymentMode: 'CASH', paymentReference: null, collectedBy: 1, remarks: null, chargeId: null, receiptId: null } });
       return;
     }
-    await route.fulfill({ json: { applicationId: 501, version: feeStatus === 'PAID' ? 2 : 1, sanctionedAmount: 50000, defaultFeePercent: 3, feePercent: 3, feePercentOverriddenBy: null, feeAmount: 1500, gstPercent: 18, gstAmount: 270, totalDue: 1770, status: feeStatus, amountPaid: feeStatus === 'PAID' ? 1770 : null, paidOn: feeStatus === 'PAID' ? '2026-12-29' : null, paymentMode: feeStatus === 'PAID' ? 'CASH' : null, paymentReference: null, collectedBy: feeStatus === 'PAID' ? 1 : null, remarks: null, chargeId: null, receiptId: null } });
+    await route.fulfill({ json: { applicationId: 501, version: feeStatus === 'PAID' ? 2 : 1, sanctionedAmount: 50000, defaultFeePercent: 3, feePercent: 3, feePercentOverriddenBy: null, feeAmount: 1500, gstPercent: 18, gstAmount: 270, totalDue: 1770, backdateLimitDays: 3, status: feeStatus, amountPaid: feeStatus === 'PAID' ? 1770 : null, paidOn: feeStatus === 'PAID' ? '2026-12-29' : null, paymentMode: feeStatus === 'PAID' ? 'CASH' : null, paymentReference: null, collectedBy: feeStatus === 'PAID' ? 1 : null, remarks: null, chargeId: null, receiptId: null } });
   });
   await page.route('**/api/business/applications/501/shop-verification', async (route) => {
     if (route.request().method() === 'POST') {
@@ -649,6 +654,12 @@ test('P3: Fee, Shop Verification, and Disbursement complete the loan', async ({ 
 
   await page.goto('/app/pipeline?tab=FEE&appId=501');
   await expect(page.getByTestId('fee-stage-form')).toBeVisible();
+  const minPaidOnDate = new Date();
+  minPaidOnDate.setDate(minPaidOnDate.getDate() - 3);
+  await expect(page.getByTestId('fee-stage-form').locator('input[type="date"]')).toHaveAttribute(
+    'min',
+    minPaidOnDate.toISOString().slice(0, 10)
+  );
   await page.getByTestId('submit-fee-action').click();
 
   await expect(page.getByTestId('shop-stage-form')).toBeVisible();
@@ -697,7 +708,7 @@ test('P4: View-only user sees list and details without stage action buttons', as
   const currentAppRef = { value: makeAppDetail({ currentStage: 'FEE' }) };
   const { consoleErrors, serverErrors } = await setupCommonMocks(page, viewOnlyActions, currentAppRef);
   await page.route('**/api/business/applications/501/fee', (route) =>
-    route.fulfill({ json: { applicationId: 501, version: 1, sanctionedAmount: 50000, defaultFeePercent: 3, feePercent: 3, feePercentOverriddenBy: null, feeAmount: 1500, gstPercent: 18, gstAmount: 270, totalDue: 1770, status: 'DUE', amountPaid: null, paidOn: null, paymentMode: null, paymentReference: null, collectedBy: null, remarks: null, chargeId: null, receiptId: null } })
+    route.fulfill({ json: { applicationId: 501, version: 1, sanctionedAmount: 50000, defaultFeePercent: 3, feePercent: 3, feePercentOverriddenBy: null, feeAmount: 1500, gstPercent: 18, gstAmount: 270, totalDue: 1770, backdateLimitDays: 3, status: 'DUE', amountPaid: null, paidOn: null, paymentMode: null, paymentReference: null, collectedBy: null, remarks: null, chargeId: null, receiptId: null } })
   );
 
   await page.goto('/app/pipeline?tab=FEE&appId=501');
@@ -827,6 +838,7 @@ test('P6: Handles 409 conflict reload, clear filters on empty tab, phone layout,
         gstPercent: 18,
         gstAmount: 270,
         totalDue: 1770,
+        backdateLimitDays: 3,
         status: 'DUE',
         amountPaid: null,
         paidOn: null,
@@ -878,7 +890,7 @@ test('P6: Handles 409 conflict reload, clear filters on empty tab, phone layout,
 
 test('P7: WAIVE disabled without remarks and stage fetch error shown in drawer', async ({ page }) => {
   const currentAppRef = { value: makeAppDetail({ currentStage: 'FEE', version: 1 }) };
-  await setupCommonMocks(page, FULL_ACTIONS, currentAppRef);
+  const { consoleErrors, serverErrors } = await setupCommonMocks(page, FULL_ACTIONS, currentAppRef);
   await page.route('**/api/lookups/PAYMENT_MODE', (route) =>
     route.fulfill({ json: [{ code: 'CASH', label: 'Cash', active: true }] })
   );
@@ -895,6 +907,7 @@ test('P7: WAIVE disabled without remarks and stage fetch error shown in drawer',
         gstPercent: 18,
         gstAmount: 270,
         totalDue: 1770,
+        backdateLimitDays: 3,
         status: 'DUE',
         amountPaid: null,
         paidOn: null,
@@ -921,4 +934,10 @@ test('P7: WAIVE disabled without remarks and stage fetch error shown in drawer',
   );
   await page.reload();
   await expect(page.getByTestId('drawer-stage-error')).toBeVisible();
+
+  const unexpectedConsoleErrors = consoleErrors.filter(
+    (msg) => !msg.includes('status of 403 (Forbidden)')
+  );
+  expect(unexpectedConsoleErrors).toEqual([]);
+  expect(serverErrors).toEqual([]);
 });
