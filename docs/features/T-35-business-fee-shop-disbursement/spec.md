@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED (PR #111, 2026-12-29) |
 | Phase | C. Business loans (C3) — `docs/order-of-work.md` |
 | Loan type | Business |
 | Branch | `feature/T-35-business-fee-shop-disbursement` (from `develop`) |
-| PR | #… |
+| PR | [#111](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/111) |
 | Depends on | `T-34` (MERGED #90), `T-54` (MERGED #100 — creates `processing_fee`, `shop_verification`, `disbursement` and updates `application_file` CHECK), `T-09` (MERGED #45), `T-08` (MERGED #50), `T-36` (MERGED #59), `T-47` (MERGED #28), `T-32` (MERGED #29) |
 | Size | **L (8 days)** |
 | Approved by / date | Owner, 2026-12-23 |
