@@ -256,6 +256,7 @@ class DashboardIntegrationTest {
             .andExpect(jsonPath("$.overdueLoans").value(1))
             .andExpect(jsonPath("$.penaltyDue").value(150.00));
 
+        verify(reportJdbc, atLeast(1)).inSnapshot(org.mockito.ArgumentMatchers.any());
         verify(reportJdbc, atLeast(1)).queryForObject(anyString(), anyMap(), org.mockito.ArgumentMatchers.any());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sn_core.report_download_log", Integer.class)).isZero();
 
@@ -277,8 +278,15 @@ class DashboardIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.scopeEmpty").value(true))
             .andExpect(jsonPath("$.activeLoans").value(0))
+            .andExpect(jsonPath("$.inTenure").value(0))
+            .andExpect(jsonPath("$.tenureOver").value(0))
             .andExpect(jsonPath("$.fundsDeployed").value(0.00))
-            .andExpect(jsonPath("$.outstanding").value(0.00));
+            .andExpect(jsonPath("$.outstanding").value(0.00))
+            .andExpect(jsonPath("$.outstandingPrincipal").value(0.00))
+            .andExpect(jsonPath("$.outstandingInterest").value(0.00))
+            .andExpect(jsonPath("$.overdueAmount").value(0.00))
+            .andExpect(jsonPath("$.overdueLoans").value(0))
+            .andExpect(jsonPath("$.penaltyDue").value(0.00));
 
         // I7: OWN agent sees only l1 (assignment ended yesterday on l2 excluded)
         mockMvc.perform(get("/api/dashboard/portfolio").with(authentication(ownAuth)))
@@ -326,6 +334,7 @@ class DashboardIntegrationTest {
 
         // I8: from=to=today -> expected 2000 (1000+1000), collected 600 (1000 - 400 reversal), efficiency = 30.0,
         // loansDue=2, loansCollected=1, loansPending=1, receipts=1, overdueAtEnd=1400 (1000 on l2Today + 400 reopened on l2Past)
+        clearInvocations(reportJdbc);
         MvcResult dashTodayRes = mockMvc.perform(get("/api/dashboard/collection").with(authentication(allAuth)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.from").value(today.toString()))
@@ -340,6 +349,8 @@ class DashboardIntegrationTest {
             .andExpect(jsonPath("$.loansPending").value(1))
             .andExpect(jsonPath("$.receipts").value(1))
             .andReturn();
+        verify(reportJdbc, atLeast(1)).inSnapshot(org.mockito.ArgumentMatchers.any());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sn_core.report_download_log", Integer.class)).isZero();
         JsonNode dashToday = objectMapper.readTree(dashTodayRes.getResponse().getContentAsString());
 
         // I9: Parity with GET /api/collection/summary for today
@@ -535,11 +546,14 @@ class DashboardIntegrationTest {
             .andExpect(jsonPath("$.expected").value(1000.00))
             .andExpect(jsonPath("$.loansDue").value(1));
 
+        clearInvocations(reportJdbc);
         MvcResult grpPipe = mockMvc.perform(get("/api/dashboard/pipeline").with(authentication(allGrp)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.pendingByStage.length()").value(5))
             .andReturn();
         assertThat(grpPipe.getResponse().getContentAsString()).doesNotContain("SHOP_VERIFICATION");
+        verify(reportJdbc, atLeast(1)).inSnapshot(org.mockito.ArgumentMatchers.any());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sn_core.report_download_log", Integer.class)).isZero();
     }
 
     private Branch saveBranch(Long regionId, String code, String name) {

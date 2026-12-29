@@ -130,6 +130,7 @@ test.describe('T-22 dashboard screen', () => {
     await expect(page.getByTestId('dashboard-no-sections')).toContainText(
       'Your role has no dashboard figures.',
     );
+    await expect(page.getByRole('link', { name: 'loans' })).toBeVisible();
     await expect(page.getByTestId('period-today')).toHaveCount(0);
     expect(dashboardCalls).toEqual([]);
   });
@@ -275,7 +276,7 @@ test.describe('T-22 dashboard screen', () => {
     );
   });
 
-  test('P6: portfolio 500 error shows section Retry while other sections render; Retry recovers', async ({
+  test('P6: portfolio 500 error shows section Retry while other sections render; 403 hides section; Retry recovers', async ({
     page,
   }) => {
     let portfolioCalls = 0;
@@ -306,14 +307,25 @@ test.describe('T-22 dashboard screen', () => {
       await route.fulfill({ json: makeCollectionPayload() });
     });
     await page.route('**/api/dashboard/pipeline**', async (route) => {
-      await route.fulfill({ json: makePipelinePayload() });
+      await route.fulfill({
+        status: 403,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          type: 'about:blank',
+          title: 'Forbidden',
+          status: 403,
+          detail: 'Denied',
+          code: 'FORBIDDEN',
+          requestId: 'req-403-pipe',
+        }),
+      });
     });
 
     await page.goto('/app/home');
 
     await expect(page.getByTestId('dashboard-section-portfolio-retry')).toBeVisible();
     await expect(page.getByTestId('card-expected-value')).toBeVisible();
-    await expect(page.getByTestId('card-submitted-value')).toBeVisible();
+    await expect(page.getByTestId('dashboard-section-pipeline')).toHaveCount(0);
 
     await page.getByTestId('dashboard-section-portfolio-retry').click();
     await expect(page.getByTestId('card-funds-deployed-value')).toHaveText('₹1,00,000');
@@ -322,7 +334,12 @@ test.describe('T-22 dashboard screen', () => {
   test('P7: card links navigate when actions held and are plain without those actions', async ({
     page,
   }) => {
-    await seedDashboardUser(page, [...ALL_DASHBOARD_ACTIONS, 'loan.account.view', 'collection.view']);
+    await seedDashboardUser(page, [
+      ...ALL_DASHBOARD_ACTIONS,
+      'loan.account.view',
+      'collection.view',
+      'report.overdue_emi.view',
+    ]);
     await page.route('**/api/me/branches**', async (route) => {
       await route.fulfill({ json: { scope: 'OWN', branches: [] } });
     });
@@ -341,12 +358,17 @@ test.describe('T-22 dashboard screen', () => {
     await expect(page).toHaveURL(/\/app\/loans\?status=OVERDUE,NPA$/);
 
     await page.goto('/app/home');
+    await page.getByTestId('card-penalty-due').locator('a').click();
+    await expect(page).toHaveURL(/\/app\/reports\?tab=overdue-emi$/);
+
+    await page.goto('/app/home');
     await page.getByTestId('collection-section-link').click();
     await expect(page).toHaveURL(/\/app\/collection$/);
 
     await seedDashboardUser(page, ALL_DASHBOARD_ACTIONS);
     await page.goto('/app/home');
     await expect(page.getByTestId('card-overdue-amount').locator('a')).toHaveCount(0);
+    await expect(page.getByTestId('card-penalty-due').locator('a')).toHaveCount(0);
     await expect(page.getByTestId('collection-section-link')).toHaveCount(0);
   });
 

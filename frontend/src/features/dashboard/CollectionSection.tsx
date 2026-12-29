@@ -14,16 +14,17 @@ export interface CollectionSectionProps {
   from?: string;
   to?: string;
   branchId?: number;
+  enabled?: boolean;
 }
 
 export function CollectionSection({
   from,
   to,
   branchId,
+  enabled = true,
 }: CollectionSectionProps) {
   const { t } = useTranslation(['dashboard']);
   const canCollectionScreen = useCan('collection.view');
-  const canOverdueReport = useCan('report.overdue_emi.view');
 
   const [data, setData] = useState<CollectionCards | null>(null);
   const [loading, setLoading] = useState(true);
@@ -43,8 +44,9 @@ export function CollectionSection({
   }, [from, to, branchId]);
 
   useEffect(() => {
+    if (!enabled) return;
     void load();
-  }, [load]);
+  }, [enabled, load]);
 
   const periodSub = data
     ? data.from === data.to
@@ -115,7 +117,6 @@ export function CollectionSection({
               label={t('dashboard:collection.overdueAtEnd')}
               value={formatMoney(data.overdueAtEnd)}
               subLine={periodSub}
-              to={canOverdueReport ? '/app/reports?tab=overdue-emi' : undefined}
             />
           </Grid>
           <Grid size={{ xs: 6, sm: 6, md: 3 }}>

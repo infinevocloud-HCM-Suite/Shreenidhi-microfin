@@ -16,6 +16,7 @@ export interface PortfolioSectionProps {
 export function PortfolioSection({ branchId }: PortfolioSectionProps) {
   const { t } = useTranslation(['dashboard']);
   const canLoans = useCan('loan.account.view');
+  const canOverdueReport = useCan('report.overdue_emi.view');
 
   const [data, setData] = useState<PortfolioCards | null>(null);
   const [loading, setLoading] = useState(true);
@@ -99,6 +100,7 @@ export function PortfolioSection({ branchId }: PortfolioSectionProps) {
               label={t('dashboard:portfolio.penaltyDue')}
               value={formatMoney(data.penaltyDue)}
               subLine={asOfText}
+              to={canOverdueReport ? '/app/reports?tab=overdue-emi' : undefined}
             />
           </Grid>
         </>

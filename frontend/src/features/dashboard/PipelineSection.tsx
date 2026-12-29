@@ -12,12 +12,14 @@ export interface PipelineSectionProps {
   from?: string;
   to?: string;
   branchId?: number;
+  enabled?: boolean;
 }
 
 export function PipelineSection({
   from,
   to,
   branchId,
+  enabled = true,
 }: PipelineSectionProps) {
   const { t } = useTranslation(['dashboard']);
 
@@ -39,8 +41,9 @@ export function PipelineSection({
   }, [from, to, branchId]);
 
   useEffect(() => {
+    if (!enabled) return;
     void load();
-  }, [load]);
+  }, [enabled, load]);
 
   const periodSub = data
     ? data.from === data.to

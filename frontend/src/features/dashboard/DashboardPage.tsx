@@ -40,13 +40,15 @@ export function DashboardPage() {
   const canPipeline = useCan('dashboard.pipeline.view');
   const anySectionVisible = canPortfolio || canCollection || canPipeline;
 
-  const branchPermission = canCollection
-    ? 'dashboard.collection.view'
-    : canPipeline
-      ? 'dashboard.pipeline.view'
-      : 'dashboard.portfolio.view';
-  const { branches, scope } = useMyBranches(branchPermission, anySectionVisible);
-  const showBranchPicker = scope === 'ALL' || (scope === 'BRANCH' && branches.length >= 2);
+  const portfolioBranches = useMyBranches('dashboard.portfolio.view', canPortfolio);
+  const collectionBranches = useMyBranches('dashboard.collection.view', canCollection);
+  const pipelineBranches = useMyBranches('dashboard.pipeline.view', canPipeline);
+
+  const multiBranchSource = [collectionBranches, pipelineBranches, portfolioBranches].find(
+    (b) => b.scope === 'ALL' || (b.scope === 'BRANCH' && b.branches.length >= 2),
+  );
+  const showBranchPicker = Boolean(multiBranchSource);
+  const branches = multiBranchSource?.branches ?? [];
 
   const period = parsePeriod(searchParams.get('period'));
   const rawFrom = searchParams.get('from');
@@ -58,15 +60,26 @@ export function DashboardPage() {
   const todayIso = today.format('YYYY-MM-DD');
   const monthStartIso = today.startOf('month').format('YYYY-MM-DD');
 
+  const isCustomValid = useMemo(() => {
+    if (period !== 'custom') return true;
+    if (!rawFrom || !rawTo) return false;
+    const f = dayjs.tz(rawFrom, APP_TIMEZONE);
+    const tEnd = dayjs.tz(rawTo, APP_TIMEZONE);
+    if (!f.isValid() || !tEnd.isValid()) return false;
+    if (tEnd.isAfter(today, 'day')) return false;
+    if (f.isAfter(tEnd, 'day')) return false;
+    return tEnd.diff(f, 'day') + 1 <= 366;
+  }, [period, rawFrom, rawTo, today]);
+
   const resolvedRange = useMemo<{ from?: string; to?: string }>(() => {
     if (period === 'month') {
       return { from: monthStartIso, to: todayIso };
     }
-    if (period === 'custom' && rawFrom && rawTo) {
+    if (period === 'custom' && rawFrom && rawTo && isCustomValid) {
       return { from: rawFrom, to: rawTo };
     }
     return {};
-  }, [period, monthStartIso, todayIso, rawFrom, rawTo]);
+  }, [period, monthStartIso, todayIso, rawFrom, rawTo, isCustomValid]);
 
   function handlePeriodChange(next: DashboardPeriodPreset) {
     if (next === 'today') {
@@ -222,6 +235,7 @@ export function DashboardPage() {
               from={resolvedRange.from}
               to={resolvedRange.to}
               branchId={branchId}
+              enabled={isCustomValid}
             />
           ) : null}
 
@@ -231,6 +245,7 @@ export function DashboardPage() {
               from={resolvedRange.from}
               to={resolvedRange.to}
               branchId={branchId}
+              enabled={isCustomValid}
             />
           ) : null}
         </>
