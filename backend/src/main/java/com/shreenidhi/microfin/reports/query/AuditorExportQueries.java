@@ -285,7 +285,7 @@ final class AuditorExportQueries {
                    COALESCE(alloc.other_paid, 0.00) AS other_paid,
                    r.emi_only,
                    r.collected_by,
-                   r.reversal_of_receipt_id,
+                   r.reverses_receipt_id,
                    r.reference
               FROM {schema}.loan_receipt r
               JOIN {schema}.loan_account l ON l.id = r.loan_id

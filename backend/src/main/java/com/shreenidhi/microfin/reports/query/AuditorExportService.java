@@ -392,7 +392,7 @@ public class AuditorExportService {
 
             SqlWithParams receiptSql = AuditorExportQueries.receipts(loanType, range.from(), range.to(), status);
             List<ExportRow> receipts = reportJdbc.query(receiptSql.sql(), receiptSql.params(), (rs, n) -> {
-                Long reversalOf = (Long) rs.getObject("reversal_of_receipt_id");
+                Long reversalOf = (Long) rs.getObject("reverses_receipt_id");
                 Long collectedBy = (Long) rs.getObject("collected_by");
                 return new ExportRow(0, Arrays.asList(
                     rs.getString("receipt_number"),
