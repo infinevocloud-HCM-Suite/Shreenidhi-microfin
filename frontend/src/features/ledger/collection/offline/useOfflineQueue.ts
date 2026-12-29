@@ -64,6 +64,8 @@ export function useOfflineQueue(onSyncedAny?: () => void): OfflineQueueState {
   const [syncing, setSyncing] = useState(false);
 
   const syncingRef = useRef(false);
+  // Set when an item is enqueued or retried while a pass is running, so the pass runs once more.
+  const enqueuedDuringSyncRef = useRef(false);
   const onSyncedAnyRef = useRef(onSyncedAny);
   onSyncedAnyRef.current = onSyncedAny;
 
@@ -103,15 +105,19 @@ export function useOfflineQueue(onSyncedAny?: () => void): OfflineQueueState {
     syncingRef.current = true;
     setSyncing(true);
     try {
-      const result = await syncPendingReceipts({
-        owner,
-        loadItems: listQueueItems,
-        saveItem: putQueueItem,
-        postReceipt: receiptsApi.postReceipt,
-        onProgress: () => {
-          void refreshItems();
-        },
-      });
+      let result: SyncQueueResult;
+      do {
+        enqueuedDuringSyncRef.current = false;
+        result = await syncPendingReceipts({
+          owner,
+          loadItems: listQueueItems,
+          saveItem: putQueueItem,
+          postReceipt: receiptsApi.postReceipt,
+          onProgress: () => {
+            void refreshItems();
+          },
+        });
+      } while (enqueuedDuringSyncRef.current && !result.stoppedByNetwork);
       await refreshItems();
       if (result.syncedCount > 0) {
         onSyncedAnyRef.current?.();
@@ -123,7 +129,8 @@ export function useOfflineQueue(onSyncedAny?: () => void): OfflineQueueState {
     }
   }, [owner, storageAvailable, refreshItems]);
 
-  const hasPending = items.some((i) => i.status === 'PENDING');
+  // SYNCING counts as pending so items left mid-request by an app kill are recovered on reload.
+  const hasPending = items.some((i) => i.status === 'PENDING' || i.status === 'SYNCING');
   useEffect(() => {
     if (isOnline && hasPending && !syncingRef.current) {
       void syncNow();
@@ -151,6 +158,7 @@ export function useOfflineQueue(onSyncedAny?: () => void): OfflineQueueState {
         syncedReceipt: null,
       };
       await putQueueItem(item);
+      if (syncingRef.current) enqueuedDuringSyncRef.current = true;
       await refreshItems();
       return item;
     },
@@ -165,6 +173,7 @@ export function useOfflineQueue(onSyncedAny?: () => void): OfflineQueueState {
         status: 'PENDING',
         lastError: null,
       });
+      if (syncingRef.current) enqueuedDuringSyncRef.current = true;
       await refreshItems();
       if (typeof navigator === 'undefined' || navigator.onLine) {
         await syncNow();
@@ -237,13 +246,18 @@ export function useOfflineQueue(onSyncedAny?: () => void): OfflineQueueState {
   );
   const failedCount = useMemo(() => items.filter((i) => i.status === 'FAILED').length, [items]);
   const syncedCount = useMemo(() => items.filter((i) => i.status === 'SYNCED').length, [items]);
+  // Spec rule 5: banner amount covers PENDING (incl. SYNCING) + FAILED items.
+  const unsyncedItems = useMemo(
+    () => items.filter((i) => i.status !== 'SYNCED'),
+    [items],
+  );
   const pendingTotalAmount = useMemo(
     () =>
-      pendingItems.reduce(
+      unsyncedItems.reduce(
         (sumPaise, i) => sumPaise + Math.round((Number(i.payload.amount) || 0) * 100),
         0,
       ) / 100,
-    [pendingItems],
+    [unsyncedItems],
   );
 
   const queuedAmountByLoanId = useMemo(() => {

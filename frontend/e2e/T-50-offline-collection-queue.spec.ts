@@ -117,7 +117,7 @@ async function seedSession(page: Page, actions: string[]) {
   );
 }
 
-async function mockCollectionApis(page: Page, state = { offline: false }) {
+async function mockCollectionApis(page: Page, state: { offline: boolean; duesCalls?: number } = { offline: false }) {
   await page.route('**/api/me/branches*', async (route) => {
     await route.fulfill({
       json: {
@@ -136,6 +136,7 @@ async function mockCollectionApis(page: Page, state = { offline: false }) {
   });
 
   await page.route('**/api/collection/dues*', async (route) => {
+    state.duesCalls = (state.duesCalls ?? 0) + 1;
     if (state.offline) {
       await route.abort('internetdisconnected');
       return;
@@ -191,7 +192,7 @@ test.describe('T-50 Offline collection queue on the phone', () => {
 
   test('E2E-1 & E2E-2: queue receipt offline and auto-sync when back online', async ({ page, context }) => {
     const errors = trackErrors(page);
-    const networkState = { offline: false };
+    const networkState: { offline: boolean; duesCalls?: number } = { offline: false };
     await seedSession(page, ['home.view', 'collection.view', 'collection.record']);
     await mockCollectionApis(page, networkState);
 
@@ -236,6 +237,7 @@ test.describe('T-50 Offline collection queue on the phone', () => {
 
     await page.goto('/app/collection');
     await expect(page.getByTestId('due-card-BL-2026-101')).toBeVisible();
+    const duesCallsBeforeOffline = networkState.duesCalls ?? 0;
 
     // Go offline after dues + payment modes are cached.
     networkState.offline = true;
@@ -262,6 +264,8 @@ test.describe('T-50 Offline collection queue on the phone', () => {
 
     await expect(page.getByTestId('offline-queue-banner')).toContainText('0 pending');
     await expect(page.getByTestId('offline-queue-banner')).toContainText('1 synced');
+    // E2E-2: dues are re-fetched after a successful sync.
+    await expect.poll(() => networkState.duesCalls ?? 0).toBeGreaterThan(duesCallsBeforeOffline);
     expect(postedRequestIds).toHaveLength(1);
     expect(postedRequestIds[0]).toMatch(/^[0-9a-zA-Z-]{8,64}$/);
 
@@ -308,8 +312,9 @@ test.describe('T-50 Offline collection queue on the phone', () => {
     await expect(page.getByTestId('offline-queue-drawer')).toContainText('Cash in hand limit of 5000 reached');
 
     await page.getByRole('button', { name: 'Retry' }).click();
+    await expect.poll(() => postedRequestIds.length).toBe(2);
+    await expect(page.getByTestId('offline-queue-banner')).toContainText('1 failed');
     await expect(page.getByTestId('offline-queue-drawer')).toContainText('Cash in hand limit of 5000 reached');
-    expect(postedRequestIds).toHaveLength(2);
     expect(postedRequestIds[0]).toMatch(/^[0-9a-zA-Z-]{8,64}$/);
     expect(postedRequestIds[1]).toBe(postedRequestIds[0]);
 

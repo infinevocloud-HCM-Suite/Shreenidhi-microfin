@@ -270,7 +270,9 @@ export function DuesTab({
         setData(res);
         setCachedAt(null);
         setLoading(false);
-        if (!qVal && page === 0) {
+        // Cache only the unfiltered first page so the offline list is never a filtered subset.
+        const branchFiltered = typeof values.branchId === 'string' && values.branchId !== '';
+        if (!qVal && page === 0 && statusesVal.length === 0 && heldByVal === null && !branchFiltered) {
           void saveDuesCache(res.content);
         }
       })
@@ -287,7 +289,7 @@ export function DuesTab({
     return () => {
       active = false;
     };
-  }, [branchVal, heldByVal, statusesVal, qVal, page, size, sort, isOnline, loadDuesCache, saveDuesCache, t]);
+  }, [branchVal, heldByVal, statusesVal, qVal, page, size, sort, isOnline, loadDuesCache, saveDuesCache, values.branchId, t]);
 
   useEffect(() => fetchDues(), [fetchDues, refreshTick]);
 

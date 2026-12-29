@@ -57,7 +57,7 @@ export function OfflineQueueDrawer({
   const isPhone = useMediaQuery(theme.breakpoints.down('md'));
   const confirm = useConfirm();
 
-  const hasPending = items.some((i) => i.status === 'PENDING');
+  const hasPending = items.some((i) => i.status === 'PENDING' || i.status === 'SYNCING');
   const hasSynced = items.some((i) => i.status === 'SYNCED');
 
   const handleDiscard = async (item: QueuedReceiptItem) => {

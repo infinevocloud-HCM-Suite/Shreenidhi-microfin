@@ -71,7 +71,7 @@ N/A (Backend) — Reuses existing `PostReceiptRequest` (`requestId`, `amount`, `
 
 Frontend TypeScript types (new module `frontend/src/features/ledger/collection/offline/`):
 - `QueuedReceiptItem`: `id` (string = `requestId`), `userId`, `loanType`, `loanId`, `loanNumber`, `borrowerName`, `branchId`, `payload` (`PostReceiptRequest`), `status` (`'PENDING' | 'SYNCING' | 'SYNCED' | 'FAILED'`), `createdAt` (ISO string), `retryCount` (number), `lastError` (`{ code: string; detail: string } | null`), `syncedReceipt` (`ReceiptResponse | null`).
-- `DuesSnapshot`: `key` (`${userId}:${loanType}`), `rows` (`DueLoanRow[]`), `cachedAt` (ISO string).
+- `DuesSnapshot`: `ownerKey` (`${userId}:${loanType}`), `rows` (`DueLoanRow[]`), `cachedAt` (ISO string).
 
 ## 7. Endpoints
 N/A — No new backend endpoints. Sync posts to existing `POST /api/loans/{loanId}/receipts` (`collection.record`) and reads `GET /api/collection/dues` (`collection.view`), `GET /api/collection/summary` (`collection.view`), and `GET /api/lookups/PAYMENT_MODE` (`lookup.read`).
@@ -80,7 +80,7 @@ N/A — No new backend endpoints. Sync posts to existing `POST /api/loans/{loanI
 N/A (Backend) — Existing `PostingService.postReceipt` (`backend/src/main/java/com/shreenidhi/microfin/ledger/posting/PostingService.java:93-190`) handles `requestId` deduplication (`findByLoanIdAndRequestId` → `handleReplay`), scope check, `CashLimitGuard`, journal posting, and audit.
 
 Frontend queue & sync service (`frontend/src/features/ledger/collection/offline/`):
-1. `offlineDb.ts`: thin IndexedDB wrapper (DB name `sn_offline_collection_v1`, object stores `receiptQueue` keyed by `id` with index `by_owner (userId, loanType, createdAt)`, `duesCache` keyed by `ownerKey`, `modesCache` keyed by `ownerKey`).
+1. `offlineDb.ts`: thin IndexedDB wrapper (DB name `sn_offline_collection_v1`, object stores `receiptQueue` keyed by `id` with index `by_owner (userId, loanType)` (FIFO order by `createdAt` applied in memory), `duesCache` keyed by `ownerKey`, `modesCache` keyed by `ownerKey`).
 2. `useOfflineQueue.ts`: React hook subscribing to queue state for `(userId, loanType)`, `navigator.onLine` (`online`/`offline` events), and exposing `enqueue`, `syncNow`, `retryItem`, `discardItem`, `clearSynced`.
 3. `syncQueue.ts`: single-flight sequential FIFO processor over `PENDING` items for `(userId, loanType)`.
 
