@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | F2 (`docs/order-of-work.md`, F. Group loans) |
 | Loan type | Group |
 | Branch | `feature/T-42-centres` (from `develop`) |
