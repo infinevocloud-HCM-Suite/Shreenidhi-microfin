@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD (`feature/T-52-document-tele-verification`) |
+| Status | MERGED (PR #113, 2026-12-29) |
 | Phase | C. Business loans (C2) — `docs/order-of-work.md` (split out of `T-34`, owner 2026-12-22, decision D4) |
 | Loan type | Business |
 | Branch | `feature/T-52-document-tele-verification` (from `develop`) |
-| PR | #… |
+| PR | #113 (merged to `develop` and `main` 2026-12-29) |
 | Depends on | `T-34` (application, guarantors, files, `BusinessStageSubjectPort`; must be MERGED), `T-47` (MERGED #28), `T-33` (MERGED #68), `T-32` (MERGED #29); decisions D4, D5 (owner 2026-12-22, **DECIDED**); open question `F5` (**decided by the owner 2026-12-22**, §15) |
 | Size | **L (6 days)** |
 | Approved by / date | Owner, 2026-12-22 |
@@ -412,7 +412,7 @@ endpoint the forms read. No frontend file changes, so no Playwright file in this
 | I15 | `SEND_BACK` to `DOCUMENTS`; to `APPLY`; to `FEE` | `pipeline.tele_verification.act` | `DOCUMENTS / SENT_BACK`; `APPLY / SENT_BACK`; `400 STAGE_NOT_EARLIER` |
 | I16 | Stale `version` on `tele-verification` after send-back and return | `pipeline.tele_verification.act` | `409 CONFLICT` |
 | I17 | Generic `POST /api/pipeline/applications/{id}/reject` and `/send-back` at `DOCUMENTS`; same at `TELE_VERIFICATION`; generic reject at a business stage the port allows (state set to `FEE`) | stage action | `400 USE_STAGE_ENDPOINT` ×4; allowed stage `200`; user without the stage action → `403` |
-| I18 | `StageEngineIntegrationTest` / `StageNoGroupPortIntegrationTest` (existing, `InMemoryStageSubjectPort` default `true`) | — | unchanged, still green |
+| I18 | `StageEngineIntegrationTest` / `StageNoGroupPortIntegrationTest` (existing, `InMemoryStageSubjectPort` default `true`) | — | unchanged, still green; the `USE_STAGE_ENDPOINT` refusal of rule 11 is covered by `DocumentTeleVerificationIntegrationTest` (generic send-back at `DOCUMENTS`) and `T-34` I17 (I18a) |
 | I18a | `T-34`'s integration tests that leave `DOCUMENTS` through the generic endpoints (`T-34` I11 send-back, I17 reject) | — | switched to `documents/verify` `CORRECTION` / `REJECTED`; `T-34` I17 becomes the `USE_STAGE_ENDPOINT` case |
 | I19 | `PUT` setting `pipeline.tele_max_attempts = 0`; `= 5` then 4th and 5th failed calls | settings action, tele action | `400 INVALID_SETTING`; 4th and 5th accepted, 6th refused |
 | I20 | `GET …/verification` | `pipeline.application.view` BRANCH | checklist, rounds, attempts, `failedCount` / `attemptsLeft` per subject; out-of-scope → `403` |
