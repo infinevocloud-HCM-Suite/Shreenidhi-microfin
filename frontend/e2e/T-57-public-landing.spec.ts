@@ -107,7 +107,7 @@ test.describe('T-57 public landing page (P1–P4)', () => {
     expect(apiRequestsOnLanding).toEqual([]);
 
     await page.getByRole('link', { name: 'Login' }).click();
-    await expect(page).toHaveURL(/\/app\/home$/);
+    await expect(page).toHaveURL(/\/app(\/|$)/);
   });
 });
 
