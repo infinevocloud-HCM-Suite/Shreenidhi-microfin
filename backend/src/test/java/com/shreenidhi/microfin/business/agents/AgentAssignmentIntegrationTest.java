@@ -674,14 +674,15 @@ class AgentAssignmentIntegrationTest {
         ), "viewer", "Plain Viewer");
         Authentication ownManage = mgrAuth(manager, DataScope.OWN, Set.of(branch1.getId()));
 
-        // view-only: reads work, the five manage endpoints answer 403
+        // view-only: reads (including eligible-agents) work, the four write endpoints answer 403
         mockMvc.perform(get("/api/business/agent-assignments/agents").with(authentication(viewOnly)))
             .andExpect(status().isOk());
         String assignBody = "{\"loanIds\":[1],\"agentUserId\":1,\"kind\":\"PERMANENT\"}";
         String moveBody = "{\"loanIds\":[1],\"toAgentUserId\":1,\"kind\":\"PERMANENT\"}";
         mockMvc.perform(get("/api/business/agent-assignments/eligible-agents")
                 .param("branchId", branch1.getId().toString()).with(authentication(viewOnly)))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$").isArray());
         mockMvc.perform(post("/api/business/agent-assignments/assign").with(authentication(viewOnly))
                 .contentType(MediaType.APPLICATION_JSON).content(assignBody))
             .andExpect(status().isForbidden());

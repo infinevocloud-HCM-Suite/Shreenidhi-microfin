@@ -51,7 +51,7 @@ public class AgentAssignmentController {
     }
 
     @GetMapping("/eligible-agents")
-    @PreAuthorize("hasAuthority('" + AgentAssignmentPermissions.MANAGE + "')")
+    @PreAuthorize("hasAuthority('" + AgentAssignmentPermissions.VIEW + "')")
     public List<EligibleAgent> eligibleAgents(
         @RequestParam(required = false) Long loanId,
         @RequestParam(required = false) Long branchId
