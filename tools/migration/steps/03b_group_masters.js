@@ -9,7 +9,9 @@ const {
   normalizeMeetingDay,
   normalizeMeetingTime,
   normalizeGender,
-  normalizeMaritalStatus
+  normalizeMaritalStatus,
+  normalizeNomineeRelation,
+  toMoneyDecimal
 } = require('../lib/normalize');
 
 const REQUIRED_GROUP_TABLES = [
@@ -22,7 +24,6 @@ const REQUIRED_GROUP_TABLES = [
 ];
 
 const SYSTEM_USER_ID = 1;
-const TODAY_SQL = 'CURDATE()';
 
 async function inTransaction(pool, fn) {
   const conn = await pool.getConnection();
@@ -55,12 +56,12 @@ async function rowGuard(conn, write, onReject) {
   }
 }
 
-async function getColumns(pool, schema, table) {
+async function tableExists(pool, schema, table) {
   const [rows] = await pool.query(
-    `SELECT column_name AS col FROM information_schema.columns WHERE table_schema = ? AND table_name = ?`,
+    `SELECT COUNT(*) AS cnt FROM information_schema.tables WHERE table_schema = ? AND table_name = ?`,
     [schema, table]
   );
-  return new Set(rows.map((r) => String(r.col ?? r.COLUMN_NAME ?? r.column_name).toLowerCase()));
+  return Number(rows[0].cnt) > 0;
 }
 
 async function verifyTargetTables(pool) {
@@ -74,15 +75,6 @@ async function verifyTargetTables(pool) {
   }
 }
 
-function pick(row, ...keys) {
-  for (const k of keys) {
-    if (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') {
-      return row[k];
-    }
-  }
-  return null;
-}
-
 function toIsoDate(raw) {
   if (!raw) return null;
   const s = String(raw).trim();
@@ -90,24 +82,25 @@ function toIsoDate(raw) {
   return m ? m[1] : null;
 }
 
-function toNonNegativeAmount(raw) {
-  if (raw === null || raw === undefined || raw === '') return null;
-  const n = Number(raw);
-  if (!Number.isFinite(n) || n < 0) return null;
-  return n.toFixed(2);
+function toIsoDateTime(raw) {
+  if (!raw) return null;
+  const s = String(raw).trim();
+  const m = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}:\d{2}))?/.exec(s);
+  if (!m) return null;
+  return `${m[1]} ${m[2] || '00:00:00'}`;
 }
 
-function splitName(fullName) {
-  const cleaned = cleanText(fullName, 240);
-  if (!cleaned) return { first: 'Unknown', middle: null, last: null };
-  const parts = cleaned.split(' ');
-  if (parts.length === 1) return { first: parts[0].slice(0, 80), middle: null, last: null };
-  if (parts.length === 2) return { first: parts[0].slice(0, 80), middle: null, last: parts[1].slice(0, 80) };
-  return {
-    first: parts[0].slice(0, 80),
-    middle: parts.slice(1, -1).join(' ').slice(0, 80),
-    last: parts[parts.length - 1].slice(0, 80)
-  };
+function parsePositiveInt(raw) {
+  if (raw === null || raw === undefined) return null;
+  const s = String(raw).trim();
+  if (!/^\d+$/.test(s)) return null;
+  const n = Number(s);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+function joinNameParts(first, middle, last) {
+  const parts = [cleanText(first, 80), cleanText(middle, 80), cleanText(last, 80)].filter(Boolean);
+  return parts.length ? parts.join(' ').slice(0, 150) : null;
 }
 
 function normalizeSizeRequestStatus(raw) {
@@ -131,12 +124,28 @@ async function loadIdMaps(pool) {
   }
   const [branches] = await pool.query(`SELECT id, code FROM sn_core.branch`);
   const branchCodeById = new Map(branches.map((b) => [Number(b.id), String(b.code)]));
+  const branchIdByCode = new Map(branches.map((b) => [String(b.code).trim().toUpperCase(), Number(b.id)]));
+
+  // Fallback for `--step all --loan-type group` when migration_id_map has no BRANCH rows yet.
+  const branchMap = byKindId.get('BRANCH') || new Map();
+  if (await tableExists(pool, 'sn_legacy', 'branch')) {
+    const [legacyBranches] = await pool.query(`SELECT id, branch_id FROM sn_legacy.branch`);
+    for (const lb of legacyBranches) {
+      const id = Number(lb.id);
+      if (branchMap.has(id)) continue;
+      const code = cleanText(lb.branch_id, 20);
+      if (code && branchIdByCode.has(code.toUpperCase())) {
+        branchMap.set(id, branchIdByCode.get(code.toUpperCase()));
+      }
+    }
+  }
+
   const [users] = await pool.query(`SELECT id, employee_code FROM sn_core.users WHERE employee_code IS NOT NULL`);
   for (const u of users) {
     userByCode.set(String(u.employee_code).trim().toUpperCase(), Number(u.id));
   }
   return {
-    branchMap: byKindId.get('BRANCH') || new Map(),
+    branchMap,
     userMap: byKindId.get('USER') || new Map(),
     userByCode,
     branchCodeById
@@ -158,21 +167,26 @@ async function syncGroupSettings(conn) {
   const res = await syncProductFromLegacy(conn, 'group', 'GL-STD', 'golive.group_date');
   const after = await getProductSnapshot(conn, 'GL-STD');
   let auditWritten = 0;
-  if (res.updated && JSON.stringify(before) !== JSON.stringify(after)) {
+  const beforeJson = JSON.stringify(before);
+  const afterJson = JSON.stringify(after);
+  if (res.updated && beforeJson !== afterJson) {
     const [prod] = await conn.query(`SELECT id FROM sn_core.loan_product WHERE code = 'GL-STD'`);
     const [existing] = await conn.query(
-      `SELECT COUNT(*) AS cnt FROM sn_core.audit_log
+      `SELECT after_json FROM sn_core.audit_log
         WHERE schema_name = 'sn_core' AND table_name = 'loan_product' AND row_id = ?
           AND action = 'SETTING' AND reason = 'legacy group settings imported'
-          AND JSON_UNQUOTE(JSON_EXTRACT(after_json, '$.interestRate')) = ?`,
-      [prod[0].id, after ? after.interestRate : '']
+        ORDER BY id DESC LIMIT 1`,
+      [prod[0].id]
     );
-    if (Number(existing[0].cnt) === 0) {
+    const prevAfter = existing.length
+      ? (typeof existing[0].after_json === 'string' ? existing[0].after_json : JSON.stringify(existing[0].after_json))
+      : null;
+    if (prevAfter !== afterJson) {
       await conn.execute(
         `INSERT INTO sn_core.audit_log
            (at, user_id, schema_name, table_name, row_id, action, before_json, after_json, reason, created_at, created_by)
          VALUES (NOW(3), ?, 'sn_core', 'loan_product', ?, 'SETTING', ?, ?, 'legacy group settings imported', NOW(3), ?)`,
-        [SYSTEM_USER_ID, prod[0].id, JSON.stringify(before), JSON.stringify(after), SYSTEM_USER_ID]
+        [SYSTEM_USER_ID, prod[0].id, beforeJson, afterJson, SYSTEM_USER_ID]
       );
       auditWritten = 1;
     }
@@ -181,13 +195,28 @@ async function syncGroupSettings(conn) {
 }
 
 async function copyCentres(conn, pool, runId, maps, sampleLimit) {
-  const cols = await getColumns(pool, 'sn_legacy', 'center');
-  if (!cols.size) return { centresCopied: 0, centresSkipped: 0, centreIdMap: new Map(), centreBranchMap: new Map(), legacyCodeToId: new Map(), centresRaw: [] };
+  if (!(await tableExists(pool, 'sn_legacy', 'center'))) {
+    return {
+      centresCopied: 0,
+      centresSkipped: 0,
+      centreIdMap: new Map(),
+      centreBranchMap: new Map(),
+      centreCreatedDateMap: new Map(),
+      centreSizeMap: new Map(),
+      legacyCodeToId: new Map(),
+      centresRaw: []
+    };
+  }
 
   const limitSql = sampleLimit != null ? ` LIMIT ${Number(sampleLimit)}` : '';
-  const [rows] = await conn.query(`SELECT * FROM sn_legacy.center ORDER BY id${limitSql}`);
+  const [rows] = await conn.query(
+    `SELECT id, center_id, center_name, branch_id, collection_day, collection_time, agent_id, center_size, status, created_at
+       FROM sn_legacy.center ORDER BY id${limitSql}`
+  );
   const centreIdMap = new Map();
   const centreBranchMap = new Map();
+  const centreCreatedDateMap = new Map();
+  const centreSizeMap = new Map();
   const legacyCodeToId = new Map();
   let centresCopied = 0;
   let centresSkipped = 0;
@@ -196,28 +225,43 @@ async function copyCentres(conn, pool, runId, maps, sampleLimit) {
     const legacyId = Number(r.id);
     const legacyKey = `CTR-${legacyId}`;
     const legacyCode = cleanText(r.center_id, 50) || legacyKey;
-    const rawDay = pick(r, 'meeting_day', 'center_meeting_day');
+    const rawDay = r.collection_day;
     const meetingDay = normalizeMeetingDay(rawDay);
     if (!meetingDay) {
-      await recordDiff(pool, runId, 'GROUP', 'CENTRE_BAD_MEETING_DAY', legacyKey, 'meeting_day', String(rawDay ?? 'NULL'), 'SKIPPED', 'INVALID_MEETING_DAY');
+      await recordDiff(
+        pool, runId, 'GROUP', 'CENTRE_BAD_MEETING_DAY', legacyKey, 'collection_day',
+        rawDay ? 'INVALID' : 'MISSING', 'SKIPPED', 'INVALID_MEETING_DAY'
+      );
       centresSkipped++;
       continue;
     }
     const targetBranchId = maps.branchMap.get(Number(r.branch_id));
     if (!targetBranchId) {
-      await recordDiff(pool, runId, 'GROUP', 'CENTRE_MISSING_BRANCH', legacyKey, 'branch_id', String(r.branch_id ?? 'NULL'), 'SKIPPED', 'MISSING_BRANCH');
+      await recordDiff(
+        pool, runId, 'GROUP', 'CENTRE_MISSING_BRANCH', legacyKey, 'branch_id',
+        r.branch_id ? String(r.branch_id) : 'MISSING', 'SKIPPED', 'MISSING_BRANCH'
+      );
       centresSkipped++;
       continue;
     }
     const branchCode = maps.branchCodeById.get(targetBranchId) || 'B000';
-    const centreNumber = String(pick(r, 'center_id') || `${branchCode}-C${String(legacyId).padStart(4, '0')}`).slice(0, 30);
+    const centreNumber = String(cleanText(r.center_id, 30) || `${branchCode}-C${String(legacyId).padStart(4, '0')}`).slice(0, 30);
     const name = cleanText(r.center_name, 150) || `Centre ${legacyId}`;
-    const meetingTime = normalizeMeetingTime(pick(r, 'meeting_time'));
-    const meetingPlace = cleanText(pick(r, 'meeting_place', 'address'), 255);
-    const minMembers = Math.max(1, Number(pick(r, 'min_members', 'min_size')) || 1);
-    const maxMembers = Math.max(minMembers, Number(pick(r, 'max_members', 'max_size', 'center_size')) || 10);
-    const rawStatus = String(pick(r, 'status') || 'ACTIVE').trim().toUpperCase();
-    const status = ['ACTIVE', 'INACTIVE', 'CLOSED'].includes(rawStatus) ? rawStatus : 'ACTIVE';
+    const meetingTime = normalizeMeetingTime(r.collection_time);
+    const parsedSize = parsePositiveInt(r.center_size);
+    const maxMembers = parsedSize || 10;
+    const rawStatus = r.status ? String(r.status).trim().toUpperCase() : null;
+    let status = 'ACTIVE';
+    if (rawStatus) {
+      if (['ACTIVE', 'INACTIVE', 'CLOSED'].includes(rawStatus)) {
+        status = rawStatus;
+      } else {
+        await recordDiff(
+          pool, runId, 'GROUP', 'CENTRE_STATUS_UNKNOWN', legacyKey, 'status',
+          'INVALID', 'ACTIVE', 'UNKNOWN_STATUS_DEFAULTED'
+        );
+      }
+    }
 
     await rowGuard(
       conn,
@@ -234,13 +278,15 @@ async function copyCentres(conn, pool, runId, maps, sampleLimit) {
             `INSERT INTO sn_group.centre
                (centre_number, name, branch_id, meeting_day, meeting_time, meeting_place,
                 max_members, min_members, status, migrated_from, created_at, created_by)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(3), ?)`,
-            [centreNumber, name, targetBranchId, meetingDay, meetingTime, meetingPlace, maxMembers, minMembers, status, String(legacyId), SYSTEM_USER_ID]
+             VALUES (?, ?, ?, ?, ?, NULL, ?, 1, ?, ?, NOW(3), ?)`,
+            [centreNumber, name, targetBranchId, meetingDay, meetingTime, maxMembers, status, String(legacyId), SYSTEM_USER_ID]
           );
           targetId = Number(ins.insertId);
         }
         centreIdMap.set(legacyId, targetId);
         centreBranchMap.set(legacyId, targetBranchId);
+        centreCreatedDateMap.set(legacyId, toIsoDate(r.created_at));
+        centreSizeMap.set(legacyId, parsedSize);
         legacyCodeToId.set(legacyCode, legacyId);
         legacyCodeToId.set(String(legacyId), legacyId);
         await upsertIdMap(conn, 'CENTRE', legacyId, legacyCode, 'sn_group', 'centre', targetId);
@@ -253,7 +299,16 @@ async function copyCentres(conn, pool, runId, maps, sampleLimit) {
     );
   }
 
-  return { centresCopied, centresSkipped, centreIdMap, centreBranchMap, legacyCodeToId, centresRaw: rows };
+  return {
+    centresCopied,
+    centresSkipped,
+    centreIdMap,
+    centreBranchMap,
+    centreCreatedDateMap,
+    centreSizeMap,
+    legacyCodeToId,
+    centresRaw: rows
+  };
 }
 
 async function copyCentreAgents(conn, pool, runId, maps, centreCtx) {
@@ -265,14 +320,25 @@ async function copyCentreAgents(conn, pool, runId, maps, centreCtx) {
     const targetCentreId = centreCtx.centreIdMap.get(legacyId);
     if (!targetCentreId) continue;
     const legacyKey = `CTR-${legacyId}`;
-    const rawAgent = pick(r, 'agent_id', 'agent_user_id', 'assigned_agent_id');
+    const rawAgent = r.agent_id;
     const agentUserId = resolveUserId(rawAgent, maps);
     if (!agentUserId) {
-      await recordDiff(pool, runId, 'GROUP', 'CENTRE_NO_AGENT', legacyKey, 'agent_id', rawAgent ? 'UNMAPPED' : 'NULL', 'NO_AGENT', 'AGENT_MISSING_OR_UNMAPPED');
+      await recordDiff(
+        pool, runId, 'GROUP', 'CENTRE_NO_AGENT', legacyKey, 'agent_id',
+        rawAgent ? 'UNMAPPED' : 'MISSING', 'NO_AGENT', 'AGENT_MISSING_OR_UNMAPPED'
+      );
       centresNoAgent++;
       continue;
     }
-    const startDate = toIsoDate(pick(r, 'created_at', 'start_date'));
+    const startDate = toIsoDate(r.created_at);
+    if (!startDate) {
+      await recordDiff(
+        pool, runId, 'GROUP', 'CENTRE_AGENT_MISSING_DATE', legacyKey, 'created_at',
+        'MISSING', 'SKIPPED', 'MISSING_DATE'
+      );
+      centresNoAgent++;
+      continue;
+    }
 
     await rowGuard(
       conn,
@@ -290,10 +356,8 @@ async function copyCentreAgents(conn, pool, runId, maps, centreCtx) {
         await conn.execute(
           `INSERT INTO sn_group.centre_agent
              (centre_id, agent_user_id, start_date, end_date, reason, migrated_from, created_at, created_by)
-           VALUES (?, ?, ${startDate ? '?' : TODAY_SQL}, NULL, 'Migrated from legacy', ?, NOW(3), ?)`,
-          startDate
-            ? [targetCentreId, agentUserId, startDate, String(legacyId), SYSTEM_USER_ID]
-            : [targetCentreId, agentUserId, String(legacyId), SYSTEM_USER_ID]
+           VALUES (?, ?, ?, NULL, 'Migrated from legacy', ?, NOW(3), ?)`,
+          [targetCentreId, agentUserId, startDate, String(legacyId), SYSTEM_USER_ID]
         );
         agentsCopied++;
       },
@@ -309,23 +373,28 @@ async function copyCentreAgents(conn, pool, runId, maps, centreCtx) {
 function buildMemberCentreLookup(mappingRows, centreCtx) {
   const byMember = new Map();
   for (const m of mappingRows) {
-    const rawCtr = pick(m, 'center_id');
-    const rawMem = pick(m, 'member_id');
-    if (rawCtr === null || rawMem === null) continue;
-    const legCtrId = centreCtx.legacyCodeToId.get(String(rawCtr).trim());
+    if (m.center_id == null || m.member_id == null) continue;
+    const legCtrId = centreCtx.legacyCodeToId.get(String(m.center_id).trim());
     if (legCtrId === undefined) continue;
-    const key = String(rawMem).trim();
+    const key = String(m.member_id).trim();
     if (!byMember.has(key)) byMember.set(key, []);
-    const status = String(pick(m, 'status') || 'ACTIVE').trim().toUpperCase();
-    const isActive = status !== 'INACTIVE' && status !== 'LEFT' && !toIsoDate(pick(m, 'left_on', 'leave_date'));
+    const status = String(m.status || 'ACTIVE').trim().toUpperCase();
+    const isActive = status !== 'INACTIVE' && status !== 'LEFT';
     byMember.get(key).push({ legCtrId, isActive });
   }
   return byMember;
 }
 
 async function copyMembers(conn, pool, runId, maps, centreCtx, mappingRows, sampleLimit) {
-  const cols = await getColumns(pool, 'sn_legacy', 'members');
-  if (!cols.size) return { membersCopied: 0, membersSkipped: 0, membersFlaggedReview: 0, memberIdMap: new Map(), memberCodeToId: new Map() };
+  if (!(await tableExists(pool, 'sn_legacy', 'members'))) {
+    return {
+      membersCopied: 0,
+      membersSkipped: 0,
+      membersFlaggedReview: 0,
+      memberIdMap: new Map(),
+      memberCodeToId: new Map()
+    };
+  }
 
   const memberCentres = buildMemberCentreLookup(mappingRows, centreCtx);
   const limitSql = sampleLimit != null ? ` LIMIT ${Number(sampleLimit)}` : '';
@@ -349,7 +418,7 @@ async function copyMembers(conn, pool, runId, maps, centreCtx, mappingRows, samp
     const links = memberCentres.get(legacyCode) || memberCentres.get(String(legacyId)) || [];
     const chosen = links.find((l) => l.isActive) || links[0];
     if (!chosen) {
-      await recordDiff(pool, runId, 'GROUP', 'MEMBER_NO_CENTRE', legacyKey, 'centre_id', 'NONE', 'SKIPPED', 'MISSING_CENTRE');
+      await recordDiff(pool, runId, 'GROUP', 'MEMBER_NO_CENTRE', legacyKey, 'center_id', 'NONE', 'SKIPPED', 'MISSING_CENTRE');
       membersSkipped++;
       continue;
     }
@@ -360,18 +429,24 @@ async function copyMembers(conn, pool, runId, maps, centreCtx, mappingRows, samp
       continue;
     }
 
-    const rawAadhaar = pick(r, 'aadhaar_number', 'aadhar', 'aadhaar');
+    const rawAadhaar = r.aadhaar_card_number;
     const aadhaar = normalizeAadhaar(rawAadhaar);
-    const rawPhone = pick(r, 'phone', 'phone_no', 'mobile');
+    const rawPhone = r.phone_no;
     const phone = normalizeIndianPhone(rawPhone);
     let needsReview = 0;
-    if ((rawAadhaar !== null && !aadhaar) || !aadhaar) {
+    if (!aadhaar) {
       needsReview = 1;
-      await recordDiff(pool, runId, 'GROUP', 'MEMBER_IDENTITY_REVIEW', legacyKey, 'aadhaar', rawAadhaar ? 'INVALID' : 'MISSING', 'NULL_NEEDS_REVIEW', 'INVALID_AADHAAR');
+      await recordDiff(
+        pool, runId, 'GROUP', 'MEMBER_IDENTITY_REVIEW', legacyKey, 'aadhaar_card_number',
+        rawAadhaar ? 'INVALID' : 'MISSING', 'NULL_NEEDS_REVIEW', 'INVALID_AADHAAR'
+      );
     }
-    if ((rawPhone !== null && !phone) || !phone) {
+    if (!phone) {
       needsReview = 1;
-      await recordDiff(pool, runId, 'GROUP', 'MEMBER_IDENTITY_REVIEW', legacyKey, 'phone', rawPhone ? 'INVALID' : 'MISSING', 'NULL_NEEDS_REVIEW', 'INVALID_PHONE');
+      await recordDiff(
+        pool, runId, 'GROUP', 'MEMBER_IDENTITY_REVIEW', legacyKey, 'phone_no',
+        rawPhone ? 'INVALID' : 'MISSING', 'NULL_NEEDS_REVIEW', 'INVALID_PHONE'
+      );
     }
 
     const [existingMig] = await conn.query(
@@ -388,17 +463,16 @@ async function copyMembers(conn, pool, runId, maps, centreCtx, mappingRows, samp
     }
 
     if (aadhaar && usedAadhaar.has(aadhaar)) {
-      await recordDiff(pool, runId, 'GROUP', 'MEMBER_DUPLICATE_AADHAAR', legacyKey, 'aadhaar', 'DUPLICATE', 'SKIPPED', 'DUPLICATE_AADHAAR');
+      await recordDiff(pool, runId, 'GROUP', 'MEMBER_DUPLICATE_AADHAAR', legacyKey, 'aadhaar_card_number', 'DUPLICATE', 'SKIPPED', 'DUPLICATE_AADHAAR');
       membersSkipped++;
       continue;
     }
 
-    const rawFirst = pick(r, 'first_name');
-    const nameParts = rawFirst
-      ? { first: cleanText(rawFirst, 80), middle: cleanText(pick(r, 'middle_name'), 80), last: cleanText(pick(r, 'last_name'), 80) }
-      : splitName(pick(r, 'name', 'full_name', 'member_name') || `Member ${legacyId}`);
+    const firstName = cleanText(r.first_name, 80) || `Member ${legacyId}`;
+    const middleName = cleanText(r.middle_name, 80);
+    const lastName = cleanText(r.last_name, 80);
     const branchCode = maps.branchCodeById.get(targetBranchId) || 'B000';
-    const memberNumber = String(pick(r, 'member_id') || `${branchCode}-M${String(legacyId).padStart(5, '0')}`).slice(0, 30);
+    const memberNumber = String(cleanText(r.member_id, 30) || `${branchCode}-M${String(legacyId).padStart(5, '0')}`).slice(0, 30);
 
     await rowGuard(
       conn,
@@ -406,23 +480,42 @@ async function copyMembers(conn, pool, runId, maps, centreCtx, mappingRows, samp
         const [ins] = await conn.execute(
           `INSERT INTO sn_group.member
              (member_number, aadhaar_number, pan_number, first_name, middle_name, last_name,
-              date_of_birth, gender, marital_status, phone, present_address_line1, present_pincode,
-              monthly_income, branch_id, status, needs_review, migrated_from, created_at, created_by)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, NOW(3), ?)`,
+              father_name, mother_name, spouse_name, date_of_birth, gender, marital_status,
+              religion, category, sub_caste, phone, house_type,
+              present_address_line1, present_address_line2, present_pincode,
+              permanent_address_line1, permanent_address_line2, permanent_pincode,
+              years_at_address, monthly_income, occupation_details,
+              branch_id, status, needs_review, migrated_from, created_at, created_by)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, NOW(3), ?)`,
           [
             memberNumber,
             aadhaar,
-            normalizePan(pick(r, 'pan_number', 'pan')),
-            nameParts.first,
-            nameParts.middle,
-            nameParts.last,
-            toIsoDate(pick(r, 'date_of_birth', 'dob')),
-            normalizeGender(pick(r, 'gender')),
-            normalizeMaritalStatus(pick(r, 'marital_status')),
+            normalizePan(r.pan_card_number),
+            firstName,
+            middleName,
+            lastName,
+            cleanText(r.father_name, 150),
+            cleanText(r.mother_name, 150),
+            cleanText(r.spouse_name, 150),
+            toIsoDate(r.date_of_birth),
+            normalizeGender(r.gender),
+            normalizeMaritalStatus(r.marital_status),
+            cleanText(r.religion, 40),
+            cleanText(r.category, 40),
+            cleanText(r.sub_caste, 80),
             phone,
-            cleanText(pick(r, 'present_address_line1', 'address'), 250),
-            normalizePincode(pick(r, 'present_pincode', 'pincode')),
-            toNonNegativeAmount(pick(r, 'monthly_income')),
+            cleanText(r.house_type, 40),
+            cleanText(r.present_address_line1, 250),
+            cleanText(r.present_address_line2, 250),
+            normalizePincode(r.present_pincode),
+            cleanText(r.permanent_address_line1, 250),
+            cleanText(r.permanent_address_line2, 250),
+            normalizePincode(r.permanent_pincode),
+            r.years_at_address !== null && r.years_at_address !== undefined && Number.isInteger(Number(r.years_at_address))
+              ? Number(r.years_at_address)
+              : null,
+            toMoneyDecimal(r.monthly_income),
+            cleanText(r.occupation_details, 255),
             targetBranchId,
             needsReview,
             String(legacyId),
@@ -449,8 +542,9 @@ async function copyMembers(conn, pool, runId, maps, centreCtx, mappingRows, samp
 }
 
 async function copyNominees(conn, pool, runId, memberCtx) {
-  const cols = await getColumns(pool, 'sn_legacy', 'nominees');
-  if (!cols.size) return { nomineesCopied: 0, nomineesSkipped: 0 };
+  if (!(await tableExists(pool, 'sn_legacy', 'nominees'))) {
+    return { nomineesCopied: 0, nomineesSkipped: 0 };
+  }
 
   const [rows] = await conn.query(`SELECT * FROM sn_legacy.nominees ORDER BY id`);
   let nomineesCopied = 0;
@@ -462,6 +556,7 @@ async function copyNominees(conn, pool, runId, memberCtx) {
     const legMemId = Number(r.member_id);
     const targetMemberId = memberCtx.memberIdMap.get(legMemId);
     if (!targetMemberId) {
+      await recordDiff(pool, runId, 'GROUP', 'NOMINEE_SKIPPED', legacyKey, 'member_id', `MEM-${legMemId}`, 'SKIPPED', 'MEMBER_SKIPPED');
       nomineesSkipped++;
       continue;
     }
@@ -477,25 +572,32 @@ async function copyNominees(conn, pool, runId, memberCtx) {
           await upsertIdMap(conn, 'NOMINEE', legacyId, cleanText(r.nominee_id, 50) || legacyKey, 'sn_group', 'nominee', Number(existing[0].id));
           return;
         }
-        const name = cleanText(pick(r, 'name', 'nominee_name'), 150) || `Nominee ${legacyId}`;
-        const relation = cleanText(pick(r, 'relation', 'relationship'), 40) || 'OTHER';
+        const name = joinNameParts(r.nominee_first_name, r.nominee_middle_name, r.nominee_last_name) || `Nominee ${legacyId}`;
+        const rel = normalizeNomineeRelation(r.nominee_relation);
         const [ins] = await conn.execute(
           `INSERT INTO sn_group.nominee
-             (member_id, name, relation, phone, aadhaar_number, pan_number, date_of_birth,
-              gender, marital_status, address_line1, pincode, migrated_from, created_at, created_by)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(3), ?)`,
+             (member_id, name, relation, relation_other, father_name, mother_name, spouse_name,
+              date_of_birth, gender, marital_status, occupation_details, phone, aadhaar_number,
+              pan_number, address_line1, address_line2, pincode, migrated_from, created_at, created_by)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(3), ?)`,
           [
             targetMemberId,
             name,
-            relation.toUpperCase(),
-            normalizeIndianPhone(pick(r, 'phone', 'phone_no', 'mobile')),
-            normalizeAadhaar(pick(r, 'aadhaar_number', 'aadhar', 'aadhaar')),
-            normalizePan(pick(r, 'pan_number', 'pan')),
-            toIsoDate(pick(r, 'date_of_birth', 'dob')),
-            normalizeGender(pick(r, 'gender')),
-            normalizeMaritalStatus(pick(r, 'marital_status')),
-            cleanText(pick(r, 'address_line1', 'address'), 250),
-            normalizePincode(pick(r, 'pincode')),
+            rel.code,
+            rel.other,
+            cleanText(r.nominee_father_name, 150),
+            cleanText(r.nominee_mother_name, 150),
+            cleanText(r.nominee_spouse_name, 150),
+            toIsoDate(r.nominee_dob),
+            normalizeGender(r.nominee_gender),
+            normalizeMaritalStatus(r.nominee_marital_status),
+            cleanText(r.nominee_occupation_details, 255),
+            normalizeIndianPhone(r.nominee_phone),
+            normalizeAadhaar(r.nominee_adhaar),
+            normalizePan(r.nominee_pan),
+            cleanText(r.nominee_address_line1, 250),
+            cleanText(r.nominee_address_line2, 250),
+            normalizePincode(r.nominee_pincode),
             String(legacyId),
             SYSTEM_USER_ID
           ]
@@ -516,14 +618,16 @@ async function copyNominees(conn, pool, runId, memberCtx) {
 async function copyCentreMembers(conn, pool, runId, centreCtx, memberCtx, mappingRows) {
   if (!mappingRows.length) return { centreMembersCopied: 0, centreMembersSkipped: 0, doubleActiveMembers: 0 };
 
-  // T-14 rule 8: count active rows per member; if > 1, list and copy NONE as active.
+  // T-14 rule 8: if a member is active in two or more centres, list and drop both rows (neither copied as active).
   const activeCount = new Map();
   for (const m of mappingRows) {
-    const legMemId = memberCtx.memberCodeToId.get(String(pick(m, 'member_id') || '').trim());
+    if (!centreCtx.legacyCodeToId.has(String(m.center_id || '').trim())) continue;
+    const legMemId = memberCtx.memberCodeToId.get(String(m.member_id || '').trim());
     if (legMemId === undefined) continue;
-    const status = String(pick(m, 'status') || 'ACTIVE').trim().toUpperCase();
-    const isActive = status !== 'INACTIVE' && status !== 'LEFT' && !toIsoDate(pick(m, 'left_on', 'leave_date'));
-    if (isActive) activeCount.set(legMemId, (activeCount.get(legMemId) || 0) + 1);
+    const status = String(m.status || 'ACTIVE').trim().toUpperCase();
+    if (status !== 'INACTIVE' && status !== 'LEFT') {
+      activeCount.set(legMemId, (activeCount.get(legMemId) || 0) + 1);
+    }
   }
 
   const flaggedDouble = new Set();
@@ -534,33 +638,51 @@ async function copyCentreMembers(conn, pool, runId, centreCtx, memberCtx, mappin
   for (const m of mappingRows) {
     const legacyId = Number(m.id);
     const legacyKey = `CM-${legacyId}`;
-    const legCtrId = centreCtx.legacyCodeToId.get(String(pick(m, 'center_id') || '').trim());
-    const legMemId = memberCtx.memberCodeToId.get(String(pick(m, 'member_id') || '').trim());
+    const legCtrId = centreCtx.legacyCodeToId.get(String(m.center_id || '').trim());
+    const legMemId = memberCtx.memberCodeToId.get(String(m.member_id || '').trim());
     const targetCentreId = legCtrId !== undefined ? centreCtx.centreIdMap.get(legCtrId) : null;
     const targetMemberId = legMemId !== undefined ? memberCtx.memberIdMap.get(legMemId) : null;
-    if (!targetCentreId || !targetMemberId) {
+    if (!targetCentreId) {
+      await recordDiff(pool, runId, 'GROUP', 'CENTRE_MEMBER_SKIPPED', legacyKey, 'center_id', 'MISSING', 'SKIPPED', 'CENTRE_SKIPPED');
+      centreMembersSkipped++;
+      continue;
+    }
+    if (!targetMemberId) {
+      await recordDiff(pool, runId, 'GROUP', 'CENTRE_MEMBER_SKIPPED', legacyKey, 'member_id', 'MISSING', 'SKIPPED', 'MEMBER_SKIPPED');
       centreMembersSkipped++;
       continue;
     }
 
-    const status = String(pick(m, 'status') || 'ACTIVE').trim().toUpperCase();
-    const rawLeft = toIsoDate(pick(m, 'left_on', 'leave_date'));
-    const isActive = status !== 'INACTIVE' && status !== 'LEFT' && !rawLeft;
+    const status = String(m.status || 'ACTIVE').trim().toUpperCase();
+    const isActive = status !== 'INACTIVE' && status !== 'LEFT';
 
     if (isActive && (activeCount.get(legMemId) || 0) > 1) {
       if (!flaggedDouble.has(legMemId)) {
         flaggedDouble.add(legMemId);
         doubleActiveMembers++;
-        await recordDiff(pool, runId, 'GROUP', 'MEMBER_DOUBLE_ACTIVE_CENTRE', `MEM-${legMemId}`, 'active_centres', String(activeCount.get(legMemId)), 'NONE_ACTIVE', 'DOUBLE_ACTIVE_CENTRE');
+        await recordDiff(
+          pool, runId, 'GROUP', 'MEMBER_DOUBLE_ACTIVE_CENTRE', `MEM-${legMemId}`,
+          'active_centres', String(activeCount.get(legMemId)), 'NONE_ACTIVE', 'DOUBLE_ACTIVE_CENTRE'
+        );
       }
       centreMembersSkipped++;
       continue;
     }
 
-    const joinedOn = toIsoDate(pick(m, 'joined_on', 'created_at', 'join_date')) || '2026-01-01';
-    let leftOn = isActive ? null : (rawLeft || joinedOn);
-    if (leftOn && leftOn < joinedOn) leftOn = joinedOn;
-    const isLeader = Number(pick(m, 'is_leader')) === 1 ? 1 : 0;
+    const updatedDate = toIsoDate(m.updated_at);
+    const joinedOn = updatedDate || centreCtx.centreCreatedDateMap.get(legCtrId) || null;
+    if (!joinedOn) {
+      await recordDiff(pool, runId, 'GROUP', 'CENTRE_MEMBER_MISSING_DATE', legacyKey, 'joined_on', 'MISSING', 'SKIPPED', 'MISSING_DATE');
+      centreMembersSkipped++;
+      continue;
+    }
+    if (!isActive && !updatedDate) {
+      await recordDiff(pool, runId, 'GROUP', 'CENTRE_MEMBER_MISSING_DATE', legacyKey, 'left_on', 'MISSING', 'SKIPPED', 'MISSING_DATE');
+      centreMembersSkipped++;
+      continue;
+    }
+    const leftOn = isActive ? null : updatedDate;
+    const isLeader = Number(m.is_leader) === 1 ? 1 : 0;
 
     await rowGuard(
       conn,
@@ -574,7 +696,7 @@ async function copyCentreMembers(conn, pool, runId, centreCtx, memberCtx, mappin
           `INSERT INTO sn_group.centre_member
              (centre_id, member_id, is_leader, joined_on, left_on, leave_reason, migrated_from, created_at, created_by)
            VALUES (?, ?, ?, ?, ?, ?, ?, NOW(3), ?)`,
-          [targetCentreId, targetMemberId, isLeader, joinedOn, leftOn, leftOn ? cleanText(pick(m, 'leave_reason'), 200) || 'Migrated inactive' : null, String(legacyId), SYSTEM_USER_ID]
+          [targetCentreId, targetMemberId, isLeader, joinedOn, leftOn, leftOn ? 'Migrated inactive' : null, String(legacyId), SYSTEM_USER_ID]
         );
         centreMembersCopied++;
       },
@@ -589,38 +711,79 @@ async function copyCentreMembers(conn, pool, runId, centreCtx, memberCtx, mappin
 }
 
 async function copySizeRequests(conn, pool, runId, maps, centreCtx) {
-  const cols = await getColumns(pool, 'sn_legacy', 'center_size_request');
-  if (!cols.size) return { sizeRequestsCopied: 0, sizeRequestsSkipped: 0 };
+  if (!(await tableExists(pool, 'sn_legacy', 'center_size_request'))) {
+    return { sizeRequestsCopied: 0, sizeRequestsSkipped: 0 };
+  }
 
-  const [rows] = await conn.query(`SELECT * FROM sn_legacy.center_size_request ORDER BY id`);
+  const [rows] = await conn.query(
+    `SELECT id, center_id, requested_value, reason, status, created_by, created_at, updated_by, updated_at, rejection_reason
+       FROM sn_legacy.center_size_request ORDER BY id`
+  );
   let sizeRequestsCopied = 0;
   let sizeRequestsSkipped = 0;
 
   for (const r of rows) {
     const legacyId = Number(r.id);
     const legacyKey = `CSR-${legacyId}`;
-    const legCtrId = centreCtx.legacyCodeToId.get(String(pick(r, 'center_id') || '').trim());
+    const legCtrId = centreCtx.legacyCodeToId.get(String(r.center_id || '').trim());
     const targetCentreId = legCtrId !== undefined ? centreCtx.centreIdMap.get(legCtrId) : null;
     if (!targetCentreId) {
+      await recordDiff(pool, runId, 'GROUP', 'SIZE_REQ_SKIPPED', legacyKey, 'center_id', 'MISSING', 'SKIPPED', 'CENTRE_SKIPPED');
       sizeRequestsSkipped++;
       continue;
     }
 
-    const currentSize = Number(pick(r, 'current_size')) || 10;
-    const requestedSize = Number(pick(r, 'requested_size')) || 0;
+    const currentSize = centreCtx.centreSizeMap.get(legCtrId);
+    if (!currentSize) {
+      await recordDiff(pool, runId, 'GROUP', 'SIZE_REQ_INVALID', legacyKey, 'center_size', 'MISSING', 'SKIPPED', 'MISSING_CURRENT_SIZE');
+      sizeRequestsSkipped++;
+      continue;
+    }
+    const requestedSize = parsePositiveInt(r.requested_value);
+    if (!requestedSize) {
+      await recordDiff(pool, runId, 'GROUP', 'SIZE_REQ_INVALID', legacyKey, 'requested_value', 'INVALID', 'SKIPPED', 'NON_NUMERIC_SIZE');
+      sizeRequestsSkipped++;
+      continue;
+    }
     if (requestedSize <= currentSize) {
-      await recordDiff(pool, runId, 'GROUP', 'SIZE_REQ_INVALID', legacyKey, 'requested_size', String(requestedSize), 'SKIPPED', 'SIZE_NOT_LARGER');
+      await recordDiff(pool, runId, 'GROUP', 'SIZE_REQ_INVALID', legacyKey, 'requested_value', String(requestedSize), 'SKIPPED', 'SIZE_NOT_LARGER');
       sizeRequestsSkipped++;
       continue;
     }
 
-    const status = normalizeSizeRequestStatus(pick(r, 'status'));
-    const requestedBy = resolveUserId(pick(r, 'requested_by'), maps) || SYSTEM_USER_ID;
-    const decidedBy = status === 'PENDING' ? null : (resolveUserId(pick(r, 'decided_by', 'approved_by'), maps) || SYSTEM_USER_ID);
-    const decidedAt = status === 'PENDING' ? null : (pick(r, 'decided_at', 'updated_at', 'created_at') || '2026-01-01 00:00:00');
+    const requestedAt = toIsoDateTime(r.created_at);
+    if (!requestedAt) {
+      await recordDiff(pool, runId, 'GROUP', 'SIZE_REQ_INVALID', legacyKey, 'created_at', 'MISSING', 'SKIPPED', 'MISSING_DATE');
+      sizeRequestsSkipped++;
+      continue;
+    }
+
+    const status = normalizeSizeRequestStatus(r.status);
+    let requestedBy = resolveUserId(r.created_by, maps);
+    if (!requestedBy) {
+      await recordDiff(pool, runId, 'GROUP', 'USER_UNMAPPED_FALLBACK', legacyKey, 'created_by', r.created_by ? 'UNMAPPED' : 'MISSING', 'SYSTEM_USER', 'USER_UNMAPPED');
+      requestedBy = SYSTEM_USER_ID;
+    }
+
+    let decidedBy = null;
+    let decidedAt = null;
+    if (status !== 'PENDING') {
+      decidedAt = toIsoDateTime(r.updated_at);
+      if (!decidedAt) {
+        await recordDiff(pool, runId, 'GROUP', 'SIZE_REQ_INVALID', legacyKey, 'updated_at', 'MISSING', 'SKIPPED', 'MISSING_DATE');
+        sizeRequestsSkipped++;
+        continue;
+      }
+      decidedBy = resolveUserId(r.updated_by, maps);
+      if (!decidedBy) {
+        await recordDiff(pool, runId, 'GROUP', 'USER_UNMAPPED_FALLBACK', legacyKey, 'updated_by', r.updated_by ? 'UNMAPPED' : 'MISSING', 'SYSTEM_USER', 'USER_UNMAPPED');
+        decidedBy = SYSTEM_USER_ID;
+      }
+    }
+
     const remarks = status === 'REJECTED'
-      ? (cleanText(pick(r, 'decision_remarks', 'remarks', 'rejection_reason'), 500) || 'Migrated rejected')
-      : cleanText(pick(r, 'decision_remarks', 'remarks'), 500);
+      ? (cleanText(r.rejection_reason, 500) || 'Migrated rejected')
+      : cleanText(r.rejection_reason, 500);
 
     await rowGuard(
       conn,
@@ -639,10 +802,10 @@ async function copySizeRequests(conn, pool, runId, maps, centreCtx) {
             targetCentreId,
             currentSize,
             requestedSize,
-            cleanText(pick(r, 'reason'), 2000),
+            cleanText(r.reason, 2000),
             status,
             requestedBy,
-            pick(r, 'requested_at', 'created_at') || '2026-01-01 00:00:00',
+            requestedAt,
             decidedBy,
             decidedAt,
             remarks,
@@ -669,9 +832,8 @@ async function run({ pool, opts }) {
   try {
     await verifyTargetTables(pool);
     const maps = await loadIdMaps(pool);
-    const mapCols = await getColumns(pool, 'sn_legacy', 'center_member_mapping');
-    const mappingRows = mapCols.size
-      ? (await pool.query(`SELECT * FROM sn_legacy.center_member_mapping ORDER BY id`))[0]
+    const mappingRows = (await tableExists(pool, 'sn_legacy', 'center_member_mapping'))
+      ? (await pool.query(`SELECT id, center_id, member_id, status, updated_at FROM sn_legacy.center_member_mapping ORDER BY id`))[0]
       : [];
 
     const settingsRes = await inTransaction(pool, (conn) => syncGroupSettings(conn));

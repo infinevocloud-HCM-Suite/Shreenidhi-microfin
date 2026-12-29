@@ -318,10 +318,23 @@ CREATE TABLE `nominees` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `nominee_id` varchar(255) DEFAULT NULL,
   `member_id` bigint DEFAULT NULL,
-  `name` varchar(255) DEFAULT NULL,
-  `relation` varchar(60) DEFAULT NULL,
-  `phone` varchar(20) DEFAULT NULL,
-  `aadhaar_number` varchar(20) DEFAULT NULL,
+  `nominee_first_name` varchar(80) DEFAULT NULL,
+  `nominee_middle_name` varchar(80) DEFAULT NULL,
+  `nominee_last_name` varchar(80) DEFAULT NULL,
+  `nominee_relation` varchar(60) DEFAULT NULL,
+  `nominee_father_name` varchar(150) DEFAULT NULL,
+  `nominee_mother_name` varchar(150) DEFAULT NULL,
+  `nominee_spouse_name` varchar(150) DEFAULT NULL,
+  `nominee_dob` date DEFAULT NULL,
+  `nominee_gender` varchar(20) DEFAULT NULL,
+  `nominee_marital_status` varchar(20) DEFAULT NULL,
+  `nominee_occupation_details` varchar(255) DEFAULT NULL,
+  `nominee_phone` varchar(20) DEFAULT NULL,
+  `nominee_adhaar` varchar(20) DEFAULT NULL,
+  `nominee_pan` varchar(20) DEFAULT NULL,
+  `nominee_address_line1` varchar(250) DEFAULT NULL,
+  `nominee_address_line2` varchar(250) DEFAULT NULL,
+  `nominee_pincode` varchar(10) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -329,13 +342,30 @@ CREATE TABLE `members` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `member_id` varchar(255) DEFAULT NULL,
   `first_name` varchar(100) DEFAULT NULL,
+  `middle_name` varchar(100) DEFAULT NULL,
   `last_name` varchar(100) DEFAULT NULL,
-  `aadhaar_number` varchar(20) DEFAULT NULL,
-  `phone` varchar(20) DEFAULT NULL,
+  `father_name` varchar(150) DEFAULT NULL,
+  `mother_name` varchar(150) DEFAULT NULL,
+  `spouse_name` varchar(150) DEFAULT NULL,
+  `date_of_birth` date DEFAULT NULL,
   `gender` varchar(20) DEFAULT NULL,
   `marital_status` varchar(20) DEFAULT NULL,
-  `dob` date DEFAULT NULL,
-  `monthly_income` double DEFAULT NULL,
+  `religion` varchar(40) DEFAULT NULL,
+  `category` varchar(40) DEFAULT NULL,
+  `sub_caste` varchar(80) DEFAULT NULL,
+  `phone_no` varchar(20) DEFAULT NULL,
+  `aadhaar_card_number` varchar(20) DEFAULT NULL,
+  `pan_card_number` varchar(20) DEFAULT NULL,
+  `house_type` varchar(40) DEFAULT NULL,
+  `present_address_line1` varchar(250) DEFAULT NULL,
+  `present_address_line2` varchar(250) DEFAULT NULL,
+  `present_pincode` varchar(10) DEFAULT NULL,
+  `permanent_address_line1` varchar(250) DEFAULT NULL,
+  `permanent_address_line2` varchar(250) DEFAULT NULL,
+  `permanent_pincode` varchar(10) DEFAULT NULL,
+  `years_at_address` int DEFAULT NULL,
+  `monthly_income` decimal(15,4) DEFAULT NULL,
+  `occupation_details` varchar(255) DEFAULT NULL,
   `nominee_id` bigint DEFAULT NULL,
   PRIMARY KEY (`id`),
   CONSTRAINT `fk_members_nominee` FOREIGN KEY (`nominee_id`) REFERENCES `nominees` (`id`)
@@ -348,11 +378,11 @@ CREATE TABLE `center` (
   `center_id` varchar(255) DEFAULT NULL,
   `center_name` varchar(255) NOT NULL,
   `branch_id` bigint DEFAULT NULL,
-  `meeting_day` varchar(30) DEFAULT NULL,
-  `meeting_time` varchar(20) DEFAULT NULL,
-  `meeting_place` varchar(255) DEFAULT NULL,
-  `max_members` int DEFAULT 10,
-  `agent_user_id` varchar(50) DEFAULT NULL,
+  `collection_day` varchar(30) DEFAULT NULL,
+  `collection_time` varchar(20) DEFAULT NULL,
+  `agent_id` varchar(50) DEFAULT NULL,
+  `center_size` int DEFAULT 10,
+  `status` varchar(20) DEFAULT NULL,
   `created_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -362,24 +392,21 @@ CREATE TABLE `center_member_mapping` (
   `center_id` varchar(255) DEFAULT NULL,
   `member_id` varchar(255) DEFAULT NULL,
   `status` varchar(20) DEFAULT 'ACTIVE',
-  `is_leader` tinyint(1) DEFAULT 0,
-  `joined_on` date DEFAULT NULL,
-  `left_on` date DEFAULT NULL,
+  `updated_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE `center_size_request` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `center_id` varchar(255) NOT NULL,
-  `current_size` int NOT NULL,
-  `requested_size` int NOT NULL,
+  `requested_value` varchar(50) DEFAULT NULL,
   `reason` varchar(500) DEFAULT NULL,
   `status` varchar(20) NOT NULL DEFAULT 'PENDING',
-  `requested_by` varchar(50) DEFAULT NULL,
-  `requested_at` datetime DEFAULT NULL,
-  `decided_by` varchar(50) DEFAULT NULL,
-  `decided_at` datetime DEFAULT NULL,
-  `decision_remarks` varchar(500) DEFAULT NULL,
+  `created_by` varchar(50) DEFAULT NULL,
+  `created_at` datetime DEFAULT NULL,
+  `updated_by` varchar(50) DEFAULT NULL,
+  `updated_at` datetime DEFAULT NULL,
+  `rejection_reason` varchar(500) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -447,31 +474,73 @@ INSERT INTO `loan_settings_history` (`id`, `loan_type`, `field_name`, `old_value
   (1, 'business', 'penalty_amount', '500.00', '600.00', '10001');
 
 -- Synthetic group centres, members, nominees, memberships, and size requests (T-14 N1-N3, zero real PII)
-INSERT INTO `center` (`id`, `center_id`, `center_name`, `branch_id`, `meeting_day`, `meeting_time`, `meeting_place`, `max_members`, `agent_user_id`, `created_at`) VALUES
-  (1, 'C001', 'Synthetic Centre Alpha', 4, 'Monday', '09:30 AM', 'Community Hall', 10, '10002', '2026-01-01 09:00:00'),
-  (2, 'C002', 'Synthetic Centre No Agent', 4, 'WED', '10:00', 'School Gate', 10, NULL, '2026-01-02 09:00:00'),
-  (3, 'C003', 'Synthetic Centre Bad Day', 4, 'FUNDAY', '10:00', 'Nowhere', 10, '10002', '2026-01-03 09:00:00');
+INSERT INTO `center` (`id`, `center_id`, `center_name`, `branch_id`, `collection_day`, `collection_time`, `agent_id`, `center_size`, `status`, `created_at`) VALUES
+  (1, 'C001', 'Synthetic Centre Alpha', 4, 'Monday', '09:30 AM', '10002', 10, 'active', '2026-01-01 09:00:00'),
+  (2, 'C002', 'Synthetic Centre No Agent', 4, 'WED', '10:00', NULL, 10, 'mystery', '2026-01-02 09:00:00'),
+  (3, 'C003', 'Synthetic Centre Bad Day', 4, 'FUNDAY', '10:00', '10002', 10, 'active', '2026-01-03 09:00:00');
 
-INSERT INTO `members` (`id`, `member_id`, `first_name`, `last_name`, `aadhaar_number`, `phone`, `gender`, `marital_status`, `dob`, `monthly_income`, `nominee_id`) VALUES
-  (1, 'M001', 'Synthetic', 'MemberOne', '777700001111', '9876600001', 'FEMALE', 'MARRIED', '1991-01-10', 15000.0, NULL),
-  (2, 'M002', 'Synthetic', 'BadAadhaar', 'bad-123', '9876600002', 'FEMALE', 'MARRIED', '1992-02-11', 12000.0, NULL),
-  (3, 'M003', 'Synthetic', 'DupAadhaar', '777700001111', '9876600003', 'FEMALE', 'SINGLE', '1993-03-12', 11000.0, NULL),
-  (4, 'M004', 'Synthetic', 'NoCentre', '777700004444', '9876600004', 'FEMALE', 'MARRIED', '1994-04-13', 10000.0, NULL),
-  (5, 'M005', 'Synthetic', 'DoubleActive', '777700005555', '9876600005', 'FEMALE', 'MARRIED', '1995-05-14', 13000.0, NULL);
+INSERT INTO `members` (
+  `id`, `member_id`, `first_name`, `middle_name`, `last_name`, `father_name`, `mother_name`, `spouse_name`,
+  `date_of_birth`, `gender`, `marital_status`, `religion`, `category`, `sub_caste`,
+  `phone_no`, `aadhaar_card_number`, `pan_card_number`, `house_type`,
+  `present_address_line1`, `present_address_line2`, `present_pincode`,
+  `permanent_address_line1`, `permanent_address_line2`, `permanent_pincode`,
+  `years_at_address`, `monthly_income`, `occupation_details`, `nominee_id`
+) VALUES
+  (1, 'M001', 'Synthetic', 'Devi', 'MemberOne', 'Syn Father', 'Syn Mother', 'Syn Spouse',
+   '1991-01-10', 'FEMALE', 'MARRIED', 'REL_SYN', 'GEN', 'SUB_SYN',
+   '9876600001', '777700001111', 'FGHIJ5678K', 'OWNED',
+   '11 Syn Lane', 'Ward 2', '560011',
+   '12 Syn Village', 'Taluk Syn', '560012',
+   5, 15000.1250, 'Tailoring', NULL),
+  (2, 'M002', 'Synthetic', NULL, 'BadAadhaar', NULL, NULL, NULL,
+   '1992-02-11', 'FEMALE', 'MARRIED', NULL, NULL, NULL,
+   '9876600002', 'bad-123', NULL, NULL,
+   NULL, NULL, NULL,
+   NULL, NULL, NULL,
+   NULL, 12000.0000, NULL, NULL),
+  (3, 'M003', 'Synthetic', NULL, 'DupAadhaar', NULL, NULL, NULL,
+   '1993-03-12', 'FEMALE', 'SINGLE', NULL, NULL, NULL,
+   '9876600003', '777700001111', NULL, NULL,
+   NULL, NULL, NULL,
+   NULL, NULL, NULL,
+   NULL, 11000.0000, NULL, NULL),
+  (4, 'M004', 'Synthetic', NULL, 'NoCentre', NULL, NULL, NULL,
+   '1994-04-13', 'FEMALE', 'MARRIED', NULL, NULL, NULL,
+   '9876600004', '777700004444', NULL, NULL,
+   NULL, NULL, NULL,
+   NULL, NULL, NULL,
+   NULL, 10000.0000, NULL, NULL),
+  (5, 'M005', 'Synthetic', NULL, 'DoubleActive', NULL, NULL, NULL,
+   '1995-05-14', 'FEMALE', 'MARRIED', NULL, NULL, NULL,
+   '9876600005', '777700005555', NULL, NULL,
+   NULL, NULL, NULL,
+   NULL, NULL, NULL,
+   NULL, 13000.0000, NULL, NULL);
 
-INSERT INTO `nominees` (`id`, `nominee_id`, `member_id`, `name`, `relation`, `phone`, `aadhaar_number`) VALUES
-  (1, 'N001', 1, 'Synthetic Nominee One', 'SPOUSE', '9876610001', '777799990001');
+INSERT INTO `nominees` (
+  `id`, `nominee_id`, `member_id`, `nominee_first_name`, `nominee_middle_name`, `nominee_last_name`,
+  `nominee_relation`, `nominee_phone`, `nominee_adhaar`, `nominee_pincode`
+) VALUES
+  (1, 'N001', 1, 'Synthetic', 'Kumar', 'NomineeOne', 'SPOUSE', '9876610001', '777799990001', '560011'),
+  (2, 'N002', 2, 'Synthetic', NULL, 'NomineeTwo', 'Uncle', '9876610002', '777799990002', '560012'),
+  (3, 'N003', 3, 'Synthetic', NULL, 'NomineeSkipped', 'BROTHER', '9876610003', '777799990003', '560013');
 UPDATE `members` SET `nominee_id` = 1 WHERE `id` = 1;
+UPDATE `members` SET `nominee_id` = 2 WHERE `id` = 2;
+UPDATE `members` SET `nominee_id` = 3 WHERE `id` = 3;
 
-INSERT INTO `center_member_mapping` (`id`, `center_id`, `member_id`, `status`, `is_leader`, `joined_on`, `left_on`) VALUES
-  (1, 'C001', 'M001', 'ACTIVE', 1, '2026-01-05', NULL),
-  (2, 'C001', 'M002', 'ACTIVE', 0, '2026-01-06', NULL),
-  (3, 'C001', 'M003', 'ACTIVE', 0, '2026-01-07', NULL),
-  (4, 'C001', 'M005', 'ACTIVE', 0, '2026-01-08', NULL),
-  (5, 'C002', 'M005', 'ACTIVE', 0, '2026-01-09', NULL);
+INSERT INTO `center_member_mapping` (`id`, `center_id`, `member_id`, `status`, `updated_at`) VALUES
+  (1, 'C001', 'M001', 'ACTIVE', '2026-01-05 10:00:00'),
+  (2, 'C001', 'M002', 'ACTIVE', NULL),
+  (3, 'C001', 'M003', 'ACTIVE', '2026-01-07 10:00:00'),
+  (4, 'C001', 'M005', 'ACTIVE', '2026-01-08 10:00:00'),
+  (5, 'C002', 'M005', 'ACTIVE', '2026-01-09 10:00:00'),
+  (6, 'C003', 'M001', 'ACTIVE', '2026-01-10 10:00:00');
 
-INSERT INTO `center_size_request` (`id`, `center_id`, `current_size`, `requested_size`, `reason`, `status`, `requested_by`, `requested_at`, `decided_by`, `decided_at`, `decision_remarks`) VALUES
-  (1, 'C001', 10, 15, 'Demand growth synthetic', 'APPROVED', '10002', '2026-01-10 10:00:00', '10003', '2026-01-11 10:00:00', 'Approved synthetic');
+INSERT INTO `center_size_request` (`id`, `center_id`, `requested_value`, `reason`, `status`, `created_by`, `created_at`, `updated_by`, `updated_at`, `rejection_reason`) VALUES
+  (1, 'C001', '15', 'Demand growth synthetic', 'APPROVED', '10002', '2026-01-10 10:00:00', '10003', '2026-01-11 10:00:00', 'Approved synthetic'),
+  (2, 'C001', 'not-a-number', 'Bad value synthetic', 'PENDING', '99999', '2026-01-12 10:00:00', NULL, NULL, NULL),
+  (3, 'C001', '18', 'Unmapped user synthetic', 'PENDING', '99999', '2026-01-13 10:00:00', NULL, NULL, NULL);
 
 -- Synthetic RBAC, users, applications, and customers for T-46 full masters & people tests (zero real PII)
 INSERT INTO `roles` (`id`, `loan_type`, `role_description`, `role_name`) VALUES

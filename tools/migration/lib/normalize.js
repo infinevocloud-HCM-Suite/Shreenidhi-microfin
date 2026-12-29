@@ -141,6 +141,39 @@ function normalizeMaritalStatus(raw) {
   return null;
 }
 
+const RELATION_CODES = new Set(['FATHER', 'MOTHER', 'BROTHER', 'SISTER', 'SPOUSE', 'FRIEND', 'OTHER']);
+
+function normalizeNomineeRelation(raw) {
+  const cleaned = cleanText(raw, 100);
+  if (!cleaned) return { code: 'OTHER', other: null };
+  const up = cleaned.toUpperCase();
+  if (RELATION_CODES.has(up)) {
+    return { code: up, other: null };
+  }
+  return { code: 'OTHER', other: cleaned };
+}
+
+// String-based DECIMAL(15,2) HALF_UP formatter (avoids JS float rounding on money).
+function toMoneyDecimal(raw) {
+  if (raw === null || raw === undefined) return null;
+  const s = String(raw).trim();
+  if (!s) return null;
+  if (s.startsWith('-')) return null;
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(s);
+  if (!m) return null;
+  const intPart = m[1];
+  const fracPart = m[2] || '';
+  if (fracPart.length <= 2) {
+    return `${intPart}.${fracPart.padEnd(2, '0')}`;
+  }
+  const kept = fracPart.slice(0, 2);
+  const roundDigit = Number(fracPart[2]);
+  let scaled = BigInt(intPart + kept);
+  if (roundDigit >= 5) scaled += 1n;
+  const digits = scaled.toString().padStart(3, '0');
+  return `${digits.slice(0, -2)}.${digits.slice(-2)}`;
+}
+
 module.exports = {
   cleanText,
   normalizeEmail,
@@ -157,5 +190,7 @@ module.exports = {
   normalizeMeetingDay,
   normalizeMeetingTime,
   normalizeGender,
-  normalizeMaritalStatus
+  normalizeMaritalStatus,
+  normalizeNomineeRelation,
+  toMoneyDecimal
 };

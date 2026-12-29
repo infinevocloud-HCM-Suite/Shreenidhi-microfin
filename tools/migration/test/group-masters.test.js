@@ -5,7 +5,9 @@ const {
   normalizeMeetingDay,
   normalizeMeetingTime,
   normalizeGender,
-  normalizeMaritalStatus
+  normalizeMaritalStatus,
+  normalizeNomineeRelation,
+  toMoneyDecimal
 } = require('../lib/normalize');
 
 test('parseCliArgs supports --loan-type business|group|all and defaults to all', () => {
@@ -49,4 +51,22 @@ test('normalizeGender and normalizeMaritalStatus map valid codes only', () => {
   assert.equal(normalizeMaritalStatus('DIVORCED'), 'DIVORCED');
   assert.equal(normalizeMaritalStatus('WIDOWED'), 'WIDOWED');
   assert.equal(normalizeMaritalStatus('x'), null);
+});
+
+test('normalizeNomineeRelation maps lookup codes and preserves free text in other', () => {
+  assert.deepEqual(normalizeNomineeRelation('spouse'), { code: 'SPOUSE', other: null });
+  assert.deepEqual(normalizeNomineeRelation('Brother'), { code: 'BROTHER', other: null });
+  assert.deepEqual(normalizeNomineeRelation('Uncle'), { code: 'OTHER', other: 'Uncle' });
+  assert.deepEqual(normalizeNomineeRelation(''), { code: 'OTHER', other: null });
+});
+
+test('toMoneyDecimal formats DECIMAL(15,2) HALF_UP without float rounding', () => {
+  assert.equal(toMoneyDecimal('15000.1250'), '15000.13');
+  assert.equal(toMoneyDecimal('100.004'), '100.00');
+  assert.equal(toMoneyDecimal('100.005'), '100.01');
+  assert.equal(toMoneyDecimal('1.005'), '1.01');
+  assert.equal(toMoneyDecimal('500'), '500.00');
+  assert.equal(toMoneyDecimal('-5.00'), null);
+  assert.equal(toMoneyDecimal('abc'), null);
+  assert.equal(toMoneyDecimal(null), null);
 });
