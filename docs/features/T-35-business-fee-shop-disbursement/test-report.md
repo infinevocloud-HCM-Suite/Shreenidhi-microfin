@@ -7,4 +7,4 @@
 - **Frontend / Playwright:** N/A (UI stage forms belong to `T-19`).
 
 ## Deliberate differences from spec
-None (spec §2 rules 1, 3, 5, 7, 8 and §5 were updated to align with `StageEngine` status `APPROVED`, `INVALID_STAGE` / `STALE_VERSION` error codes, hard `product.backdateLimitDays` limit, and `loan.override_terms` seed in `V27`).
+None (spec §2 rules 1, 3, 5, 7, 8 and §5 were updated to align with `StageEngine` status `APPROVED`, `INVALID_STAGE` / `STALE_VERSION` error codes, hard `product.backdateLimitDays` limit, and `loan.override_terms` seed in `V28`).

@@ -163,7 +163,7 @@ Dates IST (`AppTime.today(clock)`); acting user from `CurrentUsers.require()`; m
 
 ```sql
 -- backend/src/main/resources/db/migration/V28__T-35_fee_shop_disbursement_seeds.sql
--- (Renumber if T-52 takes V27 before this merges)
+-- (T-52 took V27, so this is V28)
 SET @now = NOW(3);
 
 INSERT INTO sn_core.lookup_value (lookup_type_id, code, label, sort_order, active, created_at, created_by)
@@ -177,7 +177,7 @@ WHERE t.code = 'FILE_TYPE'
 ```
 Action seeds (`sn_core.permission`): `pipeline.fee.act`, `pipeline.shop_verification.act`, `pipeline.disbursement.act`
 already exist in `V4__T-47_stage_engine.sql`; `pipeline.fee.waive`, `loan.override_terms`, and `2200 GST_PAYABLE` are
-seeded in T-35's migration (`V27__T-35_fee_shop_disbursement_seeds.sql`).
+seeded in T-35's migration (`V28__T-35_fee_shop_disbursement_seeds.sql`).
 
 Data from legacy: covered by `T-45` (part B) per `T-54` §5.
 

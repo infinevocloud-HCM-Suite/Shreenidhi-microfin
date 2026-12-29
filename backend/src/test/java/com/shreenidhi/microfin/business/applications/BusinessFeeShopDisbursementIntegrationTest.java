@@ -628,7 +628,7 @@ class BusinessFeeShopDisbursementIntegrationTest {
                         {"expectedStage":"%s","reason":"Trying generic reject"}
                         """.formatted(stage)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("GENERIC_STAGE_COMMAND_DISABLED"));
+                .andExpect(jsonPath("$.code").value("USE_STAGE_ENDPOINT"));
         }
 
         // Send-back from DISBURSEMENT -> SHOP_VERIFICATION stays allowed (does not cross FEE barrier)

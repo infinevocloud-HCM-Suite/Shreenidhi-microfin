@@ -127,23 +127,19 @@ public class StageEngine {
 
     @Transactional(propagation = Propagation.REQUIRED)
     public StageView sendBack(StageRef ref, String expectedStage, String toStage, String reason) {
-        return sendBack(ref, expectedStage, toStage, reason, false);
+        return sendBack(ref, expectedStage, toStage, reason, CommandOrigin.STAGE_SERVICE);
     }
 
-    /** Generic pipeline endpoint entry point that enforces {@link StageSubjectPort#allowsGenericCommands}. */
     @Transactional(propagation = Propagation.REQUIRED)
-    public StageView sendBackGeneric(StageRef ref, String expectedStage, String toStage, String reason) {
-        return sendBack(ref, expectedStage, toStage, reason, true);
-    }
-
-    private StageView sendBack(
+    public StageView sendBack(
         StageRef ref,
         String expectedStage,
         String toStage,
         String reason,
-        boolean genericCommand
+        CommandOrigin origin
     ) {
         Objects.requireNonNull(ref, "ref must not be null");
+        Objects.requireNonNull(origin, "origin must not be null");
         CurrentUser user = CurrentUsers.require();
         StageSubjectPort port = requirePort(ref.loanType(), ref.applicationId());
         StageState state = lockActiveApplication(port, ref.applicationId());
@@ -152,11 +148,7 @@ public class StageEngine {
             throw new ConflictException("Application has not started stage flow");
         }
         Stage current = authorizeStageCommand(user, ref.loanType(), state, expectedStage);
-        if (genericCommand && !port.allowsGenericCommands(current.getCode(), StageEventKind.SEND_BACK)) {
-            throw new RuleViolationException(
-                "GENERIC_STAGE_COMMAND_DISABLED",
-                "Generic send-back is not allowed at stage " + current.getCode());
-        }
+        assertGenericCommandAllowed(port, current, origin, StageEventKind.SEND_BACK);
 
         String cleanedReason = normalizeRequiredReason(reason);
         Stage target = stageList.getActive(ref.loanType(), toStage);
@@ -185,17 +177,18 @@ public class StageEngine {
 
     @Transactional(propagation = Propagation.REQUIRED)
     public StageView reject(StageRef ref, String expectedStage, String reason) {
-        return reject(ref, expectedStage, reason, false);
+        return reject(ref, expectedStage, reason, CommandOrigin.STAGE_SERVICE);
     }
 
-    /** Generic pipeline endpoint entry point that enforces {@link StageSubjectPort#allowsGenericCommands}. */
     @Transactional(propagation = Propagation.REQUIRED)
-    public StageView rejectGeneric(StageRef ref, String expectedStage, String reason) {
-        return reject(ref, expectedStage, reason, true);
-    }
-
-    private StageView reject(StageRef ref, String expectedStage, String reason, boolean genericCommand) {
+    public StageView reject(
+        StageRef ref,
+        String expectedStage,
+        String reason,
+        CommandOrigin origin
+    ) {
         Objects.requireNonNull(ref, "ref must not be null");
+        Objects.requireNonNull(origin, "origin must not be null");
         CurrentUser user = CurrentUsers.require();
         StageSubjectPort port = requirePort(ref.loanType(), ref.applicationId());
         StageState state = lockActiveApplication(port, ref.applicationId());
@@ -204,11 +197,7 @@ public class StageEngine {
             throw new ConflictException("Application has not started stage flow");
         }
         Stage current = authorizeStageCommand(user, ref.loanType(), state, expectedStage);
-        if (genericCommand && !port.allowsGenericCommands(current.getCode(), StageEventKind.REJECT)) {
-            throw new RuleViolationException(
-                "GENERIC_STAGE_COMMAND_DISABLED",
-                "Generic reject is not allowed at stage " + current.getCode() + "; use the dedicated stage endpoint");
-        }
+        assertGenericCommandAllowed(port, current, origin, StageEventKind.REJECT);
 
         String cleanedReason = normalizeRequiredReason(reason);
         StageChange change = new StageChange(
@@ -289,6 +278,17 @@ public class StageEngine {
             throw new ConflictException("The application has moved on; reload and try again");
         }
         return current;
+    }
+
+    private static void assertGenericCommandAllowed(
+        StageSubjectPort port, Stage current, CommandOrigin origin, StageEventKind kind
+    ) {
+        if (origin == CommandOrigin.GENERIC_ENDPOINT && !port.allowsGenericCommands(current.getCode(), kind)) {
+            throw new RuleViolationException(
+                "USE_STAGE_ENDPOINT",
+                "Generic send-back and reject are disabled at stage " + current.getCode()
+                    + "; use the stage endpoint instead");
+        }
     }
 
     private static void assertActionAndScope(CurrentUser user, String permissionCode, StageState state) {

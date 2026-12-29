@@ -68,11 +68,17 @@ public class BusinessStageSubjectPort implements StageSubjectPort {
     }
 
     @Override
+    public boolean allowsGenericCommands(String stageCode) {
+        return !"DOCUMENTS".equals(stageCode) && !"TELE_VERIFICATION".equals(stageCode);
+    }
+
+    /** T-35 rule 10: FEE, SHOP_VERIFICATION and DISBURSEMENT reject only via their stage endpoints; send-back stays generic. */
+    @Override
     public boolean allowsGenericCommands(String stageCode, StageEventKind kind) {
         if (kind == StageEventKind.REJECT && DEDICATED_REJECT_STAGES.contains(stageCode)) {
             return false;
         }
-        return true;
+        return allowsGenericCommands(stageCode);
     }
 
     private static StageState toState(BusinessApplication app) {
