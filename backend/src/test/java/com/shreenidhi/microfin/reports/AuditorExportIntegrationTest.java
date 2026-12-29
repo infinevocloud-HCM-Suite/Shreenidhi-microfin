@@ -33,6 +33,7 @@ import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccount;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccountRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanInstallment;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanInstallmentRepository;
+import com.shreenidhi.microfin.reports.query.ReportJdbc;
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.sql.PreparedStatement;
@@ -41,9 +42,11 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -73,6 +76,7 @@ class AuditorExportIntegrationTest {
     @Autowired MockMvc mockMvc;
     @Autowired MySQLContainer mysqlContainer;
     @Autowired Clock clock;
+    @Autowired ReportJdbc reportJdbc;
 
     @Autowired StateRepository stateRepository;
     @Autowired RegionRepository regionRepository;
@@ -249,6 +253,13 @@ class AuditorExportIntegrationTest {
                 }
             }
             assertThat(foundHandoverDash).isTrue();
+            Row footer = sheet.getRow(sheet.getLastRowNum());
+            assertThat(footer.getCell(2).getStringCellValue()).isEqualTo("Totals");
+            BigDecimal debitTotal = BigDecimal.valueOf(footer.getCell(10).getNumericCellValue());
+            BigDecimal creditTotal = BigDecimal.valueOf(footer.getCell(11).getNumericCellValue());
+            assertThat(debitTotal).isEqualByComparingTo("11000.00");
+            assertThat(creditTotal).isEqualByComparingTo("11000.00");
+            assertThat(debitTotal).isEqualByComparingTo(creditTotal);
         }
 
         // I5: PDF
@@ -274,7 +285,8 @@ class AuditorExportIntegrationTest {
             Sheet sheet = wb.getSheet("Journal");
             int receiptRows = 0;
             for (Row row : sheet) {
-                if (row.getRowNum() >= 5 && row.getCell(2) != null && !row.getCell(2).getStringCellValue().isBlank()) {
+                if (row.getRowNum() >= 5 && row.getRowNum() < sheet.getLastRowNum()
+                    && row.getCell(2) != null && !row.getCell(2).getStringCellValue().isBlank()) {
                     assertThat(row.getCell(2).getStringCellValue()).isEqualTo("RECEIPT");
                     receiptRows++;
                 }
@@ -301,24 +313,100 @@ class AuditorExportIntegrationTest {
             .andExpect(status().isOk())
             .andReturn();
 
-        Integer totalAccounts = jdbc.queryForObject("SELECT COUNT(*) FROM sn_core.ledger_account", Integer.class);
+        List<String> expectedCodes = jdbc.queryForList(
+            "SELECT code FROM sn_core.ledger_account ORDER BY code ASC", String.class);
+        int totalAccounts = expectedCodes.size();
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(bizXlsx.getResponse().getContentAsByteArray()))) {
             Sheet sheet = wb.getSheet("Trial Balance");
             assertThat(sheet).isNotNull();
             // 4 letterhead rows + 1 header + totalAccounts + 1 footer
-            assertThat(sheet.getLastRowNum() + 1).isGreaterThanOrEqualTo(totalAccounts + 6);
+            assertThat(sheet.getLastRowNum() + 1).isEqualTo(totalAccounts + 6);
+            List<String> actualCodes = new ArrayList<>();
+            for (int r = 5; r < 5 + totalAccounts; r++) {
+                actualCodes.add(sheet.getRow(r).getCell(0).getStringCellValue());
+            }
+            assertThat(actualCodes).containsExactlyElementsOf(expectedCodes);
+            Row footer = sheet.getRow(5 + totalAccounts);
+            assertThat(footer.getCell(0).getStringCellValue()).isEqualTo("Totals");
+            BigDecimal totalDebit = BigDecimal.valueOf(footer.getCell(3).getNumericCellValue());
+            BigDecimal totalCredit = BigDecimal.valueOf(footer.getCell(4).getNumericCellValue());
+            BigDecimal diff = BigDecimal.valueOf(footer.getCell(5).getNumericCellValue());
+            assertThat(totalDebit).isEqualByComparingTo("11000.00");
+            assertThat(totalCredit).isEqualByComparingTo("11000.00");
+            assertThat(totalDebit).isEqualByComparingTo(totalCredit);
+            assertThat(diff).isEqualByComparingTo("0.00");
         }
 
-        // I9: GROUP workspace has no journal entries -> all debits/credits 0.00
+        // I9: GROUP workspace trial balance export has no sn_business entries -> all debits/credits/balances 0.00
         Authentication grpAdmin = adminAuth(LoanType.GROUP);
-        mockMvc.perform(get("/api/reports/auditor/summary")
-                .param("from", today.minusDays(30).toString())
-                .param("to", today.toString())
+        MvcResult grpXlsx = mockMvc.perform(get("/api/reports/auditor/trial-balance/export")
+                .param("format", "XLSX")
+                .param("asOf", today.toString())
                 .with(authentication(grpAdmin)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.journalLineCount").value(0))
-            .andExpect(jsonPath("$.loanCount").value(0))
-            .andExpect(jsonPath("$.trialBalanceBalanced").value(true));
+            .andReturn();
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(grpXlsx.getResponse().getContentAsByteArray()))) {
+            Sheet sheet = wb.getSheet("Trial Balance");
+            assertThat(sheet).isNotNull();
+            assertThat(sheet.getLastRowNum() + 1).isEqualTo(totalAccounts + 6);
+            for (int r = 5; r < 5 + totalAccounts; r++) {
+                Row row = sheet.getRow(r);
+                assertThat(BigDecimal.valueOf(row.getCell(3).getNumericCellValue())).isEqualByComparingTo("0.00");
+                assertThat(BigDecimal.valueOf(row.getCell(4).getNumericCellValue())).isEqualByComparingTo("0.00");
+                assertThat(BigDecimal.valueOf(row.getCell(5).getNumericCellValue())).isEqualByComparingTo("0.00");
+            }
+            Row footer = sheet.getRow(5 + totalAccounts);
+            assertThat(BigDecimal.valueOf(footer.getCell(3).getNumericCellValue())).isEqualByComparingTo("0.00");
+            assertThat(BigDecimal.valueOf(footer.getCell(4).getNumericCellValue())).isEqualByComparingTo("0.00");
+        }
+
+        List<String> logged = jdbc.queryForList(
+            "SELECT CONCAT(report_code, ':', format, ':', row_count, ':', loan_type) FROM sn_core.report_download_log ORDER BY id ASC",
+            String.class);
+        assertThat(logged).containsExactly(
+            "AUDITOR_TRIAL_BALANCE:XLSX:" + totalAccounts + ":BUSINESS",
+            "AUDITOR_TRIAL_BALANCE:XLSX:" + totalAccounts + ":GROUP");
+    }
+
+    @Test // I10
+    void rejectsJournalPdfWhenRowCountExceedsCap() throws Exception {
+        // Seed 5,001 lines under one entry (setUp already has 6 lines, total 5,007 > 5,000)
+        long bulkEntryId = insertJournalEntry("sn_business", today, "DISBURSEMENT", bizLoanId, "bulk_test", 999L);
+        List<Object[]> batchArgs = new ArrayList<>(5_001);
+        for (int i = 1; i <= 5_001; i++) {
+            batchArgs.add(new Object[]{bulkEntryId, i, accCashId, "DEBIT", new BigDecimal("1.00")});
+        }
+        jdbc.batchUpdate(
+            "INSERT INTO sn_business.journal_line "
+                + "(entry_id, line_no, account_id, direction, amount, agent_user_id, created_at, created_by) "
+                + "VALUES (?, ?, ?, ?, ?, NULL, NOW(3), 1)",
+            batchArgs);
+
+        Authentication admin = adminAuth(LoanType.BUSINESS);
+        mockMvc.perform(get("/api/reports/auditor/journal/export")
+                .param("format", "PDF")
+                .param("from", today.minusDays(30).toString())
+                .param("to", today.toString())
+                .with(authentication(admin)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("EXPORT_LIMIT_EXCEEDED"));
+
+        Integer logCount = jdbc.queryForObject("SELECT COUNT(*) FROM sn_core.report_download_log", Integer.class);
+        assertThat(logCount).isZero();
+    }
+
+    @Test // I11
+    void reportJdbcRunsInReadOnlyRepeatableReadSnapshot() {
+        Map<String, Object> txState = reportJdbc.inSnapshot(() -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
+            assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly()).isTrue();
+            return reportJdbc.queryForObject(
+                "SELECT @@transaction_isolation AS iso, @@transaction_read_only AS ro",
+                Map.of(),
+                (rs, n) -> Map.of("iso", rs.getString("iso"), "ro", rs.getInt("ro")));
+        });
+        assertThat(txState.get("iso")).isEqualTo("REPEATABLE-READ");
+        assertThat(txState.get("ro")).isEqualTo(1);
     }
 
     @Test // I8

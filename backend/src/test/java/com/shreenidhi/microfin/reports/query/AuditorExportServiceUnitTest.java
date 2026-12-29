@@ -44,6 +44,12 @@ class AuditorExportServiceUnitTest {
         assertThatThrownBy(() -> ReportFilterValidator.parseStatus("BOGUS"))
             .isInstanceOf(RuleViolationException.class)
             .hasFieldOrPropertyWithValue("code", "INVALID_FILTER");
+
+        List<LedgerAccountRow> accounts = List.of(
+            new LedgerAccountRow(1L, "1010", "Cash in hand", "ASSET"));
+        assertThatThrownBy(() -> AuditorExportService.validateAccountCodeExists("9999", accounts))
+            .isInstanceOf(RuleViolationException.class)
+            .hasFieldOrPropertyWithValue("code", "INVALID_FILTER");
     }
 
     @Test // U2

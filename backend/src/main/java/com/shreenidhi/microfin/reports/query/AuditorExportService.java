@@ -277,7 +277,7 @@ public class AuditorExportService {
             + (accountCode != null ? " · Account: " + accountCode : "");
 
         ExportRow footer = new ExportRow(0, Arrays.asList(
-            "Totals", "", "", "", "", "", "", "", "", "",
+            "", "", "Totals", "", "", "", "", "", "", "",
             data.totalDebit(), data.totalCredit(), "", "", "", "", ""));
 
         ExportDocument doc = new ExportDocument(
@@ -577,7 +577,7 @@ public class AuditorExportService {
         return raw.trim().toUpperCase(Locale.ROOT);
     }
 
-    private void validateAccountCodeExists(String accountCode, List<LedgerAccountRow> accounts) {
+    static void validateAccountCodeExists(String accountCode, List<LedgerAccountRow> accounts) {
         if (accountCode == null) {
             return;
         }
