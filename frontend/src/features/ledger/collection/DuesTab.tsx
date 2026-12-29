@@ -33,7 +33,7 @@ import { resolveErrorMessage } from '../../../shared/api/errorMessage';
 import { FilterBar } from '../../../shared/filters/FilterBar';
 import type { DataScope, FilterField } from '../../../shared/filters/types';
 import { useFilterParams } from '../../../shared/filters/useFilterParams';
-import { formatMoney } from '../../../shared/format';
+import { formatDateTime, formatMoney } from '../../../shared/format';
 import type { PageResponse } from '../accounts/loanAccountsApi';
 import { statusChipColor } from '../accounts/loanAccountsApi';
 import type { CollectorOption } from '../receipts/RecordReceiptForm';
@@ -41,6 +41,7 @@ import { LoanStatusChip } from '../status/LoanStatusChip';
 import { useCan } from '../../core/auth/useCan';
 import { collectionApi, type DueLoanRow } from './collectionApi';
 import { DueLoanCard } from './DueLoanCard';
+import type { DuesSnapshot } from './offline/types';
 
 const DEFAULT_SORT = 'totalDue,desc';
 
@@ -66,6 +67,10 @@ interface DuesTabProps {
   singleBranchId: string | null;
   canBranches: boolean;
   refreshTick: number;
+  isOnline: boolean;
+  queuedAmountByLoanId: Map<number, number>;
+  saveDuesCache: (rows: DueLoanRow[]) => Promise<void>;
+  loadDuesCache: () => Promise<DuesSnapshot | null>;
   onCollect: (row: DueLoanRow) => void;
   onPenalties: (row: DueLoanRow) => void;
   onScopeParamsChange: (branchId: string | null, heldBy: string | null) => void;
@@ -77,6 +82,10 @@ export function DuesTab({
   singleBranchId,
   canBranches,
   refreshTick,
+  isOnline,
+  queuedAmountByLoanId,
+  saveDuesCache,
+  loadDuesCache,
   onCollect,
   onPenalties,
   onScopeParamsChange,
@@ -201,11 +210,51 @@ export function DuesTab({
   const [data, setData] = useState<PageResponse<DueLoanRow> | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
 
   const fetchDues = useCallback(() => {
     let active = true;
     setLoading(true);
     setErrorMsg(null);
+
+    const applySnapshot = (snapshot: DuesSnapshot | null, fallbackErr: unknown) => {
+      if (!active) return;
+      if (snapshot) {
+        const needle = qVal ? qVal.toLowerCase() : null;
+        const filtered = snapshot.rows.filter((row) => {
+          if (statusesVal.length > 0 && !statusesVal.includes('ALL') && !statusesVal.includes(row.collectionStatus)) {
+            return false;
+          }
+          if (needle) {
+            const matchesLoan = row.loanNumber.toLowerCase().includes(needle);
+            const matchesName = row.borrowerName?.toLowerCase().includes(needle) ?? false;
+            const matchesPhone = row.borrowerPhone?.toLowerCase().includes(needle) ?? false;
+            if (!matchesLoan && !matchesName && !matchesPhone) return false;
+          }
+          return true;
+        });
+        setData({
+          content: filtered,
+          number: 0,
+          size: filtered.length || 20,
+          totalElements: filtered.length,
+          totalPages: 1,
+        });
+        setCachedAt(snapshot.cachedAt);
+        setErrorMsg(null);
+      } else if (fallbackErr) {
+        setErrorMsg(resolveErrorMessage(toApiError(fallbackErr), t));
+      }
+      setLoading(false);
+    };
+
+    if (!isOnline) {
+      void loadDuesCache().then((snapshot) => applySnapshot(snapshot, null));
+      return () => {
+        active = false;
+      };
+    }
+
     collectionApi
       .dues({
         branchId: branchVal,
@@ -219,17 +268,28 @@ export function DuesTab({
       .then((res) => {
         if (!active) return;
         setData(res);
+        setCachedAt(null);
         setLoading(false);
+        // Cache only the unfiltered first page so the offline list is never a filtered subset.
+        const branchFiltered = typeof values.branchId === 'string' && values.branchId !== '';
+        if (!qVal && page === 0 && statusesVal.length === 0 && heldByVal === null && !branchFiltered) {
+          void saveDuesCache(res.content);
+        }
       })
       .catch((err) => {
         if (!active) return;
-        setErrorMsg(resolveErrorMessage(toApiError(err), t));
-        setLoading(false);
+        const apiErr = toApiError(err);
+        if (apiErr.status === 0) {
+          void loadDuesCache().then((snapshot) => applySnapshot(snapshot, err));
+        } else {
+          setErrorMsg(resolveErrorMessage(apiErr, t));
+          setLoading(false);
+        }
       });
     return () => {
       active = false;
     };
-  }, [branchVal, heldByVal, statusesVal, qVal, page, size, sort, t]);
+  }, [branchVal, heldByVal, statusesVal, qVal, page, size, sort, isOnline, loadDuesCache, saveDuesCache, values.branchId, t]);
 
   useEffect(() => fetchDues(), [fetchDues, refreshTick]);
 
@@ -274,6 +334,11 @@ export function DuesTab({
       </Stack>
 
       {loading ? <LinearProgress /> : null}
+      {cachedAt ? (
+        <Alert severity="info" data-testid="cached-dues-banner">
+          {t('collection:offline.cachedDuesBanner', { time: formatDateTime(cachedAt) })}
+        </Alert>
+      ) : null}
       {errorMsg ? <Alert severity="error">{errorMsg}</Alert> : null}
 
       {isPhone ? (
@@ -285,6 +350,7 @@ export function DuesTab({
               <DueLoanCard
                 key={row.loanId}
                 row={row}
+                queuedAmount={queuedAmountByLoanId.get(row.loanId) ?? 0}
                 canRecord={canRecord}
                 canViewPenalty={canViewPenalty}
                 canViewLoanStatus={canViewLoanStatus}
@@ -379,13 +445,26 @@ export function DuesTab({
                       </TableCell>
                       <TableCell align="right">{formatMoney(row.paidToday)}</TableCell>
                       <TableCell>
-                        <Chip
-                          size="small"
-                          color={statusChipColor(row.collectionStatus)}
-                          label={t(`collection:status.${row.collectionStatus}`, {
-                            defaultValue: row.collectionStatus,
-                          })}
-                        />
+                        <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap" useFlexGap>
+                          <Chip
+                            size="small"
+                            color={statusChipColor(row.collectionStatus)}
+                            label={t(`collection:status.${row.collectionStatus}`, {
+                              defaultValue: row.collectionStatus,
+                            })}
+                          />
+                          {(queuedAmountByLoanId.get(row.loanId) ?? 0) > 0 ? (
+                            <Chip
+                              size="small"
+                              color="warning"
+                              variant="outlined"
+                              data-testid={`due-row-queued-${row.loanNumber}`}
+                              label={t('collection:offline.queuedChip', {
+                                amount: formatMoney(queuedAmountByLoanId.get(row.loanId) ?? 0),
+                              })}
+                            />
+                          ) : null}
+                        </Stack>
                       </TableCell>
                       <TableCell align="right">
                         <Stack direction="row" spacing={0.5} justifyContent="flex-end">
