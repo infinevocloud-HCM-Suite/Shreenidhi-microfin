@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | C. Business loans (C8) — `docs/order-of-work.md` |
 | Loan type | Both (`BUSINESS` and `GROUP`) |
 | Branch | `feature/T-26-reports` (from `develop`) |
-| PR | #… |
+| PR | #117 (integration PR with T-41 and T-45 Part B, merged 2026-12-29) |
 | Depends on | `T-08` (MERGED #50), `T-11` (MERGED #66), `T-36` (MERGED #59), `T-21` (MERGED #91), `T-54` (MERGED #100); decisions `A3`, `A4`, `A6` (**DECIDED**) |
 | Blocks | `T-48` (uses the outbox dispatcher), `T-55` (period due list), `T-56` (auditor export) |
 | Size | **XL (21 days)** — 18 + 3 for the outbox dispatcher and the SMTP mailer (owner 2026-12-24) |
