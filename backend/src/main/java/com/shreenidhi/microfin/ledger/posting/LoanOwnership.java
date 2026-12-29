@@ -33,4 +33,15 @@ public interface LoanOwnership {
     default List<HeldPeriod> heldPeriods(LoanType loanType, Long agentUserId, LocalDate from, LocalDate to) {
         return List.of();
     }
+
+    /** Inclusive held period attributed to a specific agent over a batch of loans (cover wins, T-26 rule 9). */
+    record AgentHeldPeriod(Long loanId, Long agentUserId, String agentName, LocalDate from, LocalDate to) {
+    }
+
+    /** Returns merged, non-overlapping per-loan agent held periods within [from, to]. */
+    default List<AgentHeldPeriod> holdersBetween(
+        LoanType loanType, Collection<Long> loanIds, LocalDate from, LocalDate to
+    ) {
+        return List.of();
+    }
 }

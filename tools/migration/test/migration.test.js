@@ -401,8 +401,28 @@ test('M1-M7: Part A restore, preflight, masters, staff merge, customer quarantin
     assert.equal(noKeyAfter.length, 1);
     assert.equal(Number(noKeyAfter[0].active), 0);
 
+    // Part B: 04-loans-replay (real Java migration profile runner) + 05-compare loan-by-loan + idempotency
+    const outReplay1 = execFileSync(process.execPath, [migrateJs, '--step', '04-loans-replay', '--mode', 'full'], { encoding: 'utf8' });
+    assert.match(outReplay1, /04-loans-replay: PASS/);
+    assert.match(outReplay1, /"loansMigrated":3/);
+    assert.match(outReplay1, /"loansClosed":1/);
+    assert.match(outReplay1, /"loansQuarantined":/);
+
+    const outCmpPartB = execFileSync(process.execPath, [migrateJs, '--step', '05-compare', '--mode', 'full'], { encoding: 'utf8' });
+    assert.match(outCmpPartB, /05-compare: PASS/);
+    assert.match(outCmpPartB, /"businessLoansChecked":4/);
+    assert.match(outCmpPartB, /"businessLoansReconciled":3/);
+    assert.match(outCmpPartB, /"businessLoanDiffs":0/);
+    assert.match(outCmpPartB, /"journalBalanced":true/);
+
+    // Second run of 04-loans-replay creates no duplicates
+    const outReplay2 = execFileSync(process.execPath, [migrateJs, '--step', '04-loans-replay', '--mode', 'full'], { encoding: 'utf8' });
+    assert.match(outReplay2, /04-loans-replay: PASS/);
+    assert.match(outReplay2, /"loansMigrated":0/);
+    assert.match(outReplay2, /"loansSkippedExisting":3/);
+
     // Check M7: Search stdout, all 4 staging tables, and decisions.json for fixture PII tokens
-    const allStdout = [outRestore, outPreflight, outMasters, outCmp1, outCmpDecided, outRestore2, outCmp2, outMasters3].join('\n');
+    const allStdout = [outRestore, outPreflight, outMasters, outCmp1, outCmpDecided, outRestore2, outCmp2, outMasters3, outReplay1, outCmpPartB, outReplay2].join('\n');
     assertNoPiiLeak(allStdout, 'CLI stdout');
 
     for (const tbl of ['migration_run', 'migration_diff', 'migration_decision', 'migration_id_map']) {

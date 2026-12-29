@@ -3,8 +3,8 @@
 | item | spec line | code file:line | test file:line | done |
 |---|---|---|---|---|
 | **Migration & Permissions** | | | | |
-| `V29__T-49_user_language.sql`: `sn_core.users.preferred_language VARCHAR(10) NOT NULL DEFAULT 'en'` + `CHECK (preferred_language IN ('en', 'kn'))` | spec §5 | `V29__T-49_user_language.sql:4` | `LanguagePreferenceIntegrationTest.java:182` | [x] |
-| `V29__T-49_user_language.sql`: seed `account.language.change` (`API`, parent `account.view`, `BOTH`, sort `807`, `scope_applies = 0`) + grant to `ADMIN` | spec §5 | `V29__T-49_user_language.sql:11` | `AccountPermissionsTest.java:11` | [x] |
+| `V31__T-49_user_language.sql`: `sn_core.users.preferred_language VARCHAR(10) NOT NULL DEFAULT 'en'` + `CHECK (preferred_language IN ('en', 'kn'))` | spec §5 | `V31__T-49_user_language.sql:4` | `LanguagePreferenceIntegrationTest.java:182` | [x] |
+| `V31__T-49_user_language.sql`: seed `account.language.change` (`API`, parent `account.view`, `BOTH`, sort `807`, `scope_applies = 0`) + grant to `ADMIN` | spec §5 | `V31__T-49_user_language.sql:11` | `AccountPermissionsTest.java:11` | [x] |
 | `AccountPermissions.ACCOUNT_LANGUAGE_CHANGE = "account.language.change"` added to `AccountPermissions.IMPLICIT` and `ImplicitGrants` | spec §6 | `AccountPermissions.java:84` / `ImplicitGrants.java:21` | `ImplicitGrantsTest.java:21` | [x] |
 | **Domain, DTOs & Services** | | | | |
 | Rule 1: `SupportedLanguage` (`en`, `kn`); unknown/null rejected with `400 VALIDATION_FAILED` by backend, defaults to `'en'` on frontend | spec §2.1, §6 | `SupportedLanguage.java:6` / `index.ts:46` | `LanguagePreferenceIntegrationTest.java:247` / `i18n.test.ts:49` | [x] |

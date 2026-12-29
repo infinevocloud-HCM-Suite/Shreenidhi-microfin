@@ -1,0 +1,171 @@
+{
+  "title": "ಸದಸ್ಯರು",
+  "subtitle": "ಗುಂಪು ಸಾಲ ಸದಸ್ಯರ ಮಾಸ್ಟರ್, ನಾಮನಿರ್ದೇಶಿತರು ಮತ್ತು KYC ಪ್ರೊಫೈಲ್‌ಗಳು",
+  "actions": {
+    "add": "ಸದಸ್ಯರನ್ನು ಸೇರಿಸಿ",
+    "edit": "ವಿವರಗಳನ್ನು ಸಂಪಾದಿಸಿ",
+    "changeIdentity": "ಗುರುತಿನ ವಿವರಗಳನ್ನು ಬದಲಾಯಿಸಿ",
+    "changeStatus": "ಸ್ಥಿತಿ ಬದಲಾಯಿಸಿ",
+    "backToList": "ಸದಸ್ಯರ ಪಟ್ಟಿಗೆ ಹಿಂತಿರುಗಿ",
+    "save": "ಉಳಿಸಿ",
+    "cancel": "ರದ್ದುಮಾಡಿ",
+    "upload": "ಫೈಲ್ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ",
+    "remove": "ತೆಗೆದುಹಾಕಿ",
+    "preview": "ವೀಕ್ಷಿಸಿ",
+    "retry": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ"
+  },
+  "filters": {
+    "search": "ಹೆಸರು, ಸಂಖ್ಯೆ, ಫೋನ್ ಅಥವಾ ಆಧಾರ್ ಮೂಲಕ ಹುಡುಕಿ",
+    "branch": "ಶಾಖೆ",
+    "status": "ಸ್ಥಿತಿ",
+    "needsReview": "ಪರಿಶೀಲನೆ ಅಗತ್ಯವಿರುವವು ಮಾತ್ರ"
+  },
+  "columns": {
+    "memberNumber": "ಸದಸ್ಯ #",
+    "name": "ಹೆಸರು",
+    "phone": "ಫೋನ್",
+    "aadhaar": "ಆಧಾರ್",
+    "branch": "ಶಾಖೆ",
+    "status": "ಸ್ಥಿತಿ",
+    "activeLoans": "ಸಕ್ರಿಯ ಸಾಲಗಳು"
+  },
+  "status": {
+    "ACTIVE": "ಸಕ್ರಿಯ",
+    "INACTIVE": "ನಿಷ್ಕ್ರಿಯ",
+    "BLACKLISTED": "ಕಪ್ಪುಪಟ್ಟಿಯಲ್ಲಿದೆ"
+  },
+  "gender": {
+    "MALE": "ಪುರುಷ",
+    "FEMALE": "ಮಹಿಳೆ",
+    "OTHER": "ಇತರೆ"
+  },
+  "maritalStatus": {
+    "SINGLE": "ಅವಿವಾಹಿತ",
+    "MARRIED": "ವಿವಾಹಿತ",
+    "DIVORCED": "ವಿಚ್ಛೇದಿತ",
+    "WIDOWED": "ವಿಧವೆ/ವಿಧುರ"
+  },
+  "appliesTo": {
+    "MEMBER": "ಸದಸ್ಯ",
+    "NOMINEE": "ನಾಮನಿರ್ದೇಶಿತ"
+  },
+  "fileTypes": {
+    "PHOTO": "ಭಾವಚಿತ್ರ",
+    "AADHAAR": "ಆಧಾರ್ ಕಾರ್ಡ್",
+    "PAN": "PAN ಕಾರ್ಡ್",
+    "ADDRESS_PROOF": "ವಿಳಾಸ ಪುರಾವೆ",
+    "SIGNATURE": "ಸಹಿ",
+    "OTHER": "ಇತರೆ KYC"
+  },
+  "badges": {
+    "needsReview": "ಪರಿಶೀಲನೆ ಅಗತ್ಯ",
+    "removed": "ತೆಗೆದುಹಾಕಲಾಗಿದೆ"
+  },
+  "sections": {
+    "personal": "ಸದಸ್ಯರ ವಿವರಗಳು",
+    "family": "ಕುಟುಂಬ ಮತ್ತು ಜನಸಂಖ್ಯಾ ವಿವರಗಳು",
+    "address": "ಪ್ರಸ್ತುತ ಮತ್ತು ಶಾಶ್ವತ ವಿಳಾಸ",
+    "occupation": "ಉದ್ಯೋಗ ಮತ್ತು ಆದಾಯ",
+    "nominee": "ನಾಮನಿರ್ದೇಶಿತರ ವಿವರಗಳು",
+    "nomineeIdentity": "ನಾಮನಿರ್ದೇಶಿತರ ಗುರುತು"
+  },
+  "fields": {
+    "branch": "ಶಾಖೆ",
+    "firstName": "ಮೊದಲ ಹೆಸರು",
+    "middleName": "ಮಧ್ಯದ ಹೆಸರು",
+    "lastName": "ಕೊನೆಯ ಹೆಸರು",
+    "fatherName": "ತಂದೆಯ ಹೆಸರು",
+    "motherName": "ತಾಯಿಯ ಹೆಸರು",
+    "spouseName": "ಸಂಗಾತಿಯ ಹೆಸರು",
+    "gender": "ಲಿಂಗ",
+    "maritalStatus": "ವೈವಾಹಿಕ ಸ್ಥಿತಿ",
+    "religion": "ಧರ್ಮ",
+    "category": "ವರ್ಗ",
+    "subCaste": "ಉಪಜಾತಿ",
+    "dateOfBirth": "ಜನ್ಮ ದಿನಾಂಕ",
+    "phone": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
+    "aadhaarNumber": "ಆಧಾರ್ ಸಂಖ್ಯೆ",
+    "panNumber": "PAN ಸಂಖ್ಯೆ",
+    "houseType": "ಮನೆಯ ಪ್ರಕಾರ",
+    "presentAddressLine1": "ಪ್ರಸ್ತುತ ವಿಳಾಸ ಸಾಲು 1",
+    "presentAddressLine2": "ಪ್ರಸ್ತುತ ವಿಳಾಸ ಸಾಲು 2",
+    "presentPincode": "ಪ್ರಸ್ತುತ ಪಿನ್‌ಕೋಡ್",
+    "permanentAddressLine1": "ಶಾಶ್ವತ ವಿಳಾಸ ಸಾಲು 1",
+    "permanentAddressLine2": "ಶಾಶ್ವತ ವಿಳಾಸ ಸಾಲು 2",
+    "permanentPincode": "ಶಾಶ್ವತ ಪಿನ್‌ಕೋಡ್",
+    "yearsAtAddress": "ವಿಳಾಸದಲ್ಲಿ ವಾಸವಿರುವ ವರ್ಷಗಳು",
+    "monthlyIncome": "ಮಾಸಿಕ ಆದಾಯ",
+    "occupation": "ಉದ್ಯೋಗ",
+    "occupationDetails": "ಉದ್ಯೋಗದ ವಿವರಗಳು",
+    "nomineeName": "ನಾಮನಿರ್ದೇಶಿತರ ಹೆಸರು",
+    "nomineeRelation": "ಸಂಬಂಧ",
+    "nomineeRelationOther": "ಸಂಬಂಧ (ಇತರೆ)",
+    "nomineeDob": "ನಾಮನಿರ್ದೇಶಿತರ ಜನ್ಮ ದಿನಾಂಕ",
+    "nomineePhone": "ನಾಮನಿರ್ದೇಶಿತರ ಮೊಬೈಲ್",
+    "nomineeAadhaar": "ನಾಮನಿರ್ದೇಶಿತರ ಆಧಾರ್",
+    "nomineePan": "ನಾಮನಿರ್ದೇಶಿತರ PAN",
+    "nomineeAddressLine1": "ನಾಮನಿರ್ದೇಶಿತರ ವಿಳಾಸ ಸಾಲು 1",
+    "nomineeAddressLine2": "ನಾಮನಿರ್ದೇಶಿತರ ವಿಳಾಸ ಸಾಲು 2",
+    "nomineePincode": "ನಾಮನಿರ್ದೇಶಿತರ ಪಿನ್‌ಕೋಡ್",
+    "clearLastName": "ಕೊನೆಯ ಹೆಸರನ್ನು ತೆರವುಗೊಳಿಸಿ",
+    "clearPan": "PAN ತೆರವುಗೊಳಿಸಿ",
+    "clearNomineePan": "ನಾಮನಿರ್ದೇಶಿತರ PAN ತೆರವುಗೊಳಿಸಿ",
+    "reason": "ಕಾರಣ (5-200 ಅಕ್ಷರಗಳು)",
+    "status": "ಸ್ಥಿತಿ",
+    "appliesTo": "ದಾಖಲೆ ಯಾರದ್ದು",
+    "fileType": "ದಾಖಲೆಯ ಪ್ರಕಾರ",
+    "includeRemoved": "ತೆಗೆದುಹಾಕಿದವುಗಳನ್ನು ತೋರಿಸಿ"
+  },
+  "tabs": {
+    "details": "ವಿವರಗಳು",
+    "documents": "ದಾಖಲೆಗಳು",
+    "loans": "ಸಾಲಗಳು"
+  },
+  "loans": {
+    "loanNumber": "ಸಾಲ #",
+    "branch": "ಶಾಖೆ",
+    "status": "ಸ್ಥಿತಿ",
+    "principal": "ಅಸಲು",
+    "disbursedOn": "ವಿತರಿಸಿದ ದಿನಾಂಕ",
+    "endDate": "ಅಂತಿಮ ದಿನಾಂಕ",
+    "totalDue": "ಒಟ್ಟು ಬಾಕಿ",
+    "instalmentOutstanding": "EMI ಬಾಕಿ",
+    "empty": "ಇನ್ನೂ ಗುಂಪು ಸಾಲಗಳಿಲ್ಲ"
+  },
+  "files": {
+    "empty": "ಇನ್ನೂ ಯಾವುದೇ ದಾಖಲೆಗಳನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿಲ್ಲ",
+    "removeTitle": "ದಾಖಲೆಯನ್ನು ತೆಗೆದುಹಾಕಿ",
+    "removeConfirm": "ತೆಗೆದುಹಾಕುವಿಕೆಯನ್ನು ದೃಢೀಕರಿಸಿ"
+  },
+  "lookup": {
+    "alreadyMember": "ಹೊಂದಾಣಿಕೆಯಾಗುವ ಸದಸ್ಯ: {{number}} ({{branch}})",
+    "viewProfile": "ಪ್ರೊಫೈಲ್ ತೆರೆಯಿರಿ",
+    "blacklistedWarning": "ಕಪ್ಪುಪಟ್ಟಿಯಲ್ಲಿದೆ — ಹೊಸ ಸಾಲಕ್ಕೆ ಅರ್ಜಿ ಸಲ್ಲಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ"
+  },
+  "messages": {
+    "created": "ಸದಸ್ಯರನ್ನು ರಚಿಸಲಾಗಿದೆ",
+    "updated": "ಸದಸ್ಯರ ವಿವರ ನವೀಕರಿಸಲಾಗಿದೆ",
+    "identityUpdated": "ಗುರುತಿನ ವಿವರಗಳನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ",
+    "statusUpdated": "ಸದಸ್ಯರ ಸ್ಥಿತಿ ನವೀಕರಿಸಲಾಗಿದೆ",
+    "fileUploaded": "ದಾಖಲೆ ಅಪ್‌ಲೋಡ್ ಮಾಡಲಾಗಿದೆ",
+    "fileRemoved": "ದಾಖಲೆಯನ್ನು ತೆಗೆದುಹಾಕಲಾಗಿದೆ",
+    "loadFailed": "ಸದಸ್ಯರ ಪ್ರೊಫೈಲ್ ಲೋಡ್ ಮಾಡಲು ವಿಫಲವಾಗಿದೆ"
+  },
+  "errors": {
+    "INVALID_AADHAAR": "ಆಧಾರ್ ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ; ಅದು ಮಾನ್ಯವಲ್ಲ",
+    "INVALID_PHONE": "ಫೋನ್ ಸಂಖ್ಯೆ 6-9 ರಿಂದ ಆರಂಭವಾಗುವ 10 ಅಂಕಿಗಳಾಗಿರಬೇಕು",
+    "INVALID_PAN": "PAN AAAAA9999A ಸ್ವರೂಪದಲ್ಲಿರಬೇಕು",
+    "INVALID_PINCODE": "ಪಿನ್‌ಕೋಡ್ 1-9 ರಿಂದ ಆರಂಭವಾಗುವ 6 ಅಂಕಿಗಳಾಗಿರಬೇಕು",
+    "UNDER_AGE": "ಸದಸ್ಯರಿಗೆ ಕನಿಷ್ಠ 18 ವರ್ಷ ವಯಸ್ಸಾಗಿರಬೇಕು",
+    "FUTURE_DATE": "ಜನ್ಮ ದಿನಾಂಕ ಭವಿಷ್ಯದಲ್ಲಿರಲು ಸಾಧ್ಯವಿಲ್ಲ",
+    "NOMINEE_SELF_AADHAAR": "ನಾಮನಿರ್ದೇಶಿತರ ಆಧಾರ್ ಸದಸ್ಯರ ಆಧಾರ್‌ಗೆ ಹೊಂದಿಕೆಯಾಗಬಾರದು",
+    "NOMINEE_REQUIRED": "ಸದಸ್ಯರಿಗೆ ಮೊದಲು ನಾಮನಿರ್ದೇಶಿತರು ಇರಬೇಕು",
+    "AADHAAR_EXISTS": "ಆಧಾರ್ ಈಗಾಗಲೇ ನೋಂದಾಯಿಸಲಾಗಿದೆ",
+    "NOTHING_TO_CHANGE": "ನವೀಕರಿಸಲು ಕನಿಷ್ಠ ಒಂದು ಗುರುತಿನ ಕ್ಷೇತ್ರವನ್ನು ನೀಡಿ",
+    "REASON_REQUIRED": "ಕಾರಣ 5 ರಿಂದ 200 ಅಕ್ಷರಗಳ ನಡುವೆ ಇರಬೇಕು",
+    "STATUS_UNCHANGED": "ಸದಸ್ಯರು ಈಗಾಗಲೇ ಆ ಸ್ಥಿತಿಯಲ್ಲಿದ್ದಾರೆ",
+    "MEMBER_FILE_LIMIT": "ಪ್ರತಿ ಸದಸ್ಯರಿಗೆ ಗರಿಷ್ಠ 30 ಸಕ್ರಿಯ ಫೈಲ್‌ಗಳಿಗೆ ಅವಕಾಶ",
+    "REQUIRED": "ಈ ಕ್ಷೇತ್ರ ಅಗತ್ಯವಿದೆ"
+  },
+  "empty": "ಪ್ರಸ್ತುತ ಫಿಲ್ಟರ್‌ಗಳಿಗೆ ಹೊಂದುವ ಸದಸ್ಯರಿಲ್ಲ"
+}

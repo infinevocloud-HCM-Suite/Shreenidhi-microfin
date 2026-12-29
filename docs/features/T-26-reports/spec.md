@@ -346,8 +346,7 @@ legacy**), `FM` = `fe-main/src`, `FG` = `fe-gl/src`.
 | `sn_core.menu_item` | New rows | group `reports` (500); items `reports-hub` (510), `report-schedules` (520), `report-downloads` (530) |
 | `sn_core.app_setting` | New rows | `report.email_max_retries` (INT, 3), `report.email_alert_recipients` (TEXT, null), `report.email_allowed_domains` (TEXT, null) |
 
-**File number:** `V27` is already used on the unmerged `T-35` and `T-52` branches. The file is written here as
-`V29`; at build, use the next free number on `develop`.
+**File number:** `V27` went to T-52 (merged 2026-12-29) and `V28` is reserved by T-41, so the file is `V29__T-26_reports_seeds.sql` (renumbered at owner review 2026-12-29).
 
 ```sql
 -- backend/src/main/resources/db/migration/V29__T-26_reports_seeds.sql

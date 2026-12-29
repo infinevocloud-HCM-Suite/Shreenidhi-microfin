@@ -45,8 +45,8 @@ Staff members in Karnataka branches need to use the application in **Kannada (`k
 | `sn_core.role_permission` | Changed (seed) | Grant `account.language.change` to `ADMIN` |
 
 ```sql
--- backend/src/main/resources/db/migration/V29__T-49_user_language.sql
--- (V27 was taken by T-52 on develop; renumbered to V29 at review, 2026-12-29.)
+-- backend/src/main/resources/db/migration/V31__T-49_user_language.sql
+-- (V27 was taken by T-52 on develop; renumbered to V31 at review, 2026-12-29: V29 went to T-26 and V30 to T-41.)
 
 ALTER TABLE sn_core.users
     ADD COLUMN preferred_language VARCHAR(10) NOT NULL DEFAULT 'en' AFTER default_workspace,

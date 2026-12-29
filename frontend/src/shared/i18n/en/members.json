@@ -1,0 +1,171 @@
+{
+  "title": "Members",
+  "subtitle": "Group loan member master, nominees, and KYC profiles",
+  "actions": {
+    "add": "Add member",
+    "edit": "Edit details",
+    "changeIdentity": "Change identity details",
+    "changeStatus": "Change status",
+    "backToList": "Back to members",
+    "save": "Save",
+    "cancel": "Cancel",
+    "upload": "Upload file",
+    "remove": "Remove",
+    "preview": "View",
+    "retry": "Retry"
+  },
+  "filters": {
+    "search": "Search by name, number, phone, or Aadhaar",
+    "branch": "Branch",
+    "status": "Status",
+    "needsReview": "Needs review only"
+  },
+  "columns": {
+    "memberNumber": "Member #",
+    "name": "Name",
+    "phone": "Phone",
+    "aadhaar": "Aadhaar",
+    "branch": "Branch",
+    "status": "Status",
+    "activeLoans": "Active loans"
+  },
+  "status": {
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive",
+    "BLACKLISTED": "Blacklisted"
+  },
+  "gender": {
+    "MALE": "Male",
+    "FEMALE": "Female",
+    "OTHER": "Other"
+  },
+  "maritalStatus": {
+    "SINGLE": "Single",
+    "MARRIED": "Married",
+    "DIVORCED": "Divorced",
+    "WIDOWED": "Widowed"
+  },
+  "appliesTo": {
+    "MEMBER": "Member",
+    "NOMINEE": "Nominee"
+  },
+  "fileTypes": {
+    "PHOTO": "Photo",
+    "AADHAAR": "Aadhaar card",
+    "PAN": "PAN card",
+    "ADDRESS_PROOF": "Address proof",
+    "SIGNATURE": "Signature",
+    "OTHER": "Other KYC"
+  },
+  "badges": {
+    "needsReview": "Needs review",
+    "removed": "Removed"
+  },
+  "sections": {
+    "personal": "Member details",
+    "family": "Family & demographics",
+    "address": "Present & permanent address",
+    "occupation": "Occupation & income",
+    "nominee": "Nominee details",
+    "nomineeIdentity": "Nominee identity"
+  },
+  "fields": {
+    "branch": "Branch",
+    "firstName": "First name",
+    "middleName": "Middle name",
+    "lastName": "Last name",
+    "fatherName": "Father name",
+    "motherName": "Mother name",
+    "spouseName": "Spouse name",
+    "gender": "Gender",
+    "maritalStatus": "Marital status",
+    "religion": "Religion",
+    "category": "Category",
+    "subCaste": "Sub-caste",
+    "dateOfBirth": "Date of birth",
+    "phone": "Mobile number",
+    "aadhaarNumber": "Aadhaar number",
+    "panNumber": "PAN number",
+    "houseType": "House type",
+    "presentAddressLine1": "Present address line 1",
+    "presentAddressLine2": "Present address line 2",
+    "presentPincode": "Present pincode",
+    "permanentAddressLine1": "Permanent address line 1",
+    "permanentAddressLine2": "Permanent address line 2",
+    "permanentPincode": "Permanent pincode",
+    "yearsAtAddress": "Years at address",
+    "monthlyIncome": "Monthly income",
+    "occupation": "Occupation",
+    "occupationDetails": "Occupation details",
+    "nomineeName": "Nominee name",
+    "nomineeRelation": "Relation",
+    "nomineeRelationOther": "Relation (other)",
+    "nomineeDob": "Nominee date of birth",
+    "nomineePhone": "Nominee mobile",
+    "nomineeAadhaar": "Nominee Aadhaar",
+    "nomineePan": "Nominee PAN",
+    "nomineeAddressLine1": "Nominee address line 1",
+    "nomineeAddressLine2": "Nominee address line 2",
+    "nomineePincode": "Nominee pincode",
+    "clearLastName": "Clear last name",
+    "clearPan": "Clear PAN",
+    "clearNomineePan": "Clear nominee PAN",
+    "reason": "Reason (5-200 characters)",
+    "status": "Status",
+    "appliesTo": "Document belongs to",
+    "fileType": "Document type",
+    "includeRemoved": "Show removed"
+  },
+  "tabs": {
+    "details": "Details",
+    "documents": "Documents",
+    "loans": "Loans"
+  },
+  "loans": {
+    "loanNumber": "Loan #",
+    "branch": "Branch",
+    "status": "Status",
+    "principal": "Principal",
+    "disbursedOn": "Disbursed",
+    "endDate": "End date",
+    "totalDue": "Total due",
+    "instalmentOutstanding": "EMI outstanding",
+    "empty": "No group loans yet"
+  },
+  "files": {
+    "empty": "No documents uploaded yet",
+    "removeTitle": "Remove document",
+    "removeConfirm": "Confirm removal"
+  },
+  "lookup": {
+    "alreadyMember": "Matching member: {{number}} ({{branch}})",
+    "viewProfile": "Open profile",
+    "blacklistedWarning": "Blacklisted — cannot apply for a new loan"
+  },
+  "messages": {
+    "created": "Member created",
+    "updated": "Member updated",
+    "identityUpdated": "Identity details updated",
+    "statusUpdated": "Member status updated",
+    "fileUploaded": "Document uploaded",
+    "fileRemoved": "Document removed",
+    "loadFailed": "Failed to load member profile"
+  },
+  "errors": {
+    "INVALID_AADHAAR": "Check the Aadhaar number; it is not valid",
+    "INVALID_PHONE": "Phone must be 10 digits starting with 6-9",
+    "INVALID_PAN": "PAN must match AAAAA9999A",
+    "INVALID_PINCODE": "Pincode must be 6 digits starting with 1-9",
+    "UNDER_AGE": "Member must be at least 18 years old",
+    "FUTURE_DATE": "Date of birth cannot be in the future",
+    "NOMINEE_SELF_AADHAAR": "Nominee Aadhaar cannot match member Aadhaar",
+    "NOMINEE_REQUIRED": "Member must have a nominee first",
+    "AADHAAR_EXISTS": "Aadhaar already registered",
+    "NOTHING_TO_CHANGE": "Provide at least one identity field to update",
+    "REASON_REQUIRED": "Reason must be between 5 and 200 characters",
+    "STATUS_UNCHANGED": "Member already has that status",
+    "MEMBER_FILE_LIMIT": "Maximum 30 active files allowed per member",
+    "REQUIRED": "This field is required"
+  },
+  "empty": "No members match the current filters"
+}

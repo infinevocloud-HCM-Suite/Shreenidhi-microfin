@@ -15,8 +15,10 @@ import ledgerEn from './en/ledger.json';
 import agentAllocationEn from './en/agentAllocation.json';
 import handoverEn from './en/handover.json';
 import customersEn from './en/customers.json';
+import membersEn from './en/members.json';
 import loansEn from './en/loans.json';
 import collectionEn from './en/collection.json';
+import reportsEn from './en/reports.json';
 import sharedEn from './en/shared.json';
 import appEn from './en/app.json';
 import commonKn from './kn/common.json';
@@ -34,8 +36,10 @@ import ledgerKn from './kn/ledger.json';
 import agentAllocationKn from './kn/agentAllocation.json';
 import handoverKn from './kn/handover.json';
 import customersKn from './kn/customers.json';
+import membersKn from './kn/members.json';
 import loansKn from './kn/loans.json';
 import collectionKn from './kn/collection.json';
+import reportsKn from './kn/reports.json';
 import sharedKn from './kn/shared.json';
 import appKn from './kn/app.json';
 
@@ -98,8 +102,10 @@ const NAMESPACES = [
   'agentAllocation',
   'handover',
   'customers',
+  'members',
   'loans',
   'collection',
+  'reports',
   'shared',
   'app',
 ] as const;
@@ -130,8 +136,10 @@ export async function initI18n(): Promise<typeof i18n> {
         agentAllocation: agentAllocationEn,
         handover: handoverEn,
         customers: customersEn,
+        members: membersEn,
         loans: loansEn,
         collection: collectionEn,
+        reports: reportsEn,
         shared: sharedEn,
         app: appEn,
       },
@@ -151,8 +159,10 @@ export async function initI18n(): Promise<typeof i18n> {
         agentAllocation: agentAllocationKn,
         handover: handoverKn,
         customers: customersKn,
+        members: membersKn,
         loans: loansKn,
         collection: collectionKn,
+        reports: reportsKn,
         shared: sharedKn,
         app: appKn,
       },

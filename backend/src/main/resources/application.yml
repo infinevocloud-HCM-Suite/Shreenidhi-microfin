@@ -72,6 +72,16 @@ app:
     provider: ${MAIL_PROVIDER:log}
     from-address: ${MAIL_FROM_ADDRESS:no-reply@shreenidhi.local}
     from-name: ${MAIL_FROM_NAME:Shreenidhi Finance}
+    smtp:
+      host: ${MAIL_HOST:}
+      port: ${MAIL_PORT:587}
+      username: ${MAIL_USERNAME:}
+      password: ${MAIL_PASSWORD:}
+  reports:
+    datasource:
+      host: ${REPORT_DB_HOST:}
+      user: ${REPORT_DB_USER:}
+      password: ${REPORT_DB_PASSWORD:}
   jobs:
     stale-after: ${JOB_STALE_AFTER:PT6H}
   android:

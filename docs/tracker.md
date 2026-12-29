@@ -14,8 +14,7 @@ Working days count Monday to Saturday.
 | Status | Tickets |
 | --- | --- |
 | NOT-STARTED | 13 |
-| SPEC-DRAFT | 1 |
-| APPROVED | 2 |
+| APPROVED | 3 |
 | IN-BUILD | 4 |
 | MERGED | 30 |
 | ABANDONED | 9 |
@@ -80,7 +79,7 @@ Progress: 223 of 380 estimated days merged (59%).
 | T-29 | Customer files in private storage; copy legacy files | Both | Medium | D. Migration and Azure | L | 8 | T-28, T-33; part B: T-34, T-45, T-54 (group files: T-14) | IN-BUILD | Mohit | S Banerjee (owner) | 2026-12-23 | 2026-12-24 | #103 | 2026-12-24 |  |  | 1 | spec [T-29](features/T-29-private-file-storage/spec.md) drafted 2026-12-23; no Flyway, no endpoint; open questions answered by the owner 2026-12-23; developer Mohit (owner 2026-12-23); **Part A (Blob store) merged 2026-12-24 (PR #103)**: built by Mohit, owner review 2026-12-24: no LARGE, SMALL fixed in session (I5 SHA-256 check, bounded upload buffering, https-only endpoint, clear error for a wrong `FILE_STORE_KIND`, spec rule 8 lists `AZURE_CLIENT_ID`), CI all green; Part B (copy of legacy files from Cloudinary) not built, after T-45 Part B; stays IN-BUILD until Part B merges |
 | T-30 | Release pipeline with approval, backup, rollback; Flyway tests | Both | Medium | D. Migration and Azure | L | 8 | T-28 | MERGED | S Banerjee (owner) |  | 2026-12-07 |  | #87 | 2026-12-23 | 2026-12-23 |  |  | spec [T-30](features/T-30-release-pipeline/spec.md) drafted and approved 2026-12-07 against the approved T-28 spec; HCM deploy model (Flyway job, traffic shift); Capacitor APK with new key and automatic minimum version; open questions 1-5 answered 2026-12-07; built in the owner session (owner 2026-12-23: Claude builds T-28 and T-30); merged 2026-12-23 (PR #87) |
 | T-31a | Business switch: trial, legacy read-only, final copy, checks, users move | Business | High | E. Business go-live | M | 4 | C and D complete; N4-N7 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
-| T-41 | Members and nominees: rules, validation, files, screens | Group | High | F. Group loans | L | 8 | T-33, T-25 | SPEC-DRAFT |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs; the group loan_account link to member is also in T-54, no ALTER needed here; spec drafted 2026-12-24 by Sarthak on `spec/T-41-members-nominees` (DRAFT, owner review decisions incorporated, not approved); **code already pushed on `feature/T-41-members-nominees-v2` before approval**: owner to approve or pause (tracker sync 2026-12-27) |
+| T-41 | Members and nominees: rules, validation, files, screens | Group | High | F. Group loans | L | 8 | T-33, T-25 | APPROVED | Sarthak |  | 2026-12-29 |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs; the group loan_account link to member is also in T-54, no ALTER needed here; spec drafted 2026-12-24 by Sarthak on `spec/T-41-members-nominees` (DRAFT, owner review decisions incorporated, not approved); **code already pushed on `feature/T-41-members-nominees-v2` before approval**: spec approved by the owner 2026-12-29 (same content as the feature branch, Flyway V30); code review in progress on the owner side (integration PR #117 with T-26 and T-45 B) |
 | T-42 | Centres: meeting day, agent history, members, leader, size requests | Group | High | F. Group loans | L | 8 | T-41, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
 | T-53 | Group centre collection sheet (B5): bulk collection per centre | Group | Medium | F. Group loans | L | 8 | T-42, T-20 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new (owner 2026-12-22, moved out of T-20) |
 | T-43 | Group application, documents, tele-verification with attempts | Group | High | F. Group loans | L | 8 | T-42, T-47 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs; the group loan_account link to the application is also in T-54, no ALTER needed here |
@@ -126,6 +125,6 @@ are not counted against the developer. Read the figures with the ticket mix in m
 | Krushna Sonalkar | 0 | 4 | 26 | 16 | 163% | 0.3 | 1.3 | 0 | 0 |
 | Mohit | 2 | 1 | 1 | 5 | 20% | 0.0 | 0.0 | 0 | 0 |
 | S Banerjee | 0 | 0 | 0 | - | - | - | - | 0 | 0 |
-| Sarthak | 0 | 8 | 66 | 13 | 508% | 0.4 | 1.5 | 0 | 0 |
+| Sarthak | 1 | 8 | 66 | 13 | 508% | 0.4 | 1.5 | 0 | 0 |
 | Sayeed | 1 | 6 | 60 | 8 | 750% | 0.2 | 1.0 | 0 | 0 |
 <!-- perf:end -->
