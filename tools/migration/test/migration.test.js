@@ -163,6 +163,13 @@ const SYNTHETIC_PII_TOKENS = [
   'DupAadhaar',
   'NoCentre',
   'DoubleActive',
+  'GroupAppliedSyn',
+  'GroupRejectedSyn',
+  'GroupMonthlyActiveSyn',
+  'GroupMonthlyClosedSyn',
+  'GroupBadOneTimeSyn',
+  'RejectedGroupSyn',
+  'Syn group call ok',
   'OverSizeOne',
   'OverSizeTwo',
   'NomineeOne',
@@ -718,6 +725,65 @@ test('N1-N3, N6: T-14 group masters copy, extended fields, nominee relations, si
     const diffsRun2 = await loadDiffSet('DESC');
     assert.deepEqual(diffsRun2, diffsRun1);
 
+    // N4: Group loan applications, 04b-group-loans-replay, and 05-compare (--loan-type group)
+    const outPreflightGroup = execFileSync(process.execPath, [migrateJs, '--step', '02-preflight', '--loan-type', 'group', '--mode', 'full'], { encoding: 'utf8' });
+    assert.match(outPreflightGroup, /02-preflight: PASS/);
+    assert.match(outPreflightGroup, /"groupLoansMissingBasis":1/);
+
+    const outGroupReplay1 = execFileSync(process.execPath, [migrateJs, '--step', '04b-group-loans-replay', '--loan-type', 'group', '--mode', 'full'], { encoding: 'utf8' });
+    assert.match(outGroupReplay1, /04b-group-loans-replay: PASS/);
+    assert.match(outGroupReplay1, /"loansMigrated":2/);
+    assert.match(outGroupReplay1, /"loansClosed":1/);
+    assert.match(outGroupReplay1, /"loansQuarantined":1/);
+
+    const [ml1] = await pool.query(
+      `SELECT status, current_stage FROM sn_group.member_loan_application WHERE application_number = 'ML-SYN-001'`
+    );
+    assert.equal(ml1.length, 1);
+    assert.equal(ml1[0].status, 'IN_PROGRESS');
+    assert.equal(ml1[0].current_stage, null);
+
+    const [stageNotSetDiff] = await pool.query(
+      `SELECT difference FROM sn_legacy.migration_diff WHERE legacy_key = 'ML-1' AND difference = 'STAGE_NOT_SET'`
+    );
+    assert.equal(stageNotSetDiff.length, 1);
+
+    const [ml2] = await pool.query(
+      `SELECT status FROM sn_group.member_loan_application WHERE application_number = 'ML-SYN-002'`
+    );
+    assert.equal(ml2.length, 1);
+    assert.equal(ml2[0].status, 'REJECTED');
+
+    const [ml3Loan] = await pool.query(
+      `SELECT status, cached_outstanding FROM sn_group.loan_account WHERE migrated_from = '3'`
+    );
+    assert.equal(ml3Loan.length, 1);
+    assert.equal(ml3Loan[0].status, 'ACTIVE');
+    assert.equal(String(ml3Loan[0].cached_outstanding), '10100.00');
+
+    const [ml4Loan] = await pool.query(
+      `SELECT status, cached_outstanding FROM sn_group.loan_account WHERE migrated_from = '4'`
+    );
+    assert.equal(ml4Loan.length, 1);
+    assert.equal(ml4Loan[0].status, 'CLOSED');
+    assert.equal(String(ml4Loan[0].cached_outstanding), '0.00');
+
+    const [ml5Loan] = await pool.query(
+      `SELECT id FROM sn_group.loan_account WHERE migrated_from = '5'`
+    );
+    assert.equal(ml5Loan.length, 0);
+
+    const outGroupCompare = execFileSync(process.execPath, [migrateJs, '--step', '05-compare', '--loan-type', 'group', '--mode', 'full'], { encoding: 'utf8' });
+    assert.match(outGroupCompare, /05-compare: PASS/);
+    assert.match(outGroupCompare, /"groupLoansReconciled":2/);
+    assert.match(outGroupCompare, /"groupLoanDiffs":0/);
+    assert.match(outGroupCompare, /"groupJournalBalanced":true/);
+
+    // Idempotent second run of 04b-group-loans-replay adds 0 rows
+    const outGroupReplay2 = execFileSync(process.execPath, [migrateJs, '--step', '04b-group-loans-replay', '--loan-type', 'group', '--mode', 'full'], { encoding: 'utf8' });
+    assert.match(outGroupReplay2, /"loansMigrated":0/);
+    assert.match(outGroupReplay2, /"loansSkippedExisting":2/);
+
     // SMALL #1 / N5 fallback: after 01-restore empties migration_id_map, 03b-group-masters still resolves
     // branches by code against sn_core.branch without failing MISSING_BRANCH.
     execFileSync(process.execPath, [migrateJs, '--step', '01-restore', '--mode', 'full', '--dump', dumpPath], { encoding: 'utf8' });
@@ -732,7 +798,7 @@ test('N1-N3, N6: T-14 group masters copy, extended fields, nominee relations, si
     assert.equal(Number(missingBranchAfter[0].cnt), 0);
 
     // N6: No PII leaked in stdout or staging tables
-    assertNoPiiLeak([outRestore, outMasters, outGroup1, outGroup2].join('\n'), 'T-14 CLI stdout');
+    assertNoPiiLeak([outRestore, outMasters, outGroup1, outGroup2, outPreflightGroup, outGroupReplay1, outGroupCompare, outGroupReplay2].join('\n'), 'T-14 CLI stdout');
     for (const tbl of ['migration_run', 'migration_diff', 'migration_decision', 'migration_id_map']) {
       const [rows] = await pool.query(`SELECT * FROM sn_legacy.${tbl}`);
       assertNoPiiLeak(JSON.stringify(rows), `sn_legacy.${tbl}`);

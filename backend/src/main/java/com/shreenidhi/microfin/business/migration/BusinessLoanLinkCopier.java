@@ -1,8 +1,11 @@
 package com.shreenidhi.microfin.business.migration;
 
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.asString;
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.toLocalDate;
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.trimMax;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.asString;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toLocalDate;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.trimMax;
+
+import com.shreenidhi.microfin.common.migration.MigrationJdbcSupport;
+import com.shreenidhi.microfin.common.migration.MigrationValueHelper;
 
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.ledger.domain.PaymentMode;
@@ -51,7 +54,7 @@ class BusinessLoanLinkCopier {
             "SELECT COUNT(*) FROM sn_business.disbursement WHERE application_id = ?", Integer.class, targetAppId);
         if (disbExists != null && disbExists == 0) {
             Map<String, Object> disb = disbRows.isEmpty() ? null : disbRows.get(disbRows.size() - 1);
-            Long collectorId = support.resolveStaffOrList(runId, legacyKey, "disbursement_agent",
+            Long collectorId = support.resolveStaffOrList(runId, "BUSINESS", legacyKey, "disbursement_agent",
                 disb != null ? asString(disb.get("collection_agent_user_id")) : null,
                 disb != null && disb.get("agent_id") != null ? String.valueOf(disb.get("agent_id")) : null,
                 userMapByLegacyId, userMapByCode);
@@ -79,7 +82,7 @@ class BusinessLoanLinkCopier {
         for (int i = 0; i < acaRows.size(); i++) {
             Map<String, Object> row = acaRows.get(i);
             String acaKey = "ACA-" + row.get("id");
-            Long agentId = MigrationJdbcSupport.resolveStaffId(
+            Long agentId = MigrationValueHelper.resolveStaffId(
                 asString(row.get("agent_user_id")), null, userMapByLegacyId, userMapByCode);
             if (agentId == null) {
                 support.recordDiff(runId, "BUSINESS", "AGENT_ASSIGN_SKIPPED", legacyKey,
@@ -111,10 +114,10 @@ class BusinessLoanLinkCopier {
                 support.recordDiff(runId, "BUSINESS", "AGENT_ASSIGN_CLOSED", legacyKey,
                     "open_row", acaKey, "ENDED_MIGRATED", "MULTIPLE_OPEN_ASSIGNMENTS");
             }
-            Long assignedBy = support.resolveStaffOrList(runId, legacyKey, "assigned_by",
+            Long assignedBy = support.resolveStaffOrList(runId, "BUSINESS", legacyKey, "assigned_by",
                 asString(row.get("assigned_by")), null, userMapByLegacyId, userMapByCode);
             Long endedBy = ended
-                ? support.resolveStaffOrList(runId, legacyKey, "ended_by",
+                ? support.resolveStaffOrList(runId, "BUSINESS", legacyKey, "ended_by",
                     asString(row.get("ended_by")), null, userMapByLegacyId, userMapByCode)
                 : null;
             String endReason = ended ? mapEndReason(asString(row.get("end_reason"))) : null;

@@ -14,16 +14,16 @@ const {
 
 test('N5: resolveSteps isolates --loan-type group from business steps and orders all cleanly', () => {
   const groupFull = resolveSteps(parseCliArgs(['--step', 'all', '--loan-type', 'group', '--mode', 'full']));
-  assert.deepEqual(groupFull, ['01-restore', '02-preflight', '03b-group-masters', '05-compare']);
+  assert.deepEqual(groupFull, ['01-restore', '02-preflight', '03b-group-masters', '04b-group-loans-replay', '05-compare']);
   assert.equal(groupFull.includes('03-masters'), false);
   assert.equal(groupFull.includes('03-trial-masters'), false);
   assert.equal(groupFull.includes('04-loans-replay'), false);
 
   const groupTrial = resolveSteps(parseCliArgs(['--step', 'all', '--loan-type', 'group', '--mode', 'trial']));
-  assert.deepEqual(groupTrial, ['01-restore', '02-preflight', '03b-group-masters', '05-compare']);
+  assert.deepEqual(groupTrial, ['01-restore', '02-preflight', '03b-group-masters', '04b-group-loans-replay', '05-compare']);
 
   const allFull = resolveSteps(parseCliArgs(['--step', 'all', '--loan-type', 'all', '--mode', 'full']));
-  assert.deepEqual(allFull, ['01-restore', '02-preflight', '03-masters', '03b-group-masters', '04-loans-replay', '05-compare']);
+  assert.deepEqual(allFull, ['01-restore', '02-preflight', '03-masters', '03b-group-masters', '04-loans-replay', '04b-group-loans-replay', '05-compare']);
 
   const bizFull = resolveSteps(parseCliArgs(['--step', 'all', '--loan-type', 'business', '--mode', 'full']));
   assert.deepEqual(bizFull, ['01-restore', '02-preflight', '03-masters', '04-loans-replay', '05-compare']);
