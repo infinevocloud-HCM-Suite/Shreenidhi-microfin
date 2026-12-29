@@ -4,6 +4,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import com.shreenidhi.microfin.common.error.ConflictException;
 import com.shreenidhi.microfin.common.money.Money;
+import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.ledger.domain.PaymentMode;
 import com.shreenidhi.microfin.ledger.posting.PostingException;
 import java.math.BigDecimal;
@@ -151,6 +152,31 @@ class MigrationJdbcSupport {
             }
         }
         return out;
+    }
+
+    /**
+     * Resolves a legacy staff reference or falls back to the system user; when legacy named someone who is not
+     * in the id map, one {@code MISSING_STAFF} line is listed so the owner can decide (rule 9).
+     */
+    Long resolveStaffOrList(
+        Long runId,
+        String legacyKey,
+        String figure,
+        String legacyCode,
+        String legacyNumericId,
+        Map<Long, Long> userMapByLegacyId,
+        Map<String, Long> userMapByCode
+    ) {
+        Long resolved = resolveStaffId(legacyCode, legacyNumericId, userMapByLegacyId, userMapByCode);
+        if (resolved != null) {
+            return resolved;
+        }
+        boolean legacyHadValue = (legacyCode != null && !legacyCode.isBlank())
+            || (legacyNumericId != null && !legacyNumericId.isBlank());
+        if (legacyHadValue) {
+            recordDiff(runId, "BUSINESS", "STAFF_UNMAPPED", legacyKey, figure, "UNMAPPED", "SYSTEM_USER", "MISSING_STAFF");
+        }
+        return SystemUser.ID;
     }
 
     static Long resolveStaffId(

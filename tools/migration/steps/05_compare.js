@@ -197,17 +197,43 @@ async function compareBusinessLoans(pool, runId, bump) {
   );
   const quarantinedKeys = new Set(quarantinedRows.map((r) => r.legacy_key));
 
-  // Table counts (rule 21): applications, loans, receipts, penalties
+  // Table counts (rule 21): applications, loans, receipts, penalties. Legacy minus listed rows must equal new;
+  // any other gap is written as a COUNT diff line so the owner sees it.
   const [[appLegacyCnt]] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_legacy.loan_applications`);
   const [[appNewCnt]] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_business.loan_application WHERE migrated_from IS NOT NULL`);
+  const [[appListedCnt]] = await pool.query(
+    `SELECT COUNT(DISTINCT legacy_key) AS cnt FROM sn_legacy.migration_diff
+      WHERE run_id = (SELECT COALESCE(MAX(id), 0) FROM sn_legacy.migration_run WHERE step_name = '04-loans-replay')
+        AND entity_kind IN ('APP_PREREQ_MISSING', 'APP_CONFLICT', 'LOAN_PREREQ_MISSING')
+        AND legacy_key NOT IN (SELECT CONCAT('APP-', migrated_from) FROM sn_business.loan_application WHERE migrated_from IS NOT NULL)`
+  );
+  const [[loanLegacyCnt]] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_legacy.loan_schedule`);
+  const [[loanNewCnt]] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_business.loan_account WHERE migrated_from IS NOT NULL`);
+  // A FORECLOSED legacy loan's last payment becomes the settlement receipt (request_id MIG-FCL-*), so it still counts.
   const [[rcptLegacyCnt]] = await pool.query(
-    `SELECT COUNT(*) AS cnt FROM sn_legacy.loan_transaction WHERE transaction_type IN ('PAYMENT_ADDED', 'PAYMENT_REVERSAL')`
+    `SELECT COUNT(*) AS cnt FROM sn_legacy.loan_transaction t
+      WHERE transaction_type = 'PAYMENT_ADDED' AND paid_amount > 0
+        AND loan_application_id IN (SELECT CAST(migrated_from AS UNSIGNED) FROM sn_business.loan_account WHERE migrated_from IS NOT NULL)`
   );
   const [[rcptNewCnt]] = await pool.query(
-    `SELECT COUNT(*) AS cnt FROM sn_business.loan_receipt WHERE migrated_from IS NOT NULL AND request_id NOT LIKE 'MIG-FCL-%'`
+    `SELECT COUNT(*) AS cnt FROM sn_business.loan_receipt WHERE migrated_from IS NOT NULL`
   );
-  const [[penLegacyCnt]] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_legacy.penalty WHERE penalty_amount > 0`);
-  const [[penNewCnt]] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_business.loan_charge WHERE charge_type = 'PENALTY'`);
+  // One legacy penalty row may become two charges when it was partly paid and the rest waived; count legacy ids.
+  const [[penLegacyCnt]] = await pool.query(
+    `SELECT COUNT(*) AS cnt FROM sn_legacy.penalty
+      WHERE penalty_amount > 0
+        AND loan_application_id IN (SELECT CAST(migrated_from AS UNSIGNED) FROM sn_business.loan_account WHERE migrated_from IS NOT NULL)`
+  );
+  const [[penNewCnt]] = await pool.query(
+    `SELECT COUNT(DISTINCT REGEXP_SUBSTR(reason, '\\\\[MIG:[0-9]+')) AS cnt
+       FROM sn_business.loan_charge WHERE charge_type = 'PENALTY' AND reason LIKE '%[MIG:%'`
+  );
+  const countChecks = [
+    ['applications', Number(appLegacyCnt.cnt) - Number(appListedCnt.cnt), Number(appNewCnt.cnt)],
+    ['loans', Number(loanLegacyCnt.cnt), Number(loanNewCnt.cnt)],
+    ['receipts', Number(rcptLegacyCnt.cnt), Number(rcptNewCnt.cnt)],
+    ['penalties', Number(penLegacyCnt.cnt), Number(penNewCnt.cnt)]
+  ];
 
   let loansChecked = legacyScheds.length;
   let loansReconciled = 0;
@@ -272,10 +298,14 @@ async function compareBusinessLoans(pool, runId, bump) {
       }
     }
 
-    // Status check (rule 21): ACTIVE/OVERDUE/NPA all map to open unless legacy explicitly marks CLOSED/FORECLOSED
+    // Status check (rule 21, decision 6): legacy CLOSED/FORECLOSED must match; a legacy loan that is fully paid but
+    // still ACTIVE (spec §4 row 5) is expected CLOSED; every other legacy status is expected open.
     const legStatus = String(ls.status || '').trim().toUpperCase();
     const newStatus = String(na.status || '').trim().toUpperCase();
-    const expectedStatus = (legStatus === 'CLOSED' || legStatus === 'FORECLOSED') ? legStatus : 'OPEN';
+    const legacyFullyPaid = legacyOutstanding <= 0.01 && legacyPaid >= legacyTotal - 0.01;
+    const expectedStatus = (legStatus === 'CLOSED' || legStatus === 'FORECLOSED')
+      ? legStatus
+      : (legacyFullyPaid ? 'CLOSED' : 'OPEN');
     const actualStatus = (newStatus === 'CLOSED' || newStatus === 'FORECLOSED') ? newStatus : 'OPEN';
     if (expectedStatus !== actualStatus) {
       const st = (await recordDiff(pool, runId, 'BUSINESS', 'LOAN_RECONCILE', legacyKey, 'status', legStatus || 'ACTIVE', newStatus)).status;
@@ -285,6 +315,21 @@ async function compareBusinessLoans(pool, runId, bump) {
     }
 
     if (thisLoanClean) loansReconciled++;
+  }
+
+  // Table counts (rule 21): legacy minus listed rows versus new
+  let countDiffs = 0;
+  for (const [fig, lv, nv] of countChecks) {
+    if (lv !== nv) {
+      // The loan count is checked against quarantined loans: legacy loans minus listed ones must equal new.
+      const expected = fig === 'loans'
+        ? legacyScheds.filter((ls) => !quarantinedKeys.has(`APP-${Number(ls.loan_application_id)}`)).length
+        : lv;
+      if (expected !== nv) {
+        bump((await recordDiff(pool, runId, 'BUSINESS', 'COUNT', 'ALL', fig, String(expected), String(nv))).status);
+        countDiffs++;
+      }
+    }
   }
 
   // Whole-book sums (rule 21, excluding quarantined loans so diffs match the migrated book)
@@ -319,6 +364,9 @@ async function compareBusinessLoans(pool, runId, bump) {
     migratedReceiptsCount: Number(rcptNewCnt.cnt),
     legacyPenaltiesCount: Number(penLegacyCnt.cnt),
     migratedPenaltiesCount: Number(penNewCnt.cnt),
+    legacyLoansCount: Number(loanLegacyCnt.cnt),
+    migratedLoansCount: Number(loanNewCnt.cnt),
+    countDiffs,
     businessLoansChecked: loansChecked,
     businessLoansReconciled: loansReconciled,
     businessLoanDiffs: loanDiffs,

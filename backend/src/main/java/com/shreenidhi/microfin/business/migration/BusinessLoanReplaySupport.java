@@ -3,7 +3,6 @@ package com.shreenidhi.microfin.business.migration;
 import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.asNullableBigDecimal;
 import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.asString;
 import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.normalizePaymentMode;
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.resolveStaffId;
 import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.toLocalDate;
 import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.toLong;
 import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.trimMax;
@@ -14,6 +13,7 @@ import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.ledger.LedgerRepositories;
+import com.shreenidhi.microfin.ledger.LedgerRepositorySet;
 import com.shreenidhi.microfin.ledger.domain.InterestMethod;
 import com.shreenidhi.microfin.ledger.domain.LoanChargeBase;
 import com.shreenidhi.microfin.ledger.domain.LoanStatus;
@@ -28,8 +28,10 @@ import com.shreenidhi.microfin.ledger.journal.JournalService;
 import com.shreenidhi.microfin.ledger.penalty.MigrationPenaltyCommand;
 import com.shreenidhi.microfin.ledger.penalty.MigrationWaiverCommand;
 import com.shreenidhi.microfin.ledger.penalty.PenaltyService;
+import com.shreenidhi.microfin.ledger.posting.Dues;
 import com.shreenidhi.microfin.ledger.posting.MigrationReceiptCommand;
 import com.shreenidhi.microfin.ledger.posting.PostingService;
+import com.shreenidhi.microfin.ledger.posting.PostingSupport;
 import com.shreenidhi.microfin.ledger.posting.ReversalPostingService;
 import com.shreenidhi.microfin.ledger.posting.api.DuesResponse;
 import com.shreenidhi.microfin.ledger.posting.api.ReceiptResponse;
@@ -38,8 +40,6 @@ import com.shreenidhi.microfin.ledger.schedule.ScheduleResult;
 import com.shreenidhi.microfin.ledger.schedule.ScheduleService;
 import com.shreenidhi.microfin.ledger.status.LoanStatusService;
 import java.math.BigDecimal;
-import java.sql.Date;
-import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -57,7 +57,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Replays one disbursed legacy business loan inside the caller's transaction using only ledger services
- * for money (T-45 rules 9, 17, 18, 19, 20).
+ * for money (T-45 rules 9, 17, 18, 19). Nothing is guessed: a money event without a date, or a loan without
+ * amount, date, rate, basis or tenure, throws {@link MigrationSkipException} and the loan is listed.
  */
 @Component
 @Profile("migration")
@@ -66,6 +67,7 @@ class BusinessLoanReplaySupport {
 
     private final JdbcTemplate jdbc;
     private final MigrationJdbcSupport support;
+    private final BusinessLoanLinkCopier linkCopier;
     private final BusinessLoanAccountRepository loanAccounts;
     private final LedgerRepositories ledgerRepositories;
     private final ScheduleService scheduleService;
@@ -95,10 +97,10 @@ class BusinessLoanReplaySupport {
         Long runId
     ) {
         Map<String, Object> disb = disbRows.isEmpty() ? null : disbRows.get(disbRows.size() - 1);
+        // Rule 9: the principal is the disbursed amount only; the requested amount on the application is never used.
         BigDecimal principal = firstPositive(
             disb != null ? asNullableBigDecimal(disb.get("disbursed_amount")) : null,
-            sched != null ? asNullableBigDecimal(sched.get("disbursed_amount")) : null,
-            asNullableBigDecimal(app.get("loan_amount"))
+            sched != null ? asNullableBigDecimal(sched.get("disbursed_amount")) : null
         );
         if (principal == null) {
             throw new MigrationSkipException("LOAN_PREREQ_MISSING", "principal", "MISSING", "MISSING_PRINCIPAL");
@@ -165,12 +167,12 @@ class BusinessLoanReplaySupport {
         );
 
         EventCounts counts = replayEvents(
-            legacyAppId, saved.getId(), disbursedOn, sched, userMapByLegacyId, userMapByCode,
+            runId, legacyAppId, saved.getId(), disbursedOn, sched, userMapByLegacyId, userMapByCode,
             committedNonCashRefs, pendingNonCashRefs, sources
         );
 
         boolean closed = finalizeStatus(saved.getId(), counts.lastEventDate());
-        copyDisbursementAndAssignments(
+        linkCopier.copyDisbursementAndAssignments(
             runId, legacyAppId, targetAppId, saved.getId(), principal, disbursedOn,
             disbRows, disbMode, userMapByLegacyId, userMapByCode
         );
@@ -181,22 +183,8 @@ class BusinessLoanReplaySupport {
         );
     }
 
-    private EventCounts replayEvents(
-        long legacyAppId,
-        Long loanId,
-        LocalDate disbursedOn,
-        Map<String, Object> sched,
-        Map<Long, Long> userMapByLegacyId,
-        Map<String, Long> userMapByCode,
-        Set<String> committedNonCashRefs,
-        Set<String> pendingNonCashRefs,
-        ReplaySources sources
-    ) {
+    private List<ReplayEvent> collectEvents(long legacyAppId, Map<String, Object> sched, ReplaySources sources) {
         List<ReplayEvent> events = new ArrayList<>();
-        Map<String, Long> penaltyChargeIds = new HashMap<>();
-        Map<Long, PostedTxn> receiptsByTxnId = new HashMap<>();
-        List<PostedTxn> activeReceipts = new ArrayList<>();
-        Set<Long> reversedReceiptIds = new HashSet<>();
 
         List<Map<String, Object>> penalties = jdbc.queryForList(
             "SELECT id, penalty_amount, paid_amount, penalty_period, status, reason, create_date, update_date, update_by "
@@ -208,16 +196,22 @@ class BusinessLoanReplaySupport {
                 continue;
             }
             long penId = toLong(p.get("id"));
-            LocalDate chargedOn = firstDate(p.get("create_date"), disbursedOn);
-            LocalDate waivedOn = firstDate(p.get("update_date"), chargedOn);
+            LocalDate chargedOn = toLocalDate(p.get("create_date"));
+            if (chargedOn == null) {
+                throw new MigrationSkipException("LOAN_REPLAY_CONFLICT", "penalty_date", "PEN-" + penId, "PENALTY_DATE_MISSING");
+            }
             String status = String.valueOf(p.get("status")).toUpperCase(Locale.ROOT);
             boolean isWaived = status.contains("WAIVED");
+            LocalDate waivedOn = toLocalDate(p.get("update_date"));
+            if (isWaived && waivedOn == null) {
+                throw new MigrationSkipException("LOAN_REPLAY_CONFLICT", "waiver_date", "PEN-" + penId, "WAIVER_DATE_MISSING");
+            }
             BigDecimal paidAmt = asNullableBigDecimal(p.get("paid_amount"));
             if (paidAmt == null) {
                 paidAmt = BigDecimal.ZERO;
             }
-
             if (isWaived && paidAmt.compareTo(BigDecimal.ZERO) > 0 && paidAmt.compareTo(penAmt) < 0) {
+                // Partly paid, rest waived: one charge for the paid part and one charge + waiver for the rest.
                 BigDecimal waivedAmt = Money.scale(penAmt.subtract(paidAmt));
                 events.add(new ReplayEvent(chargedOn, 1, penId, EventKind.PENALTY_CHARGE, p, paidAmt, penId + "-P", "-P"));
                 events.add(new ReplayEvent(chargedOn, 1, penId, EventKind.PENALTY_CHARGE, p, waivedAmt, penId + "-W", ""));
@@ -236,37 +230,69 @@ class BusinessLoanReplaySupport {
                 + "collected_by_user_id, emi_only" + origTxnCol
                 + " FROM sn_legacy.loan_transaction WHERE loan_application_id = ? ORDER BY create_date, id",
             legacyAppId);
+        ReplayEvent lastPayment = null;
+        boolean reversalAfterLastPayment = false;
         for (Map<String, Object> t : txns) {
             long txnId = toLong(t.get("id"));
             String type = String.valueOf(t.get("transaction_type")).trim().toUpperCase(Locale.ROOT);
-            LocalDate txnDate = firstDate(t.get("create_date"), disbursedOn);
             BigDecimal amt = asNullableBigDecimal(t.get("paid_amount"));
             if (amt == null || amt.compareTo(BigDecimal.ZERO) <= 0) {
                 continue;
             }
+            LocalDate txnDate = toLocalDate(t.get("create_date"));
+            if (txnDate == null) {
+                throw new MigrationSkipException("LOAN_REPLAY_CONFLICT", "transaction_date", "TXN-" + txnId, "TXN_DATE_MISSING");
+            }
             if ("PAYMENT_ADDED".equals(type)) {
-                events.add(new ReplayEvent(txnDate, 3, txnId, EventKind.PAYMENT_ADDED, t, amt, String.valueOf(txnId), ""));
+                lastPayment = new ReplayEvent(txnDate, 3, txnId, EventKind.PAYMENT_ADDED, t, amt, String.valueOf(txnId), "");
+                reversalAfterLastPayment = false;
+                events.add(lastPayment);
             } else if ("PAYMENT_REVERSAL".equals(type)) {
+                reversalAfterLastPayment = true;
                 events.add(new ReplayEvent(txnDate, 4, txnId, EventKind.PAYMENT_REVERSAL, t, amt, String.valueOf(txnId), ""));
             }
         }
 
-        Map<String, Object> fclRow = loadForeclosureRow(legacyAppId, sources);
+        // Legacy has no business foreclosure record (only a FORECLOSED status on loan_schedule). The last
+        // payment is the settlement; the rebate is what the ledger still has outstanding at that date (rule 18).
         String legacyStatus = sched != null ? String.valueOf(sched.get("status")).trim().toUpperCase(Locale.ROOT) : "";
-        if (fclRow != null) {
-            LocalDate fclDate = toLocalDate(fclRow.get("settlement_date"));
-            BigDecimal fclAmt = asNullableBigDecimal(fclRow.get("settlement_amount"));
-            if (fclDate == null || fclAmt == null) {
-                throw new MigrationSkipException("LOAN_REPLAY_CONFLICT", "foreclosure", "INCOMPLETE", "FORECLOSURE_DATA_MISSING");
+        if ("FORECLOSED".equals(legacyStatus)) {
+            if (lastPayment == null) {
+                throw new MigrationSkipException("LOAN_REPLAY_CONFLICT", "foreclosure", "NO_PAYMENT", "FORECLOSURE_DATA_MISSING");
             }
-            events.add(new ReplayEvent(fclDate, 5, legacyAppId, EventKind.FORECLOSURE, fclRow, fclAmt, "FCL-" + legacyAppId, ""));
-        } else if ("FORECLOSED".equals(legacyStatus)) {
-            events.add(new ReplayEvent(LocalDate.MAX, 5, legacyAppId, EventKind.FORECLOSURE_MISSING, Map.of(), null, "FCL-" + legacyAppId, ""));
+            if (reversalAfterLastPayment) {
+                throw new MigrationSkipException("LOAN_REPLAY_CONFLICT", "foreclosure", "TXN-" + lastPayment.sortId(),
+                    "FORECLOSURE_SETTLEMENT_AMBIGUOUS");
+            }
+            events.remove(lastPayment);
+            events.add(new ReplayEvent(lastPayment.eventDate(), 5, lastPayment.sortId(), EventKind.FORECLOSURE,
+                lastPayment.row(), lastPayment.amount(), "FCL-" + legacyAppId, ""));
         }
 
         events.sort(Comparator.comparing(ReplayEvent::eventDate)
             .thenComparingInt(ReplayEvent::typeOrder)
             .thenComparingLong(ReplayEvent::sortId));
+        return events;
+    }
+
+    private EventCounts replayEvents(
+        Long runId,
+        long legacyAppId,
+        Long loanId,
+        LocalDate disbursedOn,
+        Map<String, Object> sched,
+        Map<Long, Long> userMapByLegacyId,
+        Map<String, Long> userMapByCode,
+        Set<String> committedNonCashRefs,
+        Set<String> pendingNonCashRefs,
+        ReplaySources sources
+    ) {
+        String legacyKey = "APP-" + legacyAppId;
+        List<ReplayEvent> events = collectEvents(legacyAppId, sched, sources);
+        Map<String, Long> penaltyChargeIds = new HashMap<>();
+        Map<Long, PostedTxn> receiptsByTxnId = new HashMap<>();
+        List<PostedTxn> activeReceipts = new ArrayList<>();
+        Set<Long> reversedReceiptIds = new HashSet<>();
 
         int charges = 0;
         int receipts = 0;
@@ -284,39 +310,35 @@ class BusinessLoanReplaySupport {
                     ));
                     penaltyChargeIds.put(ev.key(), charge.getId());
                     charges++;
-                    lastDate = maxDate(lastDate, ev.eventDate());
                 }
                 case PENALTY_WAIVER -> {
                     Long chargeId = penaltyChargeIds.get(ev.key());
                     if (chargeId == null) {
                         throw new MigrationSkipException("LOAN_REPLAY_CONFLICT", "waiver", ev.key(), "WAIVER_MISSING_CHARGE");
                     }
-                    Long approver = resolveStaffId(
+                    Long approver = support.resolveStaffOrList(runId, legacyKey, "waiver_approved_by",
                         null, ev.row().get("update_by") == null ? null : String.valueOf(ev.row().get("update_by")),
                         userMapByLegacyId, userMapByCode);
                     penaltyService.replayWaiver(LoanType.BUSINESS, new MigrationWaiverCommand(
-                        loanId, chargeId, ev.amount(), ev.eventDate(), asString(ev.row().get("reason")),
-                        approver != null ? approver : SystemUser.ID, ev.key()
+                        loanId, chargeId, ev.amount(), ev.eventDate(), asString(ev.row().get("reason")), approver, ev.key()
                     ));
                     charges++;
-                    lastDate = maxDate(lastDate, ev.eventDate());
                 }
                 case PAYMENT_ADDED -> {
                     PaymentMode mode = normalizePaymentMode(asString(ev.row().get("payment_method")));
                     String ref = resolveReceiptRef(mode, asString(ev.row().get("reference_number")), ev.sortId(),
                         committedNonCashRefs, pendingNonCashRefs);
-                    Long collector = resolveStaffId(asString(ev.row().get("collected_by_user_id")), null,
-                        userMapByLegacyId, userMapByCode);
+                    Long collector = support.resolveStaffOrList(runId, legacyKey, "collected_by",
+                        asString(ev.row().get("collected_by_user_id")), null, userMapByLegacyId, userMapByCode);
                     boolean emiOnly = MigrationJdbcSupport.toBit(ev.row().get("emi_only")) == 1;
                     ReceiptResponse resp = postingService.replay(LoanType.BUSINESS, new MigrationReceiptCommand(
                         loanId, "MIG-RCPT-" + ev.sortId(), ev.amount(), mode.name(), ref, emiOnly,
-                        ev.eventDate(), collector != null ? collector : SystemUser.ID, null, null, ev.key()
+                        ev.eventDate(), collector, null, null, ev.key()
                     ));
                     PostedTxn posted = new PostedTxn(ev.sortId(), resp.id(), ev.amount(), mode);
                     receiptsByTxnId.put(ev.sortId(), posted);
                     activeReceipts.add(posted);
                     receipts++;
-                    lastDate = maxDate(lastDate, ev.eventDate());
                 }
                 case PAYMENT_REVERSAL -> {
                     PaymentMode mode = normalizePaymentMode(asString(ev.row().get("payment_method")));
@@ -330,28 +352,53 @@ class BusinessLoanReplaySupport {
                         "Legacy reversal TXN-" + ev.sortId(), ev.key());
                     reversedReceiptIds.add(orig.receiptId());
                     reversals++;
-                    lastDate = maxDate(lastDate, ev.eventDate());
                 }
                 case FORECLOSURE -> {
-                    BigDecimal rebate = asNullableBigDecimal(ev.row().get("rebate_amount"));
-                    PaymentMode mode = normalizePaymentMode(asString(ev.row().get("payment_method")));
-                    String ref = resolveReceiptRef(mode, asString(ev.row().get("reference_number")), ev.sortId(),
+                    replayForeclosure(runId, legacyKey, legacyAppId, loanId, ev, userMapByLegacyId, userMapByCode,
                         committedNonCashRefs, pendingNonCashRefs);
-                    Long approver = resolveStaffId(asString(ev.row().get("approved_by")), null,
-                        userMapByLegacyId, userMapByCode);
-                    foreclosureService.replay(LoanType.BUSINESS, new ForeclosureReplayCommand(
-                        loanId, ev.eventDate(), ev.amount(), rebate != null ? rebate : BigDecimal.ZERO,
-                        mode.name(), ref, asString(ev.row().get("remarks")),
-                        approver != null ? approver : SystemUser.ID, String.valueOf(legacyAppId)
-                    ));
                     foreclosed = true;
-                    lastDate = maxDate(lastDate, ev.eventDate());
                 }
-                case FORECLOSURE_MISSING -> throw new MigrationSkipException(
-                    "LOAN_REPLAY_CONFLICT", "foreclosure", "MISSING_SETTLEMENT_DATA", "FORECLOSURE_DATA_MISSING");
             }
+            lastDate = maxDate(lastDate, ev.eventDate());
         }
         return new EventCounts(charges, receipts, reversals, foreclosed, lastDate);
+    }
+
+    private void replayForeclosure(
+        Long runId,
+        String legacyKey,
+        long legacyAppId,
+        Long loanId,
+        ReplayEvent ev,
+        Map<Long, Long> userMapByLegacyId,
+        Map<String, Long> userMapByCode,
+        Set<String> committedNonCashRefs,
+        Set<String> pendingNonCashRefs
+    ) {
+        LedgerRepositorySet repos = ledgerRepositories.forType(LoanType.BUSINESS);
+        Dues dues = PostingSupport.computeCurrentDues(repos, loanId, ev.eventDate());
+        BigDecimal outstanding = Money.scale(dues.maxCollectible());
+        BigDecimal settlement = Money.scale(ev.amount());
+        BigDecimal rebate = Money.scale(outstanding.subtract(settlement));
+        if (rebate.compareTo(BigDecimal.ZERO) < 0) {
+            throw new MigrationSkipException("LOAN_REPLAY_CONFLICT", "foreclosure", "TXN-" + ev.sortId(),
+                "FORECLOSURE_SETTLEMENT_EXCEEDS_DUES");
+        }
+        PaymentMode mode = normalizePaymentMode(asString(ev.row().get("payment_method")));
+        String ref = resolveReceiptRef(mode, asString(ev.row().get("reference_number")), ev.sortId(),
+            committedNonCashRefs, pendingNonCashRefs);
+        Long approver = support.resolveStaffOrList(runId, legacyKey, "foreclosure_approved_by",
+            asString(ev.row().get("collected_by_user_id")), null, userMapByLegacyId, userMapByCode);
+        try {
+            foreclosureService.replay(LoanType.BUSINESS, new ForeclosureReplayCommand(
+                loanId, ev.eventDate(), settlement, rebate, mode.name(), ref,
+                "Legacy foreclosure, settled by TXN-" + ev.sortId(), approver, String.valueOf(legacyAppId)
+            ));
+        } catch (IllegalArgumentException ex) {
+            // The ledger could not place the rebate against unpaid interest: listed, never forced.
+            throw new MigrationSkipException("LOAN_REPLAY_CONFLICT", "foreclosure", "TXN-" + ev.sortId(),
+                "FORECLOSURE_REBATE_EXCEEDS_INTEREST");
+        }
     }
 
     private boolean finalizeStatus(Long loanId, LocalDate lastEventDate) {
@@ -370,111 +417,8 @@ class BusinessLoanReplaySupport {
         return false;
     }
 
-    private void copyDisbursementAndAssignments(
-        Long runId,
-        long legacyAppId,
-        Long targetAppId,
-        Long loanId,
-        BigDecimal principal,
-        LocalDate disbursedOn,
-        List<Map<String, Object>> disbRows,
-        PaymentMode disbMode,
-        Map<Long, Long> userMapByLegacyId,
-        Map<String, Long> userMapByCode
-    ) {
-        String legacyKey = "APP-" + legacyAppId;
-        for (int i = 0; i < Math.max(0, disbRows.size() - 1); i++) {
-            support.recordDiff(runId, "BUSINESS", "DISBURSEMENT_EXTRA", legacyKey,
-                "disb_row", "DISB-" + disbRows.get(i).get("id"), "IGNORED", "SUPERSEDED_BY_LATEST");
-        }
-        Integer disbExists = jdbc.queryForObject(
-            "SELECT COUNT(*) FROM sn_business.disbursement WHERE application_id = ?", Integer.class, targetAppId);
-        if (disbExists != null && disbExists == 0) {
-            Map<String, Object> disb = disbRows.isEmpty() ? null : disbRows.get(disbRows.size() - 1);
-            Long collectorId = resolveStaffId(
-                disb != null ? asString(disb.get("collection_agent_user_id")) : null,
-                disb != null && disb.get("agent_id") != null ? String.valueOf(disb.get("agent_id")) : null,
-                userMapByLegacyId, userMapByCode
-            );
-            String ref = disb != null ? trimMax(asString(disb.get("transaction_reference")), 80) : null;
-            String migId = disb != null ? String.valueOf(disb.get("id")) : "APP-" + legacyAppId;
-            jdbc.update(
-                "INSERT INTO sn_business.disbursement "
-                    + "(application_id, loan_id, disbursed_amount, disbursed_on, mode, reference, "
-                    + "collection_agent_user_id, disbursed_by, migrated_from, created_at, created_by) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(3), ?)",
-                targetAppId, loanId, principal, Date.valueOf(disbursedOn), disbMode.name(), ref,
-                collectorId, SystemUser.ID, migId, SystemUser.ID
-            );
-        }
-
-        Integer acaExists = jdbc.queryForObject(
-            "SELECT COUNT(*) FROM sn_business.agent_loan_assignment WHERE loan_id = ?", Integer.class, loanId);
-        if (acaExists != null && acaExists > 0) {
-            return;
-        }
-        List<Map<String, Object>> acaRows = jdbc.queryForList(
-            "SELECT id, agent_user_id, allocation_type, valid_from, valid_to, ended_at, end_reason, assigned_by, ended_by "
-                + "FROM sn_legacy.agent_customer_assignments WHERE loan_application_id = ? ORDER BY id",
-            legacyAppId);
-        for (int i = 0; i < acaRows.size(); i++) {
-            Map<String, Object> row = acaRows.get(i);
-            Long agentId = resolveStaffId(asString(row.get("agent_user_id")), null, userMapByLegacyId, userMapByCode);
-            if (agentId == null) {
-                support.recordDiff(runId, "BUSINESS", "AGENT_ASSIGN_SKIPPED", legacyKey,
-                    "agent_user_id", "ACA-" + row.get("id"), "SKIPPED", "MISSING_AGENT");
-                continue;
-            }
-            String kind = "TEMPORARY".equalsIgnoreCase(asString(row.get("allocation_type"))) ? "TEMPORARY" : "PERMANENT";
-            LocalDate start = firstDate(row.get("valid_from"), disbursedOn);
-            LocalDate rawEnd = firstDate(row.get("ended_at"), row.get("valid_to"));
-            boolean forceClose = rawEnd == null && i < acaRows.size() - 1;
-            LocalDate endDate = forceClose ? start : rawEnd;
-            if (endDate != null && endDate.isBefore(start.minusDays(1))) {
-                endDate = start.minusDays(1);
-            }
-            LocalDate plannedEnd = "TEMPORARY".equals(kind)
-                ? (endDate != null && !endDate.isBefore(start) ? endDate : start)
-                : null;
-            boolean ended = rawEnd != null || forceClose;
-            if (forceClose) {
-                support.recordDiff(runId, "BUSINESS", "AGENT_ASSIGN_CLOSED", legacyKey,
-                    "open_row", "ACA-" + row.get("id"), "ENDED_MIGRATED", "MULTIPLE_OPEN_ASSIGNMENTS");
-            }
-            Long assignedBy = resolveStaffId(asString(row.get("assigned_by")), null, userMapByLegacyId, userMapByCode);
-            Long endedBy = ended ? resolveStaffId(asString(row.get("ended_by")), null, userMapByLegacyId, userMapByCode) : null;
-            String endReason = ended ? mapEndReason(asString(row.get("end_reason"))) : null;
-            jdbc.update(
-                "INSERT INTO sn_business.agent_loan_assignment "
-                    + "(loan_id, agent_user_id, kind, start_date, end_date, planned_end_date, "
-                    + "ended_at, ended_by, end_reason, migrated_from, created_at, created_by) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(3), ?)",
-                loanId, agentId, kind, Date.valueOf(start),
-                endDate != null ? Date.valueOf(endDate) : null,
-                plannedEnd != null ? Date.valueOf(plannedEnd) : null,
-                ended ? Timestamp.valueOf(endDate.atStartOfDay()) : null,
-                ended ? (endedBy != null ? endedBy : SystemUser.ID) : null,
-                endReason, String.valueOf(row.get("id")),
-                assignedBy != null ? assignedBy : SystemUser.ID
-            );
-        }
-    }
-
     ReplaySources probeSources() {
-        return new ReplaySources(
-            support.columnExists("sn_legacy", "loan_transaction", "original_transaction_id"),
-            support.tableExists("sn_legacy", "foreclosure")
-        );
-    }
-
-    private Map<String, Object> loadForeclosureRow(long legacyAppId, ReplaySources sources) {
-        if (!sources.hasForeclosureTable()) {
-            return null;
-        }
-        List<Map<String, Object>> rows = jdbc.queryForList(
-            "SELECT * FROM sn_legacy.foreclosure WHERE loan_application_id = ? ORDER BY id DESC LIMIT 1",
-            legacyAppId);
-        return rows.isEmpty() ? null : rows.get(0);
+        return new ReplaySources(support.columnExists("sn_legacy", "loan_transaction", "original_transaction_id"));
     }
 
     private static PostedTxn matchOriginalReceipt(
@@ -522,16 +466,6 @@ class BusinessLoanReplaySupport {
         return candidate;
     }
 
-    private static String mapEndReason(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return "MIGRATED";
-        }
-        return switch (raw.trim().toUpperCase(Locale.ROOT)) {
-            case "MOVED", "REMOVED", "REVERTED", "COVER_ENDED", "LOAN_CLOSED", "MIGRATED" -> raw.trim().toUpperCase(Locale.ROOT);
-            default -> "MIGRATED";
-        };
-    }
-
     private static BigDecimal firstPositive(BigDecimal... vals) {
         for (BigDecimal v : vals) {
             if (v != null && v.compareTo(BigDecimal.ZERO) > 0) {
@@ -555,7 +489,7 @@ class BusinessLoanReplaySupport {
         return b.isAfter(a) ? b : a;
     }
 
-    enum EventKind { PENALTY_CHARGE, PENALTY_WAIVER, PAYMENT_ADDED, PAYMENT_REVERSAL, FORECLOSURE, FORECLOSURE_MISSING }
+    enum EventKind { PENALTY_CHARGE, PENALTY_WAIVER, PAYMENT_ADDED, PAYMENT_REVERSAL, FORECLOSURE }
 
     record ReplayEvent(
         LocalDate eventDate, int typeOrder, long sortId, EventKind kind,
@@ -566,7 +500,7 @@ class BusinessLoanReplaySupport {
 
     record EventCounts(int charges, int receipts, int reversals, boolean foreclosed, LocalDate lastEventDate) { }
 
-    record ReplaySources(boolean txnHasOriginalId, boolean hasForeclosureTable) { }
+    record ReplaySources(boolean txnHasOriginalId) { }
 
     record LoanMigrationOutcome(
         int installments, int charges, int receipts, int reversals, boolean foreclosed, boolean closed

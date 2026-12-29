@@ -173,11 +173,14 @@ class BusinessLoanMigrationIntegrationTest {
         assertThat((BigDecimal) loan.get("cached_outstanding")).isEqualByComparingTo("10300.00");
         assertThat(loan.get("status")).isEqualTo(LoanStatus.ACTIVE.name());
 
-        Integer allocs = jdbc.queryForObject(
-            "SELECT COUNT(*) FROM sn_business.loan_allocation a "
+        Integer receiptCount = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_business.loan_receipt WHERE loan_id = ? AND status = 'POSTED'", Integer.class, loanId);
+        assertThat(receiptCount).isEqualTo(2);
+        BigDecimal allocated = jdbc.queryForObject(
+            "SELECT COALESCE(SUM(a.amount), 0) FROM sn_business.loan_allocation a "
                 + "JOIN sn_business.loan_receipt r ON r.id = a.receipt_id WHERE r.loan_id = ?",
-            Integer.class, loanId);
-        assertThat(allocs).isGreaterThan(0);
+            BigDecimal.class, loanId);
+        assertThat(allocated).isEqualByComparingTo("300.00");
 
         // Journal balanced across all migrated loans
         BigDecimal dr = jdbc.queryForObject(
@@ -203,6 +206,16 @@ class BusinessLoanMigrationIntegrationTest {
                 + "WHERE loan_id = ? AND charge_type IN ('PENALTY', 'WAIVER')",
             BigDecimal.class, loanId);
         assertThat(netPenalty).isEqualByComparingTo("100.00");
+        Integer penaltyRows = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_business.loan_charge WHERE loan_id = ? AND charge_type = 'PENALTY'",
+            Integer.class, loanId);
+        assertThat(penaltyRows).isEqualTo(2);
+        Integer waiverRows = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_business.loan_charge w "
+                + "JOIN sn_business.loan_charge p ON p.id = w.reverses_charge_id "
+                + "WHERE w.loan_id = ? AND w.charge_type = 'WAIVER' AND p.charge_type = 'PENALTY' AND w.amount = -50.00",
+            Integer.class, loanId);
+        assertThat(waiverRows).isEqualTo(1);
 
         BigDecimal penAllocated = jdbc.queryForObject(
             "SELECT COALESCE(SUM(a.amount), 0) FROM sn_business.loan_allocation a "
@@ -298,6 +311,24 @@ class BusinessLoanMigrationIntegrationTest {
                 + "WHERE legacy_key = 'APP-8' AND difference = 'MISSING_AMOUNT'",
             Integer.class);
         assertThat(zeroAmtDiff).isEqualTo(1);
+
+        // A payment without a date is never placed on the disbursement date: the loan is rolled back and listed
+        Integer noDateLoan = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_business.loan_account WHERE migrated_from = '9'", Integer.class);
+        assertThat(noDateLoan).isEqualTo(0);
+        Integer noDateDiff = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_legacy.migration_diff "
+                + "WHERE legacy_key = 'APP-9' AND difference = 'TXN_DATE_MISSING'",
+            Integer.class);
+        assertThat(noDateDiff).isEqualTo(1);
+    }
+
+    @Test
+    @Order(9)
+    void i9_migrationProfileRunsNoScheduledJobs() {
+        assertThat(migrationCtx.containsBean("schedulingConfig")).isFalse();
+        assertThat(migrationCtx.containsBean(
+            "org.springframework.context.annotation.internalScheduledAnnotationProcessor")).isFalse();
     }
 
     @Test
@@ -426,16 +457,13 @@ class BusinessLoanMigrationIntegrationTest {
             + "id BIGINT PRIMARY KEY, create_date DATETIME(6) NULL, loan_application_id BIGINT NOT NULL, "
             + "paid_amount DECIMAL(15,2) NOT NULL, transaction_type VARCHAR(40) NOT NULL, payment_method VARCHAR(30) NULL, "
             + "reference_number VARCHAR(50) NULL, collected_by_user_id VARCHAR(50) NULL, emi_only TINYINT(1) NOT NULL DEFAULT 0)");
-        jdbc.execute("CREATE TABLE sn_legacy.foreclosure ("
-            + "id BIGINT PRIMARY KEY, loan_application_id BIGINT NOT NULL, settlement_date DATE NOT NULL, "
-            + "settlement_amount DECIMAL(15,2) NOT NULL, rebate_amount DECIMAL(15,2) NOT NULL, "
-            + "payment_method VARCHAR(30) NULL, reference_number VARCHAR(50) NULL, approved_by VARCHAR(50) NULL, remarks VARCHAR(255) NULL)");
+        // Legacy has no business foreclosure table: FORECLOSED is a loan_schedule status only (spec §3 row 4).
         jdbc.execute("CREATE TABLE sn_legacy.agent_customer_assignments ("
             + "id BIGINT PRIMARY KEY, agent_user_id VARCHAR(255) NOT NULL, loan_application_id BIGINT NOT NULL, "
             + "allocation_type VARCHAR(10) NOT NULL, valid_from DATE NOT NULL, valid_to DATE NULL, "
             + "ended_at DATETIME NULL, assigned_by VARCHAR(50) NULL, ended_by VARCHAR(50) NULL, end_reason VARCHAR(50) NULL)");
 
-        // Apps 1..8 covering I1..I7
+        // Apps 1..9 covering I1..I7 (9: a payment without a date)
         jdbc.update("INSERT INTO sn_legacy.loan_applications (id, customer_id, branch_id, loan_amount, current_stage, stage_status, submission_date, interest_basis, interest_rate, tenure_months) VALUES "
             + "(1, 1, 1, 10000.00, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3),"
             + "(2, 1, 1, 10000.00, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3),"
@@ -444,7 +472,8 @@ class BusinessLoanMigrationIntegrationTest {
             + "(5, 1, 1, 10000.00, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3),"
             + "(6, 1, 1, 10000.00, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3),"
             + "(7, 1, 1, 10000.00, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3),"
-            + "(8, 1, 1, 0.00, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3)");
+            + "(8, 1, 1, 0.00, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3),"
+            + "(9, 1, 1, 10000.00, 'DISBURSED', 'DONE', '2026-01-01', 'MONTHLY', 2.0000, 3)");
 
         jdbc.update("INSERT INTO sn_legacy.guarantors (id, aadhar, business, name, phone, relation, loan_application_id) VALUES "
             + "(1, '888877776666', 'Shop', 'Synth G1', '9876511111', 'BROTHER', 1)");
@@ -462,7 +491,8 @@ class BusinessLoanMigrationIntegrationTest {
             + "(4, 10000.00, '2026-01-01', 4, 'CASH', NULL, '10001'),"
             + "(5, 10000.00, '2026-01-01', 5, 'CASH', NULL, '10001'),"
             + "(6, 10000.00, '2026-01-01', 6, 'CASH', NULL, '10001'),"
-            + "(7, 10000.00, NULL, 7, 'CASH', NULL, '10001')");
+            + "(7, 10000.00, NULL, 7, 'CASH', NULL, '10001'),"
+            + "(9, 10000.00, '2026-01-01', 9, 'CASH', NULL, '10001')");
 
         jdbc.update("INSERT INTO sn_legacy.loan_schedule (id, loan_application_id, interest_rate, interest_rate_input, interest_basis, disbursed_amount, disbursed_date, interest_amount, total_amount, total_paid_amount, total_outstanding_amount, penalty_amount, tenure, status) VALUES "
             + "(1, 1, 24.0, 2.0000, 'MONTHLY', 10000.00, '2026-01-01', 600.00, 10600.00, 300.00, 10300.00, 0.00, 3, 'ACTIVE'),"
@@ -471,14 +501,16 @@ class BusinessLoanMigrationIntegrationTest {
             + "(4, 4, 24.0, 2.0000, 'MONTHLY', 10000.00, '2026-01-01', 600.00, 10600.00, 10200.00, 0.00, 0.00, 3, 'FORECLOSED'),"
             + "(5, 5, 24.0, 2.0000, 'MONTHLY', 10000.00, '2026-01-01', 600.00, 10600.00, 10600.00, 0.00, 0.00, 3, 'CLOSED'),"
             + "(6, 6, 24.0, 2.0000, 'MONTHLY', 10000.00, '2026-01-01', 600.00, 10600.00, 12000.00, 0.00, 0.00, 3, 'ACTIVE'),"
-            + "(7, 7, 24.0, 2.0000, 'MONTHLY', 10000.00, NULL, 600.00, 10600.00, 0.00, 10600.00, 0.00, 3, 'ACTIVE')");
+            + "(7, 7, 24.0, 2.0000, 'MONTHLY', 10000.00, NULL, 600.00, 10600.00, 0.00, 10600.00, 0.00, 3, 'ACTIVE'),"
+            + "(9, 9, 24.0, 2.0000, 'MONTHLY', 10000.00, '2026-01-01', 600.00, 10600.00, 100.00, 10500.00, 0.00, 3, 'ACTIVE')");
 
         // I2: open penalty 100 + waived penalty 50
         jdbc.update("INSERT INTO sn_legacy.penalty (id, create_date, update_date, update_by, loan_application_id, penalty_amount, paid_amount, penalty_period, status, reason) VALUES "
             + "(1, '2026-02-01 10:00:00', NULL, NULL, 2, 100.00, 100.00, '2026-02', 'PENALTY_PAID', 'Late'),"
             + "(2, '2026-02-02 10:00:00', '2026-02-03 10:00:00', 3, 2, 50.00, 0.00, '2026-03', 'PENALTY_WAIVED', 'Waived')");
 
-        // I1, I2, I3 (payment + reversal), I5 (full pay), I6 (overpay)
+        // I1, I2, I3 (payment + reversal), I4 (last payment on a FORECLOSED schedule is the settlement:
+        // 10200 against 10600 outstanding gives a 400 rebate), I5 (full pay), I6 (overpay), I7 (txn without date)
         jdbc.update("INSERT INTO sn_legacy.loan_transaction (id, create_date, loan_application_id, paid_amount, transaction_type, payment_method, reference_number, collected_by_user_id) VALUES "
             + "(1, '2026-01-10 10:00:00', 1, 150.00, 'PAYMENT_ADDED', 'CASH', NULL, '10001'),"
             + "(2, '2026-01-11 10:00:00', 1, 150.00, 'PAYMENT_ADDED', 'UPI', 'UTR-1', '10001'),"
@@ -486,11 +518,9 @@ class BusinessLoanMigrationIntegrationTest {
             + "(4, '2026-01-15 10:00:00', 3, 500.00, 'PAYMENT_ADDED', 'CASH', NULL, '10001'),"
             + "(5, '2026-01-16 10:00:00', 3, 500.00, 'PAYMENT_REVERSAL', 'CASH', NULL, '10001'),"
             + "(6, '2026-02-10 10:00:00', 5, 10600.00, 'PAYMENT_ADDED', 'UPI', 'UTR-5', '10001'),"
-            + "(7, '2026-02-10 10:00:00', 6, 12000.00, 'PAYMENT_ADDED', 'CASH', NULL, '10001')");
-
-        // I4: foreclosed loan with ₹400 rebate, ₹10200 settlement
-        jdbc.update("INSERT INTO sn_legacy.foreclosure (id, loan_application_id, settlement_date, settlement_amount, rebate_amount, payment_method, reference_number, approved_by, remarks) VALUES "
-            + "(1, 4, '2026-02-01', 10200.00, 400.00, 'BANK_TRANSFER', 'FCL-4', '10003', 'Synthetic foreclosure')");
+            + "(7, '2026-02-10 10:00:00', 6, 12000.00, 'PAYMENT_ADDED', 'CASH', NULL, '10001'),"
+            + "(8, '2026-02-01 10:00:00', 4, 10200.00, 'PAYMENT_ADDED', 'BANK_TRANSFER', 'FCL-4', '10003'),"
+            + "(9, NULL, 9, 100.00, 'PAYMENT_ADDED', 'CASH', NULL, '10001')");
 
         jdbc.update("INSERT INTO sn_legacy.agent_customer_assignments (id, agent_user_id, loan_application_id, allocation_type, valid_from, assigned_by) VALUES "
             + "(1, '10001', 1, 'PERMANENT', '2026-01-01', '10003')");

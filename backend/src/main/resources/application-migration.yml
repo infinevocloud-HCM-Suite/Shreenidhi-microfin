@@ -1,10 +1,8 @@
-# Offline CLI migration profile (T-45 Part B). Zero HTTP endpoints, jobs, or Flyway.
+# Offline CLI migration profile (T-45 Part B). No HTTP endpoints, no scheduled jobs (SchedulingConfig is
+# excluded for this profile), no Flyway.
 spring:
   main:
     web-application-type: none
-  task:
-    scheduling:
-      enabled: false
   flyway:
     enabled: false
   jpa:
