@@ -148,7 +148,7 @@ public class StageEngine {
             throw new ConflictException("Application has not started stage flow");
         }
         Stage current = authorizeStageCommand(user, ref.loanType(), state, expectedStage);
-        assertGenericCommandAllowed(port, current, origin);
+        assertGenericCommandAllowed(port, current, origin, StageEventKind.SEND_BACK);
 
         String cleanedReason = normalizeRequiredReason(reason);
         Stage target = stageList.getActive(ref.loanType(), toStage);
@@ -197,7 +197,7 @@ public class StageEngine {
             throw new ConflictException("Application has not started stage flow");
         }
         Stage current = authorizeStageCommand(user, ref.loanType(), state, expectedStage);
-        assertGenericCommandAllowed(port, current, origin);
+        assertGenericCommandAllowed(port, current, origin, StageEventKind.REJECT);
 
         String cleanedReason = normalizeRequiredReason(reason);
         StageChange change = new StageChange(
@@ -280,8 +280,10 @@ public class StageEngine {
         return current;
     }
 
-    private static void assertGenericCommandAllowed(StageSubjectPort port, Stage current, CommandOrigin origin) {
-        if (origin == CommandOrigin.GENERIC_ENDPOINT && !port.allowsGenericCommands(current.getCode())) {
+    private static void assertGenericCommandAllowed(
+        StageSubjectPort port, Stage current, CommandOrigin origin, StageEventKind kind
+    ) {
+        if (origin == CommandOrigin.GENERIC_ENDPOINT && !port.allowsGenericCommands(current.getCode(), kind)) {
             throw new RuleViolationException(
                 "USE_STAGE_ENDPOINT",
                 "Generic send-back and reject are disabled at stage " + current.getCode()

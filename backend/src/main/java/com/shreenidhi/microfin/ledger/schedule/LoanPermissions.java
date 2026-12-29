@@ -25,6 +25,15 @@ public final class LoanPermissions {
     )
     public static final String LOAN_RATE_OVERRIDE = "loan.rate.override";
 
+    @PermissionDef(
+        kind = PermissionKind.API,
+        label = "Override fee percent or disbursed amount",
+        loanType = RoleLoanType.BOTH,
+        sortOrder = 302,
+        scopeApplies = false
+    )
+    public static final String LOAN_OVERRIDE_TERMS = "loan.override_terms";
+
     private LoanPermissions() {
     }
 }

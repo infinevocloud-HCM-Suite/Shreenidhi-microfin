@@ -51,6 +51,7 @@ import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanStatusHistoryR
 import com.shreenidhi.microfin.ledger.handover.CashLimitGuard;
 import com.shreenidhi.microfin.ledger.journal.JournalService;
 import com.shreenidhi.microfin.ledger.posting.api.ReceiptResponse;
+import com.shreenidhi.microfin.ledger.schedule.ScheduleService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -143,6 +144,7 @@ class PostingServiceTest {
             new CompositeLoanOwnership(java.util.List.of()),
             cashLimitGuard,
             new ReferenceResolver(),
+            mock(ScheduleService.class),
             eventPublisher,
             FIXED_CLOCK
         );
