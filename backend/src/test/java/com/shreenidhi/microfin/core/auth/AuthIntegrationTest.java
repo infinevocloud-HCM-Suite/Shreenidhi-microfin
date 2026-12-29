@@ -288,10 +288,11 @@ class AuthIntegrationTest {
             .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
             .andExpect(jsonPath("$.workspace").value("BUSINESS"))
             .andExpect(jsonPath("$.mustResetPassword").value(false))
-            // BIZ_OFFICER holds no permission, so actions = the 7 implicit FULL account codes (T-01 + T-06 + T-25)
+            // BIZ_OFFICER holds no permission, so actions = the 8 implicit FULL account codes (T-01 + T-06 + T-25 + T-49)
             .andExpect(jsonPath("$.actions").value(contains(
                 "account.branches",
                 "account.file.view",
+                "account.language.change",
                 "account.logout",
                 "account.menu.view",
                 "account.password.change",
