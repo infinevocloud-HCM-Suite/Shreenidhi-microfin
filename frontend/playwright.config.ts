@@ -24,9 +24,9 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
     {
-      // App flavor (T-30): VITE_CLIENT_KIND=APP with a version code, served on 5175.
+      // App flavor (T-30, T-57): VITE_CLIENT_KIND=APP with a version code, served on 5175.
       name: 'app',
-      testMatch: /T-30-app-release/,
+      testMatch: /(T-30-app-release|T-57-public-landing)/,
       use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:5175' },
     },
   ],
