@@ -48,7 +48,7 @@ function runJavaStreaming(cmd, args, cwd, env, logPattern) {
   });
 }
 
-async function launchMigrationRunner(cfg, scope, logPattern) {
+async function launchMigrationRunner(cfg, scope, logPattern, extraArgs = []) {
   const backendDir = path.join(REPO_ROOT, 'backend');
   const childEnv = {
     ...process.env,
@@ -64,11 +64,12 @@ async function launchMigrationRunner(cfg, scope, logPattern) {
     FILE_STORE_SIGNING_KEY: process.env.FILE_STORE_SIGNING_KEY || crypto.randomBytes(24).toString('hex')
   };
 
+  const allArgs = ['--spring.profiles.active=migration', `--app.migration.scope=${scope}`, ...extraArgs];
   const jarPath = findPackagedJar(backendDir);
   if (jarPath) {
     await runJavaStreaming(
       'java',
-      ['-jar', jarPath, '--spring.profiles.active=migration', `--app.migration.scope=${scope}`],
+      ['-jar', jarPath, ...allArgs],
       backendDir,
       childEnv,
       logPattern
@@ -77,7 +78,7 @@ async function launchMigrationRunner(cfg, scope, logPattern) {
     await runJavaStreaming(
       'cmd.exe',
       ['/c', 'mvnw.cmd', '-o', '-q', 'spring-boot:run', '-Dspring-boot.run.profiles=migration',
-        `-Dspring-boot.run.arguments=--app.migration.scope=${scope}`],
+        `-Dspring-boot.run.arguments=${allArgs.join(' ')}`],
       backendDir,
       childEnv,
       logPattern
@@ -85,8 +86,8 @@ async function launchMigrationRunner(cfg, scope, logPattern) {
   } else {
     await runJavaStreaming(
       './mvnw',
-      ['-o', '-q', 'spring-boot:run', '-Dspring-boot.run.profiles=migration',
-        `-Dspring-boot.run.arguments=--app.migration.scope=${scope}`],
+      ['-o', '-q', 'spring-boot:run', '-Dspring-boot.profiles=migration',
+        `-Dspring-boot.run.arguments=${allArgs.join(' ')}`],
       backendDir,
       childEnv,
       logPattern

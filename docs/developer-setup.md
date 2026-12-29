@@ -105,7 +105,8 @@ node migrate.js --step 03b-group-masters --mode full   # T-14: GL-STD settings, 
 node migrate.js --step 04-loans-replay --mode full
 node migrate.js --step 04b-group-loans-replay --mode full
 node migrate.js --step 05-compare --mode full
-npm test    # M1-M7, N1-N6; database tests are SKIPPED unless FLYWAY_USER/FLYWAY_PASSWORD are set (CI fails if they are)
+node migrate.js --step 06-files --mode full          # T-29 Part B: HTTPS legacy files -> FileStore (use --mode trial for 50/type + HEAD check)
+npm test    # M1-M7, N1-N6, T-29 file tests; database tests are SKIPPED unless FLYWAY_USER/FLYWAY_PASSWORD are set (CI fails if they are)
 ```
 
 `--loan-type business|group|all` (default `all`) selects which steps `--step all` runs: `group` skips `03-masters` /

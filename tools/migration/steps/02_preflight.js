@@ -35,6 +35,8 @@ async function columnSet(pool, schema, table) {
 }
 
 const PART_B_TABLES = [
+  'customer_file',
+  'application_file',
   'loan_application',
   'guarantor',
   'tele_verification',
@@ -259,6 +261,24 @@ async function run({ pool, opts }) {
         : 0,
       businessGuarantorsCount: legacyTables.has('guarantors')
         ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.guarantors`)
+        : 0,
+      businessLoanFilesCount: legacyTables.has('loan_files')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.loan_files`)
+        : 0,
+      shopVerificationFilesCount: legacyTables.has('shop_verification_files')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.shop_verification_files`)
+        : 0,
+      disbursementFilesCount: legacyTables.has('disbursement_files')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.disbursement_files`)
+        : 0,
+      groupMemberFilesCount: legacyTables.has('member_files')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.member_files`)
+        : 0,
+      groupNomineeFilesCount: legacyTables.has('nominee_files')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.nominee_files`)
+        : 0,
+      groupLoanDocumentsCount: legacyTables.has('loan_documents')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.loan_documents`)
         : 0,
       ...groupCounts
     };

@@ -62,6 +62,7 @@ function parseCliArgs(argv) {
     loanType: 'all',
     dump: null,
     sampleLimit: 5,
+    fileSampleLimit: null,
     confirmBackup: null,
     requirePartB: false,
     help: false
@@ -75,6 +76,7 @@ function parseCliArgs(argv) {
     else if (arg === '--loan-type') opts.loanType = (argv[++i] || '').toLowerCase();
     else if (arg === '--dump') opts.dump = argv[++i] || null;
     else if (arg === '--sample-limit') opts.sampleLimit = Number(argv[++i]);
+    else if (arg === '--file-sample-limit') opts.fileSampleLimit = Number(argv[++i]);
     else if (arg === '--confirm-backup') opts.confirmBackup = argv[++i] || null;
     else if (arg === '--require-part-b') opts.requirePartB = true;
     else throw new GuardError(`Unknown argument: ${arg}`);
@@ -90,6 +92,9 @@ function parseCliArgs(argv) {
   }
   if (!Number.isInteger(opts.sampleLimit) || opts.sampleLimit < 1 || opts.sampleLimit > 1000) {
     throw new GuardError(`Invalid --sample-limit '${opts.sampleLimit}'; expected integer 1..1000`);
+  }
+  if (opts.fileSampleLimit !== null && (!Number.isInteger(opts.fileSampleLimit) || opts.fileSampleLimit < 0 || opts.fileSampleLimit > 5000)) {
+    throw new GuardError(`Invalid --file-sample-limit '${opts.fileSampleLimit}'; expected integer 0..5000`);
   }
   return opts;
 }
