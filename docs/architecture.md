@@ -304,7 +304,7 @@ decides to add one. Consequences, each still open:
 
 | Topic | Consequence | Open question |
 |---|---|---|
-| Merges to `develop` | Nothing is deployed on merge. Only a named person's approval deploys to production | **Decided** (Q8) |
+| Merges to `develop` | Nothing is deployed on merge to `develop`. A fast-forward of `main` deploys to production automatically once PR checks are green: the required-reviewer rule on the GitHub `production` environment was removed by the owner on 2026-12-29 (a run from 2026-12-24 waiting for that approval had blocked every later deploy) | **Decided** (Q8, revised 2026-12-29) |
 | Migration trials | Run on the owner's local machine: the legacy dump is restored into a local `sn_legacy`, and `/migrate` runs from the IDE against the local database | **Decided** (Q9) |
 | Staff trial | Needs somewhere other than production: the same local copy, or a temporary environment created for the trial. Settle at T-31a | Open (Q9) |
 | Test data | With no UAT, all automated testing is with made-up data; the production database holds real customers from day one | — |

@@ -16,7 +16,7 @@
 Today nothing reaches production except by hand (T-28 section 8, steps 6 and 9). The business needs releases that:
 
 - build **one image per commit**, once, and never rebuild it for production;
-- go to production **only after the owner approves** (Q8; owner, 2026-12-07);
+- go to production **only after the owner approves** (Q8; owner, 2026-12-07); _revised 2026-12-29: the owner removed the required-reviewer rule from the `production` environment, so a green `main` deploys without a click (architecture §Q8)_;
 - **back up the database first**, apply database changes in a separate step, start the new version beside the old one
   with no traffic, and move traffic only when it is healthy (architecture §11);
 - **roll back in minutes** by moving traffic back to the previous version;
