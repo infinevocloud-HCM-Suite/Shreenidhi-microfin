@@ -667,7 +667,8 @@ class BusinessFeeShopDisbursementIntegrationTest {
                 LoanPermissions.LOAN_OVERRIDE_TERMS),
             Map.of(
                 PipelinePermissions.PIPELINE_APPLICATION_VIEW, DataScope.ALL,
-                PipelinePermissions.PIPELINE_FEE_ACT, DataScope.ALL
+                PipelinePermissions.PIPELINE_FEE_ACT, DataScope.ALL,
+                LoanPermissions.LOAN_OVERRIDE_TERMS, DataScope.ALL
             )
         );
 
@@ -775,7 +776,7 @@ class BusinessFeeShopDisbursementIntegrationTest {
         // b) customer deactivated after shop approval -> 400 CUSTOMER_NOT_ACTIVE
         Customer cB = createCustomer("32");
         BusinessApplication appB = advanceToDisbursement(createApplication(cB.getId(), "FEE", StageStatus.PENDING), actor, "2026-12-23");
-        appJdbc.update("UPDATE sn_business.customer SET status = 'INACTIVE' WHERE id = ?", cB.getId());
+        appJdbc.update("UPDATE sn_business.customer SET status = 'INACTIVE', status_reason = 'Test deactivation' WHERE id = ?", cB.getId());
         postDisbursement(appB, actor, disbBody(appB.getVersion(), "50000.00", "2026-12-23", null))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("CUSTOMER_NOT_ACTIVE"));
@@ -783,7 +784,7 @@ class BusinessFeeShopDisbursementIntegrationTest {
         // c) active guarantor whose Aadhaar belongs to a blacklisted customer -> 400 GUARANTOR_BLACKLISTED
         Customer cC = createCustomer("33");
         Customer blacklisted = createCustomer("34");
-        appJdbc.update("UPDATE sn_business.customer SET status = 'BLACKLISTED' WHERE id = ?", blacklisted.getId());
+        appJdbc.update("UPDATE sn_business.customer SET status = 'BLACKLISTED', status_reason = 'Test blacklist' WHERE id = ?", blacklisted.getId());
         BusinessApplication appC = advanceToDisbursement(createApplication(cC.getId(), "FEE", StageStatus.PENDING), actor, "2026-12-23");
         appJdbc.update(
             "INSERT INTO sn_business.guarantor (application_id, seq_no, customer_id, name, phone, aadhaar_number, relation, active, created_at, created_by) "
@@ -904,14 +905,16 @@ class BusinessFeeShopDisbursementIntegrationTest {
             PipelinePermissions.PIPELINE_FEE_ACT,
             PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT,
             PipelinePermissions.PIPELINE_DISBURSEMENT_ACT));
-        if (withOverride) {
-            actions.add(LoanPermissions.LOAN_OVERRIDE_TERMS);
-        }
-        return auth(staff1.getId(), actions, Map.of(
+        Map<String, DataScope> scopes = new java.util.HashMap<>(Map.of(
             PipelinePermissions.PIPELINE_APPLICATION_VIEW, DataScope.ALL,
             PipelinePermissions.PIPELINE_FEE_ACT, DataScope.ALL,
             PipelinePermissions.PIPELINE_SHOP_VERIFICATION_ACT, DataScope.ALL,
             PipelinePermissions.PIPELINE_DISBURSEMENT_ACT, DataScope.ALL));
+        if (withOverride) {
+            actions.add(LoanPermissions.LOAN_OVERRIDE_TERMS);
+            scopes.put(LoanPermissions.LOAN_OVERRIDE_TERMS, DataScope.ALL);
+        }
+        return auth(staff1.getId(), actions, scopes);
     }
 
     /** Pays the default fee on {@code paidOn} and approves the shop visit; returns the application at DISBURSEMENT. */

@@ -350,12 +350,26 @@ class StageEngineIntegrationTest {
                     """))
             .andExpect(status().isForbidden());
 
-        // I9: reject -> FAILED/REJECTED, rejectionReason stored, subsequent commands -> 400 APPLICATION_CLOSED
+        // T-35 rule 10: generic reject at FEE -> 400 USE_STAGE_ENDPOINT (dedicated fee endpoint instead)
         mockMvc.perform(post("/api/pipeline/applications/402/reject")
                 .with(authentication(feeAuth))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"expectedStage":"FEE","reason":"Fee unpaid"}
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("USE_STAGE_ENDPOINT"));
+
+        // I9: reject (at APPLY, where generic reject is allowed) -> FAILED/REJECTED, rejectionReason stored,
+        // subsequent commands -> 400 APPLICATION_CLOSED
+        appJdbc.update("UPDATE sn_business.loan_application SET current_stage = 'APPLY' WHERE id = 402");
+        Authentication applyAuth = authFor(actorUserId, LoanType.BUSINESS, Set.of(10L),
+            Set.of(PipelinePermissions.PIPELINE_APPLY_ACT), DataScope.ALL);
+        mockMvc.perform(post("/api/pipeline/applications/402/reject")
+                .with(authentication(applyAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"expectedStage":"APPLY","reason":"Fee unpaid"}
                     """))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.stageStatus").value("FAILED"))
