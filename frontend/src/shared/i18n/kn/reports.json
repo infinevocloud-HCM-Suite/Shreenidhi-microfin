@@ -1,0 +1,220 @@
+{
+  "title": "ವರದಿಗಳು",
+  "tabs": {
+    "loan": "ಸಾಲ ವರದಿ",
+    "dailyCollection": "ದೈನಂದಿನ ವಸೂಲಾತಿ",
+    "overdueEmi": "ಬಾಕಿ EMI",
+    "agentEfficiency": "ಏಜೆಂಟ್ ದಕ್ಷತೆ"
+  },
+  "common": {
+    "all": "ಎಲ್ಲಾ",
+    "allBranches": "ಎಲ್ಲಾ ಶಾಖೆಗಳು",
+    "myBranches": "ನನ್ನ ಶಾಖೆಗಳು",
+    "branch": "ಶಾಖೆ",
+    "from": "ಇಂದ",
+    "to": "ವರೆಗೆ",
+    "asOf": "ದಿನಾಂಕದಂತೆ",
+    "status": "ಸ್ಥಿತಿ",
+    "search": "ಸಾಲ, ಸಾಲಗಾರ ಅಥವಾ ಮೊಬೈಲ್",
+    "apply": "ಅನ್ವಯಿಸಿ",
+    "exportXlsx": "Excel",
+    "exportPdf": "PDF",
+    "exporting": "ರಫ್ತು ಮಾಡಲಾಗುತ್ತಿದೆ...",
+    "totals": "ಒಟ್ಟು",
+    "yes": "ಹೌದು",
+    "no": "ಇಲ್ಲ",
+    "dash": "—",
+    "noRows": "ಹೊಂದಾಣಿಕೆಯಾಗುವ ದಾಖಲೆಗಳಿಲ್ಲ."
+  },
+  "loan": {
+    "columns": {
+      "loanNumber": "ಸಾಲ ಸಂಖ್ಯೆ",
+      "borrower": "ಸಾಲಗಾರ",
+      "branch": "ಶಾಖೆ",
+      "product": "ಉತ್ಪನ್ನ",
+      "disbursedOn": "ವಿತರಿಸಿದ ದಿನಾಂಕ",
+      "disbursed": "ವಿತರಿಸಲಾಗಿದೆ",
+      "paid": "ಪಾವತಿಸಲಾಗಿದೆ",
+      "outstanding": "ಬಾಕಿ ಮೊತ್ತ",
+      "penaltyCharged": "ವಿಧಿಸಿದ ದಂಡ",
+      "penaltyPaid": "ಪಾವತಿಸಿದ ದಂಡ",
+      "penaltyDue": "ಬಾಕಿ ದಂಡ",
+      "overdue": "ಅವಧಿ ಮೀರಿದ ಬಾಕಿ",
+      "advance": "ಮುಂಗಡ",
+      "daysOverdue": "ಬಾಕಿ ದಿನಗಳು",
+      "status": "ಸ್ಥಿತಿ",
+      "migrated": "ವರ್ಗಾಯಿಸಲಾಗಿದೆ"
+    }
+  },
+  "daily": {
+    "sheets": {
+      "summary": "ಸಾರಾಂಶ",
+      "loanDetails": "ಸಾಲದ ವಿವರಗಳು",
+      "monthlyDues": "ಮಾಸಿಕ ಬಾಕಿಗಳು",
+      "defaultersTillDate": "ಇಂದಿನವರೆಗಿನ ಸುಸ್ತಿದಾರರು",
+      "previousMonths": "ಹಿಂದಿನ ತಿಂಗಳುಗಳ ಸುಸ್ತಿದಾರರು"
+    },
+    "cards": {
+      "fundsDeployed": "ನಿಯೋಜಿಸಿದ ನಿಧಿ",
+      "totalCollected": "ಒಟ್ಟು ವಸೂಲಾತಿ",
+      "outstanding": "ಬಾಕಿ ಮೊತ್ತ",
+      "expectedToday": "ಇಂದು ನಿರೀಕ್ಷಿತ",
+      "collectedToday": "ಇಂದು ವಸೂಲಾದದ್ದು",
+      "emiToday": "ಇಂದಿನ EMI",
+      "penaltyToday": "ಇಂದಿನ ದಂಡ",
+      "feeToday": "ಇಂದಿನ ಶುಲ್ಕ",
+      "otherToday": "ಇಂದಿನ ಇತರೆ",
+      "overdue": "ಅವಧಿ ಮೀರಿದ ಬಾಕಿ",
+      "advance": "ಮುಂಗಡ",
+      "monthExpected": "ತಿಂಗಳ ನಿರೀಕ್ಷಿತ",
+      "monthCollected": "ತಿಂಗಳ ವಸೂಲಾತಿ",
+      "monthShortfall": "ತಿಂಗಳ ಕೊರತೆ",
+      "efficiency": "ದಕ್ಷತೆ %"
+    },
+    "columns": {
+      "branch": "ಶಾಖೆ",
+      "loanNumber": "ಸಾಲ ಸಂಖ್ಯೆ",
+      "borrower": "ಸಾಲಗಾರ",
+      "disbursed": "ವಿತರಿಸಲಾಗಿದೆ",
+      "todayEmi": "ಇಂದಿನ EMI",
+      "todayPaid": "ಇಂದು ಪಾವತಿ",
+      "todayEmiPaid": "ಇಂದಿನ EMI ಪಾವತಿ",
+      "todayPenaltyPaid": "ಇಂದಿನ ದಂಡ ಪಾವತಿ",
+      "emiOnly": "EMI ಮಾತ್ರ",
+      "totalPaid": "ಒಟ್ಟು ಪಾವತಿ",
+      "outstanding": "ಬಾಕಿ ಮೊತ್ತ",
+      "overdue": "ಅವಧಿ ಮೀರಿದ ಬಾಕಿ",
+      "advance": "ಮುಂಗಡ",
+      "dueTillDate": "ಇಂದಿನವರೆಗಿನ ಬಾಕಿ",
+      "receivedTillDate": "ಇಂದಿನವರೆಗೆ ಸ್ವೀಕರಿಸಿದ್ದು",
+      "totalPenaltyPaid": "ಪಾವತಿಸಿದ ದಂಡ",
+      "totalPenaltyDue": "ಬಾಕಿ ದಂಡ",
+      "status": "ಸ್ಥಿತಿ",
+      "lastCollectionDate": "ಕೊನೆಯ ವಸೂಲಾತಿ",
+      "migrated": "ವರ್ಗಾಯಿಸಲಾಗಿದೆ",
+      "older": "ಹಳೆಯದು",
+      "total": "ಒಟ್ಟು"
+    }
+  },
+  "overdue": {
+    "filters": {
+      "minDaysOverdue": "ಕನಿಷ್ಠ ಬಾಕಿ ದಿನಗಳು",
+      "maxDaysOverdue": "ಗರಿಷ್ಠ ಬಾಕಿ ದಿನಗಳು",
+      "minOverdueAmount": "ಕನಿಷ್ಠ ಬಾಕಿ ಮೊತ್ತ"
+    },
+    "columns": {
+      "loanNumber": "ಸಾಲ ಸಂಖ್ಯೆ",
+      "borrower": "ಸಾಲಗಾರ",
+      "mobile": "ಮೊಬೈಲ್",
+      "branch": "ಶಾಖೆ",
+      "agent": "ಏಜೆಂಟ್",
+      "loanAmount": "ಸಾಲದ ಮೊತ್ತ",
+      "paidTillDate": "ಇಂದಿನವರೆಗೆ ಪಾವತಿ",
+      "paidThisMonth": "ಈ ತಿಂಗಳ ಪಾವತಿ",
+      "overdueInstalments": "ಬಾಕಿ ಕಂತುಗಳು",
+      "overdueAmount": "ಬಾಕಿ ಮೊತ್ತ",
+      "penaltyDue": "ಬಾಕಿ ದಂಡ",
+      "totalReceivable": "ಒಟ್ಟು ಸ್ವೀಕರಿಸಬೇಕಾದದ್ದು",
+      "oldestUnpaidDueDate": "ಅತಿ ಹಳೆಯ ಬಾಕಿ ದಿನಾಂಕ",
+      "daysOverdue": "ಬಾಕಿ ದಿನಗಳು",
+      "migrated": "ವರ್ಗಾಯಿಸಲಾಗಿದೆ"
+    },
+    "loansCount": "{{count}} ಸಾಲಗಳು"
+  },
+  "efficiency": {
+    "sheets": {
+      "agents": "ಏಜೆಂಟ್‌ಗಳು",
+      "days": "ದಿನವಾರು",
+      "missed": "ತಪ್ಪಿದವು",
+      "receipts": "ರಸೀದಿಗಳು"
+    },
+    "columns": {
+      "agent": "ಏಜೆಂಟ್",
+      "loans": "ಸಾಲಗಳು",
+      "expected": "ನಿರೀಕ್ಷಿತ",
+      "collected": "ವಸೂಲಾದದ್ದು",
+      "efficiency": "ದಕ್ಷತೆ %",
+      "advance": "ಮುಂಗಡ",
+      "penaltyCollected": "ವಸೂಲಾದ ದಂಡ",
+      "missedCount": "ತಪ್ಪಿದ ಸಂಖ್ಯೆ",
+      "missedAmount": "ತಪ್ಪಿದ ಮೊತ್ತ",
+      "overdue": "ಅವಧಿ ಮೀರಿದ ಬಾಕಿ",
+      "collectedForOthers": "ಇತರರಿಗಾಗಿ ವಸೂಲಾದದ್ದು",
+      "date": "ದಿನಾಂಕ",
+      "loanNumber": "ಸಾಲ ಸಂಖ್ಯೆ",
+      "borrower": "ಸಾಲಗಾರ",
+      "dueDate": "ಬಾಕಿ ದಿನಾಂಕ",
+      "receiptNo": "ರಸೀದಿ ಸಂಖ್ಯೆ",
+      "creditedAgent": "ಜಮೆಯಾದ ಏಜೆಂಟ್",
+      "collectedBy": "ವಸೂಲಿ ಮಾಡಿದವರು",
+      "emiPart": "EMI ಭಾಗ",
+      "penaltyPart": "ದಂಡದ ಭಾಗ"
+    }
+  },
+  "schedules": {
+    "title": "ವರದಿ ವೇಳಾಪಟ್ಟಿಗಳು",
+    "add": "ವೇಳಾಪಟ್ಟಿ ಸೇರಿಸಿ",
+    "editTitle": "ವೇಳಾಪಟ್ಟಿ ಸಂಪಾದಿಸಿ",
+    "createTitle": "ಹೊಸ ವೇಳಾಪಟ್ಟಿ",
+    "report": "ವರದಿ",
+    "branch": "ಶಾಖೆ",
+    "frequency": "ಆವರ್ತನ",
+    "runTime": "ಚಾಲನೆ ಸಮಯ (IST)",
+    "dayOfWeek": "ವಾರದ ದಿನ",
+    "dayOfMonth": "ತಿಂಗಳ ದಿನ (31 = ಕೊನೆಯ ದಿನ)",
+    "period": "ವರದಿ ಅವಧಿ",
+    "recipients": "ಸ್ವೀಕರಿಸುವವರು (ಅಲ್ಪವಿರಾಮದಿಂದ ಬೇರ್ಪಡಿಸಿ)",
+    "minDaysOverdue": "ಕನಿಷ್ಠ ಬಾಕಿ ದಿನಗಳು",
+    "maxDaysOverdue": "ಗರಿಷ್ಠ ಬಾಕಿ ದಿನಗಳು",
+    "minOverdueAmount": "ಕನಿಷ್ಠ ಬಾಕಿ ಮೊತ್ತ",
+    "active": "ಸಕ್ರಿಯ",
+    "lastRunAt": "ಕೊನೆಯ ಚಾಲನೆ",
+    "nextRunAt": "ಮುಂದಿನ ಚಾಲನೆ",
+    "retries": "ಮರುಪ್ರಯತ್ನಗಳು",
+    "actions": "ಕ್ರಿಯೆಗಳು",
+    "edit": "ಸಂಪಾದಿಸಿ",
+    "pause": "ವಿರಾಮ",
+    "activate": "ಸಕ್ರಿಯಗೊಳಿಸಿ",
+    "runNow": "ಈಗಲೇ ಚಾಲನೆ ಮಾಡಿ",
+    "runNowTitle": "ನಿಗದಿತ ವರದಿಯನ್ನು ಈಗಲೇ ಕಳುಹಿಸಬೇಕೇ?",
+    "runNowConfirm": "{{report}} ಇಮೇಲ್‌ಗಳನ್ನು {{count}} ಸ್ವೀಕರಿಸುವವರಿಗೆ ಈಗಲೇ ಸಿದ್ಧಪಡಿಸಿ ಸರತಿಗೆ ಸೇರಿಸಬೇಕೇ?",
+    "runNowSent": "{{recipients}} ಸ್ವೀಕರಿಸುವವರಿಗೆ ವರದಿಯನ್ನು ಸರತಿಗೆ ಸೇರಿಸಲಾಗಿದೆ ({{rows}} ಸಾಲುಗಳು).",
+    "runNowEmpty": "ಯಾವುದೇ ಬಾಕಿ ಸಾಲುಗಳು ಹೊಂದಿಕೆಯಾಗಲಿಲ್ಲ; ಇಮೇಲ್ ಸರತಿಗೆ ಸೇರಿಸಿಲ್ಲ.",
+    "saveSuccess": "ವೇಳಾಪಟ್ಟಿ ಉಳಿಸಲಾಗಿದೆ.",
+    "toggleSuccess": "ವೇಳಾಪಟ್ಟಿ ನವೀಕರಿಸಲಾಗಿದೆ.",
+    "reportNames": {
+      "LOAN_REPORT": "ಸಾಲ ವರದಿ",
+      "DAILY_COLLECTION": "ದೈನಂದಿನ ವಸೂಲಾತಿ ವರದಿ",
+      "OVERDUE_EMI": "ಬಾಕಿ EMI ವರದಿ",
+      "AGENT_EFFICIENCY": "ಏಜೆಂಟ್ ದಕ್ಷತೆ ವರದಿ"
+    },
+    "frequencies": {
+      "DAILY": "ದೈನಂದಿನ",
+      "WEEKLY": "ವಾರಕ್ಕೊಮ್ಮೆ",
+      "MONTHLY": "ತಿಂಗಳಿಗೊಮ್ಮೆ"
+    },
+    "periods": {
+      "RUN_DATE": "ಚಾಲನೆಯ ದಿನಾಂಕ",
+      "PREVIOUS_DAY": "ಹಿಂದಿನ ದಿನ",
+      "MONTH_TO_DATE": "ತಿಂಗಳ ಆರಂಭದಿಂದ ಇಂದಿನವರೆಗೆ",
+      "PREVIOUS_MONTH": "ಹಿಂದಿನ ತಿಂಗಳು",
+      "PREVIOUS_7_DAYS": "ಹಿಂದಿನ 7 ದಿನಗಳು"
+    }
+  },
+  "downloads": {
+    "title": "ಡೌನ್‌ಲೋಡ್ ದಾಖಲೆ",
+    "filters": {
+      "reportCode": "ವರದಿ",
+      "format": "ಸ್ವರೂಪ"
+    },
+    "columns": {
+      "at": "ಸಮಯ",
+      "user": "ಬಳಕೆದಾರ",
+      "report": "ವರದಿ",
+      "format": "ಸ್ವರೂಪ",
+      "branch": "ಶಾಖೆ",
+      "rowCount": "ಸಾಲುಗಳು",
+      "filters": "ಫಿಲ್ಟರ್‌ಗಳು"
+    }
+  }
+}

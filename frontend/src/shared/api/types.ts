@@ -1,5 +1,7 @@
 export type LoanType = 'BUSINESS' | 'GROUP';
 
+export type SupportedLanguage = 'en' | 'kn';
+
 export interface SessionUser {
   id: number;
   username: string;
@@ -7,6 +9,7 @@ export interface SessionUser {
   workspaces: LoanType[];
   branchIds: number[];
   defaultWorkspace?: LoanType | null;
+  preferredLanguage?: SupportedLanguage;
   workspaceRoles?: Partial<Record<LoanType, string[]>>;
 }
 
@@ -76,6 +79,7 @@ export interface ProfileView {
   workspaces: LoanType[];
   workspace: LoanType | null;
   defaultWorkspace: LoanType | null;
+  preferredLanguage: SupportedLanguage;
   roles: RoleRef[];
   branches: BranchRef[];
   lastLoginAt: string | null;

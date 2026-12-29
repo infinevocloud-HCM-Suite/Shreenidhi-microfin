@@ -1,0 +1,23 @@
+{
+  "title": "ನನ್ನ ಖಾತೆ",
+  "profileTitle": "ಪ್ರೊಫೈಲ್",
+  "name": "ಹೆಸರು",
+  "username": "ಬಳಕೆದಾರ ಹೆಸರು",
+  "email": "ಇಮೇಲ್",
+  "phone": "ಫೋನ್",
+  "employeeCode": "ಉದ್ಯೋಗಿ ಕೋಡ್",
+  "designation": "ಹುದ್ದೆ",
+  "workspace": "ಸಕ್ರಿಯ ಕಾರ್ಯಕ್ಷೇತ್ರ",
+  "roles": "ಪಾತ್ರಗಳು",
+  "branches": "ಶಾಖೆಗಳು",
+  "lastLoginAt": "ಕೊನೆಯ ಲಾಗಿನ್",
+  "none": "—",
+  "switchWorkspace": "ಕಾರ್ಯಕ್ಷೇತ್ರ ಬದಲಾಯಿಸಿ",
+  "startIn": "ಪ್ರಾರಂಭಿಸುವ ಕ್ಷೇತ್ರ",
+  "startInAsk": "ಪ್ರತಿ ಬಾರಿ ಕೇಳಿ",
+  "startInSaved": "ಪ್ರಾರಂಭದ ಕಾರ್ಯಕ್ಷೇತ್ರ ನವೀಕರಿಸಲಾಗಿದೆ.",
+  "language": "ಭಾಷೆ",
+  "languageSaved": "ಭಾಷೆಯನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ.",
+  "changePasswordTitle": "ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಯಿಸಿ",
+  "passwordUpdated": "ಪಾಸ್‌ವರ್ಡ್ ನವೀಕರಿಸಲಾಗಿದೆ."
+}

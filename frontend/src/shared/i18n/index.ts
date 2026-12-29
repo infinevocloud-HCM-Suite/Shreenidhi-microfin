@@ -21,15 +21,60 @@ import collectionEn from './en/collection.json';
 import reportsEn from './en/reports.json';
 import sharedEn from './en/shared.json';
 import appEn from './en/app.json';
+import commonKn from './kn/common.json';
+import shellKn from './kn/shell.json';
+import errorsKn from './kn/errors.json';
+import validationKn from './kn/validation.json';
+import authKn from './kn/auth.json';
+import accountKn from './kn/account.json';
+import settingsKn from './kn/settings.json';
+import rolesKn from './kn/roles.json';
+import usersKn from './kn/users.json';
+import quoteKn from './kn/quote.json';
+import locationsKn from './kn/locations.json';
+import ledgerKn from './kn/ledger.json';
+import agentAllocationKn from './kn/agentAllocation.json';
+import handoverKn from './kn/handover.json';
+import customersKn from './kn/customers.json';
+import membersKn from './kn/members.json';
+import loansKn from './kn/loans.json';
+import collectionKn from './kn/collection.json';
+import reportsKn from './kn/reports.json';
+import sharedKn from './kn/shared.json';
+import appKn from './kn/app.json';
 
 export const LANG_STORAGE_KEY = 'sn.lang';
-export const SUPPORTED_LANGUAGES = ['en'] as const;
+export const SUPPORTED_LANGUAGES = ['en', 'kn'] as const;
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
-export function readStoredLanguage(): SupportedLanguage {
-  if (typeof localStorage === 'undefined') return 'en';
-  const stored = localStorage.getItem(LANG_STORAGE_KEY);
-  return stored === 'en' ? 'en' : 'en';
+export function isSupportedLanguage(value: unknown): value is SupportedLanguage {
+  return value === 'en' || value === 'kn';
+}
+
+export function readStoredLanguage(
+  storage: Pick<Storage, 'getItem'> | undefined =
+    typeof localStorage !== 'undefined' ? localStorage : undefined,
+): SupportedLanguage {
+  if (!storage) return 'en';
+  const stored = storage.getItem(LANG_STORAGE_KEY);
+  return isSupportedLanguage(stored) ? stored : 'en';
+}
+
+function readInitialLanguage(): SupportedLanguage {
+  if (typeof localStorage !== 'undefined') {
+    const rawSession = localStorage.getItem('sn.session');
+    if (rawSession) {
+      try {
+        const parsed = JSON.parse(rawSession) as { user?: { preferredLanguage?: unknown } };
+        if (isSupportedLanguage(parsed?.user?.preferredLanguage)) {
+          return parsed.user.preferredLanguage;
+        }
+      } catch {
+        // Ignore malformed session; fall back to sn.lang
+      }
+    }
+  }
+  return readStoredLanguage();
 }
 
 export function applyDocumentLanguage(lang: SupportedLanguage): void {
@@ -41,15 +86,39 @@ export function applyDocumentLanguage(lang: SupportedLanguage): void {
   }
 }
 
+const NAMESPACES = [
+  'common',
+  'shell',
+  'errors',
+  'validation',
+  'auth',
+  'account',
+  'settings',
+  'roles',
+  'users',
+  'quote',
+  'locations',
+  'ledger',
+  'agentAllocation',
+  'handover',
+  'customers',
+  'members',
+  'loans',
+  'collection',
+  'reports',
+  'shared',
+  'app',
+] as const;
+
 export async function initI18n(): Promise<typeof i18n> {
-  const initialLang = readStoredLanguage();
+  const initialLang = readInitialLanguage();
   applyDocumentLanguage(initialLang);
 
   await i18n.use(initReactI18next).init({
     lng: initialLang,
     fallbackLng: 'en',
     defaultNS: 'common',
-    ns: ['common', 'shell', 'errors', 'validation', 'auth', 'account', 'settings', 'roles', 'users', 'quote', 'locations', 'ledger', 'agentAllocation', 'handover', 'customers', 'members', 'loans', 'reports', 'shared', 'app'],
+    ns: [...NAMESPACES],
     resources: {
       en: {
         common: commonEn,
@@ -74,6 +143,29 @@ export async function initI18n(): Promise<typeof i18n> {
         shared: sharedEn,
         app: appEn,
       },
+      kn: {
+        common: commonKn,
+        shell: shellKn,
+        errors: errorsKn,
+        validation: validationKn,
+        auth: authKn,
+        account: accountKn,
+        settings: settingsKn,
+        roles: rolesKn,
+        users: usersKn,
+        quote: quoteKn,
+        locations: locationsKn,
+        ledger: ledgerKn,
+        agentAllocation: agentAllocationKn,
+        handover: handoverKn,
+        customers: customersKn,
+        members: membersKn,
+        loans: loansKn,
+        collection: collectionKn,
+        reports: reportsKn,
+        shared: sharedKn,
+        app: appKn,
+      },
     },
     interpolation: {
       escapeValue: false,
@@ -81,7 +173,7 @@ export async function initI18n(): Promise<typeof i18n> {
   });
 
   i18n.on('languageChanged', (lng) => {
-    const valid: SupportedLanguage = lng === 'en' ? 'en' : 'en';
+    const valid: SupportedLanguage = isSupportedLanguage(lng) ? lng : 'en';
     applyDocumentLanguage(valid);
   });
 

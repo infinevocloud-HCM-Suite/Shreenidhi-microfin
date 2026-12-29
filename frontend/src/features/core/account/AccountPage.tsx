@@ -23,21 +23,23 @@ import { useNavigate } from 'react-router';
 import type { AppDispatch } from '../../../app/store';
 import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
-import type { LoanType, ProfileView, Session } from '../../../shared/api/types';
+import type { LoanType, ProfileView, Session, SupportedLanguage } from '../../../shared/api/types';
 import { formatDateTime } from '../../../shared/format';
+import { SUPPORTED_LANGUAGES } from '../../../shared/i18n';
 import { showNotification } from '../../../shared/notifications/notificationsSlice';
 import { authApi } from '../auth/authApi';
-import { sessionStarted } from '../auth/authSlice';
+import { preferredLanguageUpdated, sessionStarted } from '../auth/authSlice';
 import { PasswordForm } from '../auth/PasswordForm';
 
 export function AccountPage() {
-  const { t } = useTranslation(['account', 'common', 'errors']);
+  const { t, i18n } = useTranslation(['account', 'common', 'errors']);
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
 
   const [profile, setProfile] = useState<ProfileView | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingDefault, setSavingDefault] = useState(false);
+  const [savingLanguage, setSavingLanguage] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -98,6 +100,32 @@ export function AccountPage() {
       );
     } finally {
       setSavingDefault(false);
+    }
+  }
+
+  async function handleLanguageChange(event: SelectChangeEvent<string>) {
+    const lang: SupportedLanguage = event.target.value === 'kn' ? 'kn' : 'en';
+    setSavingLanguage(true);
+    try {
+      const updated = await authApi.setLanguage(lang);
+      setProfile(updated);
+      await i18n.changeLanguage(updated.preferredLanguage);
+      dispatch(preferredLanguageUpdated(updated.preferredLanguage));
+      dispatch(
+        showNotification({
+          severity: 'success',
+          message: t('account:languageSaved'),
+        }),
+      );
+    } catch (err) {
+      dispatch(
+        showNotification({
+          severity: 'error',
+          message: resolveErrorMessage(toApiError(err), t),
+        }),
+      );
+    } finally {
+      setSavingLanguage(false);
     }
   }
 
@@ -198,6 +226,23 @@ export function AccountPage() {
                   </FormControl>
                 </Grid>
               ) : null}
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <FormControl size="small" fullWidth disabled={savingLanguage}>
+                  <InputLabel id="language-select-label">{t('account:language')}</InputLabel>
+                  <Select
+                    labelId="language-select-label"
+                    value={profile.preferredLanguage}
+                    label={t('account:language')}
+                    onChange={(e) => void handleLanguageChange(e)}
+                  >
+                    {SUPPORTED_LANGUAGES.map((lang) => (
+                      <MenuItem key={lang} value={lang}>
+                        {t(`common:languages.${lang}`)}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <Typography variant="caption" color="text.secondary">
                   {t('account:roles')}

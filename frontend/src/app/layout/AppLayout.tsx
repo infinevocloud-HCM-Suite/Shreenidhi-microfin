@@ -36,7 +36,10 @@ import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { authApi } from '../../features/core/auth/authApi';
-import { loggedOut } from '../../features/core/auth/authSlice';
+import { loggedOut, preferredLanguageUpdated } from '../../features/core/auth/authSlice';
+import { toApiError } from '../../shared/api/client';
+import { resolveErrorMessage } from '../../shared/api/errorMessage';
+import { showNotification } from '../../shared/notifications/notificationsSlice';
 import {
   activeGroupKey,
   activeItem,
@@ -158,9 +161,25 @@ export function AppLayout() {
     handleIdleTimeout,
   );
 
-  function handleLanguageSelect(lang: SupportedLanguage) {
-    void i18n.changeLanguage(lang);
+  async function handleLanguageSelect(lang: SupportedLanguage) {
     setLangAnchor(null);
+    const previous: SupportedLanguage = i18n.language === 'kn' ? 'kn' : 'en';
+    if (previous === lang) return;
+    await i18n.changeLanguage(lang);
+    if (auth.status === 'authenticated') {
+      try {
+        const updated = await authApi.setLanguage(lang);
+        dispatch(preferredLanguageUpdated(updated.preferredLanguage));
+      } catch (err) {
+        await i18n.changeLanguage(previous);
+        dispatch(
+          showNotification({
+            severity: 'error',
+            message: resolveErrorMessage(toApiError(err), t),
+          }),
+        );
+      }
+    }
   }
 
   function renderDrawerContent(): ReactNode {

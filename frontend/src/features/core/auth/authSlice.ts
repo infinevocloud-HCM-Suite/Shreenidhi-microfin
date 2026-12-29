@@ -1,5 +1,6 @@
 import { createSlice, type Middleware, type PayloadAction } from '@reduxjs/toolkit';
-import type { LoanType, Session, SessionUser } from '../../../shared/api/types';
+import type { LoanType, Session, SessionUser, SupportedLanguage } from '../../../shared/api/types';
+import i18n, { isSupportedLanguage } from '../../../shared/i18n';
 
 export const SESSION_STORAGE_KEY = 'sn.session';
 
@@ -138,6 +139,10 @@ const authSlice = createSlice({
         return { payload: { workspace, actions } };
       },
     },
+    preferredLanguageUpdated(state, action: PayloadAction<SupportedLanguage>) {
+      if (state.status !== 'authenticated' || !state.user) return;
+      state.user.preferredLanguage = action.payload;
+    },
     loggedOut: {
       reducer() {
         return ANONYMOUS_AUTH_STATE;
@@ -153,7 +158,7 @@ const authSlice = createSlice({
   },
 });
 
-export const { sessionStarted, workspacePicked, loggedOut } = authSlice.actions;
+export const { sessionStarted, workspacePicked, preferredLanguageUpdated, loggedOut } = authSlice.actions;
 export default authSlice.reducer;
 
 export function createAuthPersistenceMiddleware(
@@ -166,11 +171,19 @@ export function createAuthPersistenceMiddleware(
       storage &&
       (sessionStarted.match(action) ||
         workspacePicked.match(action) ||
+        preferredLanguageUpdated.match(action) ||
         loggedOut.match(action))
     ) {
       const state = (storeApi.getState() as { auth: AuthState }).auth;
       if (state.status === 'authenticated') {
         storage.setItem(SESSION_STORAGE_KEY, JSON.stringify(state));
+        if (
+          sessionStarted.match(action) &&
+          isSupportedLanguage(state.user?.preferredLanguage) &&
+          i18n.language !== state.user.preferredLanguage
+        ) {
+          void i18n.changeLanguage(state.user.preferredLanguage);
+        }
       } else {
         storage.removeItem(SESSION_STORAGE_KEY);
         storage.removeItem('sn.lastActivity');

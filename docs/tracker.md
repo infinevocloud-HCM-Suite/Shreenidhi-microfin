@@ -13,9 +13,9 @@ Working days count Monday to Saturday.
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 14 |
+| NOT-STARTED | 13 |
 | APPROVED | 2 |
-| IN-BUILD | 1 |
+| IN-BUILD | 2 |
 | MERGED | 33 |
 | ABANDONED | 9 |
 | **Total** | **59** |
@@ -32,7 +32,7 @@ Progress: 272 of 380 estimated days merged (72%).
 | E. Polish | 1 | 1 | 0 | 1 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
 | F. Group loans | 7 | 1 | 1 | 48 |
-| G. Later | 4 | 0 | 0 | 18 |
+| G. Later | 4 | 0 | 1 | 18 |
 <!-- summary:end -->
 
 ## Tickets
@@ -88,7 +88,7 @@ Progress: 272 of 380 estimated days merged (72%).
 | T-31b | Group switch | Group | High | F. Group loans | M | 4 | T-41 to T-14 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
 | T-40 | Forgot password by email link | Both | Low | G. Later | S | 2 | T-01 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
 | T-48 | Receipt to customer by SMS or WhatsApp via outbox | Both | Low | G. Later | M | 4 | T-08, T-26 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
-| T-49 | Kannada and per-user language | Both | Low | G. Later | M | 4 | T-00 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
+| T-49 | Kannada and per-user language | Both | Low | G. Later | M | 4 | T-00 | IN-BUILD |  |  | 2026-12-28 | 2026-12-28 |  |  |  |  |  | new; spec [T-49](features/T-49-kannada-user-language/spec.md) drafted and approved 2026-12-28 |
 | T-50 | Offline collection queue on the phone | Both | Low | G. Later | L | 8 | T-20 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-51 | Join the shared platform network: Container Apps in `snet-sn-cae`, private endpoints, shared Front Door | Core | Medium | D. Migration and Azure | M | 4 | T-28, T-30 | APPROVED |  |  | 2026-12-15 |  |  |  |  |  |  | new (owner 2026-12-14, decisions P-3, P-3b); needs the shared production network; spec [T-51](features/T-51-shared-platform-network/spec.md) drafted 2026-12-14 and approved 2026-12-15 (owner OK) against the APPROVED (unmerged) T-28/T-30 specs; T-28 (PR #84) and T-30 (PR #87) are now merged; build waits only for the shared platform network |
 | T-02 | Stop reading loan type and role from headers | Both | - | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | not needed in a new app; folded into T-03 |

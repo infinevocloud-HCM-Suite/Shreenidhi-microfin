@@ -1,0 +1,53 @@
+{
+  "title": "EMI ಕ್ಯಾಲ್ಕುಲೇಟರ್",
+  "subtitle": "ಅರ್ಜಿಯನ್ನು ರಚಿಸುವ ಮೊದಲು ಸಾಲದ ಬಡ್ಡಿ, ಕಂತುಗಳು ಮತ್ತು ಬಾಕಿ ದಿನಾಂಕಗಳನ್ನು ಪೂರ್ವವೀಕ್ಷಿಸಿ.",
+  "fields": {
+    "product": "ಸಾಲದ ಉತ್ಪನ್ನ",
+    "amount": "ಸಾಲದ ಮೊತ್ತ (₹)",
+    "tenure": "ಅವಧಿ (ತಿಂಗಳುಗಳು)",
+    "frequency": "ಮರುಪಾವತಿ ಆವರ್ತನ",
+    "disbursedOn": "ವಿತರಣಾ ದಿನಾಂಕ",
+    "firstDueDate": "ಮೊದಲ ಬಾಕಿ ದಿನಾಂಕ",
+    "interestRate": "ಬಡ್ಡಿ ದರ (%)",
+    "rateBasis": "ದರ ಆಧಾರ"
+  },
+  "frequencies": {
+    "DAILY": "ದೈನಂದಿನ",
+    "WEEKLY": "ವಾರಕ್ಕೊಮ್ಮೆ",
+    "FORTNIGHTLY": "ಹದಿನೈದು ದಿನಕ್ಕೊಮ್ಮೆ",
+    "MONTHLY": "ಮಾಸಿಕ"
+  },
+  "rateBases": {
+    "MONTHLY": "ಮಾಸಿಕ",
+    "ANNUAL": "ವಾರ್ಷಿಕ"
+  },
+  "quoteBox": {
+    "title": "ಕಂತು ಅಂದಾಜು",
+    "perUnit": {
+      "DAILY": "ಪ್ರತಿ ದಿನ",
+      "WEEKLY": "ಪ್ರತಿ ವಾರ",
+      "FORTNIGHTLY": "ಪ್ರತಿ ಹದಿನೈದು ದಿನ",
+      "MONTHLY": "ಪ್ರತಿ ತಿಂಗಳು"
+    },
+    "customRate": "ಕಸ್ಟಮ್ ದರ",
+    "principal": "ಅಸಲು",
+    "interest": "ಒಟ್ಟು ಬಡ್ಡಿ",
+    "total": "ಒಟ್ಟು ಪಾವತಿಸಬೇಕಾದ ಮೊತ್ತ",
+    "count": "ಕಂತುಗಳು",
+    "countValue": "{{count}} ಕಂತುಗಳು",
+    "lastInstalment": "ಕೊನೆಯ ಕಂತು",
+    "scheduleWindow": "ವೇಳಾಪಟ್ಟಿ ಅವಧಿ",
+    "rate": "ದರ",
+    "enterInputs": "ಅಂದಾಜು ನೋಡಲು ಮೊತ್ತ ಮತ್ತು ಅವಧಿಯನ್ನು ನಮೂದಿಸಿ.",
+    "calculating": "ಅಂದಾಜು ಲೆಕ್ಕಿಸಲಾಗುತ್ತಿದೆ..."
+  },
+  "showInstalments": "ಕಂತುಗಳನ್ನು ತೋರಿಸಿ",
+  "table": {
+    "seq": "#",
+    "dueDate": "ಬಾಕಿ ದಿನಾಂಕ",
+    "principal": "ಅಸಲು",
+    "interest": "ಬಡ್ಡಿ",
+    "amount": "ಮೊತ್ತ"
+  },
+  "noProducts": "ಈ ಕಾರ್ಯಕ್ಷೇತ್ರದಲ್ಲಿ ಯಾವುದೇ ಸಕ್ರಿಯ ಸಾಲದ ಉತ್ಪನ್ನಗಳಿಲ್ಲ."
+}

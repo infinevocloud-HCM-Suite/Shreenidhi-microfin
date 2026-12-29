@@ -1,0 +1,208 @@
+{
+  "list": {
+    "title": "ಸಾಲದ ಖಾತೆಗಳು",
+    "subtitle": "ನೇರ ಶಿಲ್ಕು ಮತ್ತು ಸ್ಟೇಟ್‌ಮೆಂಟ್ ವಿವರಗಳೊಂದಿಗೆ ವಿತರಿಸಿದ ಸಾಲದ ಪೋರ್ಟ್‌ಫೋಲಿಯೋ",
+    "searchHint": "ಸಾಲ ಸಂಖ್ಯೆ, ಗ್ರಾಹಕರ ಹೆಸರು, ಫೋನ್ (3+ ಅಂಕಿಗಳು) ಅಥವಾ ಗ್ರಾಹಕ ಸಂಖ್ಯೆ ಮೂಲಕ ಹುಡುಕಿ (ಗರಿಷ್ಠ 500 ಹೊಸ ಸಾಲಗಾರರು).",
+    "sortLabel": "ವಿಂಗಡಿಸಿ",
+    "exportExcel": "Excel ರಫ್ತು",
+    "exportPdf": "PDF ರಫ್ತು",
+    "exporting": "ರಫ್ತು ಆಗುತ್ತಿದೆ...",
+    "empty": "ಆಯ್ಕೆಮಾಡಿದ ಫಿಲ್ಟರ್‌ಗಳಿಗೆ ಯಾವುದೇ ಸಾಲದ ಖಾತೆಗಳು ಹೊಂದಿಕೆಯಾಗುವುದಿಲ್ಲ.",
+    "columns": {
+      "loanNumber": "ಸಾಲ ಸಂ.",
+      "borrower": "ಸಾಲಗಾರ",
+      "branch": "ಶಾಖೆ",
+      "product": "ಉತ್ಪನ್ನ",
+      "agent": "ಏಜೆಂಟ್",
+      "disbursedOn": "ವಿತರಿಸಲಾಗಿದೆ",
+      "endDate": "ಅಂತ್ಯ ದಿನಾಂಕ",
+      "closedOn": "ಮುಚ್ಚಲಾಗಿದೆ",
+      "status": "ಸ್ಥಿತಿ",
+      "dpd": "DPD",
+      "principal": "ಅಸಲು",
+      "overdue": "ಅವಧಿ ಮೀರಿದೆ",
+      "notYetDue": "ಇನ್ನೂ ಬಾಕಿ ಇಲ್ಲ",
+      "penaltyOutstanding": "ದಂಡ ಬಾಕಿ",
+      "chargesOutstanding": "ಶುಲ್ಕ ಬಾಕಿ",
+      "totalOutstanding": "ಒಟ್ಟು ಬಾಕಿ",
+      "totalCollected": "ವಸೂಲಾದ"
+    },
+    "filters": {
+      "q": "ಹುಡುಕಿ",
+      "branchId": "ಶಾಖೆ",
+      "statuses": "ಸ್ಥಿತಿ",
+      "productId": "ಉತ್ಪನ್ನ",
+      "disbursedRange": "ವಿತರಣಾ ದಿನಾಂಕ",
+      "disbursedFrom": "ವಿತರಣೆಯಿಂದ",
+      "disbursedTo": "ವಿತರಣೆಯವರೆಗೆ",
+      "closedRange": "ಮುಚ್ಚಿದ ದಿನಾಂಕ",
+      "closedFrom": "ಮುಚ್ಚಿದರಿಂದ",
+      "closedTo": "ಮುಚ್ಚಿದವರೆಗೆ",
+      "inactiveSuffix": " (ನಿಷ್ಕ್ರಿಯ)"
+    },
+    "sorts": {
+      "disbursedOnDesc": "ವಿತರಣಾ ದಿನಾಂಕ (ಹೊಸದು)",
+      "disbursedOnAsc": "ವಿತರಣಾ ದಿನಾಂಕ (ಹಳೆಯದು)",
+      "loanNumberAsc": "ಸಾಲ ಸಂಖ್ಯೆ (A–Z)",
+      "loanNumberDesc": "ಸಾಲ ಸಂಖ್ಯೆ (Z–A)",
+      "principalDesc": "ಅಸಲು (ಹೆಚ್ಚು–ಕಡಿಮೆ)",
+      "principalAsc": "ಅಸಲು (ಕಡಿಮೆ–ಹೆಚ್ಚು)",
+      "endDateAsc": "ಅಂತ್ಯ ದಿನಾಂಕ (ಶೀಘ್ರ)",
+      "endDateDesc": "ಅಂತ್ಯ ದಿನಾಂಕ (ಕೊನೆಯ)",
+      "closedOnDesc": "ಮುಚ್ಚಿದ ದಿನಾಂಕ (ಹೊಸದು)",
+      "closedOnAsc": "ಮುಚ್ಚಿದ ದಿನಾಂಕ (ಹಳೆಯದು)"
+    },
+    "filterOptionsError": "ಉತ್ಪನ್ನ ಫಿಲ್ಟರ್ ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಇತರ ಫಿಲ್ಟರ್‌ಗಳು ಕೆಲಸ ಮಾಡುತ್ತವೆ; ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಲು ಪುಟವನ್ನು ಮರುಲೋಡ್ ಮಾಡಿ."
+  },
+  "statement": {
+    "backToList": "ಸಾಲದ ಖಾತೆಗಳಿಗೆ ಹಿಂತಿರುಗಿ",
+    "title": "ಸಾಲದ ಸ್ಟೇಟ್‌ಮೆಂಟ್",
+    "pastTenure": "ಅವಧಿ ಮುಗಿದಿದೆ",
+    "closedOnLabel": "{{date}} ರಂದು ಮುಚ್ಚಲಾಗಿದೆ",
+    "dpdValue": "{{count}} DPD",
+    "actions": {
+      "collect": "ವಸೂಲಿ ಮಾಡಿ",
+      "penalties": "ದಂಡಗಳು",
+      "loanStatus": "ಸಾಲದ ಸ್ಥಿತಿ",
+      "exportExcel": "Excel ರಫ್ತು",
+      "exportPdf": "PDF ರಫ್ತು"
+    },
+    "badges": {
+      "rebated": "ರಿಯಾಯಿತಿ: {{amount}}",
+      "writtenOff": "ರೈಟ್ ಆಫ್: {{amount}}",
+      "settlement": "ಇತ್ಯರ್ಥ (ರಿಯಾಯಿತಿ {{amount}})",
+      "reversed": "ರದ್ದುಗೊಂಡಿದೆ"
+    },
+    "kpi": {
+      "principalTitle": "ಅಸಲು ಮತ್ತು ಸ್ವೀಕರಿಸಬೇಕಾದದ್ದು",
+      "totalInterest": "ಬಡ್ಡಿ: {{amount}}",
+      "totalReceivable": "ಸ್ವೀಕರಿಸಬೇಕಾದದ್ದು: {{amount}}",
+      "collectedTitle": "ಒಟ್ಟು ವಸೂಲಾತಿ",
+      "instalmentPaid": "ಪಾವತಿಸಿದ ಕಂತುಗಳು: {{amount}}",
+      "totalDueTitle": "ಒಟ್ಟು ಬಾಕಿ (ಕಂತುಗಳು)",
+      "overdue": "ಅವಧಿ ಮೀರಿದೆ",
+      "notYetDue": "ಇನ್ನೂ ಬಾಕಿ ಇಲ್ಲ",
+      "dueToday": "ಇಂದಿನ ಬಾಕಿ: {{amount}}",
+      "chargesTitle": "ದಂಡಗಳು ಮತ್ತು ಶುಲ್ಕಗಳು",
+      "penalty": "ದಂಡ: {{amount}}",
+      "bounce": "ಬೌನ್ಸ್: {{amount}}",
+      "fee": "ಶುಲ್ಕಗಳು: {{amount}}",
+      "outstandingTitle": "ಒಟ್ಟು ಬಾಕಿ",
+      "disbursed": "{{date}} ರಂದು ವಿತರಿಸಲಾಗಿದೆ"
+    },
+    "terms": {
+      "branch": "ಶಾಖೆ",
+      "product": "ಉತ್ಪನ್ನ",
+      "borrower": "ಸಾಲಗಾರ",
+      "agent": "ಏಜೆಂಟ್",
+      "rate": "ಬಡ್ಡಿ ದರ",
+      "tenure": "ಅವಧಿ",
+      "instalment": "ಕಂತು",
+      "window": "ಸಾಲದ ಅವಧಿ"
+    },
+    "tabs": {
+      "schedule": "ವೇಳಾಪಟ್ಟಿ",
+      "receipts": "ರಸೀದಿಗಳು",
+      "charges": "ಶುಲ್ಕಗಳು ಮತ್ತು ಹೊಂದಾಣಿಕೆಗಳು",
+      "statusHistory": "ಸ್ಥಿತಿ ಇತಿಹಾಸ"
+    },
+    "schedule": {
+      "seq": "#",
+      "dueDate": "ಬಾಕಿ ದಿನಾಂಕ",
+      "principal": "ಅಸಲು",
+      "interest": "ಬಡ್ಡಿ",
+      "amountDue": "ಬಾಕಿ ಮೊತ್ತ",
+      "paid": "ಪಾವತಿಸಿದ",
+      "balance": "ಶಿಲ್ಕು",
+      "status": "ಸ್ಥಿತಿ",
+      "paidOn": "ಪಾವತಿಸಿದ ದಿನಾಂಕ",
+      "expand": "ಹಂಚಿಕೆಗಳು ಮತ್ತು ಶುಲ್ಕಗಳನ್ನು ತೋರಿಸಿ",
+      "collapse": "ಹಂಚಿಕೆಗಳು ಮತ್ತು ಶುಲ್ಕಗಳನ್ನು ಮರೆಮಾಡಿ",
+      "allocationsHeading": "ಹಂಚಿಕೆಗಳು",
+      "noAllocations": "ಈ ಕಂತಿಗೆ ಯಾವುದೇ ರಸೀದಿ ಹಂಚಿಕೆಗಳಿಲ್ಲ.",
+      "linkedChargesHeading": "ಲಿಂಕ್ ಮಾಡಿದ ಶುಲ್ಕಗಳು",
+      "noLinkedCharges": "ಈ ಕಂತಿಗೆ ಯಾವುದೇ ಶುಲ್ಕಗಳು ಲಿಂಕ್ ಆಗಿಲ್ಲ.",
+      "loanLevelHeading": "ಸಾಲ-ಮಟ್ಟದ ಶುಲ್ಕಗಳು ಮತ್ತು ಹೊಂದಾಣಿಕೆಗಳು",
+      "noLoanLevelCharges": "ಯಾವುದೇ ಸಾಲ-ಮಟ್ಟದ ಶುಲ್ಕಗಳು ಅಥವಾ ಹೊಂದಾಣಿಕೆಗಳಿಲ್ಲ.",
+      "receiptNo": "ರಸೀದಿ",
+      "receiptDate": "ದಿನಾಂಕ",
+      "kind": "ಪ್ರಕಾರ",
+      "amount": "ಮೊತ್ತ",
+      "chargeAllocation": "↳ {{receipt}} · {{date}} · {{amount}}"
+    },
+    "receipts": {
+      "empty": "ಈ ಸಾಲಕ್ಕೆ ಯಾವುದೇ ರಸೀದಿಗಳು ದಾಖಲಾಗಿಲ್ಲ.",
+      "receiptNumber": "ರಸೀದಿ ಸಂ.",
+      "date": "ದಿನಾಂಕ",
+      "mode": "ವಿಧಾನ",
+      "amount": "ಮೊತ್ತ",
+      "status": "ಸ್ಥಿತಿ",
+      "collectedBy": "ವಸೂಲಿ ಮಾಡಿದವರು",
+      "outstandingAfter": "ನಂತರದ ಬಾಕಿ (ಪೋಸ್ಟಿಂಗ್ ಸಮಯದಲ್ಲಿ)",
+      "details": "ಟಿಪ್ಪಣಿಗಳು",
+      "reverses": "{{num}} ಅನ್ನು ರದ್ದುಗೊಳಿಸುತ್ತದೆ",
+      "reversedBy": "{{num}} ಮೂಲಕ ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ",
+      "reversalReason": "ಕಾರಣ: {{reason}}"
+    },
+    "charges": {
+      "empty": "ಯಾವುದೇ ಶುಲ್ಕಗಳು ಅಥವಾ ಹೊಂದಾಣಿಕೆಗಳು ದಾಖಲಾಗಿಲ್ಲ.",
+      "type": "ಪ್ರಕಾರ",
+      "chargedOn": "ದಿನಾಂಕ",
+      "scope": "ಕಂತು",
+      "loanLevel": "ಸಾಲ-ಮಟ್ಟದ",
+      "instalmentSeq": "ಕಂತು #{{seq}}",
+      "amount": "ಮೊತ್ತ",
+      "paid": "ಪಾವತಿಸಿದ",
+      "balance": "ಶಿಲ್ಕು",
+      "status": "ಸ್ಥಿತಿ",
+      "reason": "ಕಾರಣ",
+      "approvedBy": "ಅನುಮೋದಿಸಿದವರು"
+    },
+    "history": {
+      "empty": "ಯಾವುದೇ ಸ್ಥಿತಿ ಬದಲಾವಣೆಗಳು ದಾಖಲಾಗಿಲ್ಲ.",
+      "changedAt": "ಬದಲಿಸಿದ ಸಮಯ",
+      "fromStatus": "ಇಂದ",
+      "toStatus": "ಗೆ",
+      "changedBy": "ಬದಲಿಸಿದವರು",
+      "reason": "ಕಾರಣ"
+    }
+  },
+  "status": {
+    "ACTIVE": "ಸಕ್ರಿಯ",
+    "OVERDUE": "ಅವಧಿ ಮೀರಿದೆ",
+    "NPA": "NPA",
+    "CLOSED": "ಮುಚ್ಚಲಾಗಿದೆ",
+    "FORECLOSED": "ಮುಂಚಿತ ಮುಕ್ತಾಯ",
+    "WRITTEN_OFF": "ರೈಟ್ ಆಫ್",
+    "PAID": "ಪಾವತಿಸಲಾಗಿದೆ",
+    "PARTLY_PAID": "ಭಾಗಶಃ ಪಾವತಿಸಿದ",
+    "DUE": "ಇಂದು ಬಾಕಿ",
+    "PENDING": "ಬಾಕಿ ಇದೆ",
+    "REBATED": "ರಿಯಾಯಿತಿ",
+    "CREDIT": "ಕ್ರೆಡಿಟ್",
+    "WAIVED": "ಮನ್ನಾ",
+    "UNPAID": "ಪಾವತಿಸದ"
+  },
+  "chargeType": {
+    "PENALTY": "ದಂಡ",
+    "BOUNCE": "ಚೆಕ್ ಬೌನ್ಸ್",
+    "PROCESSING_FEE": "ಪ್ರಕ್ರಿಯೆ ಶುಲ್ಕ",
+    "OTHER_FEE": "ಇತರೆ ಶುಲ್ಕ",
+    "WAIVER": "ಮನ್ನಾ",
+    "REBATE": "ರಿಯಾಯಿತಿ",
+    "WRITE_OFF": "ರೈಟ್-ಆಫ್"
+  },
+  "allocationKind": {
+    "PRINCIPAL": "ಅಸಲು",
+    "INTEREST": "ಬಡ್ಡಿ",
+    "PENALTY": "ದಂಡ",
+    "FEE": "ಶುಲ್ಕ"
+  },
+  "errors": {
+    "EXPORT_LIMIT_EXCEEDED": "ನಿಮ್ಮ ಫಿಲ್ಟರ್‌ಗಳಿಗೆ 5,000 ಕ್ಕೂ ಹೆಚ್ಚು ಸಾಲಗಳು ಹೊಂದಿಕೆಯಾಗುತ್ತವೆ. ರಫ್ತು ಮಾಡುವ ಮೊದಲು ದಯವಿಟ್ಟು ನಿಮ್ಮ ಫಿಲ್ಟರ್‌ಗಳನ್ನು ಕಿರಿದಾಗಿಸಿ."
+  },
+  "receiptStatus": {
+    "POSTED": "ಪೋಸ್ಟ್ ಆಗಿದೆ",
+    "REVERSED": "ರದ್ದುಗೊಂಡಿದೆ"
+  }
+}
