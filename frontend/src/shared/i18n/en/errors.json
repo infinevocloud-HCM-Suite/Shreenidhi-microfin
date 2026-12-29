@@ -140,7 +140,11 @@
   "HANDOVER_SELF_CONFIRM": "You cannot confirm your own cash handover.",
   "INVALID_FILTER": "One or more filter or sort options are invalid.",
   "INVALID_PAGE_SIZE": "Page size must be between 1 and 100.",
-  "EXPORT_LIMIT_EXCEEDED": "More than 5,000 loans match your filters. Please narrow your filters before exporting.",
+  "EXPORT_LIMIT_EXCEEDED": "More than 5,000 rows match your filters. Please narrow your filters before exporting.",
+  "SCHEDULE_ALREADY_EXISTS": "A schedule already exists for this report and branch.",
+  "CONCURRENT_MODIFICATION": "This record was modified by another user. Reload and try again.",
+  "RECIPIENT_DOMAIN_NOT_ALLOWED": "One or more recipient domains are not allowed by settings.",
+  "SCOPE_NOT_ALLOWED": "You do not have access outside your assigned scope.",
   "NETWORK": "Unable to reach the server. Check your connection and try again.",
   "UNKNOWN": "Request failed. Please try again."
 }

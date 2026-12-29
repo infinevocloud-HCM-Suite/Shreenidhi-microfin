@@ -65,4 +65,21 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
         @Param("branchId") Long branchId,
         @Param("roleLoanTypes") java.util.Collection<com.shreenidhi.microfin.common.security.RoleLoanType> roleLoanTypes,
         @Param("systemUserId") Long systemUserId);
+
+    @Query("""
+        SELECT DISTINCT ul.email
+          FROM User u
+          JOIN UserLogin ul ON ul.id = u.loginId
+          JOIN UserRole ur ON ur.userId = u.id
+          JOIN Role r ON r.id = ur.roleId
+         WHERE u.active = true
+           AND u.id <> :systemUserId
+           AND ul.active = true
+           AND ul.email IS NOT NULL
+           AND TRIM(ul.email) <> ''
+           AND r.code = 'ADMIN'
+           AND r.active = true
+         ORDER BY ul.email ASC
+        """)
+    List<String> findActiveAdminEmails(@Param("systemUserId") Long systemUserId);
 }

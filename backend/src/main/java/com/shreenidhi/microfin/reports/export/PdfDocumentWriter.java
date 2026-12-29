@@ -4,12 +4,17 @@ import com.lowagie.text.Document;
 import com.lowagie.text.DocumentException;
 import com.lowagie.text.Element;
 import com.lowagie.text.Font;
+import com.lowagie.text.Image;
 import com.lowagie.text.PageSize;
 import com.lowagie.text.Paragraph;
 import com.lowagie.text.Phrase;
 import com.lowagie.text.pdf.BaseFont;
+import com.lowagie.text.pdf.ColumnText;
+import com.lowagie.text.pdf.PdfContentByte;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
+import com.lowagie.text.pdf.PdfPageEventHelper;
+import com.lowagie.text.pdf.PdfTemplate;
 import com.lowagie.text.pdf.PdfWriter;
 import java.awt.Color;
 import java.io.IOException;
@@ -28,6 +33,7 @@ import org.springframework.core.io.ClassPathResource;
 final class PdfDocumentWriter {
 
     private static final String FONT_PATH = "fonts/NotoSans-Regular.ttf";
+    private static final String LOGO_PATH = "branding/logo.png";
     private static final int FLUSH_ROWS = 200;
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd-MM-yyyy");
     private static final DateTimeFormatter GENERATED_FMT = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
@@ -49,16 +55,23 @@ final class PdfDocumentWriter {
             Font subFont = new Font(baseFont, 7f, Font.NORMAL, new Color(75, 75, 75));
             Font footerFont = new Font(baseFont, 7.5f, Font.BOLD);
 
-            Document pdfDoc = new Document(doc.landscape() ? PageSize.A4.rotate() : PageSize.A4, 24f, 24f, 26f, 26f);
+            Document pdfDoc = new Document(doc.landscape() ? PageSize.A4.rotate() : PageSize.A4, 24f, 24f, 26f, 34f);
             PdfWriter writer = PdfWriter.getInstance(pdfDoc, out);
+            writer.setPageEvent(new PageNumberEvent(baseFont));
             writer.setCloseStream(false);
             pdfDoc.open();
 
+            addOptionalLogo(pdfDoc);
             pdfDoc.add(new Paragraph("Shreenidhi Finance", orgFont));
             String titleLine = doc.workspaceLabel() != null && !doc.workspaceLabel().isBlank()
                 ? doc.title() + " — " + doc.workspaceLabel()
                 : doc.title();
             pdfDoc.add(new Paragraph(titleLine, titleFont));
+            for (String line : doc.headerLines()) {
+                if (line != null && !line.isBlank()) {
+                    pdfDoc.add(new Paragraph(line, metaFont));
+                }
+            }
             Paragraph gen = new Paragraph("Generated " + generatedAt.format(GENERATED_FMT) + " IST", metaFont);
             gen.setSpacingAfter(8f);
             pdfDoc.add(gen);
@@ -198,6 +211,62 @@ final class PdfDocumentWriter {
             return in.readAllBytes();
         } catch (IOException ex) {
             throw new IllegalStateException("Bundled PDF font missing at classpath:" + FONT_PATH, ex);
+        }
+    }
+
+    private static void addOptionalLogo(Document pdfDoc) {
+        ClassPathResource logo = new ClassPathResource(LOGO_PATH);
+        if (!logo.exists()) {
+            return;
+        }
+        try (InputStream in = logo.getInputStream()) {
+            Image img = Image.getInstance(in.readAllBytes());
+            img.scaleToFit(72f, 28f);
+            img.setSpacingAfter(4f);
+            pdfDoc.add(img);
+        } catch (IOException | DocumentException ignored) {
+            // optional letterhead image: skip if unreadable
+        }
+    }
+
+    private static final class PageNumberEvent extends PdfPageEventHelper {
+        private final BaseFont baseFont;
+        private PdfTemplate total;
+
+        private PageNumberEvent(BaseFont baseFont) {
+            this.baseFont = baseFont;
+        }
+
+        @Override
+        public void onOpenDocument(PdfWriter writer, Document document) {
+            total = writer.getDirectContent().createTemplate(24f, 12f);
+        }
+
+        @Override
+        public void onEndPage(PdfWriter writer, Document document) {
+            PdfContentByte cb = writer.getDirectContent();
+            String text = "Page " + writer.getPageNumber() + " of ";
+            float textWidth = baseFont.getWidthPoint(text, 7.5f);
+            float x = document.right() - textWidth - 18f;
+            float y = document.bottomMargin() - 16f;
+            cb.saveState();
+            cb.beginText();
+            cb.setFontAndSize(baseFont, 7.5f);
+            cb.setColorFill(new Color(90, 90, 90));
+            cb.setTextMatrix(x, y);
+            cb.showText(text);
+            cb.endText();
+            cb.addTemplate(total, x + textWidth, y);
+            cb.restoreState();
+        }
+
+        @Override
+        public void onCloseDocument(PdfWriter writer, Document document) {
+            ColumnText.showTextAligned(
+                total,
+                Element.ALIGN_LEFT,
+                new Phrase(Integer.toString(writer.getPageNumber() - 1), new Font(baseFont, 7.5f, Font.NORMAL, new Color(90, 90, 90))),
+                0f, 0f, 0f);
         }
     }
 }

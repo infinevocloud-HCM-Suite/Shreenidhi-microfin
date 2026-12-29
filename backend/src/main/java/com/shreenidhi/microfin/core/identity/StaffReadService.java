@@ -93,6 +93,11 @@ public class StaffReadService {
             .collect(Collectors.toMap(User::getId, StaffReadService::formatDisplayName, (a, b) -> a));
     }
 
+    @Transactional(readOnly = true)
+    public List<String> activeAdminEmails() {
+        return userRepository.findActiveAdminEmails(SystemUser.ID);
+    }
+
     /** Lightweight staff reference exposed across module boundaries. */
     public record StaffRef(Long id, String displayName) {
     }

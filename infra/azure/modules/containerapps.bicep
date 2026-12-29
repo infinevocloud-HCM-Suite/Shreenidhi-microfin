@@ -49,6 +49,15 @@ param reportDbHost string
 @description('Comma-separated allowed CORS origins (empty before DNS setup)')
 param corsAllowedOrigins string = ''
 
+@description('SMTP host for outbound mail (T-26)')
+param mailHost string = ''
+
+@description('SMTP port for outbound mail (T-26)')
+param mailPort string = '587'
+
+@description('SMTP username for outbound mail (T-26)')
+param mailUsername string = ''
+
 @description('Minimum accepted Android app versionCode; the pipeline raises it per release and an admin deploy passes the live value (T-30 rules 23, 27)')
 param appMinVersionCode string = '0'
 
@@ -187,6 +196,11 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
           keyVaultUrl: '${kvBase}/file-store-signing-key'
           identity: appIdentityId
         }
+        {
+          name: 'mail-password'
+          keyVaultUrl: '${kvBase}/mail-password'
+          identity: appIdentityId
+        }
       ]
     }
     template: {
@@ -215,7 +229,11 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'FILE_STORE_KIND', value: 'blob' }
             { name: 'FILE_STORE_BLOB_ENDPOINT', value: empty(storageName) ? '' : 'https://${storageName}.blob.${environment().suffixes.storage}' }
             { name: 'FILE_STORE_BLOB_CONTAINER', value: 'loan-docs' }
-            { name: 'MAIL_PROVIDER', value: 'log' }
+            { name: 'MAIL_PROVIDER', value: 'smtp' }
+            { name: 'MAIL_HOST', value: mailHost }
+            { name: 'MAIL_PORT', value: mailPort }
+            { name: 'MAIL_USERNAME', value: mailUsername }
+            { name: 'MAIL_PASSWORD', secretRef: 'mail-password' }
             { name: 'CORS_ALLOWED_ORIGINS', value: corsAllowedOrigins }
             // T-30 rules 23, 27, 29: version marker, minimum app version and download link live on
             // the revision, so a rollback brings that release's values back with it.
