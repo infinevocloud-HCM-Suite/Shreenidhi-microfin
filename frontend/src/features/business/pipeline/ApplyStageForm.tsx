@@ -1,0 +1,615 @@
+import { useEffect, useMemo, useState } from 'react';
+import AddIcon from '@mui/icons-material/Add';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Divider,
+  FormControl,
+  FormControlLabel,
+  IconButton,
+  InputLabel,
+  MenuItem,
+  Paper,
+  Select,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import { useTranslation } from 'react-i18next';
+import { toApiError } from '../../../shared/api/client';
+import { resolveErrorMessage } from '../../../shared/api/errorMessage';
+import { useNotify } from '../../../shared/feedback/useNotify';
+import { FileUploadField, type FileFieldValue } from '../../../shared/files/FileUploadField';
+import { useMyBranches } from '../../../shared/filters/useMyBranches';
+import { useCan } from '../../core/auth/useCan';
+import { QuoteBox } from '../../ledger/quote/QuoteBox';
+import { useQuote } from '../../ledger/quote/useQuote';
+import { customersApi, type CustomerSummary } from '../customers/customersApi';
+import { pipelineApi, type LookupValueDto, type ProductOption } from './pipelineApi';
+import type {
+  BusinessApplicationDetail,
+  GuarantorInput,
+  RateBasis,
+  RepaymentFrequency,
+} from './types';
+
+interface Props {
+  open: boolean;
+  editing: BusinessApplicationDetail | null;
+  onClose: () => void;
+  onSaved: (detail: BusinessApplicationDetail) => Promise<void>;
+}
+
+const EMPTY_GUARANTOR: GuarantorInput = {
+  name: '',
+  phone: '',
+  aadhaarNumber: '',
+  panNumber: '',
+  relation: 'SPOUSE',
+  relationOther: '',
+  occupation: '',
+  address: '',
+};
+
+export function ApplyStageForm({ open, editing, onClose, onSaved }: Props) {
+  const { t } = useTranslation(['pipeline', 'errors']);
+  const notify = useNotify();
+  const canOverrideRate = useCan('loan.rate.override');
+  const { branches } = useMyBranches('pipeline.apply.act', open);
+
+  const [products, setProducts] = useState<ProductOption[]>([]);
+  const [relations, setRelations] = useState<LookupValueDto[]>([]);
+  const [lookupQuery, setLookupQuery] = useState('');
+  const [customer, setCustomer] = useState<CustomerSummary | null>(null);
+  const [customerId, setCustomerId] = useState<number | null>(editing?.customerId ?? null);
+  const [branchId, setBranchId] = useState<number | ''>(editing?.branchId ?? '');
+  const [productId, setProductId] = useState<number | ''>(editing?.productId ?? '');
+  const [requestedAmount, setRequestedAmount] = useState(
+    editing ? String(editing.requestedAmount) : '50000'
+  );
+  const [tenureMonths, setTenureMonths] = useState<number | ''>(editing?.tenureMonths ?? '');
+  const [frequency, setFrequency] = useState<RepaymentFrequency>(
+    editing?.repaymentFrequency ?? 'DAILY'
+  );
+  const [overrideRate, setOverrideRate] = useState(
+    editing ? String(editing.interestRate) : ''
+  );
+  const [rateBasis, setRateBasis] = useState<RateBasis>(editing?.rateBasis ?? 'MONTHLY');
+  const [loanPurpose, setLoanPurpose] = useState(editing?.loanPurpose ?? '');
+  const [shopAddress, setShopAddress] = useState(editing?.shopAddress ?? '');
+  const [yearsInBusiness, setYearsInBusiness] = useState(
+    editing?.yearsInBusiness != null ? String(editing.yearsInBusiness) : ''
+  );
+  const [monthlyIncome, setMonthlyIncome] = useState(
+    editing?.monthlyIncome != null ? String(editing.monthlyIncome) : ''
+  );
+  const [hasExistingLoan, setHasExistingLoan] = useState(editing?.hasExistingLoan ?? false);
+  const [existingLoanAmount, setExistingLoanAmount] = useState(
+    editing?.existingLoanAmount != null ? String(editing.existingLoanAmount) : ''
+  );
+  const [existingLoanProvider, setExistingLoanProvider] = useState(
+    editing?.existingLoanProvider ?? ''
+  );
+  const [existingLoanEndDate, setExistingLoanEndDate] = useState(
+    editing?.existingLoanEndDate ?? ''
+  );
+  const [termsAccepted, setTermsAccepted] = useState(editing?.termsAccepted ?? true);
+  const [guarantors, setGuarantors] = useState<GuarantorInput[]>(
+    editing && editing.guarantors.length > 0
+      ? editing.guarantors.map((g) => ({
+          name: g.name,
+          phone: g.phone,
+          aadhaarNumber: g.aadhaarNumber,
+          panNumber: g.panNumber ?? '',
+          relation: g.relation,
+          relationOther: g.relationOther ?? '',
+          occupation: g.occupation ?? '',
+          address: g.address ?? '',
+        }))
+      : [{ ...EMPTY_GUARANTOR }]
+  );
+  const [guarantorFiles, setGuarantorFiles] = useState<Record<number, FileFieldValue>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    pipelineApi.listProducts().then((list) => {
+      setProducts(list);
+      if (!editing && productId === '' && list.length > 0) {
+        const def = list.find((p) => p.defaultProduct) ?? list[0];
+        setProductId(def.id);
+      }
+    }).catch(() => {});
+    pipelineApi.lookupValues('RELATION').then(setRelations).catch(() => {});
+  }, [open, editing, productId]);
+
+  useEffect(() => {
+    if (open && !editing && branchId === '' && branches.length > 0) {
+      setBranchId(branches[0].id);
+    }
+  }, [open, editing, branchId, branches]);
+
+  const selectedProduct = useMemo(
+    () => products.find((p) => p.id === productId) ?? null,
+    [products, productId]
+  );
+
+  const allowedTenures = useMemo(() => {
+    if (!selectedProduct) return [3, 6, 12];
+    const amt = Number(requestedAmount);
+    const matched = selectedProduct.ranges?.find(
+      (r) => amt >= Number(r.minAmount) && amt <= Number(r.maxAmount)
+    );
+    if (matched && matched.allowedTenuresMonths.length > 0) {
+      return matched.allowedTenuresMonths;
+    }
+    const all = new Set<number>();
+    for (const r of selectedProduct.ranges ?? []) {
+      for (const ten of r.allowedTenuresMonths) all.add(ten);
+    }
+    return all.size > 0 ? [...all].sort((a, b) => a - b) : [3, 6, 12];
+  }, [selectedProduct, requestedAmount]);
+
+  const showRateOverride = Boolean(canOverrideRate && selectedProduct?.allowRateOverride);
+
+  const quoteReq = useMemo(() => {
+    const amt = Number(requestedAmount);
+    if (!productId || !Number.isFinite(amt) || amt <= 0 || !tenureMonths) {
+      return null;
+    }
+    return {
+      productId: Number(productId),
+      amount: amt,
+      tenureMonths: Number(tenureMonths),
+      frequency,
+      ...(showRateOverride && overrideRate
+        ? { interestRate: Number(overrideRate), rateBasis }
+        : {}),
+    };
+  }, [productId, requestedAmount, tenureMonths, frequency, showRateOverride, overrideRate, rateBasis]);
+
+  const { quote, loading: quoteLoading, error: quoteError } = useQuote(quoteReq);
+
+  async function handleLookup() {
+    const trimmed = lookupQuery.trim();
+    if (!trimmed) return;
+    setError(null);
+    try {
+      const isAadhaar = /^\d{12}$/.test(trimmed);
+      const found = await customersApi.lookup(isAadhaar ? { aadhaar: trimmed } : { phone: trimmed });
+      if (!found.found || !found.inScope || !found.customer) {
+        setCustomer(null);
+        setCustomerId(null);
+        setError(t('pipeline:apply.customerIneligible'));
+        return;
+      }
+      setCustomer(found.customer);
+      setCustomerId(found.customer.id);
+      if (found.customer.branchId) {
+        setBranchId(found.customer.branchId);
+      }
+    } catch (err) {
+      setCustomer(null);
+      setError(resolveErrorMessage(toApiError(err), t));
+    }
+  }
+
+  async function handleSubmit() {
+    if (!customerId || !branchId || !productId || !tenureMonths) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const payload = {
+        customerId,
+        branchId: Number(branchId),
+        productId: Number(productId),
+        requestedAmount: Number(requestedAmount),
+        tenureMonths: Number(tenureMonths),
+        repaymentFrequency: frequency,
+        ...(showRateOverride && overrideRate
+          ? { interestRate: Number(overrideRate), rateBasis }
+          : {}),
+        loanPurpose: loanPurpose.trim() || undefined,
+        shopAddress: shopAddress.trim() || undefined,
+        yearsInBusiness: yearsInBusiness ? Number(yearsInBusiness) : undefined,
+        monthlyIncome: monthlyIncome ? Number(monthlyIncome) : undefined,
+        hasExistingLoan,
+        existingLoanAmount: hasExistingLoan && existingLoanAmount ? Number(existingLoanAmount) : undefined,
+        existingLoanProvider: hasExistingLoan ? existingLoanProvider.trim() || undefined : undefined,
+        existingLoanEndDate: hasExistingLoan ? existingLoanEndDate || undefined : undefined,
+        termsAccepted,
+        guarantors: guarantors.map((g) => ({
+          ...g,
+          panNumber: g.panNumber?.trim() || undefined,
+          relationOther: g.relationOther?.trim() || undefined,
+          occupation: g.occupation?.trim() || undefined,
+          address: g.address?.trim() || undefined,
+        })),
+      };
+
+      const saved = editing
+        ? await pipelineApi.update(editing.id, { ...payload, version: editing.version })
+        : await pipelineApi.create(payload);
+
+      for (const [idxStr, fileVal] of Object.entries(guarantorFiles)) {
+        if (fileVal instanceof File) {
+          const g = saved.guarantors[Number(idxStr)];
+          if (g) {
+            await pipelineApi.uploadFile(saved.id, 'GUARANTOR', 'AADHAAR', fileVal, g.id);
+          }
+        }
+      }
+
+      notify.success(
+        t(editing ? 'pipeline:apply.updated' : 'pipeline:apply.created', {
+          number: saved.applicationNumber,
+        })
+      );
+      await onSaved(saved);
+    } catch (err) {
+      setError(resolveErrorMessage(toApiError(err), t));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
+      <DialogTitle>
+        {editing ? t('pipeline:apply.editTitle') : t('pipeline:apply.createTitle')}
+      </DialogTitle>
+      <DialogContent dividers>
+        <Stack spacing={2}>
+          {error && <Alert severity="error">{error}</Alert>}
+
+          {!editing && (
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
+              <TextField
+                size="small"
+                label={t('pipeline:apply.lookupLabel')}
+                value={lookupQuery}
+                onChange={(e) => setLookupQuery(e.target.value)}
+                fullWidth
+                data-testid="apply-customer-lookup"
+              />
+              <Button variant="outlined" onClick={handleLookup} data-testid="apply-customer-lookup-btn">
+                {t('pipeline:apply.lookupButton')}
+              </Button>
+            </Stack>
+          )}
+
+          {customer && (
+            <Alert severity={customer.status === 'ACTIVE' ? 'info' : 'warning'}>
+              {t('pipeline:apply.customerSelected', {
+                name: customer.name,
+                number: customer.customerNumber,
+                status: customer.status,
+              })}
+            </Alert>
+          )}
+
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+            <FormControl size="small" fullWidth>
+              <InputLabel>{t('pipeline:apply.branch')}</InputLabel>
+              <Select
+                label={t('pipeline:apply.branch')}
+                value={branchId}
+                onChange={(e) => setBranchId(e.target.value as number)}
+              >
+                {branches.map((b) => (
+                  <MenuItem key={b.id} value={b.id}>
+                    {b.name}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            <FormControl size="small" fullWidth>
+              <InputLabel>{t('pipeline:apply.product')}</InputLabel>
+              <Select
+                label={t('pipeline:apply.product')}
+                value={productId}
+                onChange={(e) => setProductId(e.target.value as number)}
+              >
+                {products.map((p) => (
+                  <MenuItem key={p.id} value={p.id}>
+                    {p.name}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Stack>
+
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+            <TextField
+              size="small"
+              type="number"
+              label={t('pipeline:apply.amount')}
+              value={requestedAmount}
+              onChange={(e) => setRequestedAmount(e.target.value)}
+              fullWidth
+            />
+            <FormControl size="small" fullWidth>
+              <InputLabel>{t('pipeline:apply.tenure')}</InputLabel>
+              <Select
+                label={t('pipeline:apply.tenure')}
+                value={tenureMonths}
+                onChange={(e) => setTenureMonths(e.target.value as number)}
+              >
+                {allowedTenures.map((ten) => (
+                  <MenuItem key={ten} value={ten}>
+                    {t('pipeline:drawer.tenureMonthsLong', { count: ten })}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+            <FormControl size="small" fullWidth>
+              <InputLabel>{t('pipeline:apply.frequency')}</InputLabel>
+              <Select
+                label={t('pipeline:apply.frequency')}
+                value={frequency}
+                onChange={(e) => setFrequency(e.target.value as RepaymentFrequency)}
+              >
+                {(selectedProduct?.repaymentFrequencies ?? ['DAILY']).map((f) => (
+                  <MenuItem key={f} value={f}>
+                    {f}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Stack>
+
+          {showRateOverride && (
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} data-testid="rate-override-fields">
+              <TextField
+                size="small"
+                type="number"
+                label={t('pipeline:apply.overrideRate')}
+                value={overrideRate}
+                onChange={(e) => setOverrideRate(e.target.value)}
+                fullWidth
+              />
+              <FormControl size="small" fullWidth>
+                <InputLabel>{t('pipeline:apply.rateBasis')}</InputLabel>
+                <Select
+                  label={t('pipeline:apply.rateBasis')}
+                  value={rateBasis}
+                  onChange={(e) => setRateBasis(e.target.value as RateBasis)}
+                >
+                  <MenuItem value="MONTHLY">MONTHLY</MenuItem>
+                  <MenuItem value="ANNUAL">ANNUAL</MenuItem>
+                </Select>
+              </FormControl>
+            </Stack>
+          )}
+
+          <QuoteBox quote={quote} loading={quoteLoading} error={quoteError} />
+
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+            <TextField
+              size="small"
+              label={t('pipeline:apply.loanPurpose')}
+              value={loanPurpose}
+              onChange={(e) => setLoanPurpose(e.target.value)}
+              fullWidth
+            />
+            <TextField
+              size="small"
+              label={t('pipeline:apply.shopAddress')}
+              value={shopAddress}
+              onChange={(e) => setShopAddress(e.target.value)}
+              fullWidth
+            />
+          </Stack>
+
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+            <TextField
+              size="small"
+              type="number"
+              label={t('pipeline:apply.yearsInBusiness')}
+              value={yearsInBusiness}
+              onChange={(e) => setYearsInBusiness(e.target.value)}
+              fullWidth
+            />
+            <TextField
+              size="small"
+              type="number"
+              label={t('pipeline:apply.monthlyIncome')}
+              value={monthlyIncome}
+              onChange={(e) => setMonthlyIncome(e.target.value)}
+              fullWidth
+            />
+          </Stack>
+
+          <FormControlLabel
+            control={<Checkbox checked={hasExistingLoan} onChange={(e) => setHasExistingLoan(e.target.checked)} />}
+            label={t('pipeline:apply.hasExistingLoan')}
+          />
+
+          {hasExistingLoan && (
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+              <TextField
+                size="small"
+                type="number"
+                label={t('pipeline:apply.existingLoanAmount')}
+                value={existingLoanAmount}
+                onChange={(e) => setExistingLoanAmount(e.target.value)}
+                fullWidth
+              />
+              <TextField
+                size="small"
+                label={t('pipeline:apply.existingLoanProvider')}
+                value={existingLoanProvider}
+                onChange={(e) => setExistingLoanProvider(e.target.value)}
+                fullWidth
+              />
+              <TextField
+                size="small"
+                type="date"
+                label={t('pipeline:apply.existingLoanEndDate')}
+                value={existingLoanEndDate}
+                onChange={(e) => setExistingLoanEndDate(e.target.value)}
+                InputLabelProps={{ shrink: true }}
+                fullWidth
+              />
+            </Stack>
+          )}
+
+          <Divider />
+
+          <Stack direction="row" justifyContent="space-between" alignItems="center">
+            <Typography variant="subtitle1" fontWeight={600}>
+              {t('pipeline:apply.guarantorsTitle')}
+            </Typography>
+            {guarantors.length < 2 && (
+              <Button
+                size="small"
+                startIcon={<AddIcon />}
+                onClick={() => setGuarantors((prev) => [...prev, { ...EMPTY_GUARANTOR }])}
+              >
+                {t('pipeline:apply.addGuarantor')}
+              </Button>
+            )}
+          </Stack>
+
+          {guarantors.map((g, idx) => (
+            <Paper key={idx} variant="outlined" sx={{ p: 1.5 }}>
+              <Stack spacing={1.5}>
+                <Stack direction="row" justifyContent="space-between" alignItems="center">
+                  <Typography variant="body2" fontWeight={600}>
+                    {t('pipeline:apply.guarantorHeading', { index: idx + 1 })}
+                  </Typography>
+                  {guarantors.length > 1 && (
+                    <IconButton
+                      size="small"
+                      aria-label={t('pipeline:apply.removeGuarantor')}
+                      onClick={() => setGuarantors((prev) => prev.filter((_, i) => i !== idx))}
+                    >
+                      <DeleteOutlineIcon fontSize="small" />
+                    </IconButton>
+                  )}
+                </Stack>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                  <TextField
+                    size="small"
+                    label={t('pipeline:apply.guarantorName')}
+                    value={g.name}
+                    onChange={(e) =>
+                      setGuarantors((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
+                      )
+                    }
+                    fullWidth
+                  />
+                  <TextField
+                    size="small"
+                    label={t('pipeline:apply.guarantorPhone')}
+                    value={g.phone}
+                    onChange={(e) =>
+                      setGuarantors((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, phone: e.target.value } : item))
+                      )
+                    }
+                    fullWidth
+                  />
+                  <TextField
+                    size="small"
+                    label={t('pipeline:apply.guarantorAadhaar')}
+                    value={g.aadhaarNumber}
+                    onChange={(e) =>
+                      setGuarantors((prev) =>
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, aadhaarNumber: e.target.value } : item
+                        )
+                      )
+                    }
+                    fullWidth
+                  />
+                </Stack>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                  <FormControl size="small" fullWidth>
+                    <InputLabel>{t('pipeline:apply.guarantorRelation')}</InputLabel>
+                    <Select
+                      label={t('pipeline:apply.guarantorRelation')}
+                      value={g.relation}
+                      onChange={(e) =>
+                        setGuarantors((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, relation: e.target.value } : item
+                          )
+                        )
+                      }
+                    >
+                      {(relations.length > 0
+                        ? relations
+                        : [{ code: 'SPOUSE', label: 'Spouse', active: true }]
+                      ).map((r) => (
+                        <MenuItem key={r.code} value={r.code}>
+                          {r.label}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                  <TextField
+                    size="small"
+                    label={t('pipeline:apply.guarantorPan')}
+                    value={g.panNumber ?? ''}
+                    onChange={(e) =>
+                      setGuarantors((prev) =>
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, panNumber: e.target.value } : item
+                        )
+                      )
+                    }
+                    fullWidth
+                  />
+                  <TextField
+                    size="small"
+                    label={t('pipeline:apply.guarantorAddress')}
+                    value={g.address ?? ''}
+                    onChange={(e) =>
+                      setGuarantors((prev) =>
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, address: e.target.value } : item
+                        )
+                      )
+                    }
+                    fullWidth
+                  />
+                </Stack>
+                <FileUploadField
+                  label={t('pipeline:apply.guarantorFiles')}
+                  value={guarantorFiles[idx] ?? null}
+                  onChange={(val) => setGuarantorFiles((prev) => ({ ...prev, [idx]: val }))}
+                />
+              </Stack>
+            </Paper>
+          ))}
+
+          <FormControlLabel
+            control={<Checkbox checked={termsAccepted} onChange={(e) => setTermsAccepted(e.target.checked)} />}
+            label={t('pipeline:apply.termsAccepted')}
+          />
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>{t('common:cancel', { defaultValue: 'Cancel' })}</Button>
+        <Button
+          variant="contained"
+          onClick={handleSubmit}
+          disabled={submitting || !customerId || !branchId || !productId || !tenureMonths}
+          data-testid="submit-apply-form"
+        >
+          {editing ? t('pipeline:apply.resubmit') : t('pipeline:apply.submit')}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
