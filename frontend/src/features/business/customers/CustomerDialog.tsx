@@ -45,7 +45,7 @@ import {
   normalizePan,
   normalizePhone,
   normalizePincode,
-} from './identityPatterns';
+} from '../../../shared/identity/identityPatterns';
 
 interface Props {
   open: boolean;
