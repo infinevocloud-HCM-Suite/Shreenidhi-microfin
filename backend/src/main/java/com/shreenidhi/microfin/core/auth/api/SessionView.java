@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.core.auth.api;
 
 import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.SupportedLanguage;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,7 @@ public record SessionView(
         List<LoanType> workspaces,
         List<Long> branchIds,
         LoanType defaultWorkspace,
+        SupportedLanguage preferredLanguage,
         Map<LoanType, List<String>> workspaceRoles
     ) {
     }

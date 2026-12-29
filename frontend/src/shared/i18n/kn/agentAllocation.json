@@ -1,0 +1,87 @@
+{
+  "title": "ಏಜೆಂಟ್ ಹಂಚಿಕೆ",
+  "subtitle": "ಕ್ಷೇತ್ರ ಏಜೆಂಟ್‌ಗಳಿಗೆ ವ್ಯಾಪಾರ ಸಾಲಗಳನ್ನು ನಿಯೋಜಿಸಿ, ತಾತ್ಕಾಲಿಕ ರಜೆ ಬದಲಿಗಳನ್ನು ನಿರ್ವಹಿಸಿ ಮತ್ತು ಹಂಚಿಕೆ ಇತಿಹಾಸವನ್ನು ಪರಿಶೀಲಿಸಿ.",
+  "filters": {
+    "branch": "ಶಾಖೆ",
+    "allBranches": "ಎಲ್ಲಾ ಶಾಖೆಗಳು",
+    "search": "ಸಾಲ ಸಂಖ್ಯೆ ಹುಡುಕಿ",
+    "refresh": "ರಿಫ್ರೆಶ್"
+  },
+  "agents": {
+    "unassigned": "ನಿಯೋಜಿಸದಿರುವುದು ({{count}})",
+    "pool": "ಪೂಲ್",
+    "tempChip": "{{count}} ತಾತ್ಕಾಲಿಕ"
+  },
+  "loans": {
+    "poolTitle": "ನಿಯೋಜಿಸದ ಪೂಲ್",
+    "agentFallback": "ಏಜೆಂಟ್ ಸಾಲಗಳು",
+    "assign": "ಏಜೆಂಟ್‌ಗೆ ನಿಯೋಜಿಸಿ",
+    "moveSelected": "ಆಯ್ಕೆಮಾಡಿದವುಗಳನ್ನು ಸರಿಸಿ",
+    "moveAll": "ಎಲ್ಲವನ್ನೂ ಸರಿಸಿ",
+    "removeToPool": "ಪೂಲ್‌ಗೆ ತೆಗೆದುಹಾಕಿ",
+    "loading": "ಸಾಲಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ...",
+    "empty": "ಯಾವುದೇ ಸಾಲಗಳು ಕಂಡುಬಂದಿಲ್ಲ.",
+    "unassigned": "ನಿಯೋಜಿಸಿಲ್ಲ",
+    "temporaryChip": "{{date}} ವರೆಗೆ ತಾತ್ಕಾಲಿಕ",
+    "temporaryChipWithRevert": "{{date}} ವರೆಗೆ ತಾತ್ಕಾಲಿಕ → {{agent}} ಗೆ ಹಿಂತಿರುಗುತ್ತದೆ",
+    "history": "ಇತಿಹಾಸ",
+    "endCover": "ಕವರ್ ಕೊನೆಗೊಳಿಸಿ",
+    "columns": {
+      "loanNumber": "ಸಾಲ #",
+      "borrower": "ಸಾಲಗಾರ",
+      "branch": "ಶಾಖೆ",
+      "instalment": "ಕಂತು",
+      "outstanding": "ಬಾಕಿ",
+      "assignment": "ನಿಯೋಜನೆ",
+      "from": "ಇಂದ",
+      "actions": "ಕ್ರಿಯೆಗಳು"
+    }
+  },
+  "dialog": {
+    "assignTitle": "ಏಜೆಂಟ್‌ಗೆ ನಿಯೋಜಿಸಿ",
+    "moveTitle": "ಆಯ್ಕೆಮಾಡಿದ ಸಾಲಗಳನ್ನು ಸರಿಸಿ",
+    "moveAllTitle": "ಎಲ್ಲಾ ಸಾಲಗಳನ್ನು ಸರಿಸಿ",
+    "agent": "ಏಜೆಂಟ್",
+    "agentOption": "{{name}} ({{count}} ಹೊಂದಿದ್ದಾರೆ)",
+    "permanent": "ಶಾಶ್ವತ",
+    "temporary": "ತಾತ್ಕಾಲಿಕ ಕವರ್",
+    "endDate": "ಕವರ್ ಅಂತ್ಯ ದಿನಾಂಕ (DD-MM-YYYY)",
+    "dateRequired": "ಅಂತ್ಯ ದಿನಾಂಕ ಅಗತ್ಯವಿದೆ (DD-MM-YYYY)",
+    "dateFormat": "DD-MM-YYYY ಸ್ವರೂಪ ಬಳಸಿ",
+    "dateFuture": "ಅಂತ್ಯ ದಿನಾಂಕ ಇಂದು ಅಥವಾ ನಂತರ ಇರಬೇಕು",
+    "reason": "ಕಾರಣ (ಐಚ್ಛಿಕ)",
+    "cancel": "ರದ್ದುಮಾಡಿ",
+    "confirmWithCount": "ದೃಢೀಕರಿಸಿ ({{count}})",
+    "removeTitle": "ಪೂಲ್‌ಗೆ ತೆಗೆದುಹಾಕಿ",
+    "removePrompt": "ಆಯ್ಕೆಮಾಡಿದ {{count}} ಸಾಲ(ಗಳನ್ನು) ನಿಯೋಜಿಸದ ಪೂಲ್‌ಗೆ ಹಿಂತಿರುಗಿಸುವುದೇ?",
+    "endCoverTitle": "ಕವರ್ ಕೊನೆಗೊಳಿಸಿ",
+    "endCoverPrompt": "{{loanNumber}} ಮೇಲಿನ ತಾತ್ಕಾಲಿಕ ಕವರ್ ಅನ್ನು ಈಗಲೇ ಕೊನೆಗೊಳಿಸುವುದೇ?",
+    "confirm": "ದೃಢೀಕರಿಸಿ",
+    "countLoans": "{{count}} ಸಾಲ(ಗಳು)"
+  },
+  "history": {
+    "title": "ನಿಯೋಜನೆ ಇತಿಹಾಸ — {{loanNumber}}",
+    "loading": "ಇತಿಹಾಸ ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
+    "empty": "ಈ ಸಾಲಕ್ಕೆ ಯಾವುದೇ ನಿಯೋಜನೆ ಇತಿಹಾಸವಿಲ್ಲ.",
+    "active": "ಸಕ್ರಿಯ",
+    "close": "ಮುಚ್ಚಿ",
+    "columns": {
+      "agent": "ಏಜೆಂಟ್",
+      "kind": "ಪ್ರಕಾರ",
+      "start": "ಪ್ರಾರಂಭ",
+      "end": "ಅಂತ್ಯ",
+      "assignedBy": "ನಿಯೋಜಿಸಿದವರು",
+      "endedBy": "ಕೊನೆಗೊಳಿಸಿದವರು",
+      "endReason": "ಕೊನೆಗೊಳಿಸಿದ ಕಾರಣ",
+      "notes": "ಟಿಪ್ಪಣಿಗಳು"
+    }
+  },
+  "messages": {
+    "refreshHint": "{{message}} ದಯವಿಟ್ಟು ಪಟ್ಟಿಯನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಿ.",
+    "selectFirst": "ಮೊದಲು ಶಾಖೆ ಅಥವಾ ಸಾಲವನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
+    "assigned": "{{count}} ಸಾಲ(ಗಳನ್ನು) ನಿಯೋಜಿಸಲಾಗಿದೆ.",
+    "moved": "{{count}} ಸಾಲ(ಗಳನ್ನು) ಸರಿಸಲಾಗಿದೆ.",
+    "removed": "{{count}} ಸಾಲ(ಗಳನ್ನು) ಪೂಲ್‌ಗೆ ತೆಗೆದುಹಾಕಲಾಗಿದೆ.",
+    "endedCover": "{{loanNumber}} ಮೇಲಿನ ಕವರ್ ಕೊನೆಗೊಂಡಿದೆ."
+  }
+}
