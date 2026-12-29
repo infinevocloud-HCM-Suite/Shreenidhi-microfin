@@ -300,74 +300,75 @@ class StageEngineIntegrationTest {
 
     @Test // I7, I8, I9, I10, I11
     void sendBackAndRejectEndpointsEnforceRulesAndValidation() throws Exception {
-        Authentication teleAuth = authFor(
+        Authentication feeAuth = authFor(
             actorUserId, LoanType.BUSINESS, Set.of(10L),
-            Set.of(PipelinePermissions.PIPELINE_TELE_VERIFICATION_ACT, PipelinePermissions.PIPELINE_DOCUMENTS_ACT),
+            Set.of(PipelinePermissions.PIPELINE_FEE_ACT, PipelinePermissions.PIPELINE_TELE_VERIFICATION_ACT),
             DataScope.BRANCH);
 
-        // I7: sendBack TELE_VERIFICATION -> DOCUMENTS, then complete(DOCUMENTS) -> TELE_VERIFICATION
-        seedBusinessApp(401L, "TELE_VERIFICATION", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS, 10L, actorUserId);
+        // I7: sendBack FEE -> TELE_VERIFICATION, then complete(TELE_VERIFICATION) -> FEE
+        seedBusinessApp(401L, "FEE", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS, 10L, actorUserId);
         mockMvc.perform(post("/api/pipeline/applications/401/send-back")
-                .with(authentication(teleAuth))
+                .with(authentication(feeAuth))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"expectedStage":"TELE_VERIFICATION","toStage":"DOCUMENTS","reason":"Blurry Aadhaar"}
+                    {"expectedStage":"FEE","toStage":"TELE_VERIFICATION","reason":"Re-check phone"}
                     """))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.currentStage").value("DOCUMENTS"))
+            .andExpect(jsonPath("$.currentStage").value("TELE_VERIFICATION"))
             .andExpect(jsonPath("$.stageStatus").value("SENT_BACK"))
             .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
 
         setAuth(actorUserId, LoanType.BUSINESS, Set.of(10L),
-            Set.of(PipelinePermissions.PIPELINE_DOCUMENTS_ACT), DataScope.BRANCH);
-        StageView reVerified = stageEngine.complete(new StageRef(LoanType.BUSINESS, 401L), "DOCUMENTS", "Clear scan");
-        assertThat(reVerified.currentStage()).isEqualTo("TELE_VERIFICATION");
+            Set.of(PipelinePermissions.PIPELINE_TELE_VERIFICATION_ACT), DataScope.BRANCH);
+        StageView reVerified = stageEngine.complete(
+            new StageRef(LoanType.BUSINESS, 401L), "TELE_VERIFICATION", "Call verified");
+        assertThat(reVerified.currentStage()).isEqualTo("FEE");
         assertThat(reVerified.stageStatus()).isEqualTo(StageStatus.PENDING);
 
         // I8: stale expectedStage -> 409 CONFLICT, no event added
         int beforeCount = stageEventRepository.findByLoanTypeAndApplicationIdOrderBySeqAsc(LoanType.BUSINESS, 401L).size();
         mockMvc.perform(post("/api/pipeline/applications/401/send-back")
-                .with(authentication(teleAuth))
+                .with(authentication(feeAuth))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"expectedStage":"DOCUMENTS","toStage":"APPLY","reason":"Stale"}
+                    {"expectedStage":"TELE_VERIFICATION","toStage":"APPLY","reason":"Stale"}
                     """))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("CONFLICT"));
         assertThat(stageEventRepository.findByLoanTypeAndApplicationIdOrderBySeqAsc(LoanType.BUSINESS, 401L))
             .hasSize(beforeCount);
 
-        // I10: holding only pipeline.fee.act while app is at DOCUMENTS -> 403
-        seedBusinessApp(402L, "DOCUMENTS", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS, 10L, actorUserId);
-        Authentication feeOnly = authFor(actorUserId, LoanType.BUSINESS, Set.of(10L),
-            Set.of(PipelinePermissions.PIPELINE_FEE_ACT), DataScope.ALL);
+        // I10: holding only pipeline.documents.act while app is at FEE -> 403
+        seedBusinessApp(402L, "FEE", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS, 10L, actorUserId);
+        Authentication docsOnly = authFor(actorUserId, LoanType.BUSINESS, Set.of(10L),
+            Set.of(PipelinePermissions.PIPELINE_DOCUMENTS_ACT), DataScope.ALL);
         mockMvc.perform(post("/api/pipeline/applications/402/reject")
-                .with(authentication(feeOnly))
+                .with(authentication(docsOnly))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"expectedStage":"DOCUMENTS","reason":"Wrong stage perm"}
+                    {"expectedStage":"FEE","reason":"Wrong stage perm"}
                     """))
             .andExpect(status().isForbidden());
 
         // I9: reject -> FAILED/REJECTED, rejectionReason stored, subsequent commands -> 400 APPLICATION_CLOSED
         mockMvc.perform(post("/api/pipeline/applications/402/reject")
-                .with(authentication(teleAuth))
+                .with(authentication(feeAuth))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"expectedStage":"DOCUMENTS","reason":"Forged KYC"}
+                    {"expectedStage":"FEE","reason":"Fee unpaid"}
                     """))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.stageStatus").value("FAILED"))
             .andExpect(jsonPath("$.status").value("REJECTED"));
         assertThat(appJdbc.queryForObject(
             "SELECT rejection_reason FROM sn_business.loan_application WHERE id = 402", String.class))
-            .isEqualTo("Forged KYC");
+            .isEqualTo("Fee unpaid");
 
         mockMvc.perform(post("/api/pipeline/applications/402/send-back")
-                .with(authentication(teleAuth))
+                .with(authentication(feeAuth))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"expectedStage":"DOCUMENTS","toStage":"APPLY","reason":"Reopen"}
+                    {"expectedStage":"FEE","toStage":"APPLY","reason":"Reopen"}
                     """))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("APPLICATION_CLOSED"));
@@ -407,19 +408,19 @@ class StageEngineIntegrationTest {
             .andExpect(status().isUnauthorized());
 
         mockMvc.perform(post("/api/pipeline/applications/401/send-back")
-                .with(authentication(teleAuth))
+                .with(authentication(feeAuth))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"expectedStage":"TELE_VERIFICATION","toStage":"DOCUMENTS","reason":"   "}
+                    {"expectedStage":"FEE","toStage":"TELE_VERIFICATION","reason":"   "}
                     """))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
         String longReason = "x".repeat(501);
         mockMvc.perform(post("/api/pipeline/applications/401/reject")
-                .with(authentication(teleAuth))
+                .with(authentication(feeAuth))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"expectedStage\":\"TELE_VERIFICATION\",\"reason\":\"" + longReason + "\"}"))
+                .content("{\"expectedStage\":\"FEE\",\"reason\":\"" + longReason + "\"}"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
     }
@@ -566,16 +567,16 @@ class StageEngineIntegrationTest {
 
     @Test // spec §7 / §10: STAGE_NOT_EARLIER, STAGE_UNKNOWN, remarks over 500 characters
     void sendBackAndCompleteRejectBadTargetsAndLongRemarks() throws Exception {
-        Authentication teleAuth = authFor(actorUserId, LoanType.BUSINESS, Set.of(10L),
-            Set.of(PipelinePermissions.PIPELINE_TELE_VERIFICATION_ACT), DataScope.ALL);
-        seedBusinessApp(621L, "TELE_VERIFICATION", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS,
+        Authentication feeAuth = authFor(actorUserId, LoanType.BUSINESS, Set.of(10L),
+            Set.of(PipelinePermissions.PIPELINE_FEE_ACT), DataScope.ALL);
+        seedBusinessApp(621L, "FEE", StageStatus.PENDING, ApplicationStatus.IN_PROGRESS,
             10L, actorUserId);
 
-        for (String target : List.of("TELE_VERIFICATION", "FEE")) {
+        for (String target : List.of("FEE", "SHOP_VERIFICATION")) {
             mockMvc.perform(post("/api/pipeline/applications/621/send-back")
-                    .with(authentication(teleAuth))
+                    .with(authentication(feeAuth))
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"expectedStage\":\"TELE_VERIFICATION\",\"toStage\":\"" + target
+                    .content("{\"expectedStage\":\"FEE\",\"toStage\":\"" + target
                         + "\",\"reason\":\"Not earlier\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("STAGE_NOT_EARLIER"));
@@ -586,10 +587,10 @@ class StageEngineIntegrationTest {
         migrateJdbc.update("UPDATE sn_core.stage SET active = 0 WHERE loan_type = 'BUSINESS' AND code = 'DOCUMENTS'");
         try {
             mockMvc.perform(post("/api/pipeline/applications/621/send-back")
-                    .with(authentication(teleAuth))
+                    .with(authentication(feeAuth))
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("""
-                        {"expectedStage":"TELE_VERIFICATION","toStage":"DOCUMENTS","reason":"Inactive target"}
+                        {"expectedStage":"FEE","toStage":"DOCUMENTS","reason":"Inactive target"}
                         """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("STAGE_UNKNOWN"));
@@ -612,9 +613,9 @@ class StageEngineIntegrationTest {
 
         // complete with 501-character remarks -> VALIDATION_FAILED, nothing written
         setAuth(actorUserId, LoanType.BUSINESS, Set.of(10L),
-            Set.of(PipelinePermissions.PIPELINE_TELE_VERIFICATION_ACT), DataScope.ALL);
+            Set.of(PipelinePermissions.PIPELINE_FEE_ACT), DataScope.ALL);
         assertThatThrownBy(() -> stageEngine.complete(
-                new StageRef(LoanType.BUSINESS, 621L), "TELE_VERIFICATION", "r".repeat(501)))
+                new StageRef(LoanType.BUSINESS, 621L), "FEE", "r".repeat(501)))
             .extracting("code").isEqualTo("VALIDATION_FAILED");
         assertThat(stageEventRepository.findByLoanTypeAndApplicationIdOrderBySeqAsc(LoanType.BUSINESS, 621L))
             .isEmpty();

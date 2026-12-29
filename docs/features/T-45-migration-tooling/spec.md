@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | APPROVED — Part A MERGED (PR #99, 2026-12-23); Part B not built |
 | Phase | D. Migration and Azure (D1 to D3) — `docs/order-of-work.md` |
 | Loan type | Business (masters and staff are shared with Group) |
 | Branch | `feature/T-45-migration-tooling` (exists, pushed by the developer; continues) |
-| PR | — |
+| PR | #99 (Part A, merged 2026-12-23) |
 | Depends on | T-07, T-23, T-32, T-33, T-36, T-08, T-09, T-10, T-12, T-38 (MERGED). **Part B needs T-34 and T-54 merged** (both APPROVED). Decisions 3, 4, 6, 9, E2, N7, Q9 (DECIDED) |
 | Approved by / date | Owner, 2026-12-23 |
 
