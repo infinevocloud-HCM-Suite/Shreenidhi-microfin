@@ -358,7 +358,6 @@ class ForgotPasswordIntegrationTest {
         jdbcTemplate.update("DELETE FROM sn_core.password_reset_token");
         jdbcTemplate.update("DELETE FROM sn_core.refresh_token");
         jdbcTemplate.update("DELETE FROM sn_core.login_audit");
-        jdbcTemplate.update("DELETE FROM sn_core.audit_log WHERE table_name = 'user_login' AND reason = 'forgot password reset'");
         jdbcTemplate.update("DELETE FROM sn_core.user_branch");
         jdbcTemplate.update("DELETE FROM sn_core.user_role");
         jdbcTemplate.update("DELETE FROM sn_core.users WHERE id <> 1");

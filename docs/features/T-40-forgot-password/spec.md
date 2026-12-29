@@ -116,10 +116,10 @@ questions).
 Also add `"password_reset_token"` to `AppGrantsFlywayCallback.MUTABLE_TABLES` for `"sn_core"` so `sn_app` receives
 `SELECT, INSERT, UPDATE, DELETE` on it.
 
-Flyway version is **V30**: develop ends at `V28` and T-49 (reviewed in the same session, 2026-12-29) takes `V29`.
+Flyway version is **V32**: develop now ends at `V30` (T-26 took V29, T-41 took V30 on 2026-12-29) and T-49, reviewed in the same session, takes `V31`.
 
 ```sql
--- backend/src/main/resources/db/migration/V30__T-40_password_reset_token.sql
+-- backend/src/main/resources/db/migration/V32__T-40_password_reset_token.sql
 -- T-40: single-use, hashed password reset tokens for self-service forgot-password by email.
 
 CREATE TABLE sn_core.password_reset_token (
@@ -286,7 +286,7 @@ Data impact: none (only transient reset tokens are dropped; `user_login` passwor
    `Mailer` implementation is handled separately or via environment configuration unless requested in §15.
 2. Users without an email address on `sn_core.user_login` (`email IS NULL`) continue to use admin password reset
    (`T-01`).
-3. Flyway version `V30` (renumbered from `V29` at review on 2026-12-29 because T-49 took `V29`); if another ticket claims it first, T-40 takes the next free
+3. Flyway version `V32` (renumbered at review on 2026-12-29: V29 T-26, V30 T-41, V31 T-49); if another ticket claims it first, T-40 takes the next free
    version.
 
 ## 15. Open questions

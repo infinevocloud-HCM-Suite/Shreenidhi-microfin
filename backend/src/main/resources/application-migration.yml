@@ -1,0 +1,18 @@
+# Offline CLI migration profile (T-45 Part B). No HTTP endpoints, no scheduled jobs (SchedulingConfig is
+# excluded for this profile), no Flyway.
+spring:
+  main:
+    web-application-type: none
+  flyway:
+    enabled: false
+  jpa:
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/sn_core?serverTimezone=Asia/Kolkata
+    username: ${FLYWAY_USER}
+    password: ${FLYWAY_PASSWORD}

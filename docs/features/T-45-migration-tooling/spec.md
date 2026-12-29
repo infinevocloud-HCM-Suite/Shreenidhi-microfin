@@ -132,7 +132,7 @@ statements of the legacy dump (structure only, no rows).
 | 1 | Money events are `loan_transaction` rows of type `PAYMENT_ADDED` or `PAYMENT_REVERSAL` | `J/enumuration/TransactionType.java:5-6`; `J/model/collection/LoanTransaction.java:16` | Yes, replayed (rule 17) |
 | 2 | One summary row per loan holds paid and outstanding totals | `J/model/collection/LoanSchedule.java:15` | No: used only as the comparison figure |
 | 3 | Penalties are rows with a period, paid amount and status (incl. waived) | `J/model/collection/Penalty.java:14`; `J/controller/collection/PenaltyController.java:75` | Yes, as charges and waivers |
-| 4 | Loan status includes `FORECLOSED` | `J/enumuration/LoanStatus.java:9` | Yes, through foreclosure replay |
+| 4 | Loan status includes `FORECLOSED`; there is no business foreclosure record (only group loans have `loan_foreclosure`), so the settlement is the last `PAYMENT_ADDED` row | `J/enumuration/LoanStatus.java:9`; `J/serviceimpl/customer/CustomerProfileServiceImpl.java:356` | Yes: the last payment is replayed as the settlement and the ledger's outstanding at that date minus it is the rebate (review 2026-12-29) |
 | 5 | Fee: many rows per application, amount as `double` | `J/service/impl/ProcessingFeeServiceImpl.java:140`; `J/model/ProcessingFeeRecord.java:24` | Latest row; others listed |
 | 6 | Shop visit: many rows per application | `J/model/ShopVerificationRecord.java:35-47` | Yes, as rounds |
 | 7 | Disbursement: amount `double`, agent null on old rows, no guard against a second one | `J/model/DisbursementRecord.java:28-50`; `J/service/impl/DisbursementServiceImpl.java:65-105` | Latest row; others listed |
@@ -292,10 +292,18 @@ local database that is recreated. In production (`T-31a`) the rollback is the ba
 1. The branch `feature/T-45-migration-tooling` stays the base; the developer rebases it on `develop` and changes it
    to this spec. The three draft specs on the branch are removed in favour of this file.
 2. Part A is reviewed and can merge on its own before Part B, so the branch does not grow further.
-3. `PenaltyService.replayCharge` / `replayWaiver` are the only change to merged ledger code.
+3. `PenaltyService.replayCharge` / `replayWaiver` are the only change to merged ledger code, apart from `chargeLoan` and
+   `waive` sharing their write helpers with them (same code path, review 2026-12-29). `loan_charge` has no `migrated_from`
+   column and this ticket adds no Flyway file, so the legacy penalty id is carried as a `[MIG:<id>]` tag at the end of the
+   charge reason; replay is idempotent on that tag (owner accepted 2026-12-29).
 4. Migrated application and loan numbers keep the scheme on the branch (built from branch code and legacy id).
 5. The full legacy copy stays on the machine that runs the rehearsal and is never committed, uploaded or pasted.
 6. `T-14` (group) reuses the same runner and adds its own steps; `T-29` copies the files.
+7. Rule 9 applied to Part B (review 2026-12-29): a penalty, payment or agent assignment without a date, and a loan without a
+   rate basis, are skipped and listed; a fee row without percent or amount is skipped and listed; a verification call, shop
+   visit or fee payment without a date keeps the application date and is listed as `DATE_DEFAULTED`; a staff reference that
+   is not in the id map becomes the system user and is listed as `MISSING_STAFF`. Scheduling is off under the `migration`
+   profile (`SchedulingConfig`). `--mode trial` runs masters only; loans need `--mode full`.
 
 ## 15. Open questions
 

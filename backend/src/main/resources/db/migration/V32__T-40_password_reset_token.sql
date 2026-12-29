@@ -1,4 +1,4 @@
--- backend/src/main/resources/db/migration/V30__T-40_password_reset_token.sql
+-- backend/src/main/resources/db/migration/V32__T-40_password_reset_token.sql
 -- T-40: single-use, hashed password reset tokens for self-service forgot-password by email.
 
 CREATE TABLE sn_core.password_reset_token (
