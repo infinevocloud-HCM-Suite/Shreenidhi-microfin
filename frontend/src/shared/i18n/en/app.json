@@ -4,5 +4,22 @@
     "body": "A new version of the app is available. Download and install it to continue.",
     "download": "Download the update",
     "stillOld": "If the downloaded version is still refused, try again in a few minutes."
+  },
+  "landing": {
+    "brand": "Shreenidhi Finance",
+    "badge": "Microfinance Operations Portal",
+    "heroTitle": "Trusted business and group microfinance, built for field teams",
+    "heroSubtitle": "Simple, reliable lending and collections across rural and urban communities with clear schedules, transparent receipts, and branch-level oversight.",
+    "login": "Login",
+    "downloadApp": "Download app",
+    "highlights": {
+      "businessTitle": "Business & Group Loans",
+      "businessBody": "End-to-end loan applications, transparent schedules, and timely disbursements tailored to local enterprises and self-help groups.",
+      "collectionsTitle": "Field Collections & Receipts",
+      "collectionsBody": "Fast receipt recording, instant balance visibility, and accountable daily cash handover for field staff and branches.",
+      "mobileTitle": "Web & Android Access",
+      "mobileBody": "Sign in from your browser at the branch or install the official Android app for field operations."
+    },
+    "footer": "© Shreenidhi Finance. Authorized staff access."
   }
 }

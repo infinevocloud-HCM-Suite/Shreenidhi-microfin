@@ -3,6 +3,9 @@ package com.shreenidhi.microfin.business.applications.api;
 import com.shreenidhi.microfin.business.applications.ApplicationFileService;
 import com.shreenidhi.microfin.business.applications.BusinessApplicationQueryService;
 import com.shreenidhi.microfin.business.applications.BusinessApplicationService;
+import com.shreenidhi.microfin.business.applications.DocumentVerificationService;
+import com.shreenidhi.microfin.business.applications.TeleVerificationService;
+import com.shreenidhi.microfin.business.applications.VerificationSummaryService;
 import com.shreenidhi.microfin.common.error.RuleViolationException;
 import com.shreenidhi.microfin.core.files.FileViewLink;
 import com.shreenidhi.microfin.core.pipeline.ApplicationStatus;
@@ -38,6 +41,9 @@ public class BusinessApplicationController {
     private final BusinessApplicationService applicationService;
     private final BusinessApplicationQueryService queryService;
     private final ApplicationFileService fileService;
+    private final DocumentVerificationService documentVerificationService;
+    private final TeleVerificationService teleVerificationService;
+    private final VerificationSummaryService verificationSummaryService;
 
     @GetMapping
     @PreAuthorize("hasAuthority('" + PipelinePermissions.PIPELINE_APPLICATION_VIEW + "')")
@@ -138,6 +144,30 @@ public class BusinessApplicationController {
         @Valid @RequestBody ApplicationFileRemoveRequest req
     ) {
         return fileService.remove(id, fileId, req.reason());
+    }
+
+    @PostMapping("/{id}/documents/verify")
+    @PreAuthorize("hasAuthority('" + PipelinePermissions.PIPELINE_DOCUMENTS_ACT + "')")
+    public BusinessApplicationDetail verifyDocuments(
+        @PathVariable Long id,
+        @RequestBody DocumentVerifyRequest req
+    ) {
+        return documentVerificationService.verify(id, req);
+    }
+
+    @PostMapping("/{id}/tele-verification")
+    @PreAuthorize("hasAuthority('" + PipelinePermissions.PIPELINE_TELE_VERIFICATION_ACT + "')")
+    public BusinessApplicationDetail recordTeleVerification(
+        @PathVariable Long id,
+        @RequestBody TeleVerificationRequest req
+    ) {
+        return teleVerificationService.record(id, req);
+    }
+
+    @GetMapping("/{id}/verification")
+    @PreAuthorize("hasAuthority('" + PipelinePermissions.PIPELINE_APPLICATION_VIEW + "')")
+    public VerificationSummary verificationSummary(@PathVariable Long id) {
+        return verificationSummaryService.getSummary(id);
     }
 
     private static <E extends Enum<E>> E parseEnum(Class<E> type, String raw, String field) {
