@@ -131,7 +131,7 @@ public class DocumentVerificationService {
                 check.setRemarks(trimToNull(input.remarks()));
                 checkEntities.add(check);
             }
-            checkRepository.saveAll(checkEntities);
+            checkRepository.saveAllAndFlush(checkEntities);
         }
 
         StageRef ref = new StageRef(LoanType.BUSINESS, applicationId);

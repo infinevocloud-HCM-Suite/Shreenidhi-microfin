@@ -40,6 +40,17 @@ class TeleActionMatrixTest {
             .isInstanceOf(RuleViolationException.class)
             .extracting("code").isEqualTo("TELE_USE_REJECT_ACTION");
 
+        // Rule 10 order: UNREACHABLE over max listed before REFUSED still answers TELE_USE_REJECT_ACTION
+        assertThatThrownBy(() -> matrix.evaluate(
+            TeleAction.LOG_ATTEMPT,
+            List.of(
+                new TeleAttemptInput(TelePerson.APPLICANT, TeleCallResult.UNREACHABLE, TODAY.plusDays(1), null),
+                new TeleAttemptInput(TelePerson.GUARANTOR_1, TeleCallResult.REFUSED, null, null)),
+            Map.of(TelePerson.APPLICANT, applicant3Failed, TelePerson.GUARANTOR_1, g1None),
+            3, TODAY, null, null))
+            .isInstanceOf(RuleViolationException.class)
+            .extracting("code").isEqualTo("TELE_USE_REJECT_ACTION");
+
         // 3 failed + UNREACHABLE -> TELE_MAX_ATTEMPTS_REACHED
         assertThatThrownBy(() -> matrix.evaluate(
             TeleAction.LOG_ATTEMPT,

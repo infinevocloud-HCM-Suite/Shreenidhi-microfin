@@ -107,12 +107,15 @@ public class TeleActionMatrix {
                 new FieldValidationError("attempts", "VALIDATION_FAILED",
                     "attempts must not be empty for LOG_ATTEMPT")));
         }
+        // Rule 10 order: any NOT_VERIFIED / REFUSED entry is refused before the per-entry max check.
         for (TeleAttemptInput a : attempts) {
             if (a.result() == TeleCallResult.NOT_VERIFIED || a.result() == TeleCallResult.REFUSED) {
                 throw new RuleViolationException(
                     "TELE_USE_REJECT_ACTION",
                     "Result " + a.result() + " must be submitted with action REJECT");
             }
+        }
+        for (TeleAttemptInput a : attempts) {
             if (a.result() == TeleCallResult.UNREACHABLE || a.result() == TeleCallResult.CALL_BACK) {
                 SubjectState after = updated.get(a.person());
                 if (after.failedCount() > maxAttempts) {
