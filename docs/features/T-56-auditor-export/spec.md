@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | C. Business loans (`docs/order-of-work.md`; moved out of T-26 by owner 2026-12-24) |
 | Loan type | Both (`BUSINESS` and `GROUP`) |
 | Branch | `feature/T-56-auditor-export` (from `develop`) |
