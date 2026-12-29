@@ -263,19 +263,22 @@ test.describe('T-50 Offline collection queue on the phone', () => {
     await expect(page.getByTestId('offline-queue-banner')).toContainText('0 pending');
     await expect(page.getByTestId('offline-queue-banner')).toContainText('1 synced');
     expect(postedRequestIds).toHaveLength(1);
-    expect(postedRequestIds[0].length).toBeGreaterThanOrEqual(8);
+    expect(postedRequestIds[0]).toMatch(/^[0-9a-zA-Z-]{8,64}$/);
 
     await page.getByTestId('offline-view-queue-btn').click();
     await expect(page.getByTestId('offline-queue-drawer')).toContainText('B001/26-27/00011');
     expect(errors).toEqual([]);
   });
 
-  test('E2E-3: 409 CASH_LIMIT_EXCEEDED marks item FAILED and allows Discard', async ({ page, context }) => {
+  test('E2E-3: 409 CASH_LIMIT_EXCEEDED marks item FAILED, Retry reuses requestId, and Discard clears it', async ({ page, context }) => {
     const errors = trackErrors(page);
     await seedSession(page, ['home.view', 'collection.view', 'collection.record']);
     await mockCollectionApis(page);
 
+    const postedRequestIds: string[] = [];
     await page.route('**/api/loans/101/receipts', async (route) => {
+      const body = route.request().postDataJSON() as { requestId: string };
+      postedRequestIds.push(body.requestId);
       await route.fulfill({
         status: 409,
         json: {
@@ -303,6 +306,12 @@ test.describe('T-50 Offline collection queue on the phone', () => {
     await expect(page.getByTestId('offline-queue-banner')).toContainText('1 failed');
     await page.getByTestId('offline-view-queue-btn').click();
     await expect(page.getByTestId('offline-queue-drawer')).toContainText('Cash in hand limit of 5000 reached');
+
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(page.getByTestId('offline-queue-drawer')).toContainText('Cash in hand limit of 5000 reached');
+    expect(postedRequestIds).toHaveLength(2);
+    expect(postedRequestIds[0]).toMatch(/^[0-9a-zA-Z-]{8,64}$/);
+    expect(postedRequestIds[1]).toBe(postedRequestIds[0]);
 
     await page.getByRole('button', { name: 'Discard' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Discard' }).click();

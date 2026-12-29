@@ -194,4 +194,32 @@ describe('syncPendingReceipts', () => {
     expect(store.get('req-1')?.retryCount).toBe(0);
     expect(store.get('req-2')?.status).toBe('PENDING');
   });
+
+  it('FE-U5: resets stale SYNCING items to PENDING at start of pass and replays with same requestId', async () => {
+    const owner: QueueOwner = { userId: 1, loanType: 'BUSINESS' };
+    const store = new Map<string, QueuedReceiptItem>([
+      ['req-stale', makeItem({ id: 'req-stale', status: 'SYNCING', createdAt: '2026-12-28T10:00:00.000Z' })],
+      ['req-next', makeItem({ id: 'req-next', status: 'PENDING', createdAt: '2026-12-28T10:01:00.000Z' })],
+    ]);
+
+    const postedOrder: string[] = [];
+    const postReceipt = vi.fn(async (_loanId: number, payload: { requestId: string }) => {
+      postedOrder.push(payload.requestId);
+      return makeReceipt(`RCP-${payload.requestId}`);
+    });
+
+    const result = await syncPendingReceipts({
+      owner,
+      loadItems: async () => [...store.values()],
+      saveItem: async (item) => {
+        store.set(item.id, item);
+      },
+      postReceipt,
+    });
+
+    expect(result).toEqual({ syncedCount: 2, failedCount: 0, stoppedByNetwork: false });
+    expect(postedOrder).toEqual(['req-stale', 'req-next']);
+    expect(store.get('req-stale')?.status).toBe('SYNCED');
+    expect(store.get('req-next')?.status).toBe('SYNCED');
+  });
 });

@@ -212,7 +212,7 @@ export function RecordReceiptForm({
     }
 
     const effectiveEmiOnly = canEmiOnly ? emiOnly : false;
-    const effectiveDate = canBackdate && receiptDate ? receiptDate : null;
+    const effectiveDate = canBackdate && isBackdated && receiptDate ? receiptDate : null;
     const effectiveCollector =
       canRecordForOther && collectedBy !== '' && Number(collectedBy) !== authUser?.id
         ? Number(collectedBy)

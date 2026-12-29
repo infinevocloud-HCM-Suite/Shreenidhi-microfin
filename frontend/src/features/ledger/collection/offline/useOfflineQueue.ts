@@ -50,7 +50,7 @@ export interface OfflineQueueState {
 export function useOfflineQueue(onSyncedAny?: () => void): OfflineQueueState {
   const userId = useSelector((state: RootState) => state.auth.user?.id ?? null);
   const loanType = useSelector((state: RootState) => state.auth.workspace);
-  const storageAvailable = isIndexedDbAvailable();
+  const [storageAvailable, setStorageAvailable] = useState<boolean>(() => isIndexedDbAvailable());
 
   const owner = useMemo<QueueOwner | null>(
     () => (userId !== null && loanType !== null ? { userId, loanType } : null),
@@ -76,6 +76,7 @@ export function useOfflineQueue(onSyncedAny?: () => void): OfflineQueueState {
       const list = await listQueueItems(owner);
       setItems(list);
     } catch {
+      setStorageAvailable(false);
       setItems([]);
     }
   }, [owner, storageAvailable]);
@@ -237,17 +238,25 @@ export function useOfflineQueue(onSyncedAny?: () => void): OfflineQueueState {
   const failedCount = useMemo(() => items.filter((i) => i.status === 'FAILED').length, [items]);
   const syncedCount = useMemo(() => items.filter((i) => i.status === 'SYNCED').length, [items]);
   const pendingTotalAmount = useMemo(
-    () => pendingItems.reduce((sum, i) => sum + (Number(i.payload.amount) || 0), 0),
+    () =>
+      pendingItems.reduce(
+        (sumPaise, i) => sumPaise + Math.round((Number(i.payload.amount) || 0) * 100),
+        0,
+      ) / 100,
     [pendingItems],
   );
 
   const queuedAmountByLoanId = useMemo(() => {
-    const map = new Map<number, number>();
+    const paiseMap = new Map<number, number>();
     for (const item of items) {
       if (item.status === 'PENDING' || item.status === 'SYNCING' || item.status === 'FAILED') {
-        const prev = map.get(item.loanId) ?? 0;
-        map.set(item.loanId, prev + (Number(item.payload.amount) || 0));
+        const prev = paiseMap.get(item.loanId) ?? 0;
+        paiseMap.set(item.loanId, prev + Math.round((Number(item.payload.amount) || 0) * 100));
       }
+    }
+    const map = new Map<number, number>();
+    for (const [loanId, paise] of paiseMap) {
+      map.set(loanId, paise / 100);
     }
     return map;
   }, [items]);

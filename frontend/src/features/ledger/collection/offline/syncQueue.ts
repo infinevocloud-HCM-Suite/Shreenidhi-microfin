@@ -23,13 +23,26 @@ export interface SyncQueueResult {
  */
 export async function syncPendingReceipts(deps: SyncQueueDeps): Promise<SyncQueueResult> {
   const all = await deps.loadItems(deps.owner);
-  const pending = all
-    .filter(
-      (item) =>
-        item.userId === deps.owner.userId &&
-        item.loanType === deps.owner.loanType &&
-        item.status === 'PENDING',
-    )
+  const owned = all.filter(
+    (item) => item.userId === deps.owner.userId && item.loanType === deps.owner.loanType,
+  );
+
+  // Recover any stale SYNCING items left behind if the app closed or unmounted mid-request.
+  let recoveredStale = false;
+  for (let i = 0; i < owned.length; i += 1) {
+    if (owned[i].status === 'SYNCING') {
+      const resetItem: QueuedReceiptItem = { ...owned[i], status: 'PENDING' };
+      await deps.saveItem(resetItem);
+      owned[i] = resetItem;
+      recoveredStale = true;
+    }
+  }
+  if (recoveredStale) {
+    deps.onProgress?.();
+  }
+
+  const pending = owned
+    .filter((item) => item.status === 'PENDING')
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
   let syncedCount = 0;

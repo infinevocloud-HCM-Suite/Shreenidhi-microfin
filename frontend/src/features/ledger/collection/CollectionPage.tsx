@@ -57,13 +57,14 @@ export function CollectionPage() {
   const { loadModesCache, saveModesCache } = offlineQueue;
 
   useEffect(() => {
+    if (!canRecord) return;
     void loadModesCache().then((modes) => {
       if (modes.length > 0) setCachedModes(modes);
     });
-  }, [loadModesCache]);
+  }, [canRecord, loadModesCache]);
 
   useEffect(() => {
-    if (!offlineQueue.isOnline) return;
+    if (!offlineQueue.isOnline || !canRecord) return;
     let active = true;
     receiptsApi
       .listPaymentModes()
@@ -78,7 +79,7 @@ export function CollectionPage() {
     return () => {
       active = false;
     };
-  }, [offlineQueue.isOnline, saveModesCache]);
+  }, [offlineQueue.isOnline, canRecord, saveModesCache]);
 
   const handleModesLoaded = useCallback(
     (modes: LookupValueDto[]) => {
