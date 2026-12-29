@@ -1,14 +1,16 @@
 package com.shreenidhi.microfin.group.migration;
 
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.asString;
-import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.safeErrorCode;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toLong;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.trimMax;
+import static com.shreenidhi.microfin.ledger.migration.LedgerMigrationHelper.safeErrorCode;
 
 import com.shreenidhi.microfin.common.migration.MigrationJdbcSupport;
 import com.shreenidhi.microfin.common.migration.MigrationSkipException;
 import com.shreenidhi.microfin.common.security.JobActor;
 import com.shreenidhi.microfin.common.security.SystemUser;
+import com.shreenidhi.microfin.core.products.ProductCatalog;
+import com.shreenidhi.microfin.core.products.ProductCatalog.ProductTerms;
 import com.shreenidhi.microfin.group.migration.GroupEventCollector.ReplaySources;
 import com.shreenidhi.microfin.group.migration.GroupLoanReplaySupport.LoanMigrationOutcome;
 import com.shreenidhi.microfin.group.migration.GroupStageRecordCopier.GroupLoanColumns;
@@ -44,6 +46,7 @@ public class GroupLoanMigrationService {
 
     private final JdbcTemplate jdbc;
     private final PlatformTransactionManager txManager;
+    private final ProductCatalog productCatalog;
     private final MigrationJdbcSupport support;
     private final GroupApplicationCopier applicationCopier;
     private final GroupEventCollector eventCollector;
@@ -74,6 +77,9 @@ public class GroupLoanMigrationService {
         }
 
         Long productId = support.findProductId("GL-STD");
+        ProductTerms productTerms = productCatalog.termsOf(productId);
+        List<Integer> productTenures = productCatalog.tenuresFor(productId, productTerms.maxAmount());
+        int fallbackTenure = productTenures.isEmpty() ? 1 : Math.max(1, productTenures.get(0));
         Set<String> validGroupStages = loadValidGroupStages();
         GroupLoanColumns loanCols = applicationCopier.probeColumns();
         ReplaySources replaySources = eventCollector.probeSources();
@@ -85,6 +91,10 @@ public class GroupLoanMigrationService {
         Map<Long, Long> userMapByLegacyId = support.loadIdMap("USER");
         Map<String, Long> userMapByCode = support.loadUserCodeMap();
 
+        Set<String> alreadyCopiedApps = new HashSet<>(jdbc.queryForList(
+            "SELECT migrated_from FROM sn_group.member_loan_application WHERE migrated_from IS NOT NULL", String.class));
+        Set<Long> openAppMemberIds = new HashSet<>(jdbc.queryForList(
+            "SELECT member_id FROM sn_group.member_loan_application WHERE status IN ('IN_PROGRESS', 'APPROVED')", Long.class));
         Set<String> alreadyMigratedLoans = new HashSet<>(jdbc.queryForList(
             "SELECT migrated_from FROM sn_group.loan_account WHERE migrated_from IS NOT NULL", String.class));
         Set<String> committedNonCashRefs = new HashSet<>(jdbc.queryForList(
@@ -144,13 +154,25 @@ public class GroupLoanMigrationService {
             String migStr = String.valueOf(legacyId);
 
             if (!isDisbursed) {
+                boolean isOpenApp = !"REJECTED".equals(upperStatus);
+                if (isOpenApp && !alreadyCopiedApps.contains(migStr) && openAppMemberIds.contains(targetMemberId)) {
+                    support.recordDiff(runId, "GROUP", "APP_CONFLICT", legacyKey,
+                        "member_id", "DUPLICATE_OPEN", "SKIPPED", "MEMBER_HAS_OPEN_APPLICATION");
+                    loansQuarantined++;
+                    log.warn("T-14 skipped application {} reason=MEMBER_HAS_OPEN_APPLICATION", legacyKey);
+                    continue;
+                }
                 try {
                     Long targetAppId = perLoanTx.execute(status -> applicationCopier.upsertApplicationAndStages(
                         runId, legacyId, legacyKey, finalLoanCode, ml, upperStatus, false,
-                        targetMemberId, targetCentreId, targetBranchId, productId,
+                        targetMemberId, targetCentreId, targetBranchId, productId, productTerms, fallbackTenure,
                         validGroupStages, loanCols, disbRows, userMapByLegacyId, userMapByCode
                     ));
                     if (targetAppId != null) {
+                        alreadyCopiedApps.add(migStr);
+                        if (isOpenApp) {
+                            openAppMemberIds.add(targetMemberId);
+                        }
                         appsCopied++;
                     } else {
                         loansQuarantined++;
@@ -180,7 +202,7 @@ public class GroupLoanMigrationService {
                 LoanMigrationOutcome out = perLoanTx.execute(status -> {
                     Long targetAppId = applicationCopier.upsertApplicationAndStages(
                         runId, legacyId, legacyKey, finalLoanCode, ml, upperStatus, true,
-                        targetMemberId, targetCentreId, targetBranchId, productId,
+                        targetMemberId, targetCentreId, targetBranchId, productId, productTerms, fallbackTenure,
                         validGroupStages, loanCols, disbRows, userMapByLegacyId, userMapByCode
                     );
                     if (targetAppId == null) {

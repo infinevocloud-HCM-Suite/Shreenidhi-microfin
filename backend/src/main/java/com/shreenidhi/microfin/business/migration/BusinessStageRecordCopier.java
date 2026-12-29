@@ -3,11 +3,11 @@ package com.shreenidhi.microfin.business.migration;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.asNullableBigDecimal;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.asNullableRate;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.asString;
-import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.normalizePaymentMode;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.normalizePhone;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toBit;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toLocalDate;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.trimMax;
+import static com.shreenidhi.microfin.ledger.migration.LedgerMigrationHelper.normalizePaymentMode;
 
 import com.shreenidhi.microfin.business.migration.BusinessStageCopier.StageColumns;
 import com.shreenidhi.microfin.common.migration.MigrationJdbcSupport;

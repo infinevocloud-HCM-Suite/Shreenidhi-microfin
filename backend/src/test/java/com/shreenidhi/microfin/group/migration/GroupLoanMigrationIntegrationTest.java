@@ -361,6 +361,37 @@ class GroupLoanMigrationIntegrationTest {
         String app13Status = jdbc.queryForObject(
             "SELECT status FROM sn_group.member_loan_application WHERE migrated_from = '13'", String.class);
         assertThat(app13Status).isEqualTo("REJECTED");
+
+        // §2 rule 10: APPLIED with missing rate/basis/tenure/frequency is still copied (GL-STD defaults)
+        String app14Status = jdbc.queryForObject(
+            "SELECT status FROM sn_group.member_loan_application WHERE migrated_from = '14'", String.class);
+        assertThat(app14Status).isEqualTo("IN_PROGRESS");
+        assertThat(countDiff("ML-14", "TERMS_DEFAULTED")).isEqualTo(1);
+
+        // §3 row 3: second open APPLIED loan for same member detected up front with readable code
+        assertThat(countWhere("sn_group.member_loan_application", "migrated_from = '15'")).isEqualTo(0);
+        assertThat(countDiff("ML-15", "MEMBER_HAS_OPEN_APPLICATION")).isEqualTo(1);
+
+        // §10 edge cases: pre-disbursement payment and over-receivable payment roll back that loan and list it
+        assertThat(countWhere("sn_group.loan_account", "migrated_from = '16'")).isEqualTo(0);
+        assertThat(countWhere("sn_group.member_loan_application", "migrated_from = '16'")).isEqualTo(0);
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_legacy.migration_diff WHERE legacy_key = 'ML-16' AND entity_kind = 'LOAN_REPLAY_CONFLICT' AND new_value = 'QUARANTINED'",
+            Integer.class)).isEqualTo(1);
+
+        assertThat(countWhere("sn_group.loan_account", "migrated_from = '17'")).isEqualTo(0);
+        assertThat(countWhere("sn_group.member_loan_application", "migrated_from = '17'")).isEqualTo(0);
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_legacy.migration_diff WHERE legacy_key = 'ML-17' AND entity_kind = 'LOAN_REPLAY_CONFLICT' AND new_value = 'QUARANTINED'",
+            Integer.class)).isEqualTo(1);
+
+        // §10 edge case: unmapped legacy collector maps to system user (1) and is listed
+        Long gr102Collector = jdbc.queryForObject(
+            "SELECT collected_by FROM sn_group.loan_receipt WHERE migrated_from = 'GR-102'", Long.class);
+        assertThat(gr102Collector).isEqualTo(1L);
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_legacy.migration_diff WHERE legacy_key = 'ML-1' AND entity_kind = 'USER_UNMAPPED_FALLBACK' AND figure = 'collected_by'",
+            Integer.class)).isEqualTo(1);
     }
 
     @Test
@@ -539,7 +570,11 @@ class GroupLoanMigrationIntegrationTest {
             + "(10, 'ML-10', 'M003', 'C001', 10000.00, 2.0000, NULL, 3, 600.00, 10600.00, 'MONTHLY', 0.00, 'OneTimeFit G8', '', 'ACTIVE', '2026-01-01', NULL),"
             + "(11, 'ML-11', 'M004', 'C001', 10000.00, 2.0000, NULL, 3, 900.00, 10900.00, 'MONTHLY', 0.00, 'OneTimeBad G8', 'DISBURSED', 'ACTIVE', '2026-01-01', NULL),"
             + "(12, 'ML-12', 'M001', 'C001', 10000.00, 2.0000, 'MONTHLY', 3, 600.00, 10600.00, 'WEEKLY', 0.00, 'AppliedApp', 'UNKNOWN_CUSTOM', 'APPLIED', '2026-01-05', NULL),"
-            + "(13, 'ML-13', 'M002', 'C001', 10000.00, 2.0000, 'MONTHLY', 3, 600.00, 10600.00, 'WEEKLY', 0.00, 'RejectedApp', 'TELE_PENDING', 'REJECTED', '2026-01-06', 'Rejected synthetic')");
+            + "(13, 'ML-13', 'M002', 'C001', 10000.00, 2.0000, 'MONTHLY', 3, 600.00, 10600.00, 'WEEKLY', 0.00, 'RejectedApp', 'TELE_PENDING', 'REJECTED', '2026-01-06', 'Rejected synthetic'),"
+            + "(14, 'ML-14', 'M005', 'C001', 8000.00, NULL, NULL, NULL, NULL, NULL, NULL, 0.00, 'AppliedNoTerms', 'APPLY', 'APPLIED', '2026-01-07', NULL),"
+            + "(15, 'ML-15', 'M001', 'C001', 5000.00, 2.0000, 'MONTHLY', 3, 300.00, 5300.00, 'WEEKLY', 0.00, 'DupOpenApp', 'APPLY', 'APPLIED', '2026-01-08', NULL),"
+            + "(16, 'ML-16', 'M006', 'C001', 10000.00, 2.0000, 'MONTHLY', 3, 600.00, 10600.00, 'MONTHLY', 0.00, 'PreDisbPay', 'DISBURSED', 'ACTIVE', '2026-01-01', NULL),"
+            + "(17, 'ML-17', 'M007', 'C001', 10000.00, 2.0000, 'MONTHLY', 3, 600.00, 10600.00, 'MONTHLY', 0.00, 'OverReceivable', 'DISBURSED', 'ACTIVE', '2026-01-01', NULL)");
 
         jdbc.update("INSERT INTO sn_legacy.loan_televerification VALUES "
             + "(1, 'ML-1', '2026-01-01', '10002', 'SUCCESS', 'VERIFIED', 'Call verified')");
@@ -556,7 +591,9 @@ class GroupLoanMigrationIntegrationTest {
             + "(6, 'ML-6', 10000.00, '2026-01-01', 'CASH', NULL, '10002'),"
             + "(7, 'ML-7', 10000.00, '2026-01-01', 'CASH', NULL, '10002'),"
             + "(10, 'ML-10', 9800.00, '2026-01-01', 'CASH', NULL, '10002'),"
-            + "(11, 'ML-11', 10000.00, '2026-01-01', 'CASH', NULL, '10002')");
+            + "(11, 'ML-11', 10000.00, '2026-01-01', 'CASH', NULL, '10002'),"
+            + "(16, 'ML-16', 10000.00, '2026-01-10', 'CASH', NULL, '10002'),"
+            + "(17, 'ML-17', 10000.00, '2026-01-01', 'CASH', NULL, '10002')");
 
         // First due dates for weekly & monthly loans
         jdbc.update("INSERT INTO sn_legacy.loan_emi VALUES "
@@ -566,7 +603,9 @@ class GroupLoanMigrationIntegrationTest {
             + "(4, 'E-5-1', 'ML-5', 1, '2026-01-08', 815.38, 0.00),"
             + "(5, 'E-6-1', 'ML-6', 1, '2026-02-01', 3533.33, 0.00),"
             + "(6, 'E-7-1', 'ML-7', 1, '2026-02-01', 3533.33, 0.00),"
-            + "(7, 'E-10-1', 'ML-10', 1, '2026-02-01', 3533.33, 0.00)");
+            + "(7, 'E-10-1', 'ML-10', 1, '2026-02-01', 3533.33, 0.00),"
+            + "(8, 'E-16-1', 'ML-16', 1, '2026-02-10', 3533.33, 0.00),"
+            + "(9, 'E-17-1', 'ML-17', 1, '2026-02-01', 3533.33, 0.00)");
 
         // G3: open 100 (2026-02-05), paid 75 (2026-02-01), full waiver 50 (2026-02-02 -> 2026-02-03),
         // and partly-paid-then-waived 80 / 30 (2026-01-30, GR-400 pays 30 on 2026-01-31, remaining 50 waived 2026-02-03)
@@ -578,14 +617,16 @@ class GroupLoanMigrationIntegrationTest {
             + "(5, 'ML-6', 'E-6-1', 100.00, 0.00, 'UNPAID', '2026-02-05', NULL, NULL, 'Foreclosure waives'),"
             + "(6, 'ML-4', 'E-4-1', 80.00, 30.00, 'WAIVED', '2026-01-30', '2026-02-03 10:00:00', '10003', 'Partly paid then waived')");
 
-        // G1 (2 receipts), G3 (GR-400 pays 30 on GPEN-6; GR-401 pays 75 GPEN-2 + 225 EMI), G4 (emi_only=1), G6 (10600 full)
+        // G1 (2 receipts; GR-102 unmapped collector 99999 -> system user 1), G3, G4, G6, ML-16 pre-disb, ML-17 over-receivable
         jdbc.update("INSERT INTO sn_legacy.loan_collection_receipt VALUES "
             + "(1, 'GR-101', 'ML-1', 500.00, 'CASH', NULL, '10002', '2026-01-08', b'0', 500.00, 0.00),"
-            + "(2, 'GR-102', 'ML-1', 500.00, 'UPI', 'GUTR-102', '10002', '2026-01-15', b'0', 500.00, 0.00),"
+            + "(2, 'GR-102', 'ML-1', 500.00, 'UPI', 'GUTR-102', '99999', '2026-01-15', b'0', 500.00, 0.00),"
             + "(3, 'GR-401', 'ML-4', 300.00, 'CASH', NULL, '10002', '2026-02-04', b'0', 225.00, 75.00),"
             + "(4, 'GR-501', 'ML-5', 500.00, 'CASH', NULL, '10002', '2026-01-12', b'1', 500.00, 0.00),"
             + "(5, 'GR-701', 'ML-7', 10600.00, 'BANK_TRANSFER', 'GBNK-701', '10002', '2026-02-10', b'0', 10600.00, 0.00),"
-            + "(6, 'GR-400', 'ML-4', 30.00, 'CASH', NULL, '10002', '2026-01-31', b'0', 0.00, 30.00)");
+            + "(6, 'GR-400', 'ML-4', 30.00, 'CASH', NULL, '10002', '2026-01-31', b'0', 0.00, 30.00),"
+            + "(7, 'GR-1601', 'ML-16', 500.00, 'CASH', NULL, '10002', '2026-01-05', b'0', 500.00, 0.00),"
+            + "(8, 'GR-1701', 'ML-17', 11000.00, 'CASH', NULL, '10002', '2026-01-15', b'0', 11000.00, 0.00)");
 
         // G5 foreclosure with waived penalty 100 + rebate 200 -> 10400 settlement
         jdbc.update("INSERT INTO sn_legacy.loan_foreclosure VALUES "

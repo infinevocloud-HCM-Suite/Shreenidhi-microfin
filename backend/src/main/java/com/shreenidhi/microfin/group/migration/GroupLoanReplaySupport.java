@@ -6,12 +6,12 @@ import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.asSt
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.firstDate;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.firstPositive;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.maxDate;
-import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.normalizePaymentMode;
-import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.resolveReceiptRef;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toBit;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toLocalDate;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toNullableInt;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.trimMax;
+import static com.shreenidhi.microfin.ledger.migration.LedgerMigrationHelper.normalizePaymentMode;
+import static com.shreenidhi.microfin.ledger.migration.LedgerMigrationHelper.resolveReceiptRef;
 
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.migration.MigrationJdbcSupport;

@@ -264,6 +264,7 @@ async function compareGroupLoans(pool, runId, bump) {
   let sumNewPrincipal = 0;
   let sumLegacyReceipts = 0;
   let sumNewReceipts = 0;
+  let sumLegacyOutstanding = 0;
   let sumNewOutstanding = 0;
 
   for (const ml of legacyLoans) {
@@ -297,12 +298,16 @@ async function compareGroupLoans(pool, runId, bump) {
     const newPaid = rStats.paid;
     const legPen = penLegacyByCode.get(loanCode) || 0;
     const newPen = netPenByLoanId.get(loanId) || 0;
+    const legacyOutstanding = (st === 'FORECLOSED' && fclByCode.has(loanCode))
+      ? 0
+      : Math.max(0, Number((legTotal + legPen - legPaid).toFixed(2)));
     const newOutstanding = Number(na.cached_outstanding || 0);
 
     sumLegacyPrincipal += legPrincipal;
     sumNewPrincipal += newPrincipal;
     sumLegacyReceipts += legPaid;
     sumNewReceipts += newPaid;
+    sumLegacyOutstanding += legacyOutstanding;
     sumNewOutstanding += newOutstanding;
 
     let clean = true;
@@ -310,6 +315,7 @@ async function compareGroupLoans(pool, runId, bump) {
       ['principal', legPrincipal, newPrincipal],
       ['total_receivable', legTotal, newTotal],
       ['total_paid', legPaid, newPaid],
+      ['outstanding', legacyOutstanding, newOutstanding],
       ['net_penalty', legPen, newPen]
     ];
     if (legRcpt.emiPaid !== null && fclSettle === 0) {
@@ -336,7 +342,11 @@ async function compareGroupLoans(pool, runId, bump) {
       }
     }
 
-    const expectedSt = st === 'FORECLOSED' ? 'FORECLOSED' : (st === 'COMPLETED' || st === 'CLOSED' ? 'CLOSED' : 'OPEN');
+    // Rule 17 + decision 6: legacy ACTIVE loans that are fully paid become CLOSED after replay.
+    const legacyFullyPaid = legacyOutstanding <= 0.01 && legPaid >= legTotal - 0.01;
+    const expectedSt = st === 'FORECLOSED'
+      ? 'FORECLOSED'
+      : (st === 'COMPLETED' || st === 'CLOSED' || legacyFullyPaid ? 'CLOSED' : 'OPEN');
     const actualSt = (na.status === 'CLOSED' || na.status === 'FORECLOSED') ? na.status : 'OPEN';
     if (expectedSt !== actualSt) {
       bump((await recordDiff(pool, runId, 'GROUP', 'LOAN_RECONCILE', legacyKey, 'status', st || 'ACTIVE', na.status)).status);
@@ -355,6 +365,10 @@ async function compareGroupLoans(pool, runId, bump) {
   if (Math.abs(sumLegacyReceipts - sumNewReceipts) > 0.01) {
     bump((await recordDiff(pool, runId, 'GROUP', 'BOOK_TOTAL', 'ALL', 'sum_receipts',
       sumLegacyReceipts.toFixed(2), sumNewReceipts.toFixed(2))).status);
+  }
+  if (Math.abs(sumLegacyOutstanding - sumNewOutstanding) > 0.01) {
+    bump((await recordDiff(pool, runId, 'GROUP', 'BOOK_TOTAL', 'ALL', 'sum_outstanding',
+      sumLegacyOutstanding.toFixed(2), sumNewOutstanding.toFixed(2))).status);
   }
 
   const [[jrnl]] = await pool.query(
@@ -498,6 +512,94 @@ async function compareGroupLoans(pool, runId, bump) {
       String(loansChecked - groupLoansQuarantinedDisbursed), String(newAccounts.length))).status);
   }
 
+  // §5 "Data from legacy": tele_verification count per application, processing_fee sum received,
+  // and disbursement sum = sum of principal.
+  const [migratedAppRows] = await pool.query(
+    `SELECT id, migrated_from, application_number FROM sn_group.member_loan_application WHERE migrated_from IS NOT NULL ORDER BY id`
+  );
+  const migratedAppCodeList = migratedAppRows.map((a) => String(a.application_number));
+
+  let groupTeleVerifLegacy = 0;
+  let groupTeleVerifMigrated = 0;
+  const hasTele = await tableExists(pool, 'sn_legacy', 'loan_televerification');
+  const legTvByCode = new Map();
+  if (hasTele && migratedAppCodeList.length) {
+    const [tvLegRows] = await pool.query(
+      `SELECT member_loan_id, COUNT(*) AS cnt FROM sn_legacy.loan_televerification GROUP BY member_loan_id`
+    );
+    tvLegRows.forEach((r) => legTvByCode.set(String(r.member_loan_id), Number(r.cnt || 0)));
+  }
+  const [tvNewRows] = await pool.query(
+    `SELECT application_id, COUNT(*) AS cnt FROM sn_group.tele_verification WHERE migrated_from IS NOT NULL GROUP BY application_id`
+  );
+  const newTvByAppId = new Map(tvNewRows.map((r) => [Number(r.application_id), Number(r.cnt || 0)]));
+  for (const app of migratedAppRows) {
+    const lCnt = legTvByCode.get(String(app.application_number)) || 0;
+    const nCnt = newTvByAppId.get(Number(app.id)) || 0;
+    groupTeleVerifLegacy += lCnt;
+    groupTeleVerifMigrated += nCnt;
+    if (lCnt !== nCnt) {
+      bump((await recordDiff(pool, runId, 'GROUP', 'COUNT', `ML-${app.migrated_from}`,
+        'tele_verifications', String(lCnt), String(nCnt))).status);
+    }
+  }
+
+  let groupProcessingFeeReceivedLegacy = 0;
+  const hasFee = await tableExists(pool, 'sn_legacy', 'loan_processing_fee');
+  if (hasFee && migratedAppCodeList.length) {
+    const fCols = await columnSet(pool, 'sn_legacy', 'loan_processing_fee');
+    const feePaidCol = pickCol(fCols, 'fee_amount_received', 'amount_received', 'amount_paid', 'paid_amount');
+    if (feePaidCol) {
+      const [skippedFeeRows] = await pool.query(
+        `SELECT DISTINCT legacy_key FROM sn_legacy.migration_diff
+          WHERE run_id = (SELECT COALESCE(MAX(id), 0) FROM sn_legacy.migration_run WHERE step_name = '04b-group-loans-replay')
+            AND entity_kind = 'PROCESSING_FEE_SKIPPED'`
+      );
+      const skippedFeeKeys = new Set(skippedFeeRows.map((r) => String(r.legacy_key)));
+      const migratedCodeByLegacyKey = new Map(migratedAppRows.map((a) => [`ML-${a.migrated_from}`, String(a.application_number)]));
+      const eligibleAppCodes = [...migratedCodeByLegacyKey.entries()]
+        .filter(([k]) => !skippedFeeKeys.has(k))
+        .map(([, code]) => code);
+      if (eligibleAppCodes.length) {
+        const feePh = eligibleAppCodes.map(() => '?').join(', ');
+        const [[feeLeg]] = await pool.query(
+          `SELECT COALESCE(SUM(COALESCE(f.${feePaidCol}, 0)), 0) AS amt
+             FROM sn_legacy.loan_processing_fee f
+             JOIN (
+               SELECT member_loan_id, MAX(id) AS max_id
+                 FROM sn_legacy.loan_processing_fee
+                WHERE member_loan_id IN (${feePh})
+                GROUP BY member_loan_id
+             ) latest ON latest.max_id = f.id`,
+          eligibleAppCodes
+        );
+        groupProcessingFeeReceivedLegacy = Number(feeLeg.amt || 0);
+      }
+    }
+  }
+  const [[feeNewRow]] = await pool.query(
+    `SELECT COALESCE(SUM(amount_paid), 0) AS amt FROM sn_group.processing_fee WHERE migrated_from IS NOT NULL`
+  );
+  const groupProcessingFeeReceivedMigrated = Number(feeNewRow.amt || 0);
+  if (Math.abs(groupProcessingFeeReceivedLegacy - groupProcessingFeeReceivedMigrated) > 0.01) {
+    bump((await recordDiff(pool, runId, 'GROUP', 'BOOK_TOTAL', 'ALL', 'processing_fee_received',
+      groupProcessingFeeReceivedLegacy.toFixed(2), groupProcessingFeeReceivedMigrated.toFixed(2))).status);
+  }
+
+  const [[disbRow]] = await pool.query(
+    `SELECT COUNT(*) AS cnt, COALESCE(SUM(disbursed_amount), 0) AS amt FROM sn_group.disbursement WHERE migrated_from IS NOT NULL`
+  );
+  const groupDisbursementsMigrated = Number(disbRow.cnt || 0);
+  const groupDisbursementSum = Number(disbRow.amt || 0);
+  if (groupDisbursementsMigrated !== newAccounts.length) {
+    bump((await recordDiff(pool, runId, 'GROUP', 'COUNT', 'ALL', 'disbursements',
+      String(newAccounts.length), String(groupDisbursementsMigrated))).status);
+  }
+  if (Math.abs(groupDisbursementSum - sumNewPrincipal) > 0.01) {
+    bump((await recordDiff(pool, runId, 'GROUP', 'BOOK_TOTAL', 'ALL', 'disbursement_principal',
+      sumNewPrincipal.toFixed(2), groupDisbursementSum.toFixed(2))).status);
+  }
+
   return {
     groupAppsByStatusLegacy,
     groupAppsByStatusMigrated,
@@ -512,8 +614,15 @@ async function compareGroupLoans(pool, runId, bump) {
     groupPenaltiesMigrated,
     groupForeclosuresLegacy,
     groupForeclosuresMigrated,
+    groupTeleVerifLegacy,
+    groupTeleVerifMigrated,
+    groupProcessingFeeReceivedLegacy: Number(groupProcessingFeeReceivedLegacy.toFixed(2)),
+    groupProcessingFeeReceivedMigrated: Number(groupProcessingFeeReceivedMigrated.toFixed(2)),
+    groupDisbursementsMigrated,
+    groupDisbursementSum: Number(groupDisbursementSum.toFixed(2)),
     groupSumPrincipal: Number(sumNewPrincipal.toFixed(2)),
     groupSumReceipts: Number(sumNewReceipts.toFixed(2)),
+    groupSumLegacyOutstanding: Number(sumLegacyOutstanding.toFixed(2)),
     groupSumOutstanding: Number(sumNewOutstanding.toFixed(2)),
     groupJournalBalanced
   };

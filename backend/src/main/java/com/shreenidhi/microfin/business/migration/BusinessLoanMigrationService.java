@@ -1,7 +1,7 @@
 package com.shreenidhi.microfin.business.migration;
 
-import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.safeErrorCode;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toLong;
+import static com.shreenidhi.microfin.ledger.migration.LedgerMigrationHelper.safeErrorCode;
 
 import com.shreenidhi.microfin.business.migration.BusinessLoanReplaySupport.LoanMigrationOutcome;
 import com.shreenidhi.microfin.business.migration.BusinessLoanReplaySupport.ReplaySources;

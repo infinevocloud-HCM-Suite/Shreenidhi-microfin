@@ -849,6 +849,11 @@ test('N1-N3, N6: T-14 group masters copy, extended fields, nominee relations, si
     assert.match(outGroupCompare, /"groupReceiptsMigrated":2/);
     assert.match(outGroupCompare, /"groupPenaltiesMigrated":0/);
     assert.match(outGroupCompare, /"groupForeclosuresMigrated":0/);
+    assert.match(outGroupCompare, /"groupTeleVerifMigrated":1/);
+    assert.match(outGroupCompare, /"groupProcessingFeeReceivedMigrated":200/);
+    assert.match(outGroupCompare, /"groupDisbursementsMigrated":2/);
+    assert.match(outGroupCompare, /"groupSumLegacyOutstanding":10100/);
+    assert.match(outGroupCompare, /"groupSumOutstanding":10100/);
     assert.match(outGroupCompare, /"groupJournalBalanced":true/);
 
     // Idempotent second run of 04b-group-loans-replay adds 0 rows

@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { parseCliArgs, GuardError } = require('../lib/db');
 const { resolveSteps } = require('../migrate');
+const { shouldRequirePartB } = require('../steps/02_preflight');
 const { isRowError, toBit } = require('../steps/03b_group_masters');
 const {
   normalizeMeetingDay,
@@ -28,6 +29,12 @@ test('N5: resolveSteps isolates --loan-type group from business steps and orders
   const bizFull = resolveSteps(parseCliArgs(['--step', 'all', '--loan-type', 'business', '--mode', 'full']));
   assert.deepEqual(bizFull, ['01-restore', '02-preflight', '03-masters', '04-loans-replay', '05-compare']);
   assert.equal(bizFull.includes('03b-group-masters'), false);
+});
+
+test('T-14 §10: 02-preflight enforces Part B tables whenever --loan-type group is selected', () => {
+  assert.equal(shouldRequirePartB(parseCliArgs(['--loan-type', 'group'])), true);
+  assert.equal(shouldRequirePartB(parseCliArgs(['--loan-type', 'business'])), false);
+  assert.equal(shouldRequirePartB(parseCliArgs(['--loan-type', 'all', '--require-part-b'])), true);
 });
 
 test('toBit and isRowError handle mysql2 bit Buffers and fail fast on schema errors', () => {
