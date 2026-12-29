@@ -182,14 +182,24 @@ test('E1: ADMIN views Period Due List, filters by status, checks totals, and exp
   await expect(page.getByTestId('period-due-tab')).toBeVisible();
   await expect(page.getByText('B001/55/001')).toBeVisible();
   await expect(page.getByText('Meena Devi')).toBeVisible();
-  await expect(page.getByTestId('period-due-totals-row')).toContainText('2 instalments, 2 loans');
+  const totalsRow = page.getByTestId('period-due-totals-row');
+  await expect(totalsRow).toContainText('2 instalments, 2 loans');
+  await expect(totalsRow).toContainText('₹1,800');
+  await expect(totalsRow).toContainText('₹400');
+  await expect(totalsRow).toContainText('₹2,200');
 
   await page.getByTestId('period-due-from-input').fill('2026-12-29');
   await page.getByTestId('period-due-to-input').fill('2027-01-05');
   await page.getByTestId('period-due-status-select').click();
   await page.getByRole('option', { name: 'Unpaid' }).click();
 
-  await expect.poll(() => seenUrls.some((u) => u.includes('status=UNPAID'))).toBe(true);
+  await expect
+    .poll(() =>
+      seenUrls.some(
+        (u) => u.includes('from=2026-12-29') && u.includes('to=2027-01-05') && u.includes('status=UNPAID'),
+      ),
+    )
+    .toBe(true);
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByTestId('export-xlsx-btn').click();

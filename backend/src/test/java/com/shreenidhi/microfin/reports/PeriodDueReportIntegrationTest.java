@@ -162,6 +162,10 @@ class PeriodDueReportIntegrationTest {
         BusinessLoanAccount lWrittenOff = saveBizLoan("B001/55/003", cust2, branch1.getId(), LoanStatus.WRITTEN_OFF, null);
         saveBizInst(lWrittenOff.getId(), 1, today.plusDays(2), "500.00", "100.00", "0.00", InstallmentStatus.PENDING);
 
+        // Foreclosed loan in branch1 — must NEVER appear
+        BusinessLoanAccount lForeclosed = saveBizLoan("B001/55/005", cust2, branch1.getId(), LoanStatus.FORECLOSED, null);
+        saveBizInst(lForeclosed.getId(), 1, today.plusDays(2), "500.00", "100.00", "0.00", InstallmentStatus.PENDING);
+
         // Active loan in branch2 held by agent2 — paid instalment (today+1)
         BusinessLoanAccount l2 = saveBizLoan("B002/55/004", cust3, branch2.getId(), LoanStatus.OVERDUE, null);
         assign(l2.getId(), agent2.getId(), today.minusDays(20));
@@ -290,31 +294,125 @@ class PeriodDueReportIntegrationTest {
         Authentication admin = auth(1L, LoanType.BUSINESS, Set.of(),
             Map.of(ReportPermissions.PERIOD_DUE_VIEW, DataScope.ALL));
 
-        mockMvc.perform(get("/api/reports/period-due")
+        MvcResult overdue = mockMvc.perform(get("/api/reports/period-due")
                 .param("from", today.minusDays(3).toString())
                 .param("to", today.plusDays(5).toString())
                 .param("status", "OVERDUE")
                 .with(authentication(admin)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.totalRows").value(1))
-            .andExpect(jsonPath("$.rows[0].seqNo").value(1));
+            .andExpect(jsonPath("$.rows[0].seqNo").value(1))
+            .andExpect(jsonPath("$.totals.instalments").value(1))
+            .andExpect(jsonPath("$.totals.loans").value(1))
+            .andReturn();
+        assertTotals(overdue, "800.00", "200.00", "1000.00", "0.00", "1000.00");
 
-        mockMvc.perform(get("/api/reports/period-due")
+        MvcResult unpaid = mockMvc.perform(get("/api/reports/period-due")
                 .param("from", today.minusDays(3).toString())
                 .param("to", today.plusDays(5).toString())
                 .param("status", "UNPAID")
                 .with(authentication(admin)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.totalRows").value(3));
+            .andExpect(jsonPath("$.totalRows").value(3))
+            .andExpect(jsonPath("$.totals.instalments").value(3))
+            .andExpect(jsonPath("$.totals.loans").value(1))
+            .andReturn();
+        assertTotals(unpaid, "2400.00", "600.00", "3000.00", "400.00", "2600.00");
 
-        mockMvc.perform(get("/api/reports/period-due")
+        MvcResult paid = mockMvc.perform(get("/api/reports/period-due")
                 .param("from", today.minusDays(3).toString())
                 .param("to", today.plusDays(5).toString())
                 .param("status", "PAID")
                 .with(authentication(admin)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.totalRows").value(1))
+            .andExpect(jsonPath("$.rows[0].loanNumber").value("B002/55/004"))
+            .andExpect(jsonPath("$.totals.instalments").value(1))
+            .andExpect(jsonPath("$.totals.loans").value(1))
+            .andReturn();
+        assertTotals(paid, "1000.00", "200.00", "1200.00", "1200.00", "0.00");
+    }
+
+    @Test // §2.2 & §10 empty scopes
+    void emptyScopesReturnZeroRowsAndZeroTotals() throws Exception {
+        Authentication emptyBranch = auth(agent1.getId(), LoanType.BUSINESS, Set.of(),
+            Map.of(ReportPermissions.PERIOD_DUE_VIEW, DataScope.BRANCH));
+        MvcResult branchRes = mockMvc.perform(get("/api/reports/period-due")
+                .param("from", today.minusDays(3).toString())
+                .param("to", today.plusDays(5).toString())
+                .with(authentication(emptyBranch)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalRows").value(0))
+            .andExpect(jsonPath("$.rows.length()").value(0))
+            .andExpect(jsonPath("$.totals.instalments").value(0))
+            .andExpect(jsonPath("$.totals.loans").value(0))
+            .andReturn();
+        assertTotals(branchRes, "0.00", "0.00", "0.00", "0.00", "0.00");
+
+        User idleAgent = createStaff("t55.idle", "Idle", "Agent", branch1.getId());
+        Authentication emptyOwn = auth(idleAgent.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
+            Map.of(ReportPermissions.PERIOD_DUE_VIEW, DataScope.OWN));
+        MvcResult ownRes = mockMvc.perform(get("/api/reports/period-due")
+                .param("from", today.minusDays(3).toString())
+                .param("to", today.plusDays(5).toString())
+                .with(authentication(emptyOwn)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalRows").value(0))
+            .andExpect(jsonPath("$.rows.length()").value(0))
+            .andExpect(jsonPath("$.totals.instalments").value(0))
+            .andExpect(jsonPath("$.totals.loans").value(0))
+            .andReturn();
+        assertTotals(ownRes, "0.00", "0.00", "0.00", "0.00", "0.00");
+    }
+
+    @Test // §2.6 & §10 search and agentId filters
+    void searchAndAgentFiltersMatchExpectedLoansAndRejectShortQuery() throws Exception {
+        Authentication admin = auth(1L, LoanType.BUSINESS, Set.of(),
+            Map.of(ReportPermissions.PERIOD_DUE_VIEW, DataScope.ALL));
+
+        mockMvc.perform(get("/api/reports/period-due")
+                .param("from", today.minusDays(3).toString())
+                .param("to", today.plusDays(5).toString())
+                .param("agentId", agent2.getId().toString())
+                .with(authentication(admin)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalRows").value(1))
             .andExpect(jsonPath("$.rows[0].loanNumber").value("B002/55/004"));
+
+        mockMvc.perform(get("/api/reports/period-due")
+                .param("from", today.minusDays(3).toString())
+                .param("to", today.plusDays(5).toString())
+                .param("q", "Meena")
+                .with(authentication(admin)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalRows").value(3))
+            .andExpect(jsonPath("$.rows[0].loanNumber").value("B001/55/001"));
+
+        mockMvc.perform(get("/api/reports/period-due")
+                .param("from", today.minusDays(3).toString())
+                .param("to", today.plusDays(5).toString())
+                .param("q", "9845111003")
+                .with(authentication(admin)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalRows").value(1))
+            .andExpect(jsonPath("$.rows[0].loanNumber").value("B002/55/004"));
+
+        mockMvc.perform(get("/api/reports/period-due")
+                .param("from", today.minusDays(3).toString())
+                .param("to", today.plusDays(5).toString())
+                .param("q", "a")
+                .with(authentication(admin)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("INVALID_FILTER"));
+    }
+
+    @Test // §2.1 missing workspace
+    void missingWorkspaceReturns403() throws Exception {
+        Authentication noWorkspace = auth(1L, null, Set.of(),
+            Map.of(ReportPermissions.PERIOD_DUE_VIEW, DataScope.ALL));
+        mockMvc.perform(get("/api/reports/period-due")
+                .with(authentication(noWorkspace)))
+            .andExpect(status().isForbidden());
     }
 
     @Test // I6
@@ -569,6 +667,17 @@ class PeriodDueReportIntegrationTest {
         jdbc.update("DELETE FROM sn_core.branch");
         jdbc.update("DELETE FROM sn_core.region");
         jdbc.update("DELETE FROM sn_core.state");
+    }
+
+    private void assertTotals(
+        MvcResult result, String principal, String interest, String amount, String paid, String balance
+    ) throws Exception {
+        JsonNode totals = objectMapper.readTree(result.getResponse().getContentAsString()).get("totals");
+        assertThat(new BigDecimal(totals.get("principalDue").asString())).isEqualByComparingTo(principal);
+        assertThat(new BigDecimal(totals.get("interestDue").asString())).isEqualByComparingTo(interest);
+        assertThat(new BigDecimal(totals.get("amountDue").asString())).isEqualByComparingTo(amount);
+        assertThat(new BigDecimal(totals.get("paidAmount").asString())).isEqualByComparingTo(paid);
+        assertThat(new BigDecimal(totals.get("balanceDue").asString())).isEqualByComparingTo(balance);
     }
 
     private static Authentication auth(
