@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | G. Later — `docs/order-of-work.md` |
 | Loan type | Both (authentication in `sn_core`) |
 | Branch | `feature/T-40-forgot-password` (from `develop`) |
-| PR | — |
+| PR | #123 (merged 2026-12-29) |
 | Depends on | T-01 (MERGED, PR #30), T-04 (MERGED, PR #33), T-00 (MERGED, PR #21) |
 | Approved by / date | Owner, 2026-12-28 |
 
