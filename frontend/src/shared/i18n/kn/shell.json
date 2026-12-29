@@ -44,7 +44,8 @@
     "password": "ಪಾಸ್‌ವರ್ಡ್",
     "submit": "ಸೈನ್ ಇನ್",
     "submitting": "ಸೈನ್ ಇನ್ ಆಗುತ್ತಿದೆ...",
-    "downloadApp": "Android ಆ್ಯಪ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ"
+    "downloadApp": "Android ಆ್ಯಪ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ",
+    "forgotPassword": "ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿರಾ?"
   },
   "workspace": {
     "title": "ಕಾರ್ಯಕ್ಷೇತ್ರ ಆಯ್ಕೆಮಾಡಿ",

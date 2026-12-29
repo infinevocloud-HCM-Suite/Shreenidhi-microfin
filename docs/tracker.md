@@ -13,9 +13,9 @@ Working days count Monday to Saturday.
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 13 |
+| NOT-STARTED | 12 |
 | APPROVED | 2 |
-| IN-BUILD | 2 |
+| IN-BUILD | 3 |
 | MERGED | 33 |
 | ABANDONED | 9 |
 | **Total** | **59** |
@@ -32,7 +32,7 @@ Progress: 272 of 380 estimated days merged (72%).
 | E. Polish | 1 | 1 | 0 | 1 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
 | F. Group loans | 7 | 1 | 1 | 48 |
-| G. Later | 4 | 0 | 1 | 18 |
+| G. Later | 4 | 0 | 2 | 18 |
 <!-- summary:end -->
 
 ## Tickets
@@ -86,7 +86,7 @@ Progress: 272 of 380 estimated days merged (72%).
 | T-44 | Group fee and disbursement on meeting day; schedule by frequency | Group | High | F. Group loans | M | 4 | T-43, T-09, T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
 | T-14 | Copy group loans and members; comparison | Group | High | F. Group loans | L | 8 | T-45, T-54; decision 9 | APPROVED | Mohit |  | 2026-12-23 |  |  |  |  |  |  | smaller: no nightly job; copies into the T-54 tables (schema first, owner 2026-12-23); copy order: members, applications, then loan accounts (links enforced by T-54); developer Mohit (owner 2026-12-23, first Aishwariya); depends on T-45 and T-54 only, since T-54 creates the group tables that T-42 and T-44 used to provide; spec [T-14](features/T-14-group-migration/spec.md) drafted 2026-12-23 against the approved, unmerged T-45 and T-54; no Flyway, no endpoint; open questions answered by the owner 2026-12-23 |
 | T-31b | Group switch | Group | High | F. Group loans | M | 4 | T-41 to T-14 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
-| T-40 | Forgot password by email link | Both | Low | G. Later | S | 2 | T-01 | NOT-STARTED |  |  |  |  |  |  |  |  |  |  |
+| T-40 | Forgot password by email link | Both | Low | G. Later | S | 2 | T-01 | IN-BUILD |  |  | 2026-12-28 | 2026-12-28 |  |  |  |  |  | spec [T-40](features/T-40-forgot-password/spec.md) approved 2026-12-28 |
 | T-48 | Receipt to customer by SMS or WhatsApp via outbox | Both | Low | G. Later | M | 4 | T-08, T-26 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
 | T-49 | Kannada and per-user language | Both | Low | G. Later | M | 4 | T-00 | IN-BUILD |  |  | 2026-12-28 | 2026-12-28 |  |  |  |  |  | new; spec [T-49](features/T-49-kannada-user-language/spec.md) drafted and approved 2026-12-28 |
 | T-50 | Offline collection queue on the phone | Both | Low | G. Later | L | 8 | T-20 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
