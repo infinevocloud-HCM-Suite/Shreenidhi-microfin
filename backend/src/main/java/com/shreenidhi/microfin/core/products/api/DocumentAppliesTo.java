@@ -5,5 +5,6 @@ public enum DocumentAppliesTo {
     APPLICANT,
     GUARANTOR,
     NOMINEE,
-    SHOP
+    SHOP,
+    DISBURSEMENT
 }
