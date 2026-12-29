@@ -68,6 +68,13 @@ export function PipelinePage() {
     return stages[0]?.code ?? 'APPLY';
   }, [tabParam, stages]);
 
+  const tabsValue = useMemo(() => {
+    if (activeTab === 'ALL' || stages.some((s) => s.code === activeTab)) {
+      return activeTab;
+    }
+    return false;
+  }, [activeTab, stages]);
+
   const filterFields = useMemo<FilterField[]>(() => {
     const fields: FilterField[] = [
       { name: 'q', type: 'search', labelKey: 'pipeline:filters.q' },
@@ -194,7 +201,7 @@ export function PipelinePage() {
       {stagesError && <Alert severity="error">{stagesError}</Alert>}
 
       <Tabs
-        value={activeTab}
+        value={tabsValue}
         onChange={(_, val) => setTab(val)}
         variant="scrollable"
         scrollButtons="auto"

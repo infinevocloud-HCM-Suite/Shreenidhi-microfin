@@ -1,0 +1,461 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const SESSION_STORAGE_KEY = 'sn.session';
+
+const STAGES = [
+  { code: 'APPLY', name: 'Application', sortOrder: 1, sendBackBarrier: false, permissionCode: 'pipeline.apply.act' },
+  { code: 'DOCUMENTS', name: 'Documents', sortOrder: 2, sendBackBarrier: false, permissionCode: 'pipeline.documents.act' },
+  { code: 'TELE_VERIFICATION', name: 'Tele-verification', sortOrder: 3, sendBackBarrier: false, permissionCode: 'pipeline.tele_verification.act' },
+  { code: 'FEE', name: 'Processing Fee', sortOrder: 4, sendBackBarrier: true, permissionCode: 'pipeline.fee.act' },
+  { code: 'SHOP_VERIFICATION', name: 'Shop Verification', sortOrder: 5, sendBackBarrier: false, permissionCode: 'pipeline.shop_verification.act' },
+  { code: 'DISBURSEMENT', name: 'Disbursement', sortOrder: 6, sendBackBarrier: true, permissionCode: 'pipeline.disbursement.act' },
+];
+
+const FULL_ACTIONS = [
+  'account.view',
+  'account.menu.view',
+  'home.view',
+  'pipeline.stage.view',
+  'pipeline.application.view',
+  'pipeline.history.view',
+  'pipeline.apply.act',
+  'pipeline.documents.act',
+  'pipeline.tele_verification.act',
+  'pipeline.fee.act',
+  'pipeline.fee.waive',
+  'pipeline.shop_verification.act',
+  'pipeline.disbursement.act',
+  'loan.quote',
+  'loan.rate.override',
+  'loan.override_terms',
+  'customer.view',
+  'customer.lookup',
+  'agent_assignment.view',
+];
+
+function makeSession(actions: string[]) {
+  return {
+    status: 'authenticated',
+    accessToken: 'test-token',
+    user: {
+      id: 1,
+      username: 'pipeline-tester',
+      displayName: 'Pipeline Tester',
+      workspaces: ['BUSINESS'],
+      branchIds: [1],
+    },
+    workspace: 'BUSINESS',
+    actions,
+  };
+}
+
+function makeAppDetail(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 501,
+    version: 1,
+    applicationNumber: 'APP/26-27/00501',
+    customerId: 10,
+    customerName: 'Kavita Traders',
+    customerPhone: '9876543210',
+    customerAadhaar: 'XXXX-XXXX-9012',
+    branchId: 1,
+    branchName: 'Main Branch',
+    productId: 1,
+    productCode: 'BL-DEF',
+    productName: 'Vyapar Daily',
+    requestedAmount: 50000,
+    sanctionedAmount: 50000,
+    interestRate: 1.5,
+    rateBasis: 'MONTHLY',
+    interestMethod: 'FLAT',
+    repaymentFrequency: 'DAILY',
+    rateOverriddenBy: null,
+    rateOverriddenByName: null,
+    tenureMonths: 6,
+    loanPurpose: 'Inventory',
+    hasExistingLoan: false,
+    existingLoanAmount: null,
+    existingLoanProvider: null,
+    existingLoanEndDate: null,
+    shopAddress: 'MG Road',
+    yearsInBusiness: 4,
+    monthlyIncome: 40000,
+    termsAccepted: true,
+    currentStage: 'APPLY',
+    stageStatus: 'PENDING',
+    status: 'IN_PROGRESS',
+    rejectionReason: null,
+    appliedOn: '2026-12-29',
+    createdBy: 1,
+    createdByName: 'Pipeline Tester',
+    createdAt: '2026-12-29T10:00:00',
+    guarantors: [
+      {
+        id: 701,
+        seqNo: 1,
+        customerId: null,
+        name: 'Suresh Kumar',
+        phone: '9876500001',
+        aadhaarNumber: 'XXXX-XXXX-1111',
+        panNumber: null,
+        relation: 'SPOUSE',
+        relationLabel: 'Spouse',
+        relationOther: null,
+        occupation: null,
+        address: 'MG Road',
+      },
+    ],
+    applicantFiles: [],
+    files: [],
+    ...overrides,
+  };
+}
+
+async function setupCommonMocks(page: Page, actions: string[], currentAppRef: { value: Record<string, unknown> }) {
+  const consoleErrors: string[] = [];
+  const serverErrors: number[] = [];
+
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text());
+  });
+  page.on('response', (res) => {
+    if (res.status() >= 500) serverErrors.push(res.status());
+  });
+
+  await page.addInitScript(
+    ({ key, session }) => {
+      window.localStorage.setItem(key, JSON.stringify(session));
+    },
+    { key: SESSION_STORAGE_KEY, session: makeSession(actions) }
+  );
+
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({ json: makeSession(actions).user })
+  );
+  await page.route('**/api/auth/refresh', (route) =>
+    route.fulfill({ json: { accessToken: 'test-token', ...makeSession(actions) } })
+  );
+  await page.route('**/api/me/menu', (route) =>
+    route.fulfill({
+      json: {
+        workspace: 'BUSINESS',
+        items: actions.includes('pipeline.application.view')
+          ? [{ key: 'loan-pipeline', kind: 'ITEM', labelKey: 'menu.loan-pipeline', label: 'Loan Pipeline', path: '/app/pipeline', icon: 'document', children: [] }]
+          : [],
+        phoneBar: [],
+        landingPath: actions.includes('pipeline.application.view') ? '/app/pipeline' : '/app/home',
+      },
+    })
+  );
+  await page.route('**/api/me/branches*', (route) =>
+    route.fulfill({
+      json: {
+        scope: 'ALL',
+        branches: [{ id: 1, code: 'BR001', name: 'Main Branch', regionId: 1, branchType: 'BOTH' }],
+      },
+    })
+  );
+  await page.route('**/api/pipeline/stages', (route) => route.fulfill({ json: STAGES }));
+  await page.route('**/api/pipeline/applications/*/history', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 1,
+          seq: 1,
+          kind: 'START',
+          fromStage: null,
+          fromStatus: null,
+          toStage: 'APPLY',
+          toStatus: 'PENDING',
+          applicationStatus: 'IN_PROGRESS',
+          at: '2026-12-29T10:00:00',
+          byUserId: 1,
+          byUserName: 'Pipeline Tester',
+          remarks: null,
+        },
+      ],
+    })
+  );
+  await page.route('**/api/business/applications?**', (route) =>
+    route.fulfill({
+      json: {
+        content: [
+          {
+            id: currentAppRef.value.id,
+            applicationNumber: currentAppRef.value.applicationNumber,
+            customerId: currentAppRef.value.customerId,
+            customerName: currentAppRef.value.customerName,
+            branchId: currentAppRef.value.branchId,
+            branchName: currentAppRef.value.branchName,
+            productId: currentAppRef.value.productId,
+            productName: currentAppRef.value.productName,
+            requestedAmount: currentAppRef.value.requestedAmount,
+            tenureMonths: currentAppRef.value.tenureMonths,
+            currentStage: currentAppRef.value.currentStage,
+            stageStatus: currentAppRef.value.stageStatus,
+            status: currentAppRef.value.status,
+            appliedOn: currentAppRef.value.appliedOn,
+            createdBy: 1,
+            createdByName: 'Pipeline Tester',
+          },
+        ],
+        totalElements: 1,
+        totalPages: 1,
+        number: 0,
+        size: 20,
+      },
+    })
+  );
+  await page.route('**/api/business/applications/501', (route) =>
+    route.fulfill({ json: currentAppRef.value })
+  );
+
+  return { consoleErrors, serverErrors };
+}
+
+test('P1: Admin opens Loan Pipeline, verifies tabs, creates application with QuoteBox', async ({ page }) => {
+  const currentAppRef = { value: makeAppDetail({ currentStage: 'DOCUMENTS' }) };
+  const { consoleErrors, serverErrors } = await setupCommonMocks(page, FULL_ACTIONS, currentAppRef);
+
+  await page.route('**/api/settings/products*', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 1,
+          code: 'BL-DEF',
+          name: 'Vyapar Daily',
+          active: true,
+          defaultProduct: true,
+          minAmount: 10000,
+          maxAmount: 300000,
+          interestRate: 1.5,
+          rateBasis: 'MONTHLY',
+          allowRateOverride: true,
+          repaymentFrequencies: ['DAILY'],
+          ranges: [{ minAmount: 10000, maxAmount: 300000, allowedTenuresMonths: [3, 6, 12] }],
+        },
+      ],
+    })
+  );
+  await page.route('**/api/lookups/RELATION', (route) =>
+    route.fulfill({ json: [{ code: 'SPOUSE', label: 'Spouse', active: true }] })
+  );
+  await page.route('**/api/business/customers/lookup*', (route) =>
+    route.fulfill({
+      json: {
+        found: true,
+        inScope: true,
+        customerNumber: 'CUST-010',
+        branchName: 'Main Branch',
+        customer: { id: 10, customerNumber: 'CUST-010', name: 'Kavita Traders', status: 'ACTIVE', branchId: 1 },
+      },
+    })
+  );
+  await page.route('**/api/loans/quote', (route) =>
+    route.fulfill({
+      json: {
+        principal: 50000,
+        interestRate: 1.5,
+        rateBasis: 'MONTHLY',
+        rateSource: 'PRODUCT',
+        frequency: 'DAILY',
+        instalmentCount: 180,
+        instalmentAmount: 303,
+        lastInstalmentAmount: 263,
+        totalInterest: 4500,
+        totalReceivable: 54500,
+        startDate: '2026-12-30',
+        endDate: '2027-06-27',
+      },
+    })
+  );
+  await page.route('**/api/business/applications', async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.fulfill({ status: 201, json: currentAppRef.value });
+      return;
+    }
+    await route.fallback();
+  });
+
+  await page.goto('/app/pipeline');
+  await expect(page.getByTestId('pipeline-page')).toBeVisible();
+  for (const s of STAGES) {
+    await expect(page.getByTestId(`stage-tab-${s.code}`)).toBeVisible();
+  }
+
+  await page.getByTestId('new-application-btn').click();
+  await page.getByTestId('apply-customer-lookup').locator('input').fill('9876543210');
+  await page.getByTestId('apply-customer-lookup-btn').click();
+  await expect(page.getByText(/Kavita Traders \(CUST-010\)/)).toBeVisible();
+  await expect(page.getByTestId('rate-override-fields')).toBeVisible();
+
+  // Select tenure 6 months
+  await page.getByRole('combobox').nth(2).click();
+  await page.getByRole('option', { name: /6 months/i }).click();
+  await expect(page.getByTestId('quote-box')).toBeVisible();
+
+  // Fill guarantor 1
+  await page.getByLabel('Full Name').fill('Suresh Kumar');
+  await page.getByRole('textbox', { name: 'Phone', exact: true }).fill('9876500001');
+  await page.getByLabel('Aadhaar Number').fill('123412341234');
+
+  await page.getByTestId('submit-apply-form').click();
+  await expect(page.getByTestId('application-detail-drawer')).toBeVisible();
+  expect(consoleErrors).toEqual([]);
+  expect(serverErrors).toEqual([]);
+});
+
+test('P2: Verifier approves Documents and completes Tele-verification', async ({ page }) => {
+  const currentAppRef = { value: makeAppDetail({ currentStage: 'DOCUMENTS' }) };
+  const { consoleErrors, serverErrors } = await setupCommonMocks(page, FULL_ACTIONS, currentAppRef);
+
+  await page.route('**/api/business/applications/501/verification', (route) =>
+    route.fulfill({
+      json: {
+        applicationId: 501,
+        currentStage: currentAppRef.value.currentStage,
+        stageStatus: 'PENDING',
+        version: 1,
+        maxTeleAttempts: 3,
+        checklist: [
+          {
+            documentType: 'AADHAAR',
+            appliesTo: 'APPLICANT',
+            mandatory: true,
+            guarantorId: null,
+            guarantorSeqNo: null,
+            guarantorName: null,
+            satisfied: true,
+            files: [{ fileSource: 'CUSTOMER_FILE', fileId: 91, fileType: 'AADHAAR', fileName: 'aadhaar.pdf', contentType: 'application/pdf', uploadedAt: '2026-12-29T10:00:00' }],
+          },
+        ],
+        documentRounds: [],
+        teleAttempts: [],
+        teleSubjects: [{ person: 'APPLICANT', guarantorId: null, name: 'Kavita Traders', currentPhone: '9876543210', status: 'PENDING', failedCount: 0, attemptsLeft: 3 }],
+      },
+    })
+  );
+  await page.route('**/api/business/applications/501/documents/verify', async (route) => {
+    currentAppRef.value = makeAppDetail({ currentStage: 'TELE_VERIFICATION', version: 2 });
+    await route.fulfill({ json: currentAppRef.value });
+  });
+  await page.route('**/api/business/applications/501/tele-verification', async (route) => {
+    currentAppRef.value = makeAppDetail({ currentStage: 'FEE', version: 3 });
+    await route.fulfill({
+      json: {
+        applicationId: 501,
+        currentStage: 'FEE',
+        stageStatus: 'PENDING',
+        version: 3,
+        maxTeleAttempts: 3,
+        checklist: [],
+        documentRounds: [],
+        teleAttempts: [],
+        teleSubjects: [],
+      },
+    });
+  });
+
+  await page.goto('/app/pipeline?tab=DOCUMENTS&appId=501');
+  await expect(page.getByTestId('documents-stage-form')).toBeVisible();
+  await page.getByTestId('submit-documents-verify').click();
+
+  await expect(page.getByTestId('tele-stage-form')).toBeVisible();
+  await page.getByTestId('tele-complete').click();
+  expect(consoleErrors).toEqual([]);
+  expect(serverErrors).toEqual([]);
+});
+
+test('P3: Fee, Shop Verification, and Disbursement complete the loan', async ({ page }) => {
+  const currentAppRef = { value: makeAppDetail({ currentStage: 'FEE' }) };
+  const { consoleErrors, serverErrors } = await setupCommonMocks(page, FULL_ACTIONS, currentAppRef);
+
+  await page.route('**/api/lookups/PAYMENT_MODE', (route) =>
+    route.fulfill({ json: [{ code: 'CASH', label: 'Cash', active: true }] })
+  );
+  await page.route('**/api/business/agent-assignments/eligible-agents*', (route) =>
+    route.fulfill({ json: [{ userId: 7, username: 'agent1', displayName: 'Arjun Agent', branchId: 1, branchName: 'Main Branch', activeLoansCount: 2 }] })
+  );
+  await page.route('**/api/business/applications/501/fee', async (route) => {
+    if (route.request().method() === 'POST') {
+      currentAppRef.value = makeAppDetail({ currentStage: 'SHOP_VERIFICATION', version: 2 });
+      await route.fulfill({ json: { applicationId: 501, version: 2, sanctionedAmount: 50000, defaultFeePercent: 3, feePercent: 3, feePercentOverriddenBy: null, feeAmount: 1500, gstPercent: 18, gstAmount: 270, totalDue: 1770, status: 'PAID', amountPaid: 1770, paidOn: '2026-12-29', paymentMode: 'CASH', paymentReference: null, collectedBy: 1, remarks: null, chargeId: null, receiptId: null } });
+      return;
+    }
+    await route.fulfill({ json: { applicationId: 501, version: 1, sanctionedAmount: 50000, defaultFeePercent: 3, feePercent: 3, feePercentOverriddenBy: null, feeAmount: 1500, gstPercent: 18, gstAmount: 270, totalDue: 1770, status: 'UNPAID', amountPaid: null, paidOn: null, paymentMode: null, paymentReference: null, collectedBy: null, remarks: null, chargeId: null, receiptId: null } });
+  });
+  await page.route('**/api/business/applications/501/shop-verification', async (route) => {
+    if (route.request().method() === 'POST') {
+      currentAppRef.value = makeAppDetail({ currentStage: 'DISBURSEMENT', version: 3 });
+      await route.fulfill({ json: { applicationId: 501, version: 3, rounds: [], shopFiles: [] } });
+      return;
+    }
+    await route.fulfill({ json: { applicationId: 501, version: 2, rounds: [], shopFiles: [{ id: 88, source: 'APPLICATION_FILE', guarantorId: null, appliesTo: 'SHOP', fileType: 'SHOP_PHOTO', fileTypeLabel: 'Shop Photo', fileName: 'shop.jpg', contentType: 'image/jpeg', sizeBytes: 1000, uploadedAt: '2026-12-29T10:00:00', uploadedByName: 'Tester', active: true, removedAt: null, removeReason: null }] } });
+  });
+  await page.route('**/api/business/applications/501/disbursement', async (route) => {
+    if (route.request().method() === 'POST') {
+      currentAppRef.value = makeAppDetail({ currentStage: 'DISBURSEMENT', stageStatus: 'DONE', status: 'DISBURSED', version: 4 });
+      await route.fulfill({ json: { applicationId: 501, loanId: 901, loanNumber: 'B001/26/00901', disbursedAmount: 50000, disbursedOn: '2026-12-29', mode: 'CASH', collectionAgentUserId: 7, currentStage: 'DISBURSEMENT', stageStatus: 'DONE', status: 'DISBURSED' } });
+      return;
+    }
+    await route.fulfill({
+      json: {
+        applicationId: 501,
+        version: 3,
+        sanctionedAmount: 50000,
+        backdateLimitDays: 3,
+        suggestedAgentUserId: 7,
+        disbursed: currentAppRef.value.status === 'DISBURSED',
+        loanId: currentAppRef.value.status === 'DISBURSED' ? 901 : null,
+        loanNumber: currentAppRef.value.status === 'DISBURSED' ? 'B001/26/00901' : null,
+        disbursedAmount: 50000,
+        disbursedOn: '2026-12-29',
+        mode: 'CASH',
+        reference: null,
+        remarks: null,
+        proofFileId: 99,
+        collectionAgentUserId: 7,
+        disbursedBy: 1,
+      },
+    });
+  });
+
+  await page.goto('/app/pipeline?tab=FEE&appId=501');
+  await expect(page.getByTestId('fee-stage-form')).toBeVisible();
+  await page.getByTestId('submit-fee-action').click();
+
+  await expect(page.getByTestId('shop-stage-form')).toBeVisible();
+  await page.getByLabel('Remarks').fill('Shop verified in person');
+  await page.getByTestId('submit-shop-verification').click();
+
+  await expect(page.getByTestId('disbursement-stage-form')).toBeVisible();
+  await page.getByTestId('submit-disbursement').click();
+  await expect(page.getByTestId('disbursed-loan-link')).toBeVisible();
+  expect(consoleErrors).toEqual([]);
+  expect(serverErrors).toEqual([]);
+});
+
+test('P4: View-only user sees list and details without stage action buttons', async ({ page }) => {
+  const viewOnlyActions = ['account.view', 'account.menu.view', 'pipeline.stage.view', 'pipeline.application.view'];
+  const currentAppRef = { value: makeAppDetail({ currentStage: 'FEE' }) };
+  const { consoleErrors, serverErrors } = await setupCommonMocks(page, viewOnlyActions, currentAppRef);
+  await page.route('**/api/business/applications/501/fee', (route) =>
+    route.fulfill({ json: { applicationId: 501, version: 1, sanctionedAmount: 50000, defaultFeePercent: 3, feePercent: 3, feePercentOverriddenBy: null, feeAmount: 1500, gstPercent: 18, gstAmount: 270, totalDue: 1770, status: 'UNPAID', amountPaid: null, paidOn: null, paymentMode: null, paymentReference: null, collectedBy: null, remarks: null, chargeId: null, receiptId: null } })
+  );
+
+  await page.goto('/app/pipeline?tab=FEE&appId=501');
+  await expect(page.getByTestId('pipeline-page')).toBeVisible();
+  await expect(page.getByTestId('new-application-btn')).toHaveCount(0);
+  await expect(page.getByTestId('submit-fee-action')).toHaveCount(0);
+  expect(consoleErrors).toEqual([]);
+  expect(serverErrors).toEqual([]);
+});
+
+test('P5: User without pipeline.application.view is redirected to /unauthorized', async ({ page }) => {
+  const noPipelineActions = ['account.view', 'account.menu.view', 'home.view'];
+  const currentAppRef = { value: makeAppDetail() };
+  await setupCommonMocks(page, noPipelineActions, currentAppRef);
+
+  await page.goto('/app/pipeline');
+  await expect(page).toHaveURL(/\/unauthorized/);
+});
