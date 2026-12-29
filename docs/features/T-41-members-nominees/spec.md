@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | F1 (`docs/order-of-work.md`, group F. Group loans) |
 | Loan type | Group |
 | Branch | `feature/T-41-members-nominees-v2` (from `develop`) |
-| PR | #… |
+| PR | #117 (integration PR with T-26 and T-45 Part B, merged 2026-12-29) |
 | Depends on | T-33, T-25, T-54 (all MERGED) · decision D-08 (DECIDED: no person shared across loan types) · questions I3, I6, I7, D2 |
 | Approved by / date | Owner, 2026-12-29 |
 
