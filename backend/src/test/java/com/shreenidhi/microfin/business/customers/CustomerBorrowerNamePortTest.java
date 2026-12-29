@@ -11,19 +11,21 @@ import com.shreenidhi.microfin.business.customers.domain.Customer;
 import com.shreenidhi.microfin.business.customers.domain.CustomerRepository;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.ledger.posting.BorrowerNamePort.BorrowerSummary;
+import com.shreenidhi.microfin.ledger.posting.CompositeBorrowerNamePort;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageRequest;
 
-/** Unit tests (U12) for {@link CustomerBorrowerNamePort}. */
+/** Unit tests for {@link CustomerBorrowerNamePort} and {@link CompositeBorrowerNamePort}. */
 class CustomerBorrowerNamePortTest {
 
-    @Test // U12
-    void resolvesBusinessNamesAndReturnsEmptyForGroup() {
+    @Test
+    void resolvesBusinessNamesAndDelegatesThroughCompositePort() {
         CustomerRepository repo = mock(CustomerRepository.class);
-        CustomerBorrowerNamePort port = new CustomerBorrowerNamePort(repo);
+        CustomerBorrowerNamePort source = new CustomerBorrowerNamePort(repo);
+        CompositeBorrowerNamePort port = new CompositeBorrowerNamePort(List.of(source));
 
         Customer c1 = new Customer();
         c1.setId(1L);
@@ -34,7 +36,6 @@ class CustomerBorrowerNamePortTest {
 
         when(repo.findById(1L)).thenReturn(Optional.of(c1));
         assertThat(port.nameOf(LoanType.BUSINESS, 1L)).contains("Suresh");
-
         assertThat(port.nameOf(LoanType.GROUP, 1L)).isEmpty();
         verify(repo, times(1)).findById(1L);
 
@@ -46,10 +47,10 @@ class CustomerBorrowerNamePortTest {
         assertThat(port.namesOf(LoanType.GROUP, List.of(1L, 2L))).isEmpty();
     }
 
-    @Test // U5
+    @Test // T-33 U5 regression (kept through the T-41 composite port)
     void detailsOfMapsFourFieldsAndReturnsEmptyWithoutQueryForGroupOrEmpty() {
         CustomerRepository repo = mock(CustomerRepository.class);
-        CustomerBorrowerNamePort port = new CustomerBorrowerNamePort(repo);
+        CompositeBorrowerNamePort port = new CompositeBorrowerNamePort(List.of(new CustomerBorrowerNamePort(repo)));
 
         Customer c = new Customer();
         c.setId(7L);
@@ -67,10 +68,10 @@ class CustomerBorrowerNamePortTest {
         verify(repo, times(1)).findAllByIdIn(List.of(7L));
     }
 
-    @Test // U5
+    @Test // T-33 U5 regression (kept through the T-41 composite port)
     void matchingIdsHandlesShortDigitsBlankGroupAndEscapesWildcards() {
         CustomerRepository repo = mock(CustomerRepository.class);
-        CustomerBorrowerNamePort port = new CustomerBorrowerNamePort(repo);
+        CompositeBorrowerNamePort port = new CompositeBorrowerNamePort(List.of(new CustomerBorrowerNamePort(repo)));
 
         assertThat(port.matchingIds(LoanType.BUSINESS, "98")).isEmpty();
         assertThat(port.matchingIds(LoanType.BUSINESS, "   ")).isEmpty();

@@ -4,8 +4,12 @@ import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.error.ForbiddenException;
 import com.shreenidhi.microfin.common.error.RuleViolationException;
 import com.shreenidhi.microfin.common.money.Money;
+import com.shreenidhi.microfin.common.reports.DownloadLogPort;
+import com.shreenidhi.microfin.common.reports.OnReportDatasource;
 import com.shreenidhi.microfin.common.security.CurrentUser;
+import com.shreenidhi.microfin.core.masters.BranchReadService;
 import com.shreenidhi.microfin.ledger.LoanScopeGuard;
+import com.shreenidhi.microfin.ledger.accounts.LoanAccountFilter.Validated;
 import com.shreenidhi.microfin.ledger.accounts.LoanAccountsQueryService.QueryPlan;
 import com.shreenidhi.microfin.ledger.accounts.api.LoanAccountRow;
 import com.shreenidhi.microfin.ledger.accounts.api.LoanStatementResponse;
@@ -27,11 +31,15 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -59,11 +67,16 @@ public class LoanAccountExportService {
         new ExportColumn("Total Collected", ColumnKind.MONEY, 13)
     );
 
+    private static final DateTimeFormatter HEADER_DATE_FMT = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+
     private final LoanAccountsQueryService accountsQueryService;
     private final LoanStatementQueryService statementQueryService;
     private final LoanScopeGuard loanScopeGuard;
+    private final BranchReadService branchReadService;
+    private final DownloadLogPort downloadLogPort;
     private final ReportExporter reportExporter;
 
+    @OnReportDatasource
     public void exportList(
         CurrentUser user,
         LoanAccountFilter rawFilter,
@@ -78,6 +91,18 @@ public class LoanAccountExportService {
                 "EXPORT_LIMIT_EXCEEDED",
                 "Export exceeds maximum of " + MAX_LIST_EXPORT_ROWS + " rows (" + plan.count() + ")");
         }
+
+        downloadLogPort.record(
+            "LOAN_ACCOUNTS",
+            plan.loanType(),
+            format.name(),
+            plan.filter().branchId(),
+            (int) plan.count(),
+            listLogFilters(plan.filter()));
+
+        String branchName = plan.filter().branchId() == null
+            ? "All"
+            : branchReadService.nameOf(plan.filter().branchId()).orElse("Branch #" + plan.filter().branchId());
 
         BigDecimal zero = Money.scale(BigDecimal.ZERO);
         List<Object> footerCells = new ArrayList<>(Arrays.asList(
@@ -123,6 +148,7 @@ public class LoanAccountExportService {
         ExportDocument doc = new ExportDocument(
             "Loan Accounts",
             workspaceLabel(plan.loanType()),
+            List.of(listHeaderLine(plan.filter(), branchName)),
             true,
             List.of(sheet));
 
@@ -130,6 +156,7 @@ public class LoanAccountExportService {
         reportExporter.write(format, doc, response.getOutputStream());
     }
 
+    @OnReportDatasource
     public void exportStatement(
         CurrentUser user,
         Long loanId,
@@ -146,10 +173,19 @@ public class LoanAccountExportService {
 
         LoanStatementResponse statement = statementQueryService.statement(user, loanId);
         Summary s = statement.summary();
+        int rowCount = statement.schedule().size() + statement.receipts().size() + statement.charges().size();
+        downloadLogPort.record(
+            "LOAN_STATEMENT",
+            loanType,
+            format.name(),
+            s.branchId(),
+            rowCount,
+            Map.of("loanId", loanId));
 
         ExportDocument doc = new ExportDocument(
             "Loan Statement — " + s.loanNumber(),
             workspaceLabel(loanType),
+            List.of("Loan: " + s.loanNumber() + " \u00b7 Branch: " + s.branchName() + " \u00b7 Status: " + s.status().name()),
             false,
             List.of(
                 summarySheet(s),
@@ -366,6 +402,52 @@ public class LoanAccountExportService {
 
     private static String workspaceLabel(LoanType loanType) {
         return loanType == LoanType.BUSINESS ? "Business" : "Group";
+    }
+
+    private static Map<String, Object> listLogFilters(Validated f) {
+        Map<String, Object> filters = new LinkedHashMap<>();
+        if (f.branchId() != null) {
+            filters.put("branchId", f.branchId());
+        }
+        if (f.statuses() != null && !f.statuses().isEmpty()) {
+            filters.put("statuses", f.statuses().stream().map(Enum::name).sorted().toList());
+        }
+        if (f.productId() != null) {
+            filters.put("productId", f.productId());
+        }
+        if (f.disbursedFrom() != null) {
+            filters.put("disbursedFrom", f.disbursedFrom().toString());
+        }
+        if (f.disbursedTo() != null) {
+            filters.put("disbursedTo", f.disbursedTo().toString());
+        }
+        if (f.closedFrom() != null) {
+            filters.put("closedFrom", f.closedFrom().toString());
+        }
+        if (f.closedTo() != null) {
+            filters.put("closedTo", f.closedTo().toString());
+        }
+        filters.put("hasSearch", f.q() != null && !f.q().isBlank());
+        return filters;
+    }
+
+    private static String listHeaderLine(Validated f, String branchName) {
+        List<String> parts = new ArrayList<>();
+        parts.add("Branch: " + branchName);
+        if (f.statuses() != null && !f.statuses().isEmpty()) {
+            parts.add("Status: " + f.statuses().stream().map(Enum::name).sorted().collect(Collectors.joining(", ")));
+        }
+        if (f.disbursedFrom() != null || f.disbursedTo() != null) {
+            parts.add("Disbursed: " + formatBound(f.disbursedFrom()) + " to " + formatBound(f.disbursedTo()));
+        }
+        if (f.closedFrom() != null || f.closedTo() != null) {
+            parts.add("Closed: " + formatBound(f.closedFrom()) + " to " + formatBound(f.closedTo()));
+        }
+        return String.join(" \u00b7 ", parts);
+    }
+
+    private static String formatBound(LocalDate date) {
+        return date == null ? "—" : date.format(HEADER_DATE_FMT);
     }
 
     private static String str(String s) {

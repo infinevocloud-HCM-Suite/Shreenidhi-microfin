@@ -43,8 +43,45 @@ class ProdStartupCheckTest {
         contextRunner
             .withPropertyValues(
                 "app.cors.allowed-origins=https://app.example.test",
-                "app.android.download-url=https://app.example.test/downloads/shreenidhi-finance.apk")
+                "app.android.download-url=https://app.example.test/downloads/shreenidhi-finance.apk",
+                "app.reports.datasource.host=mysql.example.test",
+                "app.reports.datasource.user=sn_report",
+                "app.reports.datasource.password=test-only-secret")
             .run(ctx -> assertThat(ctx).hasNotFailed());
+    }
+
+    @Test
+    void failsWhenReportDbCredentialsBlankInProd() {
+        contextRunner
+            .withPropertyValues(
+                "app.cors.allowed-origins=https://app.example.test",
+                "app.android.download-url=https://app.example.test/downloads/shreenidhi-finance.apk",
+                "app.reports.datasource.host=mysql.example.test",
+                "app.reports.datasource.user=",
+                "app.reports.datasource.password=")
+            .run(ctx -> {
+                assertThat(ctx).hasFailed();
+                assertThat(ctx.getStartupFailure())
+                    .hasRootCauseInstanceOf(IllegalStateException.class)
+                    .rootCause()
+                    .hasMessageContaining("REPORT_DB_USER");
+            });
+    }
+
+    @Test
+    void failsWhenReportDbHostBlankInProd() {
+        contextRunner
+            .withPropertyValues(
+                "app.cors.allowed-origins=https://app.example.test",
+                "app.android.download-url=https://app.example.test/downloads/shreenidhi-finance.apk",
+                "app.reports.datasource.host=")
+            .run(ctx -> {
+                assertThat(ctx).hasFailed();
+                assertThat(ctx.getStartupFailure())
+                    .hasRootCauseInstanceOf(IllegalStateException.class)
+                    .rootCause()
+                    .hasMessageContaining("REPORT_DB_HOST");
+            });
     }
 
     // T-30 U4: APP_DOWNLOAD_URL is mandatory in prod, except in the migration job.

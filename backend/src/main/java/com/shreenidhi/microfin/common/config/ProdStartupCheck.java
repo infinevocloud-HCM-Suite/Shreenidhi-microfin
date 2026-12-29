@@ -1,5 +1,6 @@
 package com.shreenidhi.microfin.common.config;
 
+import com.shreenidhi.microfin.common.persistence.ReportDatasourceProperties;
 import com.shreenidhi.microfin.common.web.CorsProperties;
 import com.shreenidhi.microfin.core.auth.AppVersionProperties;
 import jakarta.annotation.PostConstruct;
@@ -13,20 +14,25 @@ import org.springframework.core.env.Profiles;
 /** Verifies mandatory production configuration before serving traffic. */
 @Configuration
 @Profile("prod")
-@EnableConfigurationProperties({ CorsProperties.class, AppVersionProperties.class })
+@EnableConfigurationProperties({
+    CorsProperties.class, AppVersionProperties.class, ReportDatasourceProperties.class
+})
 public class ProdStartupCheck {
 
     private final CorsProperties corsProperties;
     private final AppVersionProperties appVersionProperties;
+    private final ReportDatasourceProperties reportDatasourceProperties;
     private final Environment environment;
 
     public ProdStartupCheck(
         CorsProperties corsProperties,
         AppVersionProperties appVersionProperties,
+        ReportDatasourceProperties reportDatasourceProperties,
         Environment environment
     ) {
         this.corsProperties = corsProperties;
         this.appVersionProperties = appVersionProperties;
+        this.reportDatasourceProperties = reportDatasourceProperties;
         this.environment = environment;
     }
 
@@ -60,6 +66,17 @@ public class ProdStartupCheck {
         if (!downloadUrl.startsWith("https://")) {
             throw new IllegalStateException(
                 "APP_DOWNLOAD_URL must use https://; invalid value: " + downloadUrl);
+        }
+        String reportHost = reportDatasourceProperties.getHost();
+        if (reportHost == null || reportHost.isBlank()) {
+            throw new IllegalStateException(
+                "REPORT_DB_HOST must be set when prod profile is active");
+        }
+        String reportUser = reportDatasourceProperties.getUser();
+        String reportPassword = reportDatasourceProperties.getPassword();
+        if (reportUser == null || reportUser.isBlank() || reportPassword == null || reportPassword.isEmpty()) {
+            throw new IllegalStateException(
+                "REPORT_DB_USER and REPORT_DB_PASSWORD must be set when prod profile is active");
         }
     }
 }

@@ -735,8 +735,8 @@ class CollectionControllerIntegrationTest {
         mockMvc.perform(get("/api/collection/dues").with(authentication(grpBranch)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.content[0].loanNumber").value("GL-001"))
-            .andExpect(jsonPath("$.content[0].borrowerName").doesNotExist())
-            .andExpect(jsonPath("$.content[0].borrowerPhone").doesNotExist())
+            .andExpect(jsonPath("$.content[0].borrowerName").value(org.hamcrest.Matchers.matchesPattern("Member\\d+ Synthetic")))
+            .andExpect(jsonPath("$.content[0].borrowerPhone").isNotEmpty())
             .andExpect(jsonPath("$.content[0].agentName").doesNotExist());
         // I10: q matches the loan number only; heldBy returns nothing before T-42
         mockMvc.perform(get("/api/collection/dues").param("q", "gl-001").with(authentication(grpBranch)))

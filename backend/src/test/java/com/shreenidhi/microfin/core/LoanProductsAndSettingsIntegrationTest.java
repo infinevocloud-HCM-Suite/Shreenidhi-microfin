@@ -121,7 +121,7 @@ class LoanProductsAndSettingsIntegrationTest {
         assertThat(count("SELECT COUNT(*) FROM sn_core.penalty_slab")).isEqualTo(3);
         assertThat(count("SELECT COUNT(*) FROM sn_core.product_document")).isEqualTo(10);
         assertThat(count("SELECT COUNT(*) FROM sn_core.lookup_type")).isEqualTo(6);
-        assertThat(count("SELECT COUNT(*) FROM sn_core.lookup_value")).isEqualTo(31);
+        assertThat(count("SELECT COUNT(*) FROM sn_core.lookup_value")).isEqualTo(37); // 30 base + 1 (T-35) + 6 OCCUPATION (T-41)
         assertThat(count("SELECT COUNT(*) FROM sn_core.financial_year")).isEqualTo(2);
         assertThat(count("SELECT COUNT(*) FROM sn_core.financial_year WHERE current_year = 1 AND code = '26-27'"))
             .isEqualTo(1);
@@ -142,6 +142,7 @@ class LoanProductsAndSettingsIntegrationTest {
             .containsExactly("cash.limit_per_agent", "golive.business_date", "golive.group_date",
                 "pipeline.tele_max_attempts",
                 "receipt.bounce_charge", "receipt.bounce_window_days", "receipt.reversal_window_days",
+                "report.email_alert_recipients", "report.email_allowed_domains", "report.email_max_retries",
                 "session.idle_minutes_app", "session.idle_minutes_office", "session.max_active", "session.max_hours");
     }
 
