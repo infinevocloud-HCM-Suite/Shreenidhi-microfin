@@ -188,13 +188,13 @@ class GroupLoanMigrationIntegrationTest {
         assertThat(rcpts).isEqualTo(2);
 
         Map<String, Object> fee = jdbc.queryForMap(
-            "SELECT fee_amount, other_fee_amount, amount_paid, payment_status FROM sn_group.processing_fee WHERE application_id = "
+            "SELECT fee_amount, other_fee_amount, amount_paid, status FROM sn_group.processing_fee WHERE application_id = "
                 + "(SELECT application_id FROM sn_group.loan_account WHERE id = ?)",
             loanId);
         assertThat((BigDecimal) fee.get("fee_amount")).isEqualByComparingTo("200.00");
         assertThat((BigDecimal) fee.get("other_fee_amount")).isEqualByComparingTo("50.00");
         assertThat((BigDecimal) fee.get("amount_paid")).isEqualByComparingTo("200.00");
-        assertThat(fee.get("payment_status")).isEqualTo("PAID");
+        assertThat(fee.get("status")).isEqualTo("PAID");
 
         BigDecimal dr = jdbc.queryForObject(
             "SELECT COALESCE(SUM(amount), 0) FROM sn_group.journal_line WHERE direction = 'DEBIT'", BigDecimal.class);
@@ -242,7 +242,7 @@ class GroupLoanMigrationIntegrationTest {
 
         Map<String, Object> gp6 = jdbc.queryForMap(
             "SELECT id, amount FROM sn_group.loan_charge "
-                + "WHERE loan_id = ? AND charge_type = 'PENALTY' AND migrated_from = 'GPEN-6'",
+                + "WHERE loan_id = ? AND charge_type = 'PENALTY' AND reason LIKE '%[MIG:GPEN-6]%'",
             loanId);
         assertThat((BigDecimal) gp6.get("amount")).isEqualByComparingTo("80.00");
         BigDecimal gp6Waiver = jdbc.queryForObject(

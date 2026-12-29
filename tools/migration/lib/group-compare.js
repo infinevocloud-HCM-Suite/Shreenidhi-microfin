@@ -460,7 +460,12 @@ async function compareGroupLoans(pool, runId, bump) {
     groupPenaltiesLegacy = Number(pr.cnt || 0);
   }
   const [[penMigRow]] = await pool.query(
-    `SELECT COUNT(*) AS cnt FROM sn_group.loan_charge WHERE charge_type = 'PENALTY' AND migrated_from IS NOT NULL`
+    `SELECT COUNT(*) AS cnt
+       FROM sn_group.loan_charge c
+       JOIN sn_group.loan_account la ON la.id = c.loan_id
+      WHERE la.migrated_from IS NOT NULL
+        AND c.charge_type = 'PENALTY'
+        AND c.reason LIKE '%[MIG:%]'`
   );
   const groupPenaltiesMigrated = Number(penMigRow.cnt || 0);
   if (groupPenaltiesLegacy !== groupPenaltiesMigrated) {
