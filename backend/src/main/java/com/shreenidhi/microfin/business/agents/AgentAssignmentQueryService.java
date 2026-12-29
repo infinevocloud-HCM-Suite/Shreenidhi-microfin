@@ -271,7 +271,7 @@ public class AgentAssignmentQueryService {
     public List<EligibleAgent> eligibleAgents(Long loanId, Long branchId) {
         ScopeFilter scope = DataScopes.filter(AgentAssignmentPermissions.VIEW);
         if (scope.isOwn()) {
-            throw new ForbiddenException("SCOPE_NOT_ALLOWED", "OWN scope cannot manage agent assignments");
+            throw new ForbiddenException("SCOPE_NOT_ALLOWED", "OWN scope cannot view eligible agents");
         }
         if ((loanId == null) == (branchId == null)) {
             throw new RuleViolationException("INVALID_QUERY", "Provide exactly one of loanId or branchId");

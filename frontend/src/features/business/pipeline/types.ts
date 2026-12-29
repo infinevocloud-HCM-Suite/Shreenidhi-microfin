@@ -296,6 +296,7 @@ export interface FeeView {
   gstPercent: number;
   gstAmount: number;
   totalDue: number;
+  backdateLimitDays: number;
   status: ProcessingFeeStatus;
   amountPaid: number | null;
   paidOn: string | null;

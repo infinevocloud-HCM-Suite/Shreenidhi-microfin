@@ -280,6 +280,7 @@ class BusinessFeeShopDisbursementIntegrationTest {
                 .with(authentication(feeActor)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("DUE"))
+            .andExpect(jsonPath("$.backdateLimitDays").value(0))
             .andReturn().getResponse().getContentAsString();
         BigDecimal totalDue = objectMapper.readTree(feeJson).get("totalDue").decimalValue();
 

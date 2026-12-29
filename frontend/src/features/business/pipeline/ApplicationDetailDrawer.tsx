@@ -426,6 +426,7 @@ export function ApplicationDetailDrawer({ applicationId, stages, onClose, onChan
               <FeeStageForm
                 application={detail}
                 fee={fee}
+                backdateLimitDays={fee.backdateLimitDays}
                 onUpdated={handleStageUpdated}
                 onConflict={() => setConflict(true)}
               />

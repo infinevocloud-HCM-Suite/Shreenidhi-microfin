@@ -124,6 +124,7 @@ export function ApplyStageForm({ open, editing, onClose, onSaved, onConflict }: 
       : [{ ...EMPTY_GUARANTOR }]
   );
   const [guarantorFiles, setGuarantorFiles] = useState<Record<number, FileFieldValue>>({});
+  const [createdApp, setCreatedApp] = useState<BusinessApplicationDetail | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
@@ -167,6 +168,7 @@ export function ApplyStageForm({ open, editing, onClose, onSaved, onConflict }: 
         : [{ ...EMPTY_GUARANTOR }]
     );
     setGuarantorFiles({});
+    setCreatedApp(null);
   }, [open, editing]);
 
   useEffect(() => {
@@ -342,19 +344,42 @@ export function ApplyStageForm({ open, editing, onClose, onSaved, onConflict }: 
         })),
       };
 
-      const saved = editing
-        ? await pipelineApi.update(editing.id, { ...payload, version: editing.version })
+      const target = editing ?? createdApp;
+      const saved = target
+        ? createdApp && !editing
+          ? createdApp
+          : await pipelineApi.update(target.id, { ...payload, version: target.version })
         : await pipelineApi.create(payload);
 
+      if (!editing && !createdApp) {
+        setCreatedApp(saved);
+      }
+
+      const failedIndices: number[] = [];
       for (const [idxStr, fileVal] of Object.entries(guarantorFiles)) {
         if (fileVal instanceof File) {
-          const g = saved.guarantors[Number(idxStr)];
+          const idx = Number(idxStr);
+          const g = saved.guarantors[idx];
           if (g) {
-            await pipelineApi.uploadFile(saved.id, 'GUARANTOR', 'AADHAAR', fileVal, g.id);
+            try {
+              await pipelineApi.uploadFile(saved.id, 'GUARANTOR', 'AADHAAR', fileVal, g.id);
+              setGuarantorFiles((prev) => {
+                const next = { ...prev };
+                delete next[idx];
+                return next;
+              });
+            } catch (uploadErr) {
+              failedIndices.push(idx);
+              setError(resolveErrorMessage(toApiError(uploadErr), t));
+            }
           }
         }
       }
+      if (failedIndices.length > 0) {
+        return;
+      }
 
+      setCreatedApp(null);
       notify.success(
         t(editing ? 'pipeline:apply.updated' : 'pipeline:apply.created', {
           number: saved.applicationNumber,
