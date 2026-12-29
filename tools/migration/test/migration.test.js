@@ -960,9 +960,10 @@ test('T-29 (06-files + 05-compare): copies files via Java runner, reconciles cou
       [`${baseUrl}/ok.png`]
     );
     await pool.query(
-      `INSERT INTO sn_legacy.loan_documents (id, member_loan_id, applies_to, file_type, verification_status, verified_at)
-       VALUES (1, 'ML-SYN-003', 'MEMBER', 'MEMBER_PHOTO', 'VERIFIED', '2026-01-11 09:00:00'),
-              (2, 'ML-SYN-003', 'MEMBER', 'MEMBER_PAN', 'PENDING', NULL)`
+      `INSERT INTO sn_legacy.loan_documents (id, loan_document_id, member_loan_id, document_type, document_url, verification_status, uploaded_at, verified_at)
+       VALUES (1, 'LDOC-1', 'ML-SYN-003', 'MEMBER_PHOTO', ?, 'VERIFIED', '2026-01-10 10:00:00', '2026-01-11 09:00:00'),
+              (2, 'LDOC-2', 'ML-SYN-003', 'MEMBER_PAN', ?, 'PENDING', '2026-01-10 10:00:00', NULL)`,
+      [`${baseUrl}/ok.jpg`, `${baseUrl}/ok.pdf`]
     );
 
     const { stdout: outPreflight } = await execFileAsync(process.execPath, [migrateJs, '--step', '02-preflight', '--mode', 'full'], { encoding: 'utf8', env: childEnv });

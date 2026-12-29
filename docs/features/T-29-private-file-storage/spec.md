@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED — Part A MERGED (PR #103, 2026-12-24); Part B not built |
+| Status | APPROVED — Part A MERGED (PR #103, 2026-12-24); Part B in owner review (PR #128, 2026-12-29) |
 | Phase | D. Migration and Azure (D5) — `docs/order-of-work.md` |
 | Loan type | Both |
-| Branch | `feature/T-29-private-file-storage` |
-| PR | #103 (Part A) |
+| Branch | `feature/T-29-private-file-storage` (Part A), `feature/T-29-part-b-files` (Part B) |
+| PR | #103 (Part A), #128 (Part B) |
 | Depends on | **Part A:** T-28 (code merged, PR #84), T-33, T-00 (MERGED). **Part B:** T-34, T-45, T-54 merged; group files also T-14 (all APPROVED or DRAFT, not merged). Decisions E2, N7, Q9 (DECIDED) |
 | Approved by / date | Owner, 2026-12-23 |
 

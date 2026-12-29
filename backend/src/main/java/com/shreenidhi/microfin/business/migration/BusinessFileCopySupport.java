@@ -88,33 +88,33 @@ class BusinessFileCopySupport {
         }
     }
 
-    /** T-29 rule 13: per (customer_id, file_type), newest keeps active = 1 and older rows become soft-removed. */
+    /**
+     * T-29 rule 13: per (customer_id, file_type), among the <em>migrated</em> rows the newest keeps active = 1 and
+     * the older ones become soft-removed. Files uploaded through the application ({@code migrated_from IS NULL})
+     * are never touched, and no row is ever re-activated: a removal made by a user (T-33) stays (owner review
+     * 2026-12-29).
+     */
     void enforceCustomerNewestActive() {
         List<Map<String, Object>> dupGroups = jdbc.queryForList(
             "SELECT customer_id, file_type FROM sn_business.customer_file "
+                + "WHERE migrated_from IS NOT NULL "
                 + "GROUP BY customer_id, file_type HAVING COUNT(*) > 1");
         for (Map<String, Object> grp : dupGroups) {
             Long customerId = toLong(grp.get("customer_id"));
             String fileType = asString(grp.get("file_type"));
             List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT id, uploaded_at FROM sn_business.customer_file "
-                    + "WHERE customer_id = ? AND file_type = ? ORDER BY uploaded_at DESC, id DESC",
+                "SELECT id FROM sn_business.customer_file "
+                    + "WHERE customer_id = ? AND file_type = ? AND migrated_from IS NOT NULL "
+                    + "ORDER BY uploaded_at DESC, id DESC",
                 customerId, fileType);
-            for (int i = 0; i < rows.size(); i++) {
+            for (int i = 1; i < rows.size(); i++) {
                 Long rowId = toLong(rows.get(i).get("id"));
-                if (i == 0) {
-                    jdbc.update(
-                        "UPDATE sn_business.customer_file SET active = 1, removed_at = NULL, removed_by = NULL, "
-                            + "remove_reason = NULL WHERE id = ? AND active = 0",
-                        rowId);
-                } else {
-                    jdbc.update(
-                        "UPDATE sn_business.customer_file SET active = 0, "
-                            + "removed_at = COALESCE(removed_at, uploaded_at, NOW(3)), "
-                            + "removed_by = ?, remove_reason = 'older legacy file' "
-                            + "WHERE id = ? AND active = 1",
-                        SystemUser.ID, rowId);
-                }
+                jdbc.update(
+                    "UPDATE sn_business.customer_file SET active = 0, "
+                        + "removed_at = COALESCE(removed_at, uploaded_at, NOW(3)), "
+                        + "removed_by = ?, remove_reason = 'older legacy file' "
+                        + "WHERE id = ? AND active = 1 AND migrated_from IS NOT NULL",
+                    SystemUser.ID, rowId);
             }
         }
     }
@@ -260,6 +260,13 @@ class BusinessFileCopySupport {
             }
             Long legacyAppId = toNullableLong(r.get("app_id"));
             AppCustomerRef appRef = legacyAppId == null ? null : appMap.get(legacyAppId);
+            String shopType = mapShopFileType(asString(r.get("ftype")));
+            if (shopType == null) {
+                fileSupport.recordDiff(runId, "BUSINESS", "FILE_UNKNOWN_TYPE", codedKey,
+                    "file_type", "UNKNOWN", "SKIPPED", "UNKNOWN_FILE_TYPE");
+                skippedExistingOut.merge("preFailed", 1, Integer::sum);
+                continue;
+            }
             if (appRef == null) {
                 fileSupport.recordDiff(runId, "BUSINESS", "FILE_PREREQ_MISSING", codedKey,
                     "application_id", "MISSING", "SKIPPED", "MISSING_APPLICATION");
@@ -268,7 +275,7 @@ class BusinessFileCopySupport {
             }
             tasks.add(new BusinessFileTask(
                 codedKey, TargetTable.APPLICATION_FILE, FileCategory.LOAN_DOCUMENT,
-                appRef.customerId(), appRef.appId(), null, "SHOP", mapShopFileType(asString(r.get("ftype"))),
+                appRef.customerId(), appRef.appId(), null, "SHOP", shopType,
                 mig, asString(r.get("furl")), asString(r.get("fname")), toTimestamp(r.get("uts"))
             ));
         }
@@ -379,9 +386,10 @@ class BusinessFileCopySupport {
         };
     }
 
+    /** Rule 12 shop photo map; {@code null} (unknown or blank type) means skip and list (rule 15). */
     static String mapShopFileType(String raw) {
         if (raw == null || raw.isBlank()) {
-            return "SHOP_FRONT";
+            return null;
         }
         String u = raw.trim().toUpperCase(Locale.ROOT);
         if (u.contains("INTERIOR") || u.contains("INSIDE")) {
@@ -390,7 +398,7 @@ class BusinessFileCopySupport {
         if (u.contains("FRONT")) {
             return "SHOP_FRONT";
         }
-        return "OTHER";
+        return null;
     }
 
     private static Timestamp toTimestamp(Object val) {

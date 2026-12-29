@@ -17,8 +17,11 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -81,6 +84,9 @@ class FileMigrationIntegrationTest {
     private static FileStore fileStore;
     private static MigrationFileSupport fileSupport;
     private static final AtomicInteger flakyAttempts = new AtomicInteger();
+    /** GET requests that returned a good file; a second run must not add to it (I9). */
+    private static final AtomicInteger goodFileGets = new AtomicInteger();
+    private static final String USER_REMOVED_KEY = "customer-documents/2026/02/user-removed-" + UUID.randomUUID();
 
     @BeforeAll
     static void setUp() throws Exception {
@@ -205,73 +211,151 @@ class FileMigrationIntegrationTest {
 
     @Test
     @Order(2)
-    void i6_i7_fullRunCopiesAllValidFilesAppliesRule13AndSkipsBadFiles() {
+    void i6_i7_i8_fullRunCopiesAllValidFilesAppliesRule13AndSkipsBadFiles() {
         Map<String, Object> fullCounts = coordinator.migrateFiles("FULL", "ALL", 50);
 
-        // Customer files: LF-1 (PHOTO), LF-2 (AADHAAR newer active), LF-3 (AADHAAR older inactive, retried 503->200)
-        Integer custFiles = jdbc.queryForObject("SELECT COUNT(*) FROM sn_business.customer_file", Integer.class);
+        // I6 customer files: LF-1 (PHOTO), LF-2 (AADHAAR newer active), LF-3 (AADHAAR older inactive, retried 503->200)
+        Integer custFiles = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_business.customer_file WHERE migrated_from IS NOT NULL", Integer.class);
         assertThat(custFiles).isEqualTo(3);
 
-        Integer activeAadhaar = jdbc.queryForObject(
-            "SELECT active FROM sn_business.customer_file WHERE migrated_from = '2'", Integer.class);
+        // I7 rule 13: newest active, older removed with the reason, by the system user
+        Map<String, Object> newerAadhaar = jdbc.queryForMap(
+            "SELECT active, remove_reason FROM sn_business.customer_file WHERE migrated_from = '2'");
         Map<String, Object> olderAadhaar = jdbc.queryForMap(
-            "SELECT active, remove_reason, removed_by FROM sn_business.customer_file WHERE migrated_from = '3'");
-        assertThat(activeAadhaar).isEqualTo(1);
-        assertThat(((Number) olderAadhaar.get("active")).intValue()).isEqualTo(0);
+            "SELECT active, remove_reason, removed_by, removed_at FROM sn_business.customer_file WHERE migrated_from = '3'");
+        assertThat(activeFlag(newerAadhaar.get("active"))).isEqualTo(1);
+        assertThat(newerAadhaar.get("remove_reason")).isNull();
+        assertThat(activeFlag(olderAadhaar.get("active"))).isEqualTo(0);
         assertThat(olderAadhaar.get("remove_reason")).isEqualTo("older legacy file");
+        assertThat(olderAadhaar.get("removed_at")).isNotNull();
         assertThat(((Number) olderAadhaar.get("removed_by")).longValue()).isEqualTo(1L);
 
-        // Byte fidelity in FileStore
+        // Rule 13 never touches a file uploaded through the application, and never re-activates a removed one
+        Map<String, Object> userRemoved = jdbc.queryForMap(
+            "SELECT active, remove_reason FROM sn_business.customer_file WHERE storage_key = ?", USER_REMOVED_KEY);
+        assertThat(activeFlag(userRemoved.get("active"))).isEqualTo(0);
+        assertThat(userRemoved.get("remove_reason")).isEqualTo("removed by the user");
+
+        // I6: type, size, SHA-256 and byte fidelity in the FileStore
         Map<String, Object> photoRow = jdbc.queryForMap(
-            "SELECT storage_key, content_type, size_bytes, original_size_bytes FROM sn_business.customer_file WHERE migrated_from = '1'");
+            "SELECT file_type, storage_key, content_type, size_bytes, original_size_bytes, sha256 "
+                + "FROM sn_business.customer_file WHERE migrated_from = '1'");
+        assertThat(photoRow.get("file_type")).isEqualTo("PHOTO");
         assertThat(photoRow.get("content_type")).isEqualTo("image/jpeg");
         assertThat(((Number) photoRow.get("size_bytes")).longValue()).isEqualTo(SAMPLE_JPEG.length);
         assertThat(((Number) photoRow.get("original_size_bytes")).longValue()).isEqualTo(SAMPLE_JPEG.length);
+        assertThat(photoRow.get("sha256")).isEqualTo(sha256Hex(SAMPLE_JPEG));
         try (var storedStream = fileStore.get(photoRow.get("storage_key").toString())) {
             assertThat(storedStream.readAllBytes()).isEqualTo(SAMPLE_JPEG);
         } catch (IOException ex) {
             throw new AssertionError(ex);
         }
+        assertThat(jdbc.queryForObject(
+            "SELECT sha256 FROM sn_business.customer_file WHERE migrated_from = '2'", String.class))
+            .isEqualTo(sha256Hex(SAMPLE_PNG));
 
-        // Application files: LF-4 (GUARANTOR PDF), SVF-1 (SHOP), DF-1 (DISBURSEMENT -> OTHER)
-        Integer appFiles = jdbc.queryForObject("SELECT COUNT(*) FROM sn_business.application_file", Integer.class);
+        // I6 application files: LF-4 (GUARANTOR 1 AADHAAR PDF), SVF-1 (SHOP front), DF-1 (DISBURSEMENT -> OTHER)
+        Integer appFiles = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_business.application_file WHERE migrated_from IS NOT NULL", Integer.class);
         assertThat(appFiles).isEqualTo(3);
-        String disbType = jdbc.queryForObject(
-            "SELECT file_type FROM sn_business.application_file WHERE migrated_from = 'DF-1'", String.class);
-        assertThat(disbType).isEqualTo("OTHER");
+        Long guarantorId = jdbc.queryForObject(
+            "SELECT id FROM sn_business.guarantor WHERE seq_no = 1 AND application_id = "
+                + "(SELECT id FROM sn_business.loan_application WHERE migrated_from = '1')", Long.class);
+        Map<String, Object> guarantorFile = jdbc.queryForMap(
+            "SELECT applies_to, guarantor_id, file_type, content_type, size_bytes, sha256 "
+                + "FROM sn_business.application_file WHERE migrated_from = 'LF-4'");
+        assertThat(guarantorFile.get("applies_to")).isEqualTo("GUARANTOR");
+        assertThat(((Number) guarantorFile.get("guarantor_id")).longValue()).isEqualTo(guarantorId);
+        assertThat(guarantorFile.get("file_type")).isEqualTo("AADHAAR");
+        assertThat(guarantorFile.get("content_type")).isEqualTo("application/pdf");
+        assertThat(((Number) guarantorFile.get("size_bytes")).longValue()).isEqualTo(SAMPLE_PDF.length);
+        assertThat(guarantorFile.get("sha256")).isEqualTo(sha256Hex(SAMPLE_PDF));
+        Map<String, Object> shopFile = jdbc.queryForMap(
+            "SELECT applies_to, guarantor_id, file_type, sha256 FROM sn_business.application_file WHERE migrated_from = 'SVF-1'");
+        assertThat(shopFile.get("applies_to")).isEqualTo("SHOP");
+        assertThat(shopFile.get("guarantor_id")).isNull();
+        assertThat(shopFile.get("file_type")).isEqualTo("SHOP_FRONT");
+        assertThat(shopFile.get("sha256")).isEqualTo(sha256Hex(SAMPLE_JPEG));
+        Map<String, Object> disbFile = jdbc.queryForMap(
+            "SELECT applies_to, file_type FROM sn_business.application_file WHERE migrated_from = 'DF-1'");
+        assertThat(disbFile.get("applies_to")).isEqualTo("DISBURSEMENT");
+        assertThat(disbFile.get("file_type")).isEqualTo("OTHER");
 
-        // Group member_file: M-1 (MEMBER PHOTO), N-1 (NOMINEE AADHAAR)
-        Integer memberFiles = jdbc.queryForObject("SELECT COUNT(*) FROM sn_group.member_file", Integer.class);
+        // I6 group member_file: M-1 (MEMBER PHOTO), N-1 (NOMINEE AADHAAR)
+        Integer memberFiles = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_group.member_file WHERE migrated_from IS NOT NULL", Integer.class);
         assertThat(memberFiles).isEqualTo(2);
+        Long memberId = jdbc.queryForObject("SELECT id FROM sn_group.member WHERE migrated_from = '1'", Long.class);
+        Long nomineeId = jdbc.queryForObject("SELECT id FROM sn_group.nominee WHERE migrated_from = '1'", Long.class);
+        Map<String, Object> memberFile = jdbc.queryForMap(
+            "SELECT member_id, nominee_id, applies_to, file_type, size_bytes, sha256 "
+                + "FROM sn_group.member_file WHERE migrated_from = 'M-1'");
+        assertThat(((Number) memberFile.get("member_id")).longValue()).isEqualTo(memberId);
+        assertThat(memberFile.get("nominee_id")).isNull();
+        assertThat(memberFile.get("applies_to")).isEqualTo("MEMBER");
+        assertThat(memberFile.get("file_type")).isEqualTo("PHOTO");
+        assertThat(((Number) memberFile.get("size_bytes")).longValue()).isEqualTo(SAMPLE_JPEG.length);
+        assertThat(memberFile.get("sha256")).isEqualTo(sha256Hex(SAMPLE_JPEG));
+        Map<String, Object> nomineeFile = jdbc.queryForMap(
+            "SELECT member_id, nominee_id, applies_to, file_type, sha256 FROM sn_group.member_file WHERE migrated_from = 'N-1'");
+        assertThat(((Number) nomineeFile.get("member_id")).longValue()).isEqualTo(memberId);
+        assertThat(((Number) nomineeFile.get("nominee_id")).longValue()).isEqualTo(nomineeId);
+        assertThat(nomineeFile.get("applies_to")).isEqualTo("NOMINEE");
+        assertThat(nomineeFile.get("file_type")).isEqualTo("AADHAAR");
+        assertThat(nomineeFile.get("sha256")).isEqualTo(sha256Hex(SAMPLE_PNG));
 
-        // Group loan_document: LD-1 matched -> OK, LD-2 unmatched -> listed
+        // Rule 14 group loan_document (legacy columns): LD-1 matched -> OK, LD-2 unmatched -> listed
         Map<String, Object> matchedDoc = jdbc.queryForMap(
             "SELECT verification_status, verified_by, verified_at FROM sn_group.loan_document WHERE migrated_from = '1'");
         assertThat(matchedDoc.get("verification_status")).isEqualTo("OK");
         assertThat(matchedDoc.get("verified_by")).isNotNull();
         assertThat(matchedDoc.get("verified_at")).isNotNull();
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_group.loan_document WHERE migrated_from = '2'", Integer.class)).isZero();
 
-        // I7: HTML, oversized PDF, 404, external non-HTTPS URL, and unmatched loan_document skipped & recorded
-        assertThat(((Number) fullCounts.get("filesSkippedFailed")).intValue()).isEqualTo(5);
-        List<String> fullRunDiffs = jdbc.queryForList(
-            "SELECT difference FROM sn_legacy.migration_diff "
-                + "WHERE run_id = (SELECT MAX(id) FROM sn_legacy.migration_run WHERE step_name = '06-files')",
-            String.class);
-        assertThat(fullRunDiffs).contains(
-            "TYPE_NOT_ALLOWED", "FILE_TOO_LARGE", "HTTP_NOT_FOUND", "INVALID_URL", "UNMATCHED_LOAN_DOCUMENT");
+        // I8: HTML page, oversized PDF, 404, external non-HTTPS link, empty download, owner not migrated,
+        // blank shop type and unmatched loan_document are skipped and listed; never a placeholder row
+        assertThat(((Number) fullCounts.get("filesSkippedFailed")).intValue()).isEqualTo(8);
+        List<Map<String, Object>> fullRunDiffs = jdbc.queryForList(
+            "SELECT legacy_key, difference FROM sn_legacy.migration_diff "
+                + "WHERE run_id = (SELECT MAX(id) FROM sn_legacy.migration_run WHERE step_name = '06-files')");
+        assertThat(fullRunDiffs).extracting(m -> m.get("legacy_key") + "=" + m.get("difference")).contains(
+            "LF-5=TYPE_NOT_ALLOWED", "LF-6=FILE_TOO_LARGE", "LF-7=HTTP_NOT_FOUND", "LF-8=INVALID_URL",
+            "LF-9=EMPTY_FILE", "LF-10=MISSING_APPLICATION", "SVF-2=UNKNOWN_FILE_TYPE", "LD-2=UNMATCHED_LOAN_DOCUMENT");
+        for (String skippedKey : List.of("5", "6", "7", "8", "9", "10")) {
+            assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sn_business.customer_file WHERE migrated_from = ?", Integer.class, skippedKey)).isZero();
+            assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sn_business.application_file WHERE migrated_from = ?", Integer.class, "LF-" + skippedKey)).isZero();
+        }
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_business.application_file WHERE migrated_from = 'SVF-2'", Integer.class)).isZero();
+
+        // I8: the owners of skipped files stay migrated
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_business.loan_application WHERE migrated_from IN ('1', '2')", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_business.customer WHERE migrated_from = '1'", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_group.member_loan_application WHERE migrated_from = '1'", Integer.class)).isEqualTo(1);
     }
 
     @Test
     @Order(3)
-    void i8_reRunningFilesStepIsIdempotentWithZeroNewCopies() {
+    void i9_secondRunDownloadsNothingAgainAndAddsNoRow() {
         int custBefore = jdbc.queryForObject("SELECT COUNT(*) FROM sn_business.customer_file", Integer.class);
         int appBefore = jdbc.queryForObject("SELECT COUNT(*) FROM sn_business.application_file", Integer.class);
         int memBefore = jdbc.queryForObject("SELECT COUNT(*) FROM sn_group.member_file", Integer.class);
         int docBefore = jdbc.queryForObject("SELECT COUNT(*) FROM sn_group.loan_document", Integer.class);
+        int goodGetsBefore = goodFileGets.get();
 
         Map<String, Object> secondRun = coordinator.migrateFiles("FULL", "ALL", 50);
         assertThat(((Number) secondRun.get("filesCopied")).intValue()).isEqualTo(0);
         assertThat(((Number) secondRun.get("filesSkippedExisting")).intValue()).isEqualTo(9);
+
+        // No copied file is downloaded a second time (the bad links are tried again, and skipped again)
+        assertThat(goodFileGets.get()).isEqualTo(goodGetsBefore);
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sn_business.customer_file", Integer.class)).isEqualTo(custBefore);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sn_business.application_file", Integer.class)).isEqualTo(appBefore);
@@ -281,7 +365,7 @@ class FileMigrationIntegrationTest {
 
     @Test
     @Order(4)
-    void i9_storedFileIsDeletedWhenDbInsertFails() {
+    void section8_storedFileIsDeletedWhenDbInsertFails() {
         DownloadResult downloaded = fileSupport.downloadAndStore(
             "LF-ROLLBACK", FileCategory.CUSTOMER_DOCUMENT, baseUrl + "/" + SECRET_PATH_TOKEN + "/valid.png", "roll.png");
         assertThat(downloaded.success()).isTrue();
@@ -323,17 +407,23 @@ class FileMigrationIntegrationTest {
 
         if (path.endsWith("/valid.jpg") || path.endsWith("/" + SECRET_NAME_TOKEN + ".jpg")) {
             payload = SAMPLE_JPEG;
+            countGoodGet(method);
         } else if (path.endsWith("/valid.png")) {
             payload = SAMPLE_PNG;
+            countGoodGet(method);
         } else if (path.endsWith("/valid.pdf")) {
             payload = SAMPLE_PDF;
+            countGoodGet(method);
         } else if (path.endsWith("/flaky.jpg")) {
             if ("GET".equals(method) && flakyAttempts.incrementAndGet() <= 2) {
                 status = 503;
                 payload = "unavailable".getBytes(StandardCharsets.US_ASCII);
             } else {
                 payload = SAMPLE_JPEG;
+                countGoodGet(method);
             }
+        } else if (path.endsWith("/empty.jpg")) {
+            payload = new byte[0];
         } else if (path.endsWith("/bad_html.jpg")) {
             payload = "<html><body>bad</body></html>".getBytes(StandardCharsets.US_ASCII);
         } else if (path.endsWith("/oversize.pdf")) {
@@ -358,6 +448,28 @@ class FileMigrationIntegrationTest {
             }
         }
         ex.close();
+    }
+
+    private static void countGoodGet(String method) {
+        if ("GET".equals(method)) {
+            goodFileGets.incrementAndGet();
+        }
+    }
+
+    /** {@code TINYINT(1)} comes back as {@link Boolean} from the MySQL driver, {@code BIT}/{@code INT} as a number. */
+    private static int activeFlag(Object value) {
+        if (value instanceof Boolean b) {
+            return b ? 1 : 0;
+        }
+        return ((Number) value).intValue();
+    }
+
+    private static String sha256Hex(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException ex) {
+            throw new AssertionError(ex);
+        }
     }
 
     private static void seedTargetsAndLegacyFiles() {
@@ -444,10 +556,19 @@ class FileMigrationIntegrationTest {
         jdbc.execute("CREATE TABLE sn_legacy.nominee_files ("
             + "id BIGINT PRIMARY KEY, nominee_id BIGINT NOT NULL, file_type VARCHAR(60) NOT NULL, "
             + "file_url VARCHAR(1000) NOT NULL, file_name VARCHAR(255) NULL, uploaded_at DATETIME NULL)");
+        // Legacy group table as be-gl LoanDocument maps it: no owner column, type in document_type
         jdbc.execute("CREATE TABLE sn_legacy.loan_documents ("
-            + "id BIGINT PRIMARY KEY, member_loan_id VARCHAR(255) NOT NULL, applies_to VARCHAR(30) NULL, "
-            + "file_type VARCHAR(60) NOT NULL, verification_status VARCHAR(30) NULL, verified_by VARCHAR(50) NULL, "
-            + "verified_at DATETIME NULL, remarks VARCHAR(300) NULL)");
+            + "id BIGINT PRIMARY KEY, loan_document_id VARCHAR(255) NULL, member_loan_id VARCHAR(255) NOT NULL, "
+            + "document_type VARCHAR(60) NOT NULL, document_url VARCHAR(1000) NULL, verification_status VARCHAR(30) NULL, "
+            + "verified_by VARCHAR(50) NULL, remarks VARCHAR(300) NULL, uploaded_at DATETIME NULL, verified_at DATETIME NULL)");
+
+        // A file uploaded through the application and removed by a user: rule 13 must leave it alone
+        jdbc.update("INSERT INTO sn_business.customer_file "
+            + "(customer_id, file_type, storage_key, file_name, content_type, size_bytes, original_size_bytes, sha256, "
+            + "uploaded_at, active, removed_at, removed_by, remove_reason, migrated_from, created_at, created_by) "
+            + "VALUES (?, 'PHOTO', ?, 'user_photo.jpg', 'image/jpeg', 17, 17, ?, '2026-02-01 10:00:00', 0, "
+            + "'2026-02-02 10:00:00', 1, 'removed by the user', NULL, NOW(3), 1)",
+            custId, USER_REMOVED_KEY, sha256Hex(SAMPLE_JPEG));
 
         jdbc.update("INSERT INTO sn_legacy.loan_files VALUES "
             + "(1, 1, 'BORROWER_PHOTO', ?, ?, '2026-01-10 10:00:00'), "
@@ -457,16 +578,23 @@ class FileMigrationIntegrationTest {
             + "(5, 1, 'BUSINESS_PROOF_FILE', ?, 'bad_html.jpg', '2026-01-10 10:00:00'), "
             + "(6, 1, 'PAN', ?, 'oversize.pdf', '2026-01-10 10:00:00'), "
             + "(7, 1, 'SIGNATURE', ?, 'missing.jpg', '2026-01-10 10:00:00'), "
-            + "(8, 1, 'BANK_STATEMENT', 'http://external-insecure.example.test/raw.pdf', 'ext.pdf', '2026-01-10 10:00:00')",
+            + "(8, 1, 'BANK_STATEMENT', 'http://external-insecure.example.test/raw.pdf', 'ext.pdf', '2026-01-10 10:00:00'), "
+            + "(9, 1, 'ADDRESS_PROOF_FILE', ?, 'empty.jpg', '2026-01-10 10:00:00'), "
+            + "(10, 99, 'PAN', ?, 'orphan.jpg', '2026-01-10 10:00:00')",
             baseUrl + "/" + SECRET_PATH_TOKEN + "/" + SECRET_NAME_TOKEN + ".jpg", SECRET_NAME_TOKEN + ".jpg",
             baseUrl + "/" + SECRET_PATH_TOKEN + "/valid.png",
             baseUrl + "/" + SECRET_PATH_TOKEN + "/flaky.jpg",
             baseUrl + "/" + SECRET_PATH_TOKEN + "/valid.pdf",
             baseUrl + "/" + SECRET_PATH_TOKEN + "/bad_html.jpg",
             baseUrl + "/" + SECRET_PATH_TOKEN + "/oversize.pdf",
-            baseUrl + "/" + SECRET_PATH_TOKEN + "/missing_404.jpg");
+            baseUrl + "/" + SECRET_PATH_TOKEN + "/missing_404.jpg",
+            baseUrl + "/" + SECRET_PATH_TOKEN + "/empty.jpg",
+            baseUrl + "/" + SECRET_PATH_TOKEN + "/valid.jpg");
 
-        jdbc.update("INSERT INTO sn_legacy.shop_verification_files VALUES (1, 1, 'SHOP_FRONT_PHOTO', ?, 'shop.jpg', '2026-01-10 11:00:00')",
+        jdbc.update("INSERT INTO sn_legacy.shop_verification_files VALUES "
+            + "(1, 1, 'SHOP_FRONT_PHOTO', ?, 'shop.jpg', '2026-01-10 11:00:00'), "
+            + "(2, 1, '', ?, 'shop_untyped.jpg', '2026-01-10 11:05:00')",
+            baseUrl + "/" + SECRET_PATH_TOKEN + "/valid.jpg",
             baseUrl + "/" + SECRET_PATH_TOKEN + "/valid.jpg");
         jdbc.update("INSERT INTO sn_legacy.disbursement_files VALUES (1, 1, 'DISBURSEMENT_RECEIPT', ?, 'receipt.pdf', '2026-01-10 12:00:00')",
             baseUrl + "/" + SECRET_PATH_TOKEN + "/valid.pdf");
@@ -474,8 +602,10 @@ class FileMigrationIntegrationTest {
             baseUrl + "/" + SECRET_PATH_TOKEN + "/valid.jpg");
         jdbc.update("INSERT INTO sn_legacy.nominee_files VALUES (1, 1, 'NOMINEE_AADHAR', ?, 'nom.png', '2026-01-10 10:00:00')",
             baseUrl + "/" + SECRET_PATH_TOKEN + "/valid.png");
-        jdbc.update("INSERT INTO sn_legacy.loan_documents VALUES "
-            + "(1, 'ML-SYN-F1', 'MEMBER', 'MEMBER_PHOTO', 'VERIFIED', NULL, '2026-01-11 09:00:00', NULL), "
-            + "(2, 'ML-SYN-F1', 'MEMBER', 'MEMBER_PAN', 'PENDING', NULL, NULL, NULL)");
+        jdbc.update("INSERT INTO sn_legacy.loan_documents "
+            + "(id, loan_document_id, member_loan_id, document_type, document_url, verification_status, verified_by, remarks, uploaded_at, verified_at) VALUES "
+            + "(1, 'LDOC-1', 'ML-SYN-F1', 'MEMBER_PHOTO', ?, 'VERIFIED', NULL, NULL, '2026-01-10 10:00:00', '2026-01-11 09:00:00'), "
+            + "(2, 'LDOC-2', 'ML-SYN-F1', 'MEMBER_PAN', ?, 'PENDING', NULL, NULL, '2026-01-10 10:00:00', NULL)",
+            baseUrl + "/" + SECRET_PATH_TOKEN + "/valid.jpg", baseUrl + "/" + SECRET_PATH_TOKEN + "/valid.pdf");
     }
 }

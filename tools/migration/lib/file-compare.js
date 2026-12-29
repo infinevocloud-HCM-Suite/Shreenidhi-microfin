@@ -25,15 +25,132 @@ async function safeCount(pool, sql, args = []) {
   return Number(Object.values(row)[0] || 0);
 }
 
-async function groupByType(pool, schema, table, cols) {
+async function groupByType(pool, schema, table, cols, migratedOnly = false) {
   const typeCol = pickCol(cols, 'file_type', 'document_type', 'doc_type', 'type');
   if (!typeCol) return {};
+  const where = migratedOnly ? ' WHERE migrated_from IS NOT NULL' : '';
   const [rows] = await pool.query(
-    `SELECT UPPER(COALESCE(${typeCol}, 'UNKNOWN')) AS ft, COUNT(*) AS cnt FROM ${schema}.${table} GROUP BY ft`
+    `SELECT UPPER(COALESCE(${typeCol}, 'UNKNOWN')) AS ft, COUNT(*) AS cnt FROM ${schema}.${table}${where} GROUP BY ft`
   );
   const out = {};
   for (const r of rows) out[String(r.ft)] = Number(r.cnt);
   return out;
+}
+
+
+// ---- T-29 rule 12 map, mirrored from BusinessFileCopySupport / GroupFileCopySupport (compare only, rule 19) ----
+
+const SKIP_KINDS = ['FILE_SKIPPED', 'FILE_PREREQ_MISSING', 'FILE_UNKNOWN_TYPE'];
+
+function mapLoanFileType(raw) {
+  const u = String(raw || '').trim().toUpperCase();
+  const applicant = {
+    BORROWER_PHOTO: 'PHOTO', PHOTO: 'PHOTO', APPLICANT_PHOTO: 'PHOTO',
+    AADHAR: 'AADHAAR', AADHAAR: 'AADHAAR', APPLICANT_AADHAR: 'AADHAAR', APPLICANT_AADHAAR: 'AADHAAR',
+    PAN: 'PAN', PAN_CARD: 'PAN', APPLICANT_PAN: 'PAN',
+    ADDRESS_PROOF_FILE: 'ADDRESS_PROOF', ADDRESS_PROOF: 'ADDRESS_PROOF',
+    SIGNATURE: 'SIGNATURE', APPLICANT_SIGNATURE: 'SIGNATURE',
+    BANK_STATEMENT: 'BANK_STATEMENT',
+    SIGNED_CHEQUES: 'CHEQUE', CHEQUE: 'CHEQUE', SIGNED_CHEQUE: 'CHEQUE',
+    BUSINESS_PROOF_FILE: 'OTHER', BUSINESS_PROOF: 'OTHER', OTHER: 'OTHER'
+  };
+  if (applicant[u]) return { table: 'customer_file', appliesTo: 'CUSTOMER', fileType: applicant[u] };
+  const g = /^GUARANTOR[12]_(AADHAR|AADHAAR|SIGNATURE|PHOTO|PAN)$/.exec(u);
+  if (g) {
+    const t = g[1] === 'AADHAR' ? 'AADHAAR' : g[1];
+    return { table: 'application_file', appliesTo: 'GUARANTOR', fileType: t };
+  }
+  return null;
+}
+
+function mapShopFileType(raw) {
+  const u = String(raw || '').trim().toUpperCase();
+  if (!u) return null;
+  if (u.includes('INTERIOR') || u.includes('INSIDE')) return { table: 'application_file', appliesTo: 'SHOP', fileType: 'SHOP_INSIDE' };
+  if (u.includes('FRONT')) return { table: 'application_file', appliesTo: 'SHOP', fileType: 'SHOP_FRONT' };
+  return null;
+}
+
+function mapGroupFileType(raw, appliesTo) {
+  const u = String(raw || '').trim().toUpperCase();
+  let t = 'OTHER';
+  if (u.includes('PHOTO')) t = 'PHOTO';
+  else if (u.includes('AADHAR') || u.includes('AADHAAR')) t = 'AADHAAR';
+  else if (u.includes('PAN')) t = 'PAN';
+  else if (u.includes('ADDRESS')) t = 'ADDRESS_PROOF';
+  else if (u.includes('SIGNATURE')) t = 'SIGNATURE';
+  return { table: 'member_file', appliesTo, fileType: t };
+}
+
+const BUSINESS_SOURCES = [
+  { table: 'loan_files', prefix: 'LF-', map: mapLoanFileType },
+  { table: 'shop_verification_files', prefix: 'SVF-', map: mapShopFileType },
+  { table: 'disbursement_files', prefix: 'DF-', map: () => ({ table: 'application_file', appliesTo: 'DISBURSEMENT', fileType: 'OTHER' }) }
+];
+const GROUP_SOURCES = [
+  { table: 'member_files', prefix: 'M-', map: (raw) => mapGroupFileType(raw, 'MEMBER') },
+  { table: 'nominee_files', prefix: 'N-', map: (raw) => mapGroupFileType(raw, 'NOMINEE') }
+];
+
+function typeKey(m) {
+  return `${m.table}|${m.appliesTo}|${m.fileType}`;
+}
+
+/** Expected rows per (target table, applies_to, file_type): legacy rows per type minus the ones skipped in the file run. */
+async function expectedByTargetType(pool, sources, loanType, fileRunId) {
+  const expected = {};
+  for (const src of sources) {
+    if (!(await tableExists(pool, 'sn_legacy', src.table))) continue;
+    const cols = await columnSet(pool, 'sn_legacy', src.table);
+    const typeCol = pickCol(cols, 'file_type', 'document_type', 'doc_type', 'type');
+    const typeExpr = typeCol ? `UPPER(COALESCE(f.${typeCol}, ''))` : `''`;
+    const [legacyRows] = await pool.query(
+      `SELECT ${typeExpr} AS ft, COUNT(*) AS cnt FROM sn_legacy.${src.table} f GROUP BY ft`
+    );
+    const [skippedRows] = await pool.query(
+      `SELECT ${typeExpr} AS ft, COUNT(DISTINCT d.legacy_key) AS cnt
+         FROM sn_legacy.migration_diff d
+         JOIN sn_legacy.${src.table} f ON d.legacy_key = CONCAT(?, f.id)
+        WHERE d.run_id = ? AND d.loan_type = ? AND d.entity_kind IN (?, ?, ?)
+        GROUP BY ft`,
+      [src.prefix, fileRunId, loanType, ...SKIP_KINDS]
+    );
+    const skippedByType = {};
+    for (const r of skippedRows) skippedByType[String(r.ft)] = Number(r.cnt);
+    for (const r of legacyRows) {
+      const m = src.map(r.ft);
+      if (!m) continue; // unknown legacy type: skipped and listed by the Java step, nothing expected
+      const k = typeKey(m);
+      expected[k] = (expected[k] || 0) + Number(r.cnt) - (skippedByType[String(r.ft)] || 0);
+    }
+  }
+  return expected;
+}
+
+/** Migrated rows per (target table, applies_to, file_type). */
+async function actualByTargetType(pool, schema, table, hasAppliesTo) {
+  const appliesExpr = hasAppliesTo ? 'applies_to' : `'CUSTOMER'`;
+  const [rows] = await pool.query(
+    `SELECT ${appliesExpr} AS at, file_type AS ft, COUNT(*) AS cnt
+       FROM ${schema}.${table} WHERE migrated_from IS NOT NULL GROUP BY at, ft`
+  );
+  const out = {};
+  for (const r of rows) out[`${table}|${r.at}|${r.ft}`] = Number(r.cnt);
+  return out;
+}
+
+async function comparePerType(pool, runId, loanType, expected, actual, bump, isTrial) {
+  const perType = {};
+  const keys = new Set([...Object.keys(expected), ...Object.keys(actual)]);
+  for (const k of [...keys].sort()) {
+    const exp = expected[k] || 0;
+    const act = actual[k] || 0;
+    perType[k] = { expected: exp, migrated: act };
+    if (!isTrial && exp !== act) {
+      bump((await recordDiff(pool, runId, loanType, 'FILE_TYPE_COUNT', k, 'files', String(exp), String(act))).status);
+    }
+  }
+  return perType;
 }
 
 async function compareFiles(pool, runId, loanType, bump) {
@@ -57,6 +174,7 @@ async function compareFiles(pool, runId, loanType, bump) {
     legacyFilesByType: {},
     targetFilesByTable: {},
     targetFilesByType: {},
+    filesByTargetType: {},
     filesSkippedByReason: {},
     totalBytesCopied: 0
   };
@@ -86,8 +204,16 @@ async function compareFiles(pool, runId, loanType, bump) {
     result.targetFilesByTable.customer_file = custCount;
     result.targetFilesByTable.application_file = appFileCount;
 
-    result.targetFilesByType.customer_file = await groupByType(pool, 'sn_business', 'customer_file', new Set(['file_type']));
-    result.targetFilesByType.application_file = await groupByType(pool, 'sn_business', 'application_file', new Set(['file_type']));
+    result.targetFilesByType.customer_file = await groupByType(pool, 'sn_business', 'customer_file', new Set(['file_type']), true);
+    result.targetFilesByType.application_file = await groupByType(pool, 'sn_business', 'application_file', new Set(['file_type']), true);
+
+    // Rule 19: count per legacy table and type against the new tables (rule 12 map)
+    const bizExpected = await expectedByTargetType(pool, BUSINESS_SOURCES, 'BUSINESS', latestRunId);
+    const bizActual = {
+      ...(await actualByTargetType(pool, 'sn_business', 'customer_file', false)),
+      ...(await actualByTargetType(pool, 'sn_business', 'application_file', true))
+    };
+    Object.assign(result.filesByTargetType, await comparePerType(pool, runId, 'BUSINESS', bizExpected, bizActual, bump, isTrial));
 
     businessBytes = await safeCount(
       pool,
@@ -130,7 +256,11 @@ async function compareFiles(pool, runId, loanType, bump) {
     const docCount = await safeCount(pool, `SELECT COUNT(*) FROM sn_group.loan_document WHERE migrated_from IS NOT NULL`);
     result.targetFilesByTable.member_file = memFileCount;
     result.targetFilesByTable.loan_document = docCount;
-    result.targetFilesByType.member_file = await groupByType(pool, 'sn_group', 'member_file', new Set(['file_type']));
+    result.targetFilesByType.member_file = await groupByType(pool, 'sn_group', 'member_file', new Set(['file_type']), true);
+
+    const grpExpected = await expectedByTargetType(pool, GROUP_SOURCES, 'GROUP', latestRunId);
+    const grpActual = await actualByTargetType(pool, 'sn_group', 'member_file', true);
+    Object.assign(result.filesByTargetType, await comparePerType(pool, runId, 'GROUP', grpExpected, grpActual, bump, isTrial));
 
     groupBytes = await safeCount(
       pool,
@@ -179,4 +309,4 @@ async function compareFiles(pool, runId, loanType, bump) {
   return result;
 }
 
-module.exports = { compareFiles };
+module.exports = { compareFiles, mapLoanFileType, mapShopFileType, mapGroupFileType };

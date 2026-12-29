@@ -31,6 +31,9 @@ class BusinessFileTypeUnitTest {
         assertThat(BusinessFileCopySupport.mapShopFileType("SHOP_FRONT_PHOTO")).isEqualTo("SHOP_FRONT");
         assertThat(BusinessFileCopySupport.mapShopFileType("SHOP_INTERIOR_PHOTO")).isEqualTo("SHOP_INSIDE");
         assertThat(BusinessFileCopySupport.mapShopFileType("SHOP_INSIDE_PHOTO")).isEqualTo("SHOP_INSIDE");
-        assertThat(BusinessFileCopySupport.mapShopFileType("OTHER_PHOTO")).isEqualTo("OTHER");
+        // Rule 15: an unknown or blank shop type is skipped and listed, never defaulted
+        assertThat(BusinessFileCopySupport.mapShopFileType("OTHER_PHOTO")).isNull();
+        assertThat(BusinessFileCopySupport.mapShopFileType("")).isNull();
+        assertThat(BusinessFileCopySupport.mapShopFileType(null)).isNull();
     }
 }

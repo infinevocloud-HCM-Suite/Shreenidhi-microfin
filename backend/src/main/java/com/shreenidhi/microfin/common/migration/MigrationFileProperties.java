@@ -24,8 +24,8 @@ public class MigrationFileProperties {
     /** Fixed worker pool size for parallel downloads (T-29 §8). */
     private int threads = 4;
 
-    /** Retry attempts after initial failure for transient HTTP/IO errors (T-29 §8). */
-    private int maxRetries = 3;
+    /** Retries after the first failed attempt for transient HTTP/IO errors: 2 retries = "3 tries" (T-29 §8). */
+    private int maxRetries = 2;
 
     /** Base delay between retries in milliseconds. */
     private long retryDelayMs = 300L;

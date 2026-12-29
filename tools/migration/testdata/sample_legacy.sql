@@ -588,16 +588,20 @@ CREATE TABLE `nominee_files` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- Columns as be-gl model/groupLoans/LoanDocument.java maps them (no owner column; the owner follows from the type)
 CREATE TABLE `loan_documents` (
   `id` bigint NOT NULL AUTO_INCREMENT,
-  `member_loan_id` varchar(255) NOT NULL,
-  `applies_to` varchar(30) DEFAULT NULL,
-  `file_type` varchar(60) NOT NULL,
-  `verification_status` varchar(30) DEFAULT NULL,
-  `verified_by` varchar(50) DEFAULT NULL,
-  `verified_at` datetime DEFAULT NULL,
-  `remarks` varchar(300) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  `loan_document_id` varchar(255) DEFAULT NULL,
+  `member_loan_id` varchar(255) DEFAULT NULL,
+  `document_type` varchar(60) DEFAULT NULL,
+  `document_url` varchar(1000) DEFAULT NULL,
+  `verification_status` varchar(255) DEFAULT NULL,
+  `verified_by` varchar(255) DEFAULT NULL,
+  `remarks` varchar(255) DEFAULT NULL,
+  `uploaded_at` datetime(6) DEFAULT NULL,
+  `verified_at` datetime(6) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_loan_documents_doc_id` (`loan_document_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- Synthetic sample rows
