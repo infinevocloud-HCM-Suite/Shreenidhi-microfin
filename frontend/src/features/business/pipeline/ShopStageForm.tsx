@@ -200,7 +200,7 @@ export function ShopStageForm({ application, shop, onUpdated, onConflict }: Prop
               >
                 {REJECT_CAUSES.map((c) => (
                   <MenuItem key={c} value={c}>
-                    {c}
+                    {t(`pipeline:shop.cause${c}`)}
                   </MenuItem>
                 ))}
               </Select>
@@ -220,7 +220,7 @@ export function ShopStageForm({ application, shop, onUpdated, onConflict }: Prop
           <Button
             variant="contained"
             onClick={handleSubmit}
-            disabled={submitting}
+            disabled={submitting || remarks.trim().length < 5}
             data-testid="submit-shop-verification"
           >
             {t('pipeline:shop.submit')}

@@ -534,8 +534,9 @@ export function ApplyStageForm({ open, editing, onClose, onSaved, onConflict }: 
               fullWidth
             />
             <FormControl size="small" fullWidth>
-              <InputLabel>{t('pipeline:apply.tenure')}</InputLabel>
+              <InputLabel id="apply-tenure-label">{t('pipeline:apply.tenure')}</InputLabel>
               <Select
+                labelId="apply-tenure-label"
                 label={t('pipeline:apply.tenure')}
                 value={tenureMonths}
                 onChange={(e) => setTenureMonths(e.target.value as number)}
@@ -556,7 +557,7 @@ export function ApplyStageForm({ open, editing, onClose, onSaved, onConflict }: 
               >
                 {allowedFrequencies.map((f) => (
                   <MenuItem key={f} value={f}>
-                    {f}
+                    {t(`pipeline:apply.frequency${f}`)}
                   </MenuItem>
                 ))}
               </Select>
@@ -580,8 +581,8 @@ export function ApplyStageForm({ open, editing, onClose, onSaved, onConflict }: 
                   value={rateBasis}
                   onChange={(e) => setRateBasis(e.target.value as RateBasis)}
                 >
-                  <MenuItem value="MONTHLY">MONTHLY</MenuItem>
-                  <MenuItem value="ANNUAL">ANNUAL</MenuItem>
+                  <MenuItem value="MONTHLY">{t('pipeline:apply.rateBasisMONTHLY')}</MenuItem>
+                  <MenuItem value="ANNUAL">{t('pipeline:apply.rateBasisANNUAL')}</MenuItem>
                 </Select>
               </FormControl>
             </Stack>

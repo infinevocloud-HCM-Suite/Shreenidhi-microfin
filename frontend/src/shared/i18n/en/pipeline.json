@@ -103,7 +103,7 @@
     "guarantorRelationOther": "Other Relation",
     "guarantorOccupation": "Occupation",
     "guarantorAddress": "Address",
-    "guarantorFiles": "Guarantor Documents",
+    "guarantorFiles": "Guarantor Aadhaar document",
     "applicantKycFiles": "Applicant KYC Files",
     "customerNotActive": "Only ACTIVE customers can apply for a loan.",
     "fileType": "Document Type",
@@ -111,7 +111,13 @@
     "submit": "Submit Application",
     "resubmit": "Resubmit Application",
     "created": "Application {{number}} submitted.",
-    "updated": "Application {{number}} resubmitted."
+    "updated": "Application {{number}} resubmitted.",
+    "frequencyDAILY": "Daily",
+    "frequencyWEEKLY": "Weekly",
+    "frequencyFORTNIGHTLY": "Fortnightly",
+    "frequencyMONTHLY": "Monthly",
+    "rateBasisMONTHLY": "Per month",
+    "rateBasisANNUAL": "Per annum"
   },
   "documents": {
     "title": "Document Verification",
@@ -147,7 +153,12 @@
     "reject": "Reject Application",
     "history": "Call Attempts",
     "attemptLine": "#{{attemptNo}} {{person}} ({{phone}}) — {{result}} · {{date}} · {{caller}}",
-    "saved": "Tele-verification updated."
+    "saved": "Tele-verification updated.",
+    "resultVERIFIED": "Verified",
+    "resultNO_ANSWER": "No answer",
+    "resultWRONG_NUMBER": "Wrong number",
+    "resultREFUSED": "Refused",
+    "resultCALLBACK": "Call back later"
   },
   "fee": {
     "title": "Processing Fee",
@@ -184,7 +195,13 @@
     "submit": "Submit Shop Verification",
     "rounds": "Previous Rounds",
     "roundLine": "#{{roundNo}} {{result}} ({{date}}) · {{user}}: {{remarks}}",
-    "saved": "Shop verification recorded."
+    "saved": "Shop verification recorded.",
+    "causeSHOP_NOT_FOUND": "Shop not found",
+    "causeCLOSED_PERMANENTLY": "Closed permanently",
+    "causeADDRESS_MISMATCH": "Address mismatch",
+    "causeBUSINESS_MISMATCH": "Business does not match application",
+    "causeINSUFFICIENT_STOCK": "Insufficient stock",
+    "causeOTHER": "Other"
   },
   "disbursement": {
     "title": "Disbursement",

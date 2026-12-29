@@ -95,8 +95,8 @@ export function FeeStageForm({ application, fee, backdateLimitDays, onUpdated, o
       await pipelineApi.actFee(application.id, {
         version: fee.version,
         action,
-        feePercent: canOverride ? Number(feePercent) : undefined,
-        amountPaid: action === 'PAY' ? (canOverride ? Number(amountPaid) : fee.totalDue) : undefined,
+        feePercent: action === 'PAY' && canOverride ? feePercent.trim() : undefined,
+        amountPaid: action === 'PAY' ? (canOverride ? amountPaid.trim() : String(fee.totalDue)) : undefined,
         paidOn: action === 'PAY' ? paidOn : undefined,
         paymentMode: action === 'PAY' ? paymentMode : undefined,
         paymentReference: action === 'PAY' && paymentReference.trim() ? paymentReference.trim() : undefined,

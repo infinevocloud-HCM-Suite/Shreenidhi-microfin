@@ -103,7 +103,7 @@
     "guarantorRelationOther": "ಇತರೆ ಸಂಬಂಧ",
     "guarantorOccupation": "ವೃತ್ತಿ",
     "guarantorAddress": "ವಿಳಾಸ",
-    "guarantorFiles": "ಜಾಮೀನುದಾರ ದಾಖಲೆಗಳು",
+    "guarantorFiles": "ಜಾಮೀನುದಾರರ ಆಧಾರ್ ದಾಖಲೆ",
     "applicantKycFiles": "ಅರ್ಜಿದಾರ KYC ಫೈಲ್‌ಗಳು",
     "customerNotActive": "ACTIVE ಗ್ರಾಹಕರು ಮಾತ್ರ ಸಾಲಕ್ಕೆ ಅರ್ಜಿ ಸಲ್ಲಿಸಬಹುದು.",
     "fileType": "ದಾಖಲೆ ಪ್ರಕಾರ",
@@ -111,7 +111,13 @@
     "submit": "ಅರ್ಜಿ ಸಲ್ಲಿಸಿ",
     "resubmit": "ಅರ್ಜಿ ಮರುಸಲ್ಲಿಸಿ",
     "created": "ಅರ್ಜಿ {{number}} ಸಲ್ಲಿಸಲಾಗಿದೆ.",
-    "updated": "ಅರ್ಜಿ {{number}} ಮರುಸಲ್ಲಿಸಲಾಗಿದೆ."
+    "updated": "ಅರ್ಜಿ {{number}} ಮರುಸಲ್ಲಿಸಲಾಗಿದೆ.",
+    "frequencyDAILY": "ದೈನಂದಿನ",
+    "frequencyWEEKLY": "ವಾರಕ್ಕೊಮ್ಮೆ",
+    "frequencyFORTNIGHTLY": "ಹದಿನೈದು ದಿನಕ್ಕೊಮ್ಮೆ",
+    "frequencyMONTHLY": "ಮಾಸಿಕ",
+    "rateBasisMONTHLY": "ತಿಂಗಳಿಗೆ",
+    "rateBasisANNUAL": "ವರ್ಷಕ್ಕೆ"
   },
   "documents": {
     "title": "ದಾಖಲೆ ಪರಿಶೀಲನೆ",
@@ -147,7 +153,12 @@
     "reject": "ಅರ್ಜಿ ತಿರಸ್ಕರಿಸಿ",
     "history": "ಕರೆ ಪ್ರಯತ್ನಗಳು",
     "attemptLine": "#{{attemptNo}} {{person}} ({{phone}}) — {{result}} · {{date}} · {{caller}}",
-    "saved": "ಟೆಲಿ ಪರಿಶೀಲನೆ ನವೀಕರಿಸಲಾಗಿದೆ."
+    "saved": "ಟೆಲಿ ಪರಿಶೀಲನೆ ನವೀಕರಿಸಲಾಗಿದೆ.",
+    "resultVERIFIED": "ಪರಿಶೀಲಿಸಲಾಗಿದೆ",
+    "resultNO_ANSWER": "ಉತ್ತರವಿಲ್ಲ",
+    "resultWRONG_NUMBER": "ತಪ್ಪು ಸಂಖ್ಯೆ",
+    "resultREFUSED": "ನಿರಾಕರಿಸಲಾಗಿದೆ",
+    "resultCALLBACK": "ನಂತರ ಮರು ಕರೆ"
   },
   "fee": {
     "title": "ಪ್ರಕ್ರಿಯೆ ಶುಲ್ಕ",
@@ -184,7 +195,13 @@
     "submit": "ಅಂಗಡಿ ಪರಿಶೀಲನೆ ಸಲ್ಲಿಸಿ",
     "rounds": "ಹಿಂದಿನ ಸುತ್ತುಗಳು",
     "roundLine": "#{{roundNo}} {{result}} ({{date}}) · {{user}}: {{remarks}}",
-    "saved": "ಅಂಗಡಿ ಪರಿಶೀಲನೆ ದಾಖಲಾಗಿದೆ."
+    "saved": "ಅಂಗಡಿ ಪರಿಶೀಲನೆ ದಾಖಲಾಗಿದೆ.",
+    "causeSHOP_NOT_FOUND": "ಅಂಗಡಿ ಕಂಡುಬಂದಿಲ್ಲ",
+    "causeCLOSED_PERMANENTLY": "ಶಾಶ್ವತವಾಗಿ ಮುಚ್ಚಲಾಗಿದೆ",
+    "causeADDRESS_MISMATCH": "ವಿಳಾಸ ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ",
+    "causeBUSINESS_MISMATCH": "ವ್ಯವಹಾರ ಅರ್ಜಿಗೆ ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ",
+    "causeINSUFFICIENT_STOCK": "ಸಾಕಷ್ಟು ದಾಸ್ತಾನು ಇಲ್ಲ",
+    "causeOTHER": "ಇತರೆ"
   },
   "disbursement": {
     "title": "ವಿತರಣೆ",

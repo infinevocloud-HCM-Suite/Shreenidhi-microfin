@@ -70,6 +70,7 @@ export function DisbursementStageForm({ application, disbursement, feeStatus, on
     disbursedAmountNum > Number(disbursement.sanctionedAmount);
 
   useEffect(() => {
+    if (!isActionable) return;
     let active = true;
     pipelineApi
       .eligibleAgents(application.branchId)
@@ -100,7 +101,7 @@ export function DisbursementStageForm({ application, disbursement, feeStatus, on
     return () => {
       active = false;
     };
-  }, [application.branchId, disbursement.suggestedAgentUserId, t]);
+  }, [isActionable, application.branchId, disbursement.suggestedAgentUserId, t]);
 
   async function handleUploadProof() {
     if (!(pendingProof instanceof File)) return;
@@ -156,7 +157,11 @@ export function DisbursementStageForm({ application, disbursement, feeStatus, on
       <Typography variant="subtitle1" fontWeight={600}>
         {t('pipeline:disbursement.title')}
       </Typography>
-      {error && <Alert severity="error">{error}</Alert>}
+      {error && (
+        <Alert severity="error" data-testid="disbursement-stage-error">
+          {error}
+        </Alert>
+      )}
 
       <Paper variant="outlined" sx={{ p: 1.5 }}>
         <Stack spacing={0.75}>
@@ -234,8 +239,9 @@ export function DisbursementStageForm({ application, disbursement, feeStatus, on
             />
 
             <FormControl size="small" fullWidth>
-              <InputLabel>{t('pipeline:disbursement.agent')}</InputLabel>
+              <InputLabel id="disbursement-agent-label">{t('pipeline:disbursement.agent')}</InputLabel>
               <Select
+                labelId="disbursement-agent-label"
                 label={t('pipeline:disbursement.agent')}
                 value={agentId}
                 onChange={(e) => setAgentId(e.target.value as number)}

@@ -44,12 +44,10 @@ export interface StageEventView {
 }
 
 export interface StageView {
-  loanType: string;
   applicationId: number;
   currentStage: string;
   stageStatus: StageStatus;
-  applicationStatus: ApplicationStatus;
-  version: number;
+  status: ApplicationStatus;
 }
 
 export interface BusinessApplicationListRow {
@@ -310,8 +308,9 @@ export interface FeeView {
 export interface FeeActionRequest {
   version: number;
   action: FeeAction;
-  feePercent?: number;
-  amountPaid?: number;
+  /** Decimal strings: the backend parses them into BigDecimal; no client-side arithmetic. */
+  feePercent?: string;
+  amountPaid?: string;
   paidOn?: string;
   paymentMode?: string;
   paymentReference?: string;

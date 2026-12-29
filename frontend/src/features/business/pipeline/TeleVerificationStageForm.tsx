@@ -139,11 +139,11 @@ export function TeleVerificationStageForm({ application, summary, onUpdated, onC
                 value={callResult}
                 onChange={(e) => setCallResult(e.target.value as TeleCallResult)}
               >
-                <MenuItem value="VERIFIED">VERIFIED</MenuItem>
-                <MenuItem value="NO_ANSWER">NO_ANSWER</MenuItem>
-                <MenuItem value="WRONG_NUMBER">WRONG_NUMBER</MenuItem>
-                <MenuItem value="REFUSED">REFUSED</MenuItem>
-                <MenuItem value="CALLBACK">CALLBACK</MenuItem>
+                <MenuItem value="VERIFIED">{t('pipeline:tele.resultVERIFIED')}</MenuItem>
+                <MenuItem value="NO_ANSWER">{t('pipeline:tele.resultNO_ANSWER')}</MenuItem>
+                <MenuItem value="WRONG_NUMBER">{t('pipeline:tele.resultWRONG_NUMBER')}</MenuItem>
+                <MenuItem value="REFUSED">{t('pipeline:tele.resultREFUSED')}</MenuItem>
+                <MenuItem value="CALLBACK">{t('pipeline:tele.resultCALLBACK')}</MenuItem>
               </Select>
             </FormControl>
 

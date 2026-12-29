@@ -29,6 +29,7 @@ const FULL_ACTIONS = [
   'loan.rate.override',
   'loan.override_terms',
   'product.read',
+  'lookup.read',
   'customer.view',
   'customer.lookup',
   'agent_assignment.view',
@@ -373,7 +374,7 @@ test('P1: Admin opens Loan Pipeline, verifies tabs, creates application with Quo
 
   // Fill requested amount and select tenure 6 months
   await page.getByLabel('Requested Amount (₹)').fill('50000');
-  await page.getByRole('combobox').nth(2).click();
+  await page.getByLabel('Tenure (months)').click();
   await page.getByRole('option', { name: /6 months/i }).click();
   await expect(page.getByTestId('quote-box')).toBeVisible();
 
@@ -529,7 +530,10 @@ test('P2: Verifier approves Documents and completes Tele-verification', async ({
   await expect(page.getByTestId('application-detail-drawer').getByRole('button', { name: 'Reject', exact: true })).toHaveCount(0);
   await expect(page.getByTestId('tele-stage-form').getByTestId('tele-send-back')).toBeVisible();
   await expect(page.getByTestId('application-detail-drawer').getByRole('button', { name: 'Send Back', exact: true })).toHaveCount(1);
-  await page.getByTestId('tele-log-attempt').click();
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes('/tele-verification') && r.request().method() === 'POST'),
+    page.getByTestId('tele-log-attempt').click(),
+  ]);
   expect(loggedAttempt).toBe(true);
   await page.getByTestId('tele-complete').click();
   await expect(page.getByTestId('stage-history-list')).toContainText('TELE_VERIFICATION → FEE');
@@ -655,7 +659,10 @@ test('P3: Fee, Shop Verification, and Disbursement complete the loan', async ({ 
     mimeType: 'application/pdf',
     buffer: Buffer.from('%PDF-1.4\n%%EOF'),
   });
-  await page.getByTestId('upload-shop-photo').click();
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes('/files') && r.request().method() === 'POST'),
+    page.getByTestId('upload-shop-photo').click(),
+  ]);
   expect(shopPhotoUploaded).toBe(true);
   // Verify the 3 flags are checked (toggle off and back on)
   await page.getByLabel('Shop address verified').uncheck();
@@ -676,7 +683,7 @@ test('P3: Fee, Shop Verification, and Disbursement complete the loan', async ({ 
   await page.getByTestId('upload-disbursement-proof').click();
   await expect(page.getByText('Proof #99')).toBeVisible();
   expect(proofUploaded).toBe(true);
-  await page.getByTestId('disbursement-stage-form').getByRole('combobox').nth(1).click();
+  await page.getByTestId('disbursement-stage-form').getByLabel('Collection Agent').click();
   await page.getByRole('option', { name: /Meera Agent \(1\)/i }).click();
   await page.getByTestId('submit-disbursement').click();
   await expect(page.getByTestId('disbursed-loan-link')).toHaveAttribute('href', '/app/loans/901');
@@ -705,10 +712,64 @@ test('P4: View-only user sees list and details without stage action buttons', as
 test('P5: User without pipeline.application.view is redirected to /unauthorized', async ({ page }) => {
   const noPipelineActions = ['account.view', 'account.menu.view', 'home.view'];
   const currentAppRef = { value: makeAppDetail() };
-  await setupCommonMocks(page, noPipelineActions, currentAppRef);
+  const { consoleErrors, serverErrors } = await setupCommonMocks(page, noPipelineActions, currentAppRef);
 
   await page.goto('/app/pipeline');
   await expect(page).toHaveURL(/\/unauthorized/);
+  expect(consoleErrors).toEqual([]);
+  expect(serverErrors).toEqual([]);
+});
+
+test('P4b: View-only user opens a disbursed application without a permission error', async ({ page }) => {
+  // Spec §10 "Missing stage act permission": read-only summary, no agent/lookup fetches (those need
+  // agent_assignment.view / lookup.read, which this user lacks).
+  const viewOnlyActions = ['account.view', 'account.menu.view', 'pipeline.stage.view', 'pipeline.application.view'];
+  const currentAppRef = {
+    value: makeAppDetail({ currentStage: 'DISBURSEMENT', stageStatus: 'DONE', status: 'DISBURSED', version: 4 }),
+  };
+  const { consoleErrors, serverErrors } = await setupCommonMocks(page, viewOnlyActions, currentAppRef);
+  let forbiddenCalls = 0;
+  await page.route('**/api/business/agent-assignments/eligible-agents**', (route) => {
+    forbiddenCalls += 1;
+    return route.fulfill({ status: 403, json: { code: 'FORBIDDEN', message: 'Forbidden' } });
+  });
+  await page.route('**/api/lookups/PAYMENT_MODE', (route) => {
+    forbiddenCalls += 1;
+    return route.fulfill({ status: 403, json: { code: 'FORBIDDEN', message: 'Forbidden' } });
+  });
+  await page.route('**/api/business/applications/501/fee', (route) =>
+    route.fulfill({ json: { applicationId: 501, version: 2, sanctionedAmount: 50000, defaultFeePercent: 3, feePercent: 3, feePercentOverriddenBy: null, feeAmount: 1500, gstPercent: 18, gstAmount: 270, totalDue: 1770, status: 'PAID', amountPaid: 1770, paidOn: '2026-12-29', paymentMode: 'CASH', paymentReference: null, collectedBy: 1, remarks: null, chargeId: 11, receiptId: 12 } })
+  );
+  await page.route('**/api/business/applications/501/disbursement', (route) =>
+    route.fulfill({
+      json: {
+        applicationId: 501,
+        version: 4,
+        sanctionedAmount: 50000,
+        backdateLimitDays: 3,
+        suggestedAgentUserId: null,
+        feeStatus: 'PAID',
+        disbursed: true,
+        loanId: 901,
+        loanNumber: 'B001/26/00901',
+        disbursedAmount: 50000,
+        disbursedOn: '2026-12-29',
+        mode: 'CASH',
+        collectionAgentUserId: 8,
+        proofFileId: 99,
+      },
+    })
+  );
+
+  await page.goto('/app/pipeline?tab=ALL&appId=501');
+  await expect(page.getByTestId('disbursement-stage-form')).toBeVisible();
+  await expect(page.getByTestId('disbursed-loan-link')).toHaveAttribute('href', '/app/loans/901');
+  await expect(page.getByTestId('submit-disbursement')).toHaveCount(0);
+  await expect(page.getByTestId('disbursement-stage-error')).toHaveCount(0);
+  await expect(page.getByTestId('drawer-stage-error')).toHaveCount(0);
+  expect(forbiddenCalls).toBe(0);
+  expect(consoleErrors).toEqual([]);
+  expect(serverErrors).toEqual([]);
 });
 
 test('P6: Handles 409 conflict reload, clear filters on empty tab, phone layout, and hidden rate override', async ({ page }) => {

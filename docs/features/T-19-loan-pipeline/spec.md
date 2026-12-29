@@ -173,7 +173,7 @@ Frontend state & flow in `frontend/src/features/business/pipeline/`:
 | ID | Call | User/action | Expected |
 |---|---|---|---|
 | I1 | `GET /api/me/menu` | User with `pipeline.application.view` in `BUSINESS` workspace | Response includes `loan-pipeline` at `/app/pipeline`. |
-| I2 | `GET /api/me/menu` | User without `pipeline.application.view` | Response does not include `loan-pipeline`. |
+| I2 | `GET /api/me/menu` | User without `pipeline.application.view`; user with it in `GROUP` workspace | Response does not include `loan-pipeline` in either case (rule 10). |
 
 **Playwright (`frontend/e2e/T-19-loan-pipeline.spec.ts`)**
 | ID | User | Steps | Expected |
@@ -183,6 +183,9 @@ Frontend state & flow in `frontend/src/features/business/pipeline/`:
 | P3 | Fee / Shop / Disbursement user | Open application in `FEE`, pay fee; switch to `SHOP_VERIFICATION`, upload shop photo, check 3 flags, approve; switch to `DISBURSEMENT`, upload proof, select agent, disburse | Loan account created, link to `/app/loans/:loanId` shown, application moves to `DISBURSED`. |
 | P4 | View-only user (`pipeline.application.view` only) | Open `/app/pipeline` and open an application drawer | List and details load; New Application and stage action submit buttons are not shown. |
 | P5 | User without `pipeline.application.view` | Navigate directly to `/app/pipeline` | Redirected to `/unauthorized` (menu item not shown). |
+| P4b | View-only user | Open a `DISBURSED` application | Read-only disbursement summary with the loan link; no eligible-agent or lookup calls, no error alert (§10 "Missing stage act permission"). |
+| P6 | Full-pipeline user without override permissions | Edit an application and get `409`; open an empty stage tab with filters; phone viewport; open Apply | Stale-conflict banner with Reload; "Clear filters" empty state; scrollable tabs and card list; rate override fields absent (§10). |
+| P7 | Fee user with `pipeline.fee.waive` | Choose WAIVE with empty remarks; open an application whose `/fee` returns 403 | Submit disabled until remarks entered; stage fetch error shown in the drawer, not swallowed. |
 
 **Manual**
 - None (all stage forms and responsive layouts automated in Playwright).
