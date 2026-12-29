@@ -60,11 +60,7 @@
   "home": {
     "title": "Home",
     "greeting": "Welcome, {{name}}",
-    "workspaceLabel": "Active workspace",
-    "sampleAmountLabel": "Sample formatted amount",
-    "sampleDateLabel": "Sample formatted date",
-    "placeholderNote": "Platform shell is ready. Modules will appear here as features are delivered.",
-    "checkConnection": "Check connection"
+    "workspaceLabel": "Active workspace"
   },
   "unauthorized": {
     "title": "Access denied",

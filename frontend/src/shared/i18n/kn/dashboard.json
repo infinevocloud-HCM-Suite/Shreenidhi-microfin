@@ -1,0 +1,61 @@
+{
+  "asOf": "{{datetime}} ಪ್ರಕಾರ",
+  "refresh": "ರಿಫ್ರೆಶ್",
+  "retry": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
+  "noSections": "ನಿಮ್ಮ ಪಾತ್ರಕ್ಕೆ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಅಂಕಿಅಂಶಗಳಿಲ್ಲ.",
+  "availableScreens": "ಲಭ್ಯವಿರುವ ಪರದೆಗಳು",
+  "now": "ಈಗ",
+  "periodLabel": "{{from}} ರಿಂದ {{to}}",
+  "filters": {
+    "button": "ಫಿಲ್ಟರ್‌ಗಳು",
+    "done": "ಮುಗಿದಿದೆ",
+    "today": "ಇಂದು",
+    "month": "ಈ ತಿಂಗಳು",
+    "custom": "ಕಸ್ಟಮ್",
+    "from": "ಇಂದ",
+    "to": "ವರೆಗೆ",
+    "branch": "ಶಾಖೆ",
+    "allBranches": "ಎಲ್ಲಾ ಶಾಖೆಗಳು",
+    "rangeOrderError": "ಪ್ರಾರಂಭದ ದಿನಾಂಕವು ಕೊನೆಯ ದಿನಾಂಕಕ್ಕಿಂತ ಮೊದಲೇ ಇರಬೇಕು.",
+    "rangeFutureError": "ಕೊನೆಯ ದಿನಾಂಕವು ಭವಿಷ್ಯದಲ್ಲಿರಬಾರದು.",
+    "rangeSpanError": "ದಿನಾಂಕದ ಅವಧಿ 366 ದಿನಗಳನ್ನು ಮೀರಬಾರದು."
+  },
+  "scopeEmpty": {
+    "loans": "ನಿಮ್ಮ ವ್ಯಾಪ್ತಿಯಲ್ಲಿ ಯಾವುದೇ ಸಾಲಗಳಿಲ್ಲ",
+    "applications": "ನಿಮ್ಮ ವ್ಯಾಪ್ತಿಯಲ್ಲಿ ಯಾವುದೇ ಅರ್ಜಿಗಳಿಲ್ಲ"
+  },
+  "sections": {
+    "portfolio": "ಪೋರ್ಟ್‌ಫೋಲಿಯೋ",
+    "collection": "ವಸೂಲಾತಿ",
+    "collectionLink": "ವಸೂಲಾತಿ ತೆರೆಯಿರಿ",
+    "pipeline": "ಪೈಪ್‌ಲೈನ್"
+  },
+  "portfolio": {
+    "openLoans": "ತೆರೆದ ಸಾಲಗಳು",
+    "openLoansSub": "{{inTenure}} ಅವಧಿಯೊಳಗೆ / {{tenureOver}} ಅವಧಿ ಮೀರಿದೆ",
+    "fundsDeployed": "ನಿಯೋಜಿಸಿದ ನಿಧಿ",
+    "outstanding": "ಬಾಕಿ ಮೊತ್ತ",
+    "outstandingSub": "{{principal}} ಅಸಲು / {{interest}} ಬಡ್ಡಿ",
+    "overdueAmount": "ಮಿತಿಮೀರಿದ ಮೊತ್ತ",
+    "overdueLoansSub": "{{count}} ಸಾಲಗಳು",
+    "penaltyDue": "ದಂಡ ಬಾಕಿ",
+    "asOfSub": "{{date}} ಪ್ರಕಾರ"
+  },
+  "collection": {
+    "expected": "ನಿರೀಕ್ಷಿತ",
+    "collected": "ವಸೂಲಾದ",
+    "collectedSub": "{{penalty}} ದಂಡ + {{other}} ಇತರೆ",
+    "efficiency": "ದಕ್ಷತೆ",
+    "overdueAtEnd": "ಅವಧಿಯ ಕೊನೆಯಲ್ಲಿ ಬಾಕಿ",
+    "loansDcp": "ಸಾಲಗಳು ಬಾಕಿ / ವಸೂಲಿ / ಉಳಿದ",
+    "receipts": "ರಸೀದಿಗಳು"
+  },
+  "pipeline": {
+    "pendingStage": "ಬಾಕಿ {{stage}}",
+    "submitted": "ಸಲ್ಲಿಸಿದವು",
+    "disbursed": "ವಿತರಿಸಿದವು",
+    "disbursedSub": "{{amount}} ({{period}})",
+    "rejected": "ತಿರಸ್ಕೃತ"
+  }
+}
+

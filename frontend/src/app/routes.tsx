@@ -6,7 +6,7 @@ import { ForgotPasswordPage } from '../features/core/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/core/auth/LoginPage';
 import { ResetPasswordPage } from '../features/core/auth/ResetPasswordPage';
 import { SelectWorkspacePage } from '../features/core/auth/SelectWorkspacePage';
-import { HomePage } from '../features/core/home/HomePage';
+import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { LandingPage } from '../features/core/home/LandingPage';
 import { LocationsPage } from '../features/core/locations/LocationsPage';
 import { SharedKitPage } from '../features/dev/SharedKitPage';
@@ -47,7 +47,7 @@ import { RequireAction } from './routing/RequireAction';
 import { RequireAuth } from './routing/RequireAuth';
 
 const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
-  '/app/home': <HomePage />,
+  '/app/home': <DashboardPage />,
   '/app/account': <AccountPage />,
   '/app/roles': <RolesPage />,
   '/app/roles/new': <RoleFormPage mode="new" />,

@@ -22,6 +22,7 @@ import collectionEn from './en/collection.json';
 import reportsEn from './en/reports.json';
 import sharedEn from './en/shared.json';
 import appEn from './en/app.json';
+import dashboardEn from './en/dashboard.json';
 import commonKn from './kn/common.json';
 import shellKn from './kn/shell.json';
 import errorsKn from './kn/errors.json';
@@ -44,6 +45,7 @@ import collectionKn from './kn/collection.json';
 import reportsKn from './kn/reports.json';
 import sharedKn from './kn/shared.json';
 import appKn from './kn/app.json';
+import dashboardKn from './kn/dashboard.json';
 
 export const LANG_STORAGE_KEY = 'sn.lang';
 export const SUPPORTED_LANGUAGES = ['en', 'kn'] as const;
@@ -111,6 +113,7 @@ const NAMESPACES = [
   'reports',
   'shared',
   'app',
+  'dashboard',
 ] as const;
 
 export async function initI18n(): Promise<typeof i18n> {
@@ -146,6 +149,7 @@ export async function initI18n(): Promise<typeof i18n> {
         reports: reportsEn,
         shared: sharedEn,
         app: appEn,
+        dashboard: dashboardEn,
       },
       kn: {
         common: commonKn,
@@ -170,6 +174,7 @@ export async function initI18n(): Promise<typeof i18n> {
         reports: reportsKn,
         shared: sharedKn,
         app: appKn,
+        dashboard: dashboardKn,
       },
     },
     interpolation: {
