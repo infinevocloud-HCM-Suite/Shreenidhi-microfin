@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | C. Business loans |
 | Loan type | Both |
 | Branch | `feature/T-55-period-due-list` (from `develop`) |
