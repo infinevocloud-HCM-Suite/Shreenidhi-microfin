@@ -21,6 +21,7 @@ import com.shreenidhi.microfin.reports.api.ReportScheduleRequest;
 import com.shreenidhi.microfin.reports.api.RunNowResponse;
 import com.shreenidhi.microfin.reports.api.ToggleScheduleRequest;
 import com.shreenidhi.microfin.reports.query.ReportFilterValidator;
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -198,10 +199,29 @@ public class ReportScheduleService {
         try {
             return repository.saveAndFlush(entity);
         } catch (DataIntegrityViolationException ex) {
+            if (!isDuplicateKey(ex)) {
+                throw ex;
+            }
             throw new ConflictException(
                 "SCHEDULE_ALREADY_EXISTS",
                 "A schedule already exists for " + entity.getReportCode() + " in that branch");
         }
+    }
+
+    /** Only the unique key {@code uk_report_schedule} (MySQL error 1062) is a duplicate; FK/CHECK failures are not. */
+    private static boolean isDuplicateKey(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            if (t instanceof SQLIntegrityConstraintViolationException sql && sql.getErrorCode() == 1062) {
+                return true;
+            }
+            if (t.getMessage() != null && t.getMessage().contains("uk_report_schedule")) {
+                return true;
+            }
+            if (t.getCause() == t) {
+                break;
+            }
+        }
+        return false;
     }
 
     private ValidatedInput validateAndNormalize(ReportScheduleRequest req) {

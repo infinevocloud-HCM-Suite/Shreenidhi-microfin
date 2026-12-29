@@ -6,6 +6,7 @@ import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.common.reports.DownloadLogPort;
 import com.shreenidhi.microfin.common.security.CurrentUser;
 import com.shreenidhi.microfin.common.security.ScopeFilter;
+import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.core.masters.BranchReadService;
 import com.shreenidhi.microfin.core.products.ProductCatalog;
@@ -175,7 +176,7 @@ public class LoanReportService {
         LocalDate from,
         LocalDate to
     ) {
-        ScopeFilter systemScope = ReportScopeSupport.systemAllScope(1L, branchId);
+        ScopeFilter systemScope = ReportScopeSupport.systemAllScope(SystemUser.ID, branchId);
         ResolvedScope resolved = scopeSupport.resolveForScope(loanType, systemScope, branchId, to);
         QueryPlan plan = preparePlan(resolved, new DateRange(from, to), branchId, null, null);
         TotalsResult summary = plan.empty()

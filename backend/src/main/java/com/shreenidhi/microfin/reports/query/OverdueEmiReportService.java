@@ -6,6 +6,7 @@ import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.common.reports.DownloadLogPort;
 import com.shreenidhi.microfin.common.security.CurrentUser;
 import com.shreenidhi.microfin.common.security.ScopeFilter;
+import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.core.masters.BranchReadService;
 import com.shreenidhi.microfin.ledger.posting.BorrowerNamePort;
@@ -172,7 +173,7 @@ public class OverdueEmiReportService {
     ) {
         OverdueBounds bounds = ReportFilterValidator.validateOverdueBounds(
             minDaysOverdue, maxDaysOverdue, minOverdueAmount);
-        ScopeFilter systemScope = ReportScopeSupport.systemAllScope(1L, branchId);
+        ScopeFilter systemScope = ReportScopeSupport.systemAllScope(SystemUser.ID, branchId);
         ResolvedScope resolved = scopeSupport.resolveForScope(loanType, systemScope, branchId, asOf);
         QueryPlan plan = new QueryPlan(resolved, asOf, branchId, bounds);
         Totals totals = resolved.empty() ? zeroTotals() : reportJdbc.inSnapshot(() -> countAndTotals(plan));

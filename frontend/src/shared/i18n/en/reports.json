@@ -9,6 +9,7 @@
   "common": {
     "all": "All",
     "allBranches": "All branches",
+    "myBranches": "My branches",
     "branch": "Branch",
     "from": "From",
     "to": "To",

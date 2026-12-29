@@ -72,5 +72,11 @@ public class ProdStartupCheck {
             throw new IllegalStateException(
                 "REPORT_DB_HOST must be set when prod profile is active");
         }
+        String reportUser = reportDatasourceProperties.getUser();
+        String reportPassword = reportDatasourceProperties.getPassword();
+        if (reportUser == null || reportUser.isBlank() || reportPassword == null || reportPassword.isEmpty()) {
+            throw new IllegalStateException(
+                "REPORT_DB_USER and REPORT_DB_PASSWORD must be set when prod profile is active");
+        }
     }
 }

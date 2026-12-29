@@ -38,9 +38,5 @@ public class ReportSnapshotSupport {
     public <T> List<T> query(String sql, Map<String, ?> params, RowMapper<T> rowMapper) {
         return namedJdbc.query(sql, params, rowMapper);
     }
-
-    public int update(String sql, Map<String, ?> params) {
-        return namedJdbc.update(sql, params);
-    }
 }
 

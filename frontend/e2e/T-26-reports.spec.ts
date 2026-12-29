@@ -300,10 +300,28 @@ test('P1: opens all 4 report tabs, filters, formats, shows dash on null efficien
 test('P2: branch-scoped schedules hide All branches, update periods by report, handle CRUD/run-now/inline errors', async ({ page }) => {
   await seedSession(
     page,
-    ['home.view', 'report.view', 'report.schedule.view', 'report.schedule.manage'],
+    ['home.view', 'report.view', 'report.loan.view', 'report.schedule.view', 'report.schedule.manage'],
     'BRANCH',
     [1],
   );
+
+  // Branch-scoped user: the report tabs offer "My branches", never "All branches" (review fix)
+  await page.route('**/api/reports/loan?*', async (route) => {
+    await route.fulfill({
+      json: {
+        rows: [],
+        page: 0,
+        size: 20,
+        totalRows: 0,
+        totals: { disbursed: 0, paid: 0, outstanding: 0, penaltyDue: 0, overdue: 0, advance: 0 },
+      },
+    });
+  });
+  await page.goto('/app/reports');
+  await page.getByTestId('loan-branch-select').click();
+  await expect(page.getByRole('option', { name: 'My branches' })).toBeVisible();
+  await expect(page.getByRole('option', { name: 'All branches' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
 
   let schedules = [
     {

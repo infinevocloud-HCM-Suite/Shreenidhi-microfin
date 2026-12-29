@@ -37,14 +37,15 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
-import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
@@ -98,6 +99,10 @@ class ProdProfileIntegrationTest {
 
     @Autowired
     ReportJdbc reportJdbc;
+
+    @Autowired
+    @Qualifier("reportPoolDataSource")
+    DataSource reportPoolDataSource;
 
     @DynamicPropertySource
     static void registerProdProperties(DynamicPropertyRegistry registry) {
@@ -406,11 +411,15 @@ class ProdProfileIntegrationTest {
             reportJdbc.queryForObject("SELECT USER()", Map.of(), (rs, rowNum) -> rs.getString(1)));
         assertThat(dbUser).startsWith("sn_report@");
 
-        assertThatThrownBy(() -> reportJdbc.updateForTestOnlyOrReject(
-            "INSERT INTO sn_core.report_download_log (user_id, report_code, loan_type, format, row_count, at, created_at, created_by) "
-                + "VALUES (1, 'LOAN_REPORT', 'BUSINESS', 'SCREEN', 0, NOW(3), NOW(3), 1)",
-            Map.of()))
-            .isInstanceOf(DataAccessException.class);
+        // ReportJdbc has no write method (rule 18); prove the pool's user is denied writes at the DB.
+        assertThatThrownBy(() -> {
+            try (Connection c = reportPoolDataSource.getConnection();
+                 Statement st = c.createStatement()) {
+                st.executeUpdate(
+                    "INSERT INTO sn_core.report_download_log (user_id, report_code, loan_type, format, row_count, at, created_at, created_by) "
+                        + "VALUES (1, 'LOAN_REPORT', 'BUSINESS', 'SCREEN', 0, NOW(3), NOW(3), 1)");
+            }
+        }).isInstanceOf(SQLException.class);
 
         Authentication exportAuth = AccessAuthentications.from(
             new AccessClaims(1L, LoanType.BUSINESS, Set.of(1L), Map.of(

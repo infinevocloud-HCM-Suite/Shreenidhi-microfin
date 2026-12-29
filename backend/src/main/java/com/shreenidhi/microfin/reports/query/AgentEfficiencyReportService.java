@@ -6,6 +6,7 @@ import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.common.reports.DownloadLogPort;
 import com.shreenidhi.microfin.common.security.CurrentUser;
 import com.shreenidhi.microfin.common.security.ScopeFilter;
+import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.core.identity.StaffReadService;
 import com.shreenidhi.microfin.core.masters.BranchReadService;
@@ -179,7 +180,7 @@ public class AgentEfficiencyReportService {
         LocalDate to
     ) {
         LocalDate today = AppTime.today(clock);
-        ScopeFilter sysScope = ReportScopeSupport.systemAllScope(1L, branchId);
+        ScopeFilter sysScope = ReportScopeSupport.systemAllScope(SystemUser.ID, branchId);
         ResolvedAgentScope resolved = new ResolvedAgentScope(
             loanType, sysScope, branchId != null ? Set.of(branchId) : Set.of(), null, false);
         AgentEfficiencyResponse data = computeEfficiency(resolved, new DateRange(from, to), today);

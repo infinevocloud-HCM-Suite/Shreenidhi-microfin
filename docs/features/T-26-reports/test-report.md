@@ -31,3 +31,12 @@ Logs: `.claude/results/2026-12-24T15-23-18-988Z`
 3. **Existing Global Seed/Startup Tests Updated for `T-26` Requirements**:
    - `LoanProductsAndSettingsIntegrationTest.flywayV5SeedsAllTablesAndPermissionsCorrectly`: added the 3 new `V27` `sn_core.app_setting` keys (`report.email_alert_recipients`, `report.email_allowed_domains`, `report.email_max_retries`) to the sorted `containsExactly` list.
    - `MigrateProfileIntegrationTest.i4ProdToleratesFutureMigrationRow`: supplied `REPORT_DB_HOST`, `REPORT_DB_USER`, and `REPORT_DB_PASSWORD` for the full `prod` profile startup check required by Rule 18 (`ProdStartupCheck`).
+4. **Datasource classes live in `common`**: `ReportDatasourceConfig`, `ReportRoutingDataSource`, `ReportDatasourceProperties`, `ReportSnapshotSupport` (`common.persistence`) and `OnReportDatasource`, `ReportDatasourceContext`, `DownloadLogPort` (`common.reports`) instead of `reports.query` as spec §6 lists, because `ledger` (T-21 exports) may not import `reports.query` (ArchUnit I15).
+
+## Owner review 2026-12-29 (SMALL, fixed in session)
+
+- Report pool never falls back to primary credentials: `REPORT_DB_USER` / `REPORT_DB_PASSWORD` are mandatory once `REPORT_DB_HOST` is set (`ReportDatasourceConfig`, `ProdStartupCheck`, `ProdStartupCheckTest`).
+- `ReportJdbc` has no write method any more; I12 proves write rejection straight on `reportPoolDataSource`.
+- Schedule save maps only the duplicate key (`uk_report_schedule`, MySQL 1062) to 409; other integrity errors propagate.
+- Outbox: a malformed `payload_json` counts as an attempt and ends in `FAILED` after the retries (I10 extended).
+- Scheduled exports use `SystemUser.ID`; report tabs show "My branches" for BRANCH-scoped users (P2 extended).

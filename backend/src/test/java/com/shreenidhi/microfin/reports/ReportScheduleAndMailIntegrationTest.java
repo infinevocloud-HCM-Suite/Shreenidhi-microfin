@@ -435,6 +435,15 @@ class ReportScheduleAndMailIntegrationTest {
         assertThat(outboxRepository.findAll())
             .anyMatch(o -> "alerts@shreenidhi.in".equals(o.getToAddress())
                 && "report-schedule-failed".equals(o.getTemplateCode()));
+
+        // Malformed payload_json counts as an attempt (review fix): PENDING, attempts = 1, send_after +15 min
+        NotificationOutbox badRow = saveOutboxRow(Channel.EMAIL, "bad@shreenidhi.in", "report-scheduled", "{not json", now.minusSeconds(5));
+        outboxDispatchJob.run();
+        NotificationOutbox badAfter = outboxRepository.findById(badRow.getId()).orElseThrow();
+        assertThat(badAfter.getStatus()).isEqualTo(OutboxStatus.PENDING);
+        assertThat(badAfter.getAttempts()).isEqualTo(1);
+        assertThat(badAfter.getSendAfter()).isAfter(now.plusMinutes(14));
+        assertThat(badAfter.getLastError()).isNotBlank().doesNotContain("bad@shreenidhi.in");
     }
 
     private NotificationOutbox saveOutboxRow(

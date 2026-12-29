@@ -51,11 +51,14 @@ public class OutboxRowProcessor {
             return ProcessResult.NONE;
         }
         NotificationOutbox row = maybe.get();
-        OutboxMailPayload payload = parsePayload(row.getPayloadJson());
-        String fileKey = payload.attachment() != null ? payload.attachment().fileKey() : null;
+        OutboxMailPayload payload = null;
+        String fileKey = null;
         String completedFileKey = null;
 
         try {
+            // Parsed inside the try so a malformed payload counts as an attempt and ends in FAILED (rule 15).
+            payload = parsePayload(row.getPayloadJson());
+            fileKey = payload.attachment() != null ? payload.attachment().fileKey() : null;
             List<MailAttachment> attachments = loadAttachment(payload.attachment());
             mailer.send(new MailMessage(
                 List.of(row.getToAddress()),
@@ -82,7 +85,7 @@ public class OutboxRowProcessor {
                 outboxRepository.saveAndFlush(row);
                 completedFileKey = fileKey;
                 if (!ReportAlertService.TEMPLATE_FAILED.equals(row.getTemplateCode())) {
-                    Map<String, Object> model = payload.model();
+                    Map<String, Object> model = payload != null ? payload.model() : Map.of();
                     alertService.enqueueScheduleFailureAlert(
                         stringVal(model.get("reportName"), row.getTemplateCode()),
                         stringVal(model.get("workspace"), "-"),

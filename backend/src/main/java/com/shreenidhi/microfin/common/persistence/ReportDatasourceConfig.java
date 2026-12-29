@@ -73,20 +73,21 @@ public class ReportDatasourceConfig implements DisposableBean {
         JdbcConnectionDetails details = connectionDetailsProvider.getIfAvailable();
         String driver = details != null ? details.getDriverClassName() : dataSourceProperties.determineDriverClassName();
         String primaryUrl = details != null ? details.getJdbcUrl() : dataSourceProperties.determineUrl();
-        String defaultUser = details != null ? details.getUsername() : dataSourceProperties.determineUsername();
-        String defaultPw = details != null ? details.getPassword() : dataSourceProperties.determinePassword();
+
+        // T-26 rule 18: the report pool is read-only because it connects as its own user. Never fall back to
+        // the primary (read-write) credentials when only the host is configured.
+        String user = reportProps.getUser();
+        String pw = reportProps.getPassword();
+        if (user == null || user.isBlank() || pw == null || pw.isEmpty()) {
+            throw new IllegalStateException(
+                "REPORT_DB_USER and REPORT_DB_PASSWORD must be set when REPORT_DB_HOST is set");
+        }
 
         HikariDataSource ds = new HikariDataSource();
         ds.setPoolName("sn-report");
         ds.setDriverClassName(driver);
         ds.setJdbcUrl(buildReportJdbcUrl(reportProps.getHost().trim(), primaryUrl));
-        String user = reportProps.getUser() != null && !reportProps.getUser().isBlank()
-            ? reportProps.getUser().trim()
-            : defaultUser;
-        String pw = reportProps.getPassword() != null && !reportProps.getPassword().isEmpty()
-            ? reportProps.getPassword()
-            : defaultPw;
-        ds.setUsername(user);
+        ds.setUsername(user.trim());
         ds.setPassword(pw);
         ds.setReadOnly(true);
         ds.setMaximumPoolSize(5);

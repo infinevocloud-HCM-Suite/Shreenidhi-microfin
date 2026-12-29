@@ -116,7 +116,9 @@ export function LoanReportTab() {
               }}
               data-testid="loan-branch-select"
             >
-              <MenuItem value="">{t('reports:common.allBranches')}</MenuItem>
+              <MenuItem value="">
+                {scope === 'ALL' ? t('reports:common.allBranches') : t('reports:common.myBranches')}
+              </MenuItem>
               {branches.map((b) => (
                 <MenuItem key={b.id} value={String(b.id)}>
                   {b.name}

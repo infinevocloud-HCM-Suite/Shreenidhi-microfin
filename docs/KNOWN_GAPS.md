@@ -5,6 +5,7 @@ row when fixed.
 
 | # | Found in | Gap | Suggested fix |
 |---|---|---|---|
+| 59 | T-26 review (2026-12-29) | Loan Report and Overdue EMI exports count rows (cap + log) in one read-only snapshot and stream rows in a second one (`buildDocument` sink), so rows written between the two can differ from the logged count; Daily Collection and Agent Efficiency load everything in one snapshot. `ReportSnapshotSupport` uses `REQUIRES_NEW`, so the two cannot simply nest | Make the snapshot transaction joinable (`REQUIRED` on the report pool only) or load the row slices inside the counting snapshot before streaming |
 | 1 | T-00 spec (2026-12-04) | `CLAUDE.md` says "Spring Boot 3.5"; `backend/pom.xml` and `docs/architecture.md` use Spring Boot 4.2.0 | Owner changes the one line in `CLAUDE.md` to 4.2 |
 | 2 | T-25 spec (2026-12-07) | The shared filter bar has no state → region → branch cascade (legacy group filter pop-ups had one, `LoanFilterModal.jsx:28-226`); owner chose branch picker only | T-41 / T-19 add a `custom` cascade field (T-23 `GET` location options) if group lists need it |
 | 9 | T-03 review (2026-12-08) | `DataScopes` keeps the catalogue in a public static registry filled by an `ApplicationRunner`, with a lazy classpath scan if `filter()` runs first | Inject a `PermissionCatalogue` bean instead when T-36 adds the first `scope_applies = 1` code |

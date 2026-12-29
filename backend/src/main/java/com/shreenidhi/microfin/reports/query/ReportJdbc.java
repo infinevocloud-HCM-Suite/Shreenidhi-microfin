@@ -41,10 +41,6 @@ public class ReportJdbc {
         return rows.isEmpty() ? null : rows.getFirst();
     }
 
-    public int updateForTestOnlyOrReject(String sql, Map<String, ?> params) {
-        return snapshotSupport.update(sql, params);
-    }
-
     public static String schemaOf(LoanType loanType) {
         if (loanType == LoanType.BUSINESS) {
             return "sn_business";
