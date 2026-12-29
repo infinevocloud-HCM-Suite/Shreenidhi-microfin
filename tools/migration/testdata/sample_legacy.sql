@@ -530,7 +530,19 @@ INSERT INTO `members` (
    '9876600007', '777700007777', NULL, NULL,
    NULL, NULL, NULL,
    NULL, NULL, NULL,
-   NULL, 14500.0, NULL, NULL);
+   NULL, 14500.0, NULL, NULL),
+  (8, 'M008', 'Synthetic', NULL, 'BadPhone', NULL, NULL, NULL,
+   '1998-08-17', 'FEMALE', 'MARRIED', NULL, NULL, NULL,
+   'not-a-phone', '777700008888', NULL, NULL,
+   NULL, NULL, NULL,
+   NULL, NULL, NULL,
+   NULL, 12500.0, NULL, NULL),
+  (9, 'M009', 'Synthetic', NULL, 'SkippedCentre', NULL, NULL, NULL,
+   '1999-09-18', 'FEMALE', 'SINGLE', NULL, NULL, NULL,
+   '9876600009', '777700009999', NULL, NULL,
+   NULL, NULL, NULL,
+   NULL, NULL, NULL,
+   NULL, 11500.0, NULL, NULL);
 
 INSERT INTO `nominees` (
   `id`, `nominee_id`, `member_id`, `nominee_first_name`, `nominee_middle_name`, `nominee_last_name`,
@@ -552,7 +564,9 @@ INSERT INTO `center_member_mapping` (`id`, `center_id`, `member_id`, `is_leader`
   (5, 'C002', 'M005', b'0', 'ACTIVE', '2026-01-09 10:00:00'),
   (6, 'C003', 'M001', b'0', 'ACTIVE', '2026-01-10 10:00:00'),
   (7, 'C004', 'M006', b'0', 'ACTIVE', '2026-01-11 10:00:00'),
-  (8, 'C004', 'M007', b'0', 'ACTIVE', '2026-01-11 10:00:00');
+  (8, 'C004', 'M007', b'0', 'ACTIVE', '2026-01-11 10:00:00'),
+  (9, 'C001', 'M008', b'0', 'ACTIVE', '2026-01-12 10:00:00'),
+  (10, 'C003', 'M009', b'0', 'ACTIVE', '2026-01-13 10:00:00');
 
 INSERT INTO `center_size_request` (`id`, `center_id`, `requested_value`, `reason`, `status`, `created_by`, `created_at`, `updated_by`, `updated_at`, `rejection_reason`) VALUES
   (1, 'C001', '15', 'Demand growth synthetic', 'APPROVED', '10002', '2026-01-10 10:00:00', '10003', '2026-01-11 10:00:00', 'Approved synthetic'),
