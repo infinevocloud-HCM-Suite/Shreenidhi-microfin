@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { parseCliArgs, GuardError } = require('../lib/db');
+const { resolveSteps } = require('../migrate');
+const { isRowError, toBit } = require('../steps/03b_group_masters');
 const {
   normalizeMeetingDay,
   normalizeMeetingTime,
@@ -9,6 +11,37 @@ const {
   normalizeNomineeRelation,
   toMoneyDecimal
 } = require('../lib/normalize');
+
+test('N5: resolveSteps isolates --loan-type group from business steps and orders all cleanly', () => {
+  const groupFull = resolveSteps(parseCliArgs(['--step', 'all', '--loan-type', 'group', '--mode', 'full']));
+  assert.deepEqual(groupFull, ['01-restore', '02-preflight', '03b-group-masters', '05-compare']);
+  assert.equal(groupFull.includes('03-masters'), false);
+  assert.equal(groupFull.includes('03-trial-masters'), false);
+  assert.equal(groupFull.includes('04-loans-replay'), false);
+
+  const groupTrial = resolveSteps(parseCliArgs(['--step', 'all', '--loan-type', 'group', '--mode', 'trial']));
+  assert.deepEqual(groupTrial, ['01-restore', '02-preflight', '03b-group-masters', '05-compare']);
+
+  const allFull = resolveSteps(parseCliArgs(['--step', 'all', '--loan-type', 'all', '--mode', 'full']));
+  assert.deepEqual(allFull, ['01-restore', '02-preflight', '03-masters', '03b-group-masters', '04-loans-replay', '05-compare']);
+
+  const bizFull = resolveSteps(parseCliArgs(['--step', 'all', '--loan-type', 'business', '--mode', 'full']));
+  assert.deepEqual(bizFull, ['01-restore', '02-preflight', '03-masters', '04-loans-replay', '05-compare']);
+  assert.equal(bizFull.includes('03b-group-masters'), false);
+});
+
+test('toBit and isRowError handle mysql2 bit Buffers and fail fast on schema errors', () => {
+  assert.equal(toBit(Buffer.from([1])), 1);
+  assert.equal(toBit(Buffer.from([0])), 0);
+  assert.equal(toBit(1), 1);
+  assert.equal(toBit(0), 0);
+  assert.equal(toBit(true), 1);
+
+  assert.equal(isRowError({ errno: 1062, sqlState: '23000' }), true);
+  assert.equal(isRowError({ errno: 1054, sqlState: '42S22' }), false);
+  assert.equal(isRowError({ errno: 1146, sqlState: '42S02' }), false);
+  assert.equal(isRowError({ errno: 1213, sqlState: '40001' }), false);
+});
 
 test('parseCliArgs supports --loan-type business|group|all and defaults to all', () => {
   assert.equal(parseCliArgs([]).loanType, 'all');

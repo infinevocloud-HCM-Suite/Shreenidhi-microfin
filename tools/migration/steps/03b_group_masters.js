@@ -24,6 +24,7 @@ const REQUIRED_GROUP_TABLES = [
 ];
 
 const SYSTEM_USER_ID = 1;
+const SCHEMA_ERROR_ERRNOS = new Set([1051, 1052, 1054, 1064, 1136, 1146]);
 
 async function inTransaction(pool, fn) {
   const conn = await pool.getConnection();
@@ -41,7 +42,10 @@ async function inTransaction(pool, fn) {
 }
 
 function isRowError(err) {
-  return Boolean(err && (err.errno || err.sqlState) && err.errno !== 1205 && err.errno !== 1213);
+  if (!err || (!err.errno && !err.sqlState)) return false;
+  if (err.errno === 1205 || err.errno === 1213) return false;
+  if (SCHEMA_ERROR_ERRNOS.has(Number(err.errno))) return false;
+  return true;
 }
 
 async function rowGuard(conn, write, onReject) {
@@ -54,6 +58,12 @@ async function rowGuard(conn, write, onReject) {
     await conn.query('ROLLBACK TO SAVEPOINT grp_mig_row');
     await onReject(err);
   }
+}
+
+function toBit(val) {
+  if (Buffer.isBuffer(val)) return val.length > 0 && val[0] !== 0 ? 1 : 0;
+  if (typeof val === 'boolean') return val ? 1 : 0;
+  return Number(val) === 1 ? 1 : 0;
 }
 
 async function tableExists(pool, schema, table) {
@@ -250,17 +260,28 @@ async function copyCentres(conn, pool, runId, maps, sampleLimit) {
     const meetingTime = normalizeMeetingTime(r.collection_time);
     const parsedSize = parsePositiveInt(r.center_size);
     const maxMembers = parsedSize || 10;
+    if (!parsedSize) {
+      await recordDiff(
+        pool, runId, 'GROUP', 'CENTRE_SIZE_DEFAULTED', legacyKey, 'center_size',
+        r.center_size === null || r.center_size === undefined ? 'MISSING' : 'INVALID', '10',
+        r.center_size === null || r.center_size === undefined ? 'MISSING_DEFAULT_10' : 'INVALID_DEFAULT_10'
+      );
+    }
+
     const rawStatus = r.status ? String(r.status).trim().toUpperCase() : null;
     let status = 'ACTIVE';
-    if (rawStatus) {
-      if (['ACTIVE', 'INACTIVE', 'CLOSED'].includes(rawStatus)) {
-        status = rawStatus;
-      } else {
-        await recordDiff(
-          pool, runId, 'GROUP', 'CENTRE_STATUS_UNKNOWN', legacyKey, 'status',
-          'INVALID', 'ACTIVE', 'UNKNOWN_STATUS_DEFAULTED'
-        );
-      }
+    if (!rawStatus) {
+      await recordDiff(
+        pool, runId, 'GROUP', 'CENTRE_STATUS_DEFAULTED', legacyKey, 'status',
+        'MISSING', 'ACTIVE', 'MISSING_STATUS_DEFAULTED'
+      );
+    } else if (['ACTIVE', 'INACTIVE', 'CLOSED'].includes(rawStatus)) {
+      status = rawStatus;
+    } else {
+      await recordDiff(
+        pool, runId, 'GROUP', 'CENTRE_STATUS_UNKNOWN', legacyKey, 'status',
+        'INVALID', 'ACTIVE', 'UNKNOWN_STATUS_DEFAULTED'
+      );
     }
 
     await rowGuard(
@@ -286,7 +307,7 @@ async function copyCentres(conn, pool, runId, maps, sampleLimit) {
         centreIdMap.set(legacyId, targetId);
         centreBranchMap.set(legacyId, targetBranchId);
         centreCreatedDateMap.set(legacyId, toIsoDate(r.created_at));
-        centreSizeMap.set(legacyId, parsedSize);
+        centreSizeMap.set(legacyId, maxMembers);
         legacyCodeToId.set(legacyCode, legacyId);
         legacyCodeToId.set(String(legacyId), legacyId);
         await upsertIdMap(conn, 'CENTRE', legacyId, legacyCode, 'sn_group', 'centre', targetId);
@@ -382,6 +403,9 @@ function buildMemberCentreLookup(mappingRows, centreCtx) {
     const isActive = status !== 'INACTIVE' && status !== 'LEFT';
     byMember.get(key).push({ legCtrId, isActive });
   }
+  for (const list of byMember.values()) {
+    list.sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.legCtrId - b.legCtrId);
+  }
   return byMember;
 }
 
@@ -398,7 +422,16 @@ async function copyMembers(conn, pool, runId, maps, centreCtx, mappingRows, samp
 
   const memberCentres = buildMemberCentreLookup(mappingRows, centreCtx);
   const limitSql = sampleLimit != null ? ` LIMIT ${Number(sampleLimit)}` : '';
-  const [rows] = await conn.query(`SELECT * FROM sn_legacy.members ORDER BY id${limitSql}`);
+  const [rows] = await conn.query(
+    `SELECT id, member_id, first_name, middle_name, last_name,
+            father_name, mother_name, husband_name, dob, gender, marital_status,
+            religion, category, subcaste, phone_no, aadhaar_card_number, pan_card_number,
+            house_type, present_address_line1, present_address_line2, present_pincode,
+            permanent_address_line1, permanent_address_line2, permanent_pincode,
+            years_in_present_location, CAST(monthly_income AS DECIMAL(18,4)) AS monthly_income_dec,
+            occupation_details
+       FROM sn_legacy.members ORDER BY id${limitSql}`
+  );
   const memberIdMap = new Map();
   const memberCodeToId = new Map();
   const usedAadhaar = new Set();
@@ -416,7 +449,7 @@ async function copyMembers(conn, pool, runId, maps, centreCtx, mappingRows, samp
     const legacyKey = `MEM-${legacyId}`;
     const legacyCode = cleanText(r.member_id, 50) || legacyKey;
     const links = memberCentres.get(legacyCode) || memberCentres.get(String(legacyId)) || [];
-    const chosen = links.find((l) => l.isActive) || links[0];
+    const chosen = links[0];
     if (!chosen) {
       await recordDiff(pool, runId, 'GROUP', 'MEMBER_NO_CENTRE', legacyKey, 'center_id', 'NONE', 'SKIPPED', 'MISSING_CENTRE');
       membersSkipped++;
@@ -427,6 +460,15 @@ async function copyMembers(conn, pool, runId, maps, centreCtx, mappingRows, samp
       await recordDiff(pool, runId, 'GROUP', 'MEMBER_NO_CENTRE', legacyKey, 'branch_id', 'MISSING', 'SKIPPED', 'CENTRE_SKIPPED');
       membersSkipped++;
       continue;
+    }
+
+    const activeLinks = links.filter((l) => l.isActive);
+    const distinctBranches = new Set(links.map((l) => centreCtx.centreBranchMap.get(l.legCtrId)).filter(Boolean));
+    if (activeLinks.length > 1 || distinctBranches.size > 1) {
+      await recordDiff(
+        pool, runId, 'GROUP', 'MEMBER_AMBIGUOUS_BRANCH', legacyKey, 'branch_id',
+        String(distinctBranches.size), `CTR-${chosen.legCtrId}`, 'DETERMINISTIC_FIRST_CENTRE'
+      );
     }
 
     const rawAadhaar = r.aadhaar_card_number;
@@ -496,13 +538,13 @@ async function copyMembers(conn, pool, runId, maps, centreCtx, mappingRows, samp
             lastName,
             cleanText(r.father_name, 150),
             cleanText(r.mother_name, 150),
-            cleanText(r.spouse_name, 150),
-            toIsoDate(r.date_of_birth),
+            cleanText(r.husband_name, 150),
+            toIsoDate(r.dob),
             normalizeGender(r.gender),
             normalizeMaritalStatus(r.marital_status),
             cleanText(r.religion, 40),
             cleanText(r.category, 40),
-            cleanText(r.sub_caste, 80),
+            cleanText(r.subcaste, 80),
             phone,
             cleanText(r.house_type, 40),
             cleanText(r.present_address_line1, 250),
@@ -511,10 +553,10 @@ async function copyMembers(conn, pool, runId, maps, centreCtx, mappingRows, samp
             cleanText(r.permanent_address_line1, 250),
             cleanText(r.permanent_address_line2, 250),
             normalizePincode(r.permanent_pincode),
-            r.years_at_address !== null && r.years_at_address !== undefined && Number.isInteger(Number(r.years_at_address))
-              ? Number(r.years_at_address)
+            r.years_in_present_location !== null && r.years_in_present_location !== undefined && Number.isInteger(Number(r.years_in_present_location))
+              ? Number(r.years_in_present_location)
               : null,
-            toMoneyDecimal(r.monthly_income),
+            toMoneyDecimal(r.monthly_income_dec),
             cleanText(r.occupation_details, 255),
             targetBranchId,
             needsReview,
@@ -546,7 +588,15 @@ async function copyNominees(conn, pool, runId, memberCtx) {
     return { nomineesCopied: 0, nomineesSkipped: 0 };
   }
 
-  const [rows] = await conn.query(`SELECT * FROM sn_legacy.nominees ORDER BY id`);
+  const [rows] = await conn.query(
+    `SELECT id, nominee_id, member_id,
+            nominee_first_name, nominee_middle_name, nominee_last_name, nominee_relation,
+            nominee_father_name, nominee_mother_name, nominee_spouse_name,
+            nominee_dob, nominee_gender, nominee_marital_status, nominee_occupation_details,
+            nominee_phone, nominee_adhaar, nominee_pan,
+            nominee_address_line1, nominee_address_line2, nominee_pincode
+       FROM sn_legacy.nominees ORDER BY id`
+  );
   let nomineesCopied = 0;
   let nomineesSkipped = 0;
 
@@ -561,17 +611,28 @@ async function copyNominees(conn, pool, runId, memberCtx) {
       continue;
     }
 
+    const [existingByMig] = await conn.query(
+      `SELECT id FROM sn_group.nominee WHERE migrated_from = ? LIMIT 1`,
+      [String(legacyId)]
+    );
+    if (existingByMig.length) {
+      await upsertIdMap(conn, 'NOMINEE', legacyId, cleanText(r.nominee_id, 50) || legacyKey, 'sn_group', 'nominee', Number(existingByMig[0].id));
+      continue;
+    }
+
+    const [existingForMember] = await conn.query(
+      `SELECT id FROM sn_group.nominee WHERE member_id = ? LIMIT 1`,
+      [targetMemberId]
+    );
+    if (existingForMember.length) {
+      await recordDiff(pool, runId, 'GROUP', 'NOMINEE_SKIPPED', legacyKey, 'member_id', `MEM-${legMemId}`, 'SKIPPED', 'MEMBER_HAS_NOMINEE');
+      nomineesSkipped++;
+      continue;
+    }
+
     await rowGuard(
       conn,
       async () => {
-        const [existing] = await conn.query(
-          `SELECT id FROM sn_group.nominee WHERE migrated_from = ? OR member_id = ? LIMIT 1`,
-          [String(legacyId), targetMemberId]
-        );
-        if (existing.length) {
-          await upsertIdMap(conn, 'NOMINEE', legacyId, cleanText(r.nominee_id, 50) || legacyKey, 'sn_group', 'nominee', Number(existing[0].id));
-          return;
-        }
         const name = joinNameParts(r.nominee_first_name, r.nominee_middle_name, r.nominee_last_name) || `Nominee ${legacyId}`;
         const rel = normalizeNomineeRelation(r.nominee_relation);
         const [ins] = await conn.execute(
@@ -616,7 +677,15 @@ async function copyNominees(conn, pool, runId, memberCtx) {
 }
 
 async function copyCentreMembers(conn, pool, runId, centreCtx, memberCtx, mappingRows) {
-  if (!mappingRows.length) return { centreMembersCopied: 0, centreMembersSkipped: 0, doubleActiveMembers: 0 };
+  if (!mappingRows.length) {
+    return {
+      centreMembersCopied: 0,
+      centreMembersSkipped: 0,
+      doubleActiveMembers: 0,
+      centresNoLeader: 0,
+      centresOverSize: 0
+    };
+  }
 
   // T-14 rule 8: if a member is active in two or more centres, list and drop both rows (neither copied as active).
   const activeCount = new Map();
@@ -682,7 +751,7 @@ async function copyCentreMembers(conn, pool, runId, centreCtx, memberCtx, mappin
       continue;
     }
     const leftOn = isActive ? null : updatedDate;
-    const isLeader = Number(m.is_leader) === 1 ? 1 : 0;
+    const isLeader = toBit(m.is_leader);
 
     await rowGuard(
       conn,
@@ -707,7 +776,31 @@ async function copyCentreMembers(conn, pool, runId, centreCtx, memberCtx, mappin
     );
   }
 
-  return { centreMembersCopied, centreMembersSkipped, doubleActiveMembers };
+  // T-14 rule 9: legacy centres with no leader or more open members than max_members stay copied and are listed.
+  let centresNoLeader = 0;
+  let centresOverSize = 0;
+  for (const [legCtrId, targetCentreId] of [...centreCtx.centreIdMap.entries()].sort((a, b) => a[0] - b[0])) {
+    const [[agg]] = await conn.query(
+      `SELECT COUNT(*) AS active_members, SUM(CASE WHEN is_leader = 1 THEN 1 ELSE 0 END) AS active_leaders
+         FROM sn_group.centre_member
+        WHERE centre_id = ? AND left_on IS NULL`,
+      [targetCentreId]
+    );
+    const activeMembers = Number(agg.active_members || 0);
+    const activeLeaders = Number(agg.active_leaders || 0);
+    const maxMembers = centreCtx.centreSizeMap.get(legCtrId) || 10;
+    const legacyKey = `CTR-${legCtrId}`;
+    if (activeLeaders === 0) {
+      await recordDiff(pool, runId, 'GROUP', 'CENTRE_NO_LEADER', legacyKey, 'leader', '0', 'COPIED', 'NO_LEADER');
+      centresNoLeader++;
+    }
+    if (activeMembers > maxMembers) {
+      await recordDiff(pool, runId, 'GROUP', 'CENTRE_OVER_SIZE', legacyKey, 'active_members', String(activeMembers), String(maxMembers), 'OVER_MAX_SIZE');
+      centresOverSize++;
+    }
+  }
+
+  return { centreMembersCopied, centreMembersSkipped, doubleActiveMembers, centresNoLeader, centresOverSize };
 }
 
 async function copySizeRequests(conn, pool, runId, maps, centreCtx) {
@@ -833,7 +926,7 @@ async function run({ pool, opts }) {
     await verifyTargetTables(pool);
     const maps = await loadIdMaps(pool);
     const mappingRows = (await tableExists(pool, 'sn_legacy', 'center_member_mapping'))
-      ? (await pool.query(`SELECT id, center_id, member_id, status, updated_at FROM sn_legacy.center_member_mapping ORDER BY id`))[0]
+      ? (await pool.query(`SELECT id, center_id, member_id, is_leader, status, updated_at FROM sn_legacy.center_member_mapping ORDER BY id`))[0]
       : [];
 
     const settingsRes = await inTransaction(pool, (conn) => syncGroupSettings(conn));
@@ -864,4 +957,4 @@ async function run({ pool, opts }) {
   }
 }
 
-module.exports = { run };
+module.exports = { run, isRowError, toBit };

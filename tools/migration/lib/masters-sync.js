@@ -131,24 +131,35 @@ async function syncProductFromLegacy(conn, legacyType, productCode, goLiveKey) {
   return { updated: true, penaltyJobStartMonth: ls.penalty_job_start_month || null, rangeCount: ranges.length };
 }
 
-async function syncSettingsWithAudit(conn) {
+async function syncSettingsWithAudit(conn, loanType = 'all') {
+  const syncBusiness = loanType === 'business' || loanType === 'all';
+  const syncGroup = loanType === 'group' || loanType === 'all';
   const beforeSnapshot = {
-    BL_STD: await getProductSnapshot(conn, 'BL-STD'),
-    GL_STD: await getProductSnapshot(conn, 'GL-STD')
+    ...(syncBusiness ? { BL_STD: await getProductSnapshot(conn, 'BL-STD') } : {}),
+    ...(syncGroup ? { GL_STD: await getProductSnapshot(conn, 'GL-STD') } : {})
   };
 
-  const bl = await syncProductFromLegacy(conn, 'business', 'BL-STD', 'golive.business_date');
-  const gl = await syncProductFromLegacy(conn, 'group', 'GL-STD', 'golive.group_date');
+  const bl = syncBusiness ? await syncProductFromLegacy(conn, 'business', 'BL-STD', 'golive.business_date') : { updated: false, penaltyJobStartMonth: null };
+  const gl = syncGroup ? await syncProductFromLegacy(conn, 'group', 'GL-STD', 'golive.group_date') : { updated: false, penaltyJobStartMonth: null };
 
   const afterSnapshot = {
-    BL_STD: await getProductSnapshot(conn, 'BL-STD'),
-    GL_STD: await getProductSnapshot(conn, 'GL-STD'),
-    penaltyJobStartMonth: { business: bl.penaltyJobStartMonth, group: gl.penaltyJobStartMonth }
+    ...(syncBusiness ? { BL_STD: await getProductSnapshot(conn, 'BL-STD') } : {}),
+    ...(syncGroup ? { GL_STD: await getProductSnapshot(conn, 'GL-STD') } : {}),
+    penaltyJobStartMonth: {
+      ...(syncBusiness ? { business: bl.penaltyJobStartMonth } : {}),
+      ...(syncGroup ? { group: gl.penaltyJobStartMonth } : {})
+    }
   };
 
   let auditWritten = 0;
-  const beforeComparable = JSON.stringify({ BL_STD: beforeSnapshot.BL_STD, GL_STD: beforeSnapshot.GL_STD });
-  const afterComparable = JSON.stringify({ BL_STD: afterSnapshot.BL_STD, GL_STD: afterSnapshot.GL_STD });
+  const beforeComparable = JSON.stringify({
+    ...(syncBusiness ? { BL_STD: beforeSnapshot.BL_STD } : {}),
+    ...(syncGroup ? { GL_STD: beforeSnapshot.GL_STD } : {})
+  });
+  const afterComparable = JSON.stringify({
+    ...(syncBusiness ? { BL_STD: afterSnapshot.BL_STD } : {}),
+    ...(syncGroup ? { GL_STD: afterSnapshot.GL_STD } : {})
+  });
   if (beforeComparable !== afterComparable) {
     const [existingAudit] = await conn.query(
       `SELECT COUNT(*) AS cnt FROM sn_core.audit_log
@@ -157,7 +168,8 @@ async function syncSettingsWithAudit(conn) {
       [afterSnapshot.BL_STD ? afterSnapshot.BL_STD.interestRate : '']
     );
     if (Number(existingAudit[0].cnt) === 0) {
-      const [prod] = await conn.query(`SELECT id FROM sn_core.loan_product WHERE code = 'BL-STD'`);
+      const targetCode = syncBusiness ? 'BL-STD' : 'GL-STD';
+      const [prod] = await conn.query(`SELECT id FROM sn_core.loan_product WHERE code = ?`, [targetCode]);
       await conn.execute(
         `INSERT INTO sn_core.audit_log
            (at, user_id, schema_name, table_name, row_id, action, before_json, after_json, reason, created_at, created_by)

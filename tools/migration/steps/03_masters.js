@@ -719,7 +719,7 @@ async function run({ pool, opts }) {
     await verifyTargetTables(pool);
 
     // Settings → locations → roles and grants → staff → customers, each in its own transaction (§8.3).
-    const settingsCounts = await inTransaction(pool, (conn) => syncSettingsWithAudit(conn));
+    const settingsCounts = await inTransaction(pool, (conn) => syncSettingsWithAudit(conn, opts.loanType));
     const { counts: locCounts, maps: locMaps } = await inTransaction(pool, (conn) =>
       copyLocations(conn, pool, runId, { sampleLimit: null, recordIdMap: true })
     );

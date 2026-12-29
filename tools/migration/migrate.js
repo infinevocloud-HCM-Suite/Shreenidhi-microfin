@@ -16,10 +16,12 @@ function resolveSteps(opts) {
     const steps = ['01-restore', '02-preflight'];
     if (opts.loanType === 'business' || opts.loanType === 'all') {
       steps.push(opts.mode === 'full' ? '03-masters' : '03-trial-masters');
-      steps.push('04-loans-replay');
     }
     if (opts.loanType === 'group' || opts.loanType === 'all') {
       steps.push('03b-group-masters');
+    }
+    if (opts.loanType === 'business' || opts.loanType === 'all') {
+      steps.push('04-loans-replay');
     }
     steps.push('05-compare');
     return steps;
@@ -105,4 +107,8 @@ async function main() {
   }
 }
 
-main();
+if (require.main === module) {
+  main();
+}
+
+module.exports = { resolveSteps, STEPS };
