@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | C. Business loans (`docs/order-of-work.md`) |
 | Loan type | Both (screen mounted at `/app/pipeline`; Business stage forms delivered here, Group stage forms deferred to T-43 / T-44) |
 | Branch | `feature/T-19-loan-pipeline` (from `develop`) |
-| PR | #… |
+| PR | #129 (merged 2026-12-29) |
 | Depends on | T-47 (MERGED), T-34 (MERGED), T-52 (MERGED), T-35 (MERGED), T-25 (MERGED) |
 | Approved by / date | Owner, 2026-12-29; corrections §16 (1-6) approved by the owner in review, 2026-12-29 |
 
