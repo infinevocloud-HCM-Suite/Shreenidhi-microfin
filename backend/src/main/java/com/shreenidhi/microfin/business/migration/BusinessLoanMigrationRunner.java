@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.Ordered;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(Ordered.LOWEST_PRECEDENCE)
 @Profile("migration")
+@ConditionalOnProperty(name = "app.migration.scope", havingValue = "business", matchIfMissing = true)
 public class BusinessLoanMigrationRunner implements ApplicationRunner {
 
     private final BusinessLoanMigrationService migrationService;

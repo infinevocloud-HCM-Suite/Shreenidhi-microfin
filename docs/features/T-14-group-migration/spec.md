@@ -141,6 +141,7 @@ Member, nominee, centre membership, size request, document, tele-verification an
 | 5 | Text ids as links | Numeric keys; legacy id in `migrated_from` | `T-54` |
 | 6 | Schedule rows copied nowhere else | `loan_emi` not copied | Rule 14 |
 | 7 | Member active in two centres in legacy | Both rows are dropped (neither copied as active) and listed as `MEMBER_DOUBLE_ACTIVE_CENTRE` | Rule 8 (`uk_centre_member_active`) |
+| 8 | `APPLIED` / `REJECTED` loan with no rate, tenure, frequency or interest basis | Application still copied (rule 10) with the `GL-STD` product terms as placeholders and listed as `TERMS_DEFAULTED`; no money is derived from them | Rule 10; listed under rule 1 (owner review 2026-12-29) |
 
 ## 5. Database
 
