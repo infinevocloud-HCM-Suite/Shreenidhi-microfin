@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | IN-BUILD |
 | Phase | G. Later (`docs/order-of-work.md`) |
 | Loan type | Both |
 | Branch | `feature/T-48-receipt-sms-whatsapp` (from `develop`) |
