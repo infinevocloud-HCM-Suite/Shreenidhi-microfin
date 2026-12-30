@@ -429,7 +429,9 @@ class GroupLoanMigrationIntegrationTest {
         int fclBefore = countTable("sn_group.foreclosure");
         java.util.List<Map<String, Object>> diffsBefore = jdbc.queryForList(
             "SELECT loan_type, entity_kind, legacy_key, figure, legacy_value, new_value, difference "
-                + "FROM sn_legacy.migration_diff WHERE loan_type = 'GROUP' ORDER BY entity_kind, legacy_key, figure");
+                + "FROM sn_legacy.migration_diff WHERE loan_type = 'GROUP'");
+        Long maxRunBefore = jdbc.queryForObject(
+            "SELECT COALESCE(MAX(run_id), 0) FROM sn_legacy.migration_diff", Long.class);
 
         GroupLoanMigrationService service = migrationCtx.getBean(GroupLoanMigrationService.class);
         Map<String, Object> second = service.migrateGroupLoans();
@@ -446,11 +448,15 @@ class GroupLoanMigrationIntegrationTest {
         assertThat(countTable("sn_group.disbursement")).isEqualTo(disbBefore);
         assertThat(countTable("sn_group.foreclosure")).isEqualTo(fclBefore);
 
-        // §10 "same report": the second run lists the same differences, no new or changed line
-        java.util.List<Map<String, Object>> diffsAfter = jdbc.queryForList(
+        // §10 "same report": migration_diff is per run; the second run re-lists only the skipped and
+        // quarantined loans, every line identical to one from the first run, nothing new
+        java.util.List<Map<String, Object>> diffsRun2 = jdbc.queryForList(
             "SELECT loan_type, entity_kind, legacy_key, figure, legacy_value, new_value, difference "
-                + "FROM sn_legacy.migration_diff WHERE loan_type = 'GROUP' ORDER BY entity_kind, legacy_key, figure");
-        assertThat(diffsAfter).isEqualTo(diffsBefore);
+                + "FROM sn_legacy.migration_diff WHERE loan_type = 'GROUP' AND run_id > ?", maxRunBefore);
+        assertThat(diffsRun2).isNotEmpty();
+        assertThat(diffsBefore).containsAll(diffsRun2);
+        assertThat(diffsRun2).extracting(r -> String.valueOf(r.get("legacy_key")))
+            .doesNotContain("ML-1", "ML-2", "ML-3", "ML-4", "ML-5", "ML-6", "ML-7", "ML-10");
     }
 
     @Test
