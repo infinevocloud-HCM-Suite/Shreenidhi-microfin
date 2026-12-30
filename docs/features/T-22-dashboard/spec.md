@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | C. Business loans (C7 in `docs/order-of-work.md`) |
 | Loan type | Both |
 | Branch | `feature/T-22-dashboard` (from `develop`) |
-| PR | — |
+| PR | [#141](https://github.com/infinevocloud-HCM-Suite/Shreenidhi-microfin/pull/141) (merged 2026-12-30, main `07fd476`) |
 | Depends on | T-11 (MERGED), T-36 (MERGED); reads the figure rules built by T-26 (MERGED) and the scope helper `ReportScopeSupport`. Open question K1 (`docs/base/open-questions.md`): the target docs already fix the answer ("one dashboard, cards shown by permission, figures by data scope", features J3, order-of-work C7); no row in `docs/decisions.md` is needed |
 | Approved by / date | Owner, 2026-12-29 |
 
