@@ -38,3 +38,14 @@ Command: `node .claude/scripts/run-tests.js` (log dir: `.claude/results/2026-12-
 2. **`ReportFilterValidator.validatePeriod`**: Added `validatePeriod(LocalDate from, LocalDate to, LocalDate today)` on `ReportFilterValidator` as required by `spec.md` §2 rule 4 and §11 `U1`, delegating to `validateEfficiencyRange` with `(null, null)` defaulting to `(today, today)` and translating errors to `RuleViolationException("VALIDATION_FAILED", ...)` (whereas `spec.md` §6/§14.7 noted `ReportFilterValidator` as unchanged).
 3. **Kannada i18n parity (`kn/dashboard.json`)**: Added `frontend/src/shared/i18n/kn/dashboard.json` and cleaned placeholder `shell.home.*` keys from both `en/shell.json` and `kn/shell.json` to satisfy `T-49` `i18n.test.ts` parity rules.
 4. **`T-00-shared-pieces.spec.ts` (`P6`–`P8`) update**: With owner approval (Option 2), updated `T-00-shared-pieces.spec.ts` `P6`–`P8` from the removed placeholder `HomePage` test IDs (`sample-amount`, `sample-date`, `ping-button`) to verify the same formatted currency/date, `401` session clear/redirect, and `403` snackbar invariants on `DashboardPage` (`/app/home`). Note for `/docs-sync`: `spec.md` §10 line 264 stated `T-00-shared-pieces.spec.ts` did not assert on those placeholder elements.
+
+## Owner review run (2026-12-30, commit `89f1880`)
+
+| Suite | Result | Detail |
+|---|---|---|
+| Backend verify | PASS | 684 tests, 0 failed, 0 errors, 0 skipped (`.claude/results/2026-12-30T06-42-34-450Z`) |
+| Frontend lint / unit / build | PASS | clean / 57 passed / built |
+| Playwright e2e | 206 passed, 1 failed | T-22 P1–P10 and T-00 P1–P12 all passed; the one failure is the pre-existing `T-20-collection-screen.spec.ts:597` timing race under full-suite load |
+
+Review fixes: V34 comments, pending-stage list covers every stage of the loan type, invalid custom range shows a notice,
+home.view-only landing links use the menu label, Playwright P9/P10, spec clarifications. Reviewer agent: BLOCKING 0.
