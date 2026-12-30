@@ -276,6 +276,31 @@ public class PenaltyService {
      * (T-45 rule 17). Idempotent by {@code legacyId} on the target penalty charge.
      */
     @Transactional
+    /**
+     * Open balance of one penalty charge (amount less paid less waived), for the migration replay to size or skip a
+     * legacy waiver before posting it (T-45 / T-14: a legacy waiver that no longer fits is listed, not quarantined).
+     * Zero when the charge is missing or not a penalty. Read-only; no lock.
+     */
+    public BigDecimal replayOpenBalance(LoanType loanType, Long loanId, Long chargeId) {
+        LedgerRepositorySet repos = penaltyRepositories.forType(loanType);
+        BigDecimal zero = Money.scale(BigDecimal.ZERO);
+        List<? extends LoanChargeBase> allCharges = repos.charges().findByLoanIdOrderByChargedOnAscIdAsc(loanId);
+        LoanChargeBase penalty = allCharges.stream()
+            .filter(c -> Objects.equals(c.getId(), chargeId) && c.getChargeType() == ChargeType.PENALTY)
+            .findFirst()
+            .orElse(null);
+        if (penalty == null) {
+            return zero;
+        }
+        BigDecimal waivedSoFar = allCharges.stream()
+            .filter(c -> c.getChargeType() == ChargeType.WAIVER && Objects.equals(c.getReversesChargeId(), chargeId))
+            .map(c -> c.getAmount().abs())
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal paid = penaltyRepositories.paidByCharge(loanType, loanId).getOrDefault(chargeId, zero);
+        BigDecimal balance = Money.scale(Money.scale(penalty.getAmount()).subtract(paid).subtract(waivedSoFar));
+        return balance.compareTo(zero) < 0 ? zero : balance;
+    }
+
     public LoanChargeBase replayWaiver(LoanType loanType, MigrationWaiverCommand cmd) {
         Objects.requireNonNull(loanType, "loanType must not be null");
         Objects.requireNonNull(cmd, "command must not be null");

@@ -89,9 +89,12 @@ go-live run itself (`T-31a`), any group screen or rule (`T-41` to `T-44`).
 15. A loan is skipped and listed, never guessed, when: amount, rate, tenure, frequency or disbursement date is
     missing; no disbursement row exists for a loan that is not `APPLIED` or `REJECTED`; its member or centre was
     skipped; or a ledger method rejects it (then only that loan is rolled back).
-16. Old loans with no interest basis (legacy "one-time interest"): `02-preflight` counts them. A loan whose stored
-    interest equals amount × monthly rate × tenure ÷ 100 is migrated as `MONTHLY`. Any other is skipped and listed
-    (owner, §15 answer 1).
+16. Old loans with no interest basis (legacy "one-time interest" = amount × rate ÷ 100, whatever the tenure):
+    `02-preflight` counts them. The loan is migrated as `ANNUAL` with rate × 12 ÷ tenure, or as `MONTHLY` with
+    rate ÷ tenure, whichever reproduces the stored interest to the paisa through `InterestCalculator.flat`
+    (`LegacyFlatInterest`, shared with T-45); the legacy rate is listed as a `RESOLVED` line `RATE_BASIS_DERIVED`.
+    Any other is skipped and listed (owner, §15 answer 1; amended by the owner 2026-12-30 after the 2026-12-16 dump
+    showed all 353 loans one-time: 324 at 12 months, 29 at 18 months).
 17. After replay: outstanding 0 → `CLOSED` (decision 6); legacy `FORECLOSED` → `FORECLOSED` through rule 13;
     others stay `ACTIVE`, and the nightly status job marks overdue loans on its first run.
 
@@ -142,6 +145,7 @@ Member, nominee, centre membership, size request, document, tele-verification an
 | 6 | Schedule rows copied nowhere else | `loan_emi` not copied | Rule 14 |
 | 7 | Member active in two centres in legacy | Both rows are dropped (neither copied as active) and listed as `MEMBER_DOUBLE_ACTIVE_CENTRE` | Rule 8 (`uk_centre_member_active`) |
 | 8 | `APPLIED` / `REJECTED` loan with no rate, tenure, frequency or interest basis | Application still copied (rule 10) with the `GL-STD` product terms as placeholders and listed as `TERMS_DEFAULTED`; no money is derived from them | Rule 10; listed under rule 1 (owner review 2026-12-29) |
+| 9 | One-time interest (no basis) on every legacy loan, 12- and 18-month tenures | `ANNUAL` with rate × 12 ÷ tenure when it reproduces the stored interest exactly; the shown rate differs from legacy for 18-month loans (15 % flat → 10 % annual), the money does not | Owner 2026-12-30; rule 16 |
 
 ## 5. Database
 

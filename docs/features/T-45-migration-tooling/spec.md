@@ -64,7 +64,8 @@ endpoint. Out of scope: group data (`T-14`), customer files (`T-29`), the go-liv
 9. A bad row never stops the good rows. It is skipped, and one line is written to `sn_legacy.migration_diff` with
    a coded reason. **Nothing is ever guessed for money or dates:** a loan with no amount, no disbursement date or
    no rate is skipped and listed (the branch today falls back to the product minimum and to today's date; that is
-   removed).
+   removed). A missing interest basis is derived only when a basis reproduces the stored one-time interest exactly
+   (§4 row 7, owner 2026-12-30); otherwise the loan is skipped and listed.
 10. The owner's choice for a listed difference (`LEGACY`, `NEW` or `MANUAL` with a reason) is stored in
     `sn_legacy.migration_decision` and survives a fresh restore (decision 9).
 
@@ -150,6 +151,7 @@ statements of the legacy dump (structure only, no rows).
 | 4 | Passwords carried | Unusable password, forced reset | `CLAUDE.md` rule 8 |
 | 5 | Fully paid loan stays active | Closed after replay | Decision 6 |
 | 6 | Three draft specs, own table file on the branch | One spec; tables only from Flyway on `develop` | Owner 2026-12-23; `T-54` |
+| 7 | Business loans with no interest basis charge a one-time interest = amount × rate ÷ 100, whatever the tenure (252 of 267 schedules in the 2026-12-16 dump) | Migrated as `ANNUAL` with rate × 12 ÷ tenure (or `MONTHLY` with rate ÷ tenure) only when `InterestCalculator.flat` reproduces the stored interest to the paisa (`LegacyFlatInterest`); the legacy rate is listed as a `RESOLVED` line `RATE_BASIS_DERIVED`. No match → skipped and listed as before | Owner 2026-12-30: the displayed rate changes for 15-month loans (20 % flat → 16 % annual), the money does not |
 
 ## 5. Database
 
