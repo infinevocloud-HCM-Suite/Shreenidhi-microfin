@@ -16,18 +16,18 @@ Working days count Monday to Saturday.
 | NOT-STARTED | 7 |
 | SPEC-DRAFT | 1 |
 | APPROVED | 1 |
-| IN-BUILD | 3 |
-| MERGED | 38 |
+| IN-BUILD | 2 |
+| MERGED | 39 |
 | ABANDONED | 9 |
 | **Total** | **59** |
 
-Progress: 312 of 380 estimated days merged (82%).
+Progress: 316 of 380 estimated days merged (83%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
 | A. Foundation | 12 | 12 | 0 | 76 |
 | B. Money | 8 | 8 | 0 | 58 |
-| C. Business loans | 11 | 8 | 2 | 113 |
+| C. Business loans | 11 | 9 | 1 | 113 |
 | D. Migration and Azure | 6 | 4 | 2 | 62 |
 | Dropped | 9 | 0 | 0 | 0 |
 | E. Polish | 1 | 1 | 0 | 1 |
@@ -69,7 +69,7 @@ Progress: 312 of 380 estimated days merged (82%).
 | T-21 | Loan Accounts list and loan statement (per-instalment rows, Excel, PDF); shared exporter in reports | Both | Medium | C. Business loans | XL | 12 | T-08, T-10, T-11, T-12, T-25, T-33, T-36, T-38 | MERGED | Sayeed | S Banerjee (owner) | 2026-12-22 | 2026-12-22 | #91 | 2026-12-23 | 2026-12-23 | 1 | 1 | spec [T-21](features/T-21-loan-accounts-statement/spec.md) drafted 2026-12-21, revised by Claude for the owner 2026-12-22 after owner review (draft by Biren); all open questions decided by the owner 2026-12-22; resized L to XL; Flyway V24; builds the shared pieces T-20 uses and the reports exporter T-26 extends; built by Sayeed on a side branch (V23, built before T-34); owner review 2026-12-23: export guard kept as the spec's single `hasAuthority('loan.account.export')` (EndpointSecurityTest grants the scope parent of a scopeless BUTTON code), SMALL fixed in session (streaming exports, charge allocations, receipt status/reason, stronger I2/I3 and e2e, OFL licence), no LARGE; merged PR #91 2026-12-23 with CI secret-scan red from the unmerged T-30 branch (KNOWN_GAPS 52) |
 | T-22 | Dashboard | Both | Low | C. Business loans | L | 8 | T-11, T-36 | SPEC-DRAFT |  |  |  |  |  |  |  |  |  | spec [T-22](features/T-22-dashboard/spec.md) drafted 2026-12-29: one Home screen (`/app/home`, `home.view` kept), three scoped actions `dashboard.portfolio.view` / `dashboard.collection.view` / `dashboard.pipeline.view` under `home.view`, figures from the T-26 rules in `reports`, Flyway V31 (permissions only); open questions 1-4 for the owner |
 | T-26 | Reports, Report Schedules, download log, branded exports, mail via outbox | Both | Medium | C. Business loans | XL | 21 | T-08, T-11, T-36, T-54 | MERGED | Sayeed | S Banerjee (owner) | 2026-12-24 | 2026-12-24 | #117 | 2026-12-29 | 2026-12-29 |  | 1 | spec [T-26](features/T-26-reports/spec.md) drafted 2026-12-23 by Sayeed; owner review 2026-12-24 (spec only, sent for revision); revised by Claude for the owner 2026-12-24: legacy rules read and cited, all open questions decided by the owner (K2 holder on the day, K3 all history flagged, K4 3 retries then alert, 5,000 cap, allowed recipient domains, SCREEN log on page 0); takes the T-21 export retro-fit (download log, read-only datasource; KNOWN_GAPS 49, 50) and the letterhead; builds the outbox dispatcher and SMTP mailer (+3 days, 18 to 21); period due list moved to T-55, auditor export to T-56; tables exist from T-54 (`V26`); Flyway number is the next free at build (`V27` is on the T-35 and T-52 branches); PR #105 merged the spec only; build by Sayeed on `feature/T-26-reports` from 2026-12-24 (V27, endpoints, U1-U6, I1-I15), no PR yet (tracker sync 2026-12-27); **owner review 2026-12-29: 3 blocking + 8 warnings fixed in session, migration renumbered `V27` → `V29`, KNOWN_GAPS 63 added; merged with T-41 and T-45 Part B through integration PR #117 (one CI run), resolves KNOWN_GAPS 49, 50** |
-| T-55 | Period due list: instalments due in a period (H12), screen and export | Both | Low | C. Business loans | M | 4 | T-26, T-20 | IN-BUILD |  |  | 2026-12-29 | 2026-12-29 |  |  |  |  |  | new (owner 2026-12-24, moved out of T-26; T-20 D13 had moved it there); spec [T-55](features/T-55-period-due-list/spec.md) drafted and approved 2026-12-29 (Flyway V34, permission + report tab) |
+| T-55 | Period due list: instalments due in a period (H12), screen and export | Both | Low | C. Business loans | M | 4 | T-26, T-20 | MERGED | Krushna Sonalkar | S Banerjee (owner) | 2026-12-29 | 2026-12-29 | #134 | 2026-12-30 | 2026-12-30 | 1 | 1 | new (owner 2026-12-24, moved out of T-26; T-20 D13 had moved it there); spec [T-55](features/T-55-period-due-list/spec.md) drafted and approved 2026-12-29 (Flyway V34, permission + report tab; renamed V35 after the T-42 V34 clash on develop); built by Krushna Sonalkar on a side branch, no PR; owner review 2026-12-30: 0 blocking, 5 small fixed in session (empty-scope short-circuit, download-log assertions, future-window test, 20/50/100 pagination, spec text); develop merged into the branch (tracker conflict); PR #134 merged 2026-12-30, main fast-forwarded |
 | T-56 | Auditor export (decision A6): journal, trial balance and loan statements from the read-only datasource | Both | Medium | C. Business loans | M | 4 | T-26, T-08, T-21 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new (owner 2026-12-24, moved out of T-26) |
 | T-45 | Business migration, combined: tooling (/migrate skill, migration-runner agent, scripts), masters, staff, business customers, business loans replayed through the ledger, comparison report (owner's session, local) | Both | High | D. Migration and Azure | XL | 20 | T-07, T-33, T-36; part B: T-34, T-54; decision 9 | MERGED | Aishwariya | S Banerjee (owner) | 2026-12-23 | 2026-12-23 | #117 | 2026-12-29 | 2026-12-29 |  | 1 | combined spec [T-45](features/T-45-migration-tooling/spec.md) drafted 2026-12-23 (owner: one short spec, one-time activity); replaces the unapproved drafts of T-45, T-46 and T-13 on feature/T-45-migration-tooling; part A (tooling, masters, people) can start now, part B (loans) after T-34 and T-54 merge; no Flyway, no endpoint; open questions answered by the owner 2026-12-23; **Part A merged PR #99 2026-12-23** (built by Aishwariya on a side branch; owner review: Part B draft code taken off the branch, `03-masters` made transactional, SMALL fixed in session, CI all green); **Part B (applications and loans replay) in build from 2026-12-23 on `feature/T-45-part-b-loans-replay` (commits by `asahaneITS`), no PR yet; ticket stays open**; open owner choices in KNOWN_GAPS 55, 56; **Part B merged 2026-12-29 through integration PR #117 with T-26 and T-41 (owner review: foreclosure from last payment, rule-9 skip + list, scheduling off under the `migration` profile; `BusinessLoanMigrationIntegrationTest` and `tools/migration` tests green in CI); KNOWN_GAPS 55, 56 still open for the owner** |
 | T-46 | Copy masters and people: branches, users, roles, customers | Both | High | Dropped | - | 0 | - | ABANDONED |  |  |  |  |  |  |  |  |  | merged into T-45 (owner 2026-12-23): masters and people are part of the combined migration spec |
@@ -124,7 +124,7 @@ are not counted against the developer. Read the figures with the ticket mix in m
 | Aishwariya | 0 | 5 | 40 | 14 | 286% | 0.2 | 1.2 | 0 | 0 |
 | Biren | 0 | 5 | 24 | 13 | 185% | 0.2 | 1.4 | 0 | 0 |
 | Krushna | 0 | 2 | 12 | 4 | 300% | 0.0 | 1.0 | 0 | 0 |
-| Krushna Sonalkar | 0 | 5 | 44 | 17 | 259% | 0.6 | 1.4 | 0 | 0 |
+| Krushna Sonalkar | 0 | 6 | 48 | 19 | 253% | 0.7 | 1.3 | 0 | 0 |
 | Mohit | 1 | 2 | 9 | 11 | 82% | 0.0 | 1.0 | 0 | 0 |
 | S Banerjee | 0 | 0 | 0 | - | - | - | - | 0 | 0 |
 | Sarthak | 1 | 10 | 76 | 20 | 380% | 0.3 | 1.4 | 0 | 0 |
