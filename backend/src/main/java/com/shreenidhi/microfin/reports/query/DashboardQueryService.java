@@ -324,7 +324,7 @@ public class DashboardQueryService {
         boolean scopeEmpty
     ) {
         List<StageDef> stages = reportJdbc.query(
-            "SELECT code, name FROM sn_core.stage WHERE loan_type = :lt AND active = 1 ORDER BY sort_order ASC, id ASC",
+            "SELECT code, name FROM sn_core.stage WHERE loan_type = :lt ORDER BY sort_order ASC, id ASC",
             Map.of("lt", loanType.name()),
             (rs, rowNum) -> new StageDef(rs.getString("code"), rs.getString("name")));
 

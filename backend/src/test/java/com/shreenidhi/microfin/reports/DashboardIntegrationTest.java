@@ -314,17 +314,15 @@ class DashboardIntegrationTest {
         saveAlloc(rToday.getId(), l1i1.getId(), null, AllocationKind.PRINCIPAL, "900.00");
         saveAlloc(rToday.getId(), l1i1.getId(), null, AllocationKind.INTEREST, "100.00");
 
-        // Loan 2: instalment due earlier (today-5, 400 paid today-5, reversed -400 today -> so overdue as of today = 400? Wait: keep only today's due 1000 unpaid and prior day receipt reversed today on a separate future/past? No: let today-5 inst be 400 paid today-5, reversed today; and today inst 1000 unpaid!)
+        // Loan 2: instalment due today-5 (400) paid on due date and reversed today (-400); instalment due today 1000 unpaid.
         var l2 = saveBizLoan("B001/26/102", c2, branch1.getId(), "4000.00",
             today.minusDays(15), today.plusDays(30), null, LoanStatus.ACTIVE);
         var l2Past = saveInst(l2.getId(), 1, today.minusDays(5), "400.00", "0.00");
-        var l2Today = saveInst(l2.getId(), 2, today, "1000.00", "0.00");
+        saveInst(l2.getId(), 2, today, "1000.00", "0.00");
         var rPrev = saveReceipt(l2.getId(), "R-C22-2", today.minusDays(5), "400.00", user1.getId(), null);
         saveAlloc(rPrev.getId(), l2Past.getId(), null, AllocationKind.PRINCIPAL, "400.00");
         var rRevToday = saveReceipt(l2.getId(), "R-C22-3", today, "-400.00", user1.getId(), rPrev.getId());
         saveAlloc(rRevToday.getId(), l2Past.getId(), null, AllocationKind.PRINCIPAL, "-400.00");
-        // Keep compiler happy if l2Today ref unused
-        assertThat(l2Today.getId()).isNotNull();
 
         Authentication allAuth = auth(user1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()), Map.of(
             DashboardPermissions.COLLECTION_VIEW, DataScope.ALL,

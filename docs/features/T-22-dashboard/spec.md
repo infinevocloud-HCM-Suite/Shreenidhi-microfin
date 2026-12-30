@@ -64,7 +64,7 @@ writes: the dashboard is read-only and never touches the ledger. Dates are IST (
      `end_date < today`.
    - `fundsDeployed` = Σ `principal` of open loans.
    - `outstanding` = Σ over open loans of `GREATEST(0, Σ amount_due − Σ PRINCIPAL/INTEREST allocations with
-     receipt_date ≤ today)`; `outstandingPrincipal` = Σ `principal_due` − Σ `PRINCIPAL` allocations;
+     receipt_date ≤ today)`; `outstandingPrincipal` = Σ `principal_due` − Σ `PRINCIPAL` allocations (floored at 0, capped at `outstanding`);
      `outstandingInterest` = `outstanding − outstandingPrincipal` (floored at 0).
    - `overdueAmount` = Σ over open loans of unpaid `amount_due` with `due_date ≤ today` (the Daily Collection
      `overdue`); `overdueLoans` = count of open loans with `overdueAmount > 0`.
@@ -201,7 +201,7 @@ Data from legacy: N/A — no new tables; the dashboard reads what T-45 / T-14 mi
 | `PipelineCards` (record) | `reports.api` | New | `LocalDate from`, `to`, `boolean scopeEmpty`, `List<StageCount> pendingByStage` (`stageCode`, `stageName`, `long count`), `long submitted`, `long disbursedCount`, `BigDecimal disbursedAmount`, `long rejected` |
 | `DashboardController` | `reports.api` | New | three `GET` endpoints (§7) |
 | `DashboardQueryService` | `reports.query` | New | `portfolio(user, branchId)`, `collection(user, from, to, branchId)`, `pipeline(user, from, to, branchId)`; uses `ReportScopeSupport`, `ReportJdbc`, `ReportFilterValidator`, `EfficiencyCalculator`, `FigureSql`, `StageReadService` (or a direct read of `sn_core.stage`) |
-| `ReportFilterValidator` | `reports.query` | Unchanged | `validateEfficiencyRange(from, to, today)` already enforces both-or-none, order, not future and `MAX_SPAN_DAYS = 366`; the dashboard calls it (`ReportFilterValidator.java:16,30`) |
+| `ReportFilterValidator` | `reports.query` | Changed | new `validatePeriod(from, to, today)`: both null → today, one null → 400 `VALIDATION_FAILED`, else delegates to `validateEfficiencyRange` (both-or-none, order, not future, `MAX_SPAN_DAYS = 366`) and reports the error as `VALIDATION_FAILED` |
 | `DashboardPage`, `PortfolioSection`, `CollectionSection`, `PipelineSection`, `DashboardFilters`, `StatCard`, `dashboardApi.ts` | `frontend/src/features/dashboard/` | New | see §9 |
 | `HomePage.tsx` | `frontend/src/features/core/home/` | Removed | replaced by `DashboardPage` at `/app/home`; `shell:home.*` i18n keys for the sample cards and ping button removed, greeting kept |
 
@@ -290,7 +290,8 @@ All three methods run inside `reportJdbc.inSnapshot(...)` and return within one 
 - Both workspaces: switching workspace reloads the menu and the dashboard reads the new loan type (the page keys
   its queries on `auth.workspace`).
 - The replaced placeholder's "Check connection" button and sample formatter cards go; the T-00 Playwright spec
-  mocks the menu only and does not assert on them (verified: `frontend/e2e/T-00-shared-pieces.spec.ts`).
+  P6–P8 asserted on the placeholder's `sample-amount` / `sample-date` / `ping-button`; they now assert the same
+  formatting, 401 and 403 invariants on `DashboardPage` (owner approved, review 2026-12-30).
 
 ## 11. Tests
 
@@ -374,8 +375,8 @@ rows; the Home screen falls back to the greeting.
    a sent-back application is still waiting at that stage.
 5. `rejected` counts `status = 'REJECTED'` by `updated_at`, as legacy did; T-47's stage history is not read.
 6. The migration number is `V34` (`V31` was taken by T-49, `V32` by T-40, `V33` by T-19); the builder takes the next free number.
-7. Rule 4 is exactly `ReportFilterValidator.validateEfficiencyRange` (T-26, `MAX_SPAN_DAYS = 366`); the
-   dashboard reuses it unchanged, so U1 only needs the dashboard-specific defaults (null / null → today).
+7. Rule 4 is `ReportFilterValidator.validatePeriod`, a thin wrapper over `validateEfficiencyRange` (T-26,
+   `MAX_SPAN_DAYS = 366`) that adds the dashboard defaults (null / null → today) and the `VALIDATION_FAILED` code.
 8. Agents normally hold `dashboard.collection.view` at `OWN` and `dashboard.pipeline.view` at `OWN`; whether they
    also get `dashboard.portfolio.view` is a role decision on the Roles screen, not in code.
 

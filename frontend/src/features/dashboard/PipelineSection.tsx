@@ -54,7 +54,8 @@ export function PipelineSection({
   return (
     <DashboardSectionFrame
       title={t('dashboard:sections.pipeline')}
-      loading={loading && data === null}
+      loading={enabled && loading && data === null}
+      notice={enabled ? undefined : t('dashboard:invalidRange')}
       error={error}
       scopeEmpty={Boolean(data?.scopeEmpty)}
       scopeEmptyMessage={t('dashboard:scopeEmpty.applications')}

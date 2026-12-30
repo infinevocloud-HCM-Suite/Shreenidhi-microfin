@@ -6,6 +6,7 @@
   "availableScreens": "Available screens",
   "now": "now",
   "periodLabel": "{{from}} to {{to}}",
+  "invalidRange": "Choose a valid From and To date to load this section.",
   "filters": {
     "button": "Filters",
     "done": "Done",

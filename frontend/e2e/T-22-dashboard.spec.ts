@@ -409,5 +409,57 @@ test.describe('T-22 dashboard screen', () => {
 
     await expect(page.getByTestId('mobile-bottom-bar')).toContainText('Home');
   });
-});
+  test('P9: custom period with an incomplete range shows a notice instead of loading the period sections', async ({
+    page,
+  }) => {
+    const calls: string[] = [];
+    await seedDashboardUser(page, ALL_DASHBOARD_ACTIONS);
+    await page.route('**/api/me/branches**', async (route) => {
+      await route.fulfill({ json: { scope: 'ALL', branches: [] } });
+    });
+    await page.route('**/api/dashboard/portfolio**', async (route) => {
+      await route.fulfill({ json: makePortfolioPayload() });
+    });
+    await page.route('**/api/dashboard/collection**', async (route) => {
+      calls.push(route.request().url());
+      await route.fulfill({ json: makeCollectionPayload() });
+    });
+    await page.route('**/api/dashboard/pipeline**', async (route) => {
+      calls.push(route.request().url());
+      await route.fulfill({ json: makePipelinePayload() });
+    });
 
+    await page.goto('/app/home?period=custom&from=2026-12-20');
+
+    await expect(page.getByTestId('card-open-loans-value')).toBeVisible();
+    await expect(page.getByTestId('dashboard-section-collection-notice')).toContainText(
+      'Choose a valid From and To date',
+    );
+    await expect(page.getByTestId('dashboard-section-pipeline-notice')).toBeVisible();
+    await expect(page.getByTestId('dashboard-section-collection-skeleton')).toHaveCount(0);
+    expect(calls).toEqual([]);
+  });
+
+  test('P10: home.view-only landing links use the menu label', async ({ page }) => {
+    await seedDashboardUser(page, ['home.view', 'loan.account.view']);
+    await page.route('**/api/me/menu', async (route) => {
+      await route.fulfill({
+        json: {
+          workspace: 'BUSINESS',
+          items: [
+            { key: 'home', kind: 'ITEM', labelKey: 'menu.home', label: 'Home', path: '/app/home', icon: 'home', children: [] },
+            { key: 'loans', kind: 'ITEM', labelKey: 'menu.loans', label: 'Loan accounts', path: '/app/loans', icon: 'loans', children: [] },
+          ],
+          phoneBar: [],
+          landingPath: '/app/home',
+        },
+      });
+    });
+
+    await page.goto('/app/home');
+
+    await expect(page.getByTestId('dashboard-no-sections')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Loan accounts' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'loans', exact: true })).toHaveCount(0);
+  });
+});

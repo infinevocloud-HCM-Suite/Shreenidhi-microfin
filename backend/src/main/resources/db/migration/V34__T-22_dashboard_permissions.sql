@@ -1,4 +1,4 @@
--- backend/src/main/resources/db/migration/V33__T-22_dashboard_permissions.sql
+-- backend/src/main/resources/db/migration/V34__T-22_dashboard_permissions.sql
 -- T-22: three scoped dashboard actions under home.view, granted to ADMIN. created_by = 1 (system user, T-07).
 SET @now = CURRENT_TIMESTAMP(3);
 SET @home_view = (SELECT id FROM sn_core.permission WHERE code = 'home.view');

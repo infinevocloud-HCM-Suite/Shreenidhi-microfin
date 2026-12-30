@@ -6,6 +6,7 @@ import { useSelector } from 'react-redux';
 import { Link as RouterLink, useSearchParams } from 'react-router';
 import { APP_ROUTES } from '../../app/appRoutes';
 import type { RootState } from '../../app/store';
+import type { MenuNode } from '../../shared/api/types';
 import { applyFilterPatch } from '../../shared/filters/useFilterParams';
 import { useMyBranches } from '../../shared/filters/useMyBranches';
 import { APP_TIMEZONE, dayjs } from '../../shared/format';
@@ -29,6 +30,7 @@ function parseBranchId(raw: string | null): number | undefined {
 export function DashboardPage() {
   const { t } = useTranslation(['common', 'shell', 'dashboard']);
   const auth = useSelector((state: RootState) => state.auth);
+  const menuView = useSelector((state: RootState) => state.menu.view);
   const [searchParams, setSearchParams] = useSearchParams();
   const [refreshTick, setRefreshTick] = useState(0);
   const [asOfTimestamp, setAsOfTimestamp] = useState(() =>
@@ -130,13 +132,28 @@ export function DashboardPage() {
 
   const permittedLandingRoutes = useMemo(() => {
     if (anySectionVisible) return [];
+    const menuByPath = new Map<string, { labelKey: string; label: string }>();
+    const walk = (nodes: MenuNode[]) => {
+      for (const node of nodes) {
+        if (node.path) menuByPath.set(node.path, { labelKey: node.labelKey, label: node.label });
+        if (node.children.length > 0) walk(node.children);
+      }
+    };
+    walk(menuView?.items ?? []);
     return APP_ROUTES.filter(
       (entry) =>
         entry.fallbackLanding &&
         entry.path !== '/app/home' &&
         auth.actions.includes(entry.requiredAction),
-    );
-  }, [anySectionVisible, auth.actions]);
+    ).map((entry) => {
+      const slug = entry.path.replace(/^\/app\//, '');
+      const menuItem = menuByPath.get(entry.path);
+      const label = menuItem
+        ? t(`shell:${menuItem.labelKey}`, { defaultValue: menuItem.label })
+        : t(`shell:menu.${slug.split('/').pop() ?? slug}`, { defaultValue: slug });
+      return { path: entry.path, label };
+    });
+  }, [anySectionVisible, auth.actions, menuView, t]);
 
   return (
     <Stack spacing={3} data-testid="dashboard-page">
@@ -201,7 +218,7 @@ export function DashboardPage() {
                   variant="outlined"
                   sx={{ minHeight: 44 }}
                 >
-                  {route.path.replace(/^\/app\//, '')}
+                  {route.label}
                 </Button>
               ))}
             </Stack>

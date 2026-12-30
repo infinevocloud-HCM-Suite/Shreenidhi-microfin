@@ -12,6 +12,8 @@ export interface DashboardSectionFrameProps {
   error: ApiError | null;
   scopeEmpty: boolean;
   scopeEmptyMessage: string;
+  /** Shown instead of the cards when the section cannot load (e.g. invalid custom range). */
+  notice?: string;
   skeletonCount?: number;
   onRetry: () => void;
   testId: string;
@@ -25,6 +27,7 @@ export function DashboardSectionFrame({
   error,
   scopeEmpty,
   scopeEmptyMessage,
+  notice,
   skeletonCount = 4,
   onRetry,
   testId,
@@ -45,7 +48,9 @@ export function DashboardSectionFrame({
         {headerAction ?? null}
       </Stack>
 
-      {error ? (
+      {notice ? (
+        <Alert severity="info" role="status" data-testid={`${testId}-notice`}>{notice}</Alert>
+      ) : error ? (
         <Alert
           severity="error"
           action={

@@ -74,7 +74,8 @@ export function CollectionSection({
           </Button>
         ) : null
       }
-      loading={loading && data === null}
+      loading={enabled && loading && data === null}
+      notice={enabled ? undefined : t('dashboard:invalidRange')}
       error={error}
       scopeEmpty={Boolean(data?.scopeEmpty)}
       scopeEmptyMessage={t('dashboard:scopeEmpty.loans')}
