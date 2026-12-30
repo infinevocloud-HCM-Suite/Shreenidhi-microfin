@@ -9,13 +9,24 @@ import org.junit.jupiter.api.Test;
 class LegacyFlatInterestTest {
 
     @Test
-    void twelveMonthFlatInterestBecomesAnnualAtTheSameRate() {
+    void storedRateThatFitsAsMonthlyIsKeptAsMonthly() {
+        // T-14 rule 16 as first approved: 10000 x 2 x 3 / 100 = 600 (group fixture ML-10)
+        LegacyFlatInterest.Terms t = LegacyFlatInterest.resolve(
+            new BigDecimal("10000.00"), new BigDecimal("2.0000"), 3, new BigDecimal("600.00"));
+        assertThat(t).isNotNull();
+        assertThat(t.basis()).isEqualTo(RateBasis.MONTHLY);
+        assertThat(t.rate()).isEqualByComparingTo("2.0000");
+        assertThat(t.legacyRate()).isNull();
+    }
+
+    @Test
+    void twelveMonthOneTimeInterestIsAnnualAtTheSameRateAndNotListed() {
         LegacyFlatInterest.Terms t = LegacyFlatInterest.resolve(
             new BigDecimal("100000.00"), new BigDecimal("20"), 12, new BigDecimal("20000.00"));
         assertThat(t).isNotNull();
         assertThat(t.basis()).isEqualTo(RateBasis.ANNUAL);
         assertThat(t.rate()).isEqualByComparingTo("20.0000");
-        assertThat(t.legacyRate()).isEqualByComparingTo("20");
+        assertThat(t.legacyRate()).isNull();
     }
 
     @Test
@@ -26,6 +37,7 @@ class LegacyFlatInterestTest {
         assertThat(t).isNotNull();
         assertThat(t.basis()).isEqualTo(RateBasis.ANNUAL);
         assertThat(t.rate()).isEqualByComparingTo("16.0000");
+        assertThat(t.legacyRate()).isEqualByComparingTo("20");
     }
 
     @Test

@@ -21,7 +21,10 @@ public final class LegacyFlatInterest {
     private LegacyFlatInterest() {
     }
 
-    /** The rate and basis stored on the new application and loan, plus the legacy rate kept for the listing. */
+    /**
+     * The rate and basis stored on the new application and loan. {@code legacyRate} is set only when the rate was
+     * converted (case 2), so the caller can list the original; it is null when the stored rate was kept as is.
+     */
     public record Terms(BigDecimal rate, RateBasis basis, BigDecimal legacyRate) {
     }
 
@@ -38,7 +41,14 @@ public final class LegacyFlatInterest {
         }
         BigDecimal target = Money.scale(storedInterest);
         BigDecimal months = BigDecimal.valueOf(tenureMonths);
-        // Flat rate for the whole term spread over the tenure: annual = rate x 12 / tenure, monthly = rate / tenure.
+        // 1. The stored rate already is a monthly or an annual rate (T-14 rule 16 as first approved).
+        if (reproduces(principal, legacyRate, RateBasis.MONTHLY, tenureMonths, target)) {
+            return new Terms(legacyRate, RateBasis.MONTHLY, null);
+        }
+        if (reproduces(principal, legacyRate, RateBasis.ANNUAL, tenureMonths, target)) {
+            return new Terms(legacyRate, RateBasis.ANNUAL, null);
+        }
+        // 2. One-time rate for the whole term spread over the tenure: annual = rate x 12 / tenure, monthly = rate / tenure.
         BigDecimal annual = legacyRate.multiply(TWELVE).divide(months, RATE_SCALE, RoundingMode.HALF_UP);
         if (reproduces(principal, annual, RateBasis.ANNUAL, tenureMonths, target)) {
             return new Terms(annual, RateBasis.ANNUAL, legacyRate);
