@@ -8,6 +8,8 @@ import com.shreenidhi.microfin.core.pipeline.StageState;
 import com.shreenidhi.microfin.core.pipeline.StageSubjectPort;
 import com.shreenidhi.microfin.group.applications.domain.GroupApplication;
 import com.shreenidhi.microfin.group.applications.domain.GroupApplicationRepository;
+import com.shreenidhi.microfin.group.centres.CentreReadService;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +28,7 @@ public class GroupStageSubjectPort implements StageSubjectPort {
     private static final Set<String> DEDICATED_REJECT_STAGES = Set.of("FEE", "DISBURSEMENT");
 
     private final GroupApplicationRepository applicationRepository;
+    private final CentreReadService centreReadService;
 
     @Override
     public LoanType loanType() {
@@ -77,6 +80,17 @@ public class GroupStageSubjectPort implements StageSubjectPort {
             return false;
         }
         return allowsGenericCommands(stageCode);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isInOwnScope(Long applicationId, Long userId, StageState state) {
+        if (Objects.equals(state.assignedUserId(), userId)) {
+            return true;
+        }
+        return applicationRepository.findById(applicationId)
+            .map(app -> centreReadService.activeCentreIdsForAgent(userId).contains(app.getCentreId()))
+            .orElse(false);
     }
 
     private static StageState toState(GroupApplication app) {

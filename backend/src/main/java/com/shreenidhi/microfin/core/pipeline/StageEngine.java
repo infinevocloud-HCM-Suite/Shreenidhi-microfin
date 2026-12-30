@@ -77,7 +77,7 @@ public class StageEngine {
         StageState state = lockActiveApplication(port, ref.applicationId());
 
         Stage applyStage = stageList.get(ref.loanType(), StageList.FIRST_STAGE);
-        assertActionAndScope(user, applyStage.getPermissionCode(), state);
+        assertActionAndScope(port, ref.applicationId(), user, applyStage.getPermissionCode(), state);
 
         if (state.currentStage() != null) {
             throw new ConflictException("Application has already started stage flow");
@@ -102,7 +102,7 @@ public class StageEngine {
         if (state.currentStage() == null) {
             throw new ConflictException("Application has not started stage flow");
         }
-        Stage current = authorizeStageCommand(user, ref.loanType(), state, stageCode);
+        Stage current = authorizeStageCommand(port, ref.applicationId(), user, ref.loanType(), state, stageCode);
         if (state.stageStatus() != StageStatus.PENDING && state.stageStatus() != StageStatus.SENT_BACK) {
             throw new ConflictException("Stage cannot be completed from status " + state.stageStatus());
         }
@@ -147,7 +147,7 @@ public class StageEngine {
         if (state.currentStage() == null) {
             throw new ConflictException("Application has not started stage flow");
         }
-        Stage current = authorizeStageCommand(user, ref.loanType(), state, expectedStage);
+        Stage current = authorizeStageCommand(port, ref.applicationId(), user, ref.loanType(), state, expectedStage);
         assertGenericCommandAllowed(port, current, origin, StageEventKind.SEND_BACK);
 
         String cleanedReason = normalizeRequiredReason(reason);
@@ -196,7 +196,7 @@ public class StageEngine {
         if (state.currentStage() == null) {
             throw new ConflictException("Application has not started stage flow");
         }
-        Stage current = authorizeStageCommand(user, ref.loanType(), state, expectedStage);
+        Stage current = authorizeStageCommand(port, ref.applicationId(), user, ref.loanType(), state, expectedStage);
         assertGenericCommandAllowed(port, current, origin, StageEventKind.REJECT);
 
         String cleanedReason = normalizeRequiredReason(reason);
@@ -220,7 +220,7 @@ public class StageEngine {
         StageState state = port.find(applicationId)
             .orElseThrow(() -> new NotFoundException("application", applicationId));
 
-        assertActionAndScope(user, PipelinePermissions.PIPELINE_HISTORY_VIEW, state);
+        assertActionAndScope(port, applicationId, user, PipelinePermissions.PIPELINE_HISTORY_VIEW, state);
 
         List<StageEvent> events = stageEventRepository
             .findByLoanTypeAndApplicationIdOrderBySeqAsc(user.loanType(), applicationId);
@@ -265,6 +265,8 @@ public class StageEngine {
     }
 
     private Stage authorizeStageCommand(
+        StageSubjectPort port,
+        Long applicationId,
         CurrentUser user,
         LoanType loanType,
         StageState state,
@@ -273,7 +275,7 @@ public class StageEngine {
         // Spec §8 steps 3-4 then rule 10: the current stage's permission and scope first (403), then the
         // stale-screen check (409). The 409 message does not name the current stage.
         Stage current = stageList.get(loanType, state.currentStage());
-        assertActionAndScope(user, current.getPermissionCode(), state);
+        assertActionAndScope(port, applicationId, user, current.getPermissionCode(), state);
         if (!Objects.equals(state.currentStage(), expectedStage)) {
             throw new ConflictException("The application has moved on; reload and try again");
         }
@@ -291,13 +293,19 @@ public class StageEngine {
         }
     }
 
-    private static void assertActionAndScope(CurrentUser user, String permissionCode, StageState state) {
+    private static void assertActionAndScope(
+        StageSubjectPort port,
+        Long applicationId,
+        CurrentUser user,
+        String permissionCode,
+        StageState state
+    ) {
         if (!user.hasAction(permissionCode)) {
             throw new ForbiddenException("Missing permission: " + permissionCode);
         }
         ScopeFilter filter = DataScopes.filter(permissionCode);
         filter.assertBranch(state.branchId());
-        if (filter.isOwn() && !user.userId().equals(state.assignedUserId())) {
+        if (filter.isOwn() && !port.isInOwnScope(applicationId, user.userId(), state)) {
             throw new ForbiddenException("Access denied outside own scope");
         }
     }

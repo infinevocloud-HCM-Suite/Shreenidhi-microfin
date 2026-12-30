@@ -36,4 +36,12 @@ public interface StageSubjectPort {
     default boolean allowsGenericCommands(String stageCode, StageEventKind kind) {
         return allowsGenericCommands(stageCode);
     }
+
+    /**
+     * Checks {@link com.shreenidhi.microfin.common.security.DataScope#OWN} ownership for an application.
+     * Defaults to matching {@link StageState#assignedUserId()}.
+     */
+    default boolean isInOwnScope(Long applicationId, Long userId, StageState state) {
+        return userId.equals(state.assignedUserId());
+    }
 }
