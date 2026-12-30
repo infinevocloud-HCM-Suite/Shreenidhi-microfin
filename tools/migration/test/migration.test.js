@@ -824,7 +824,13 @@ test('N1-N3, N6: T-14 group masters copy, extended fields, nominee relations, si
     );
     assert.equal(ml3Loan.length, 1);
     assert.equal(ml3Loan[0].status, 'ACTIVE');
-    assert.equal(String(ml3Loan[0].cached_outstanding), '10100.00');
+    // 10600 receivable - 500 receipt - 200 receiptless loan_collection (T-14 §10, GCOL-1)
+    assert.equal(String(ml3Loan[0].cached_outstanding), '9900.00');
+    const [gcolReceipt] = await pool.query(
+      `SELECT amount FROM sn_group.loan_receipt WHERE migrated_from = 'GCOL-1' AND status = 'POSTED'`
+    );
+    assert.equal(gcolReceipt.length, 1);
+    assert.equal(String(gcolReceipt[0].amount), '200.00');
 
     const [ml4Loan] = await pool.query(
       `SELECT status, cached_outstanding FROM sn_group.loan_account WHERE migrated_from = '4'`
