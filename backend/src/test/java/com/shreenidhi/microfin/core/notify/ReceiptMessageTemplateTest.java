@@ -25,13 +25,18 @@ class ReceiptMessageTemplateTest {
         assertThat(en)
             .contains("Shreenidhi Finance")
             .contains("B001/25-26/00042")
-            .contains("Rs.1,25,000.50")
+            .contains("₹1,25,000.50")
             .contains("Cash")
             .contains("20-02-2026")
-            .contains("Balance Rs.50,000.00")
+            .contains("Balance ₹50,000.00")
             .contains("Loan settled.")
             .doesNotContainIgnoringCase("aadhaar")
             .doesNotContainIgnoringCase("pan");
+
+        String enNonSettlement = ReceiptMessageTemplate.render(
+            "en", "Shreenidhi Finance", "Main Branch", "B001/25-26/00042",
+            "LN-0001", date, amount, "Cash", balance, false);
+        assertThat(enNonSettlement).doesNotContain("Loan settled.");
 
         String kn = ReceiptMessageTemplate.render(
             "kn", "Shreenidhi Finance", "Main Branch", "B001/25-26/00042",
@@ -44,5 +49,10 @@ class ReceiptMessageTemplateTest {
             .contains("ಸಾಲ ತೀರುವಳಿ ಪೂರ್ಣ.")
             .doesNotContainIgnoringCase("aadhaar")
             .doesNotContainIgnoringCase("pan");
+
+        String knNonSettlement = ReceiptMessageTemplate.render(
+            "kn", "Shreenidhi Finance", "Main Branch", "B001/25-26/00042",
+            "LN-0001", date, amount, "Cash", balance, false);
+        assertThat(knNonSettlement).doesNotContain("ಸಾಲ ತೀರುವಳಿ ಪೂರ್ಣ.");
     }
 }

@@ -247,6 +247,7 @@ class ReceiptMessageIntegrationTest {
             assertThat(a.getSchemaName()).isEqualTo("sn_core");
             assertThat(a.getTableName()).isEqualTo("notification_outbox");
             assertThat(a.getRowId()).isEqualTo(outboxId);
+            assertThat(a.getReason()).isEqualTo("Manual SMS receipt send for " + bizReceipt.getReceiptNumber());
         });
 
         // I5: duplicate within 60 seconds -> 409 MESSAGE_COOLDOWN_ACTIVE
@@ -258,6 +259,28 @@ class ReceiptMessageIntegrationTest {
                     """))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("MESSAGE_COOLDOWN_ACTIVE"));
+
+        // I5b: a FAILED row does not block immediate resend on the same channel
+        migrateJdbc.update("UPDATE sn_core.notification_outbox SET status = 'FAILED' WHERE id = ?", outboxId);
+        mockMvc.perform(post("/api/receipts/{id}/messages", bizReceipt.getId())
+                .with(authentication(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"channel":"SMS","language":"en"}
+                    """))
+            .andExpect(status().isAccepted())
+            .andExpect(jsonPath("$.status").value("PENDING"));
+
+        // I4b: omitting language defaults to the caller's saved preferred_language
+        migrateJdbc.update("UPDATE sn_core.users SET preferred_language = 'kn' WHERE id = ?", staff1.getId());
+        mockMvc.perform(post("/api/receipts/{id}/messages", bizReceipt.getId())
+                .with(authentication(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"channel":"WHATSAPP"}
+                    """))
+            .andExpect(status().isAccepted())
+            .andExpect(jsonPath("$.language").value("kn"));
     }
 
     @Test // I6, I7

@@ -65,10 +65,10 @@ public final class ReceiptMessageTemplate {
         }
         String note = settlement ? " Loan settled." : "";
         return company + branchPart + ": Receipt " + safe(receiptNumber, "-")
-            + " | Rs." + safe(amount, "0.00") + " (" + safe(modeLabel, "-") + ")"
+            + " | ₹" + safe(amount, "0.00") + " (" + safe(modeLabel, "-") + ")"
             + " on " + safe(receiptDate, "-")
             + " | Loan " + safe(loanNumber, "-")
-            + " | Balance Rs." + safe(outstandingAfter, "0.00") + "." + note;
+            + " | Balance ₹" + safe(outstandingAfter, "0.00") + "." + note;
     }
 
     private static String groupIndian(String digits) {

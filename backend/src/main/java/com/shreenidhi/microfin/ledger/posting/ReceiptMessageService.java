@@ -14,6 +14,7 @@ import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.core.audit.AuditEvent;
 import com.shreenidhi.microfin.core.audit.AuditLogService;
 import com.shreenidhi.microfin.core.audit.domain.AuditAction;
+import com.shreenidhi.microfin.core.identity.StaffReadService;
 import com.shreenidhi.microfin.core.masters.BranchReadService;
 import com.shreenidhi.microfin.core.notify.OutboxMessagePayload;
 import com.shreenidhi.microfin.core.notify.OutboxService;
@@ -54,6 +55,7 @@ public class ReceiptMessageService {
     private final LedgerRepositories ledgerRepositories;
     private final BorrowerNamePort borrowerNamePort;
     private final BranchReadService branchReadService;
+    private final StaffReadService staffReadService;
     private final LookupService lookupService;
     private final LoanOwnership loanOwnership;
     private final AppSettings appSettings;
@@ -103,7 +105,7 @@ public class ReceiptMessageService {
             scope, effectiveType, loan, receipt.getReceiptDate(), loanOwnership, "Receipt", receiptId);
 
         Channel channel = validateChannel(request == null ? null : request.channel());
-        String language = validateLanguage(request == null ? null : request.language());
+        String language = validateLanguage(request == null ? null : request.language(), user.userId());
 
         if (receipt.getStatus() != ReceiptStatus.POSTED) {
             throw unprocessable(
@@ -231,9 +233,9 @@ public class ReceiptMessageService {
         return channel;
     }
 
-    private static String validateLanguage(String raw) {
+    private String validateLanguage(String raw, Long userId) {
         if (raw == null || raw.isBlank()) {
-            return "en";
+            return ReceiptMessageTemplate.normalizeLanguage(staffReadService.preferredLanguageOf(userId));
         }
         String trimmed = raw.trim().toLowerCase();
         if (!"en".equals(trimmed) && !"kn".equals(trimmed)) {

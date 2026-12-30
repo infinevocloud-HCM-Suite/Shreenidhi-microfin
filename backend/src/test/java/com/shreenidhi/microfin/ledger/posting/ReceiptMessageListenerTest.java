@@ -1,5 +1,6 @@
 package com.shreenidhi.microfin.ledger.posting;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -8,6 +9,10 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.core.masters.BranchReadService;
 import com.shreenidhi.microfin.core.notify.OutboxService;
@@ -28,6 +33,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 /** Unit tests for {@link ReceiptMessageListener} (T-48 U5). */
 class ReceiptMessageListenerTest {
@@ -110,8 +116,23 @@ class ReceiptMessageListenerTest {
         ReceiptMessageListener listener = new ReceiptMessageListener(
             settings, repos, borrowers, mock(BranchReadService.class), mock(LookupService.class), outbox);
 
-        listener.onReceiptPosted(sampleEvent());
-        verify(outbox, never()).enqueue(any(), any(), any(), any());
+        Logger logger = (Logger) LoggerFactory.getLogger(ReceiptMessageListener.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            listener.onReceiptPosted(sampleEvent());
+            verify(outbox, never()).enqueue(any(), any(), any(), any());
+            assertThat(appender.list).hasSize(1);
+            ILoggingEvent event = appender.list.get(0);
+            assertThat(event.getLevel()).isEqualTo(Level.WARN);
+            assertThat(event.getFormattedMessage())
+                .contains("BUSINESS")
+                .contains("20")
+                .doesNotContain("Test User");
+        } finally {
+            logger.detachAppender(appender);
+        }
     }
 
     private static ReceiptPosted sampleEvent() {

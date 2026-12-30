@@ -52,7 +52,7 @@ export function SendReceiptDialog({
     const date = formatDate(receipt.receiptDate);
     if (language === 'kn') {
       const note = receipt.foreclosure ? ' ಸಾಲ ತೀರುವಳಿ ಪೂರ್ಣ.' : '';
-      return `ಶ್ರೀನಿಧಿ ಮೈಕ್ರೋಫೈನಾನ್ಸ್ (${receipt.branchName}): ರಶೀದಿ ${receipt.receiptNumber} | ${amount} (${receipt.modeLabel || receipt.mode}) | ದಿನಾಂಕ ${date} | ಸಾಲ ${receipt.loanNumber} | ಬಾಕಿ ${balance}.${note}`;
+      return `Shreenidhi Finance (${receipt.branchName}): ರಶೀದಿ ${receipt.receiptNumber} | ${amount} (${receipt.modeLabel || receipt.mode}) | ದಿನಾಂಕ ${date} | ಸಾಲ ${receipt.loanNumber} | ಬಾಕಿ ${balance}.${note}`;
     }
     const note = receipt.foreclosure ? ' Loan settled.' : '';
     return `Shreenidhi Finance (${receipt.branchName}): Receipt ${receipt.receiptNumber} | ${amount} (${receipt.modeLabel || receipt.mode}) on ${date} | Loan ${receipt.loanNumber} | Balance ${balance}.${note}`;

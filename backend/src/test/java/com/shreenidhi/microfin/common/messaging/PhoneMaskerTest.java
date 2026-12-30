@@ -24,6 +24,7 @@ class PhoneMaskerTest {
         assertThat(PhoneMasker.normalizeIndianMobile("5876543210")).isEmpty();
         assertThat(PhoneMasker.normalizeIndianMobile("98765abcde")).isEmpty();
         assertThat(PhoneMasker.normalizeIndianMobile("91987654321")).isEmpty();
+        assertThat(PhoneMasker.normalizeIndianMobile("98+76543210")).isEmpty();
     }
 
     @Test

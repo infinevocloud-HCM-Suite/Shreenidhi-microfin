@@ -154,6 +154,7 @@ test('E1 & E2 & E4: ADMIN sends WhatsApp receipt, sees delivery history, hits co
   await expect(page.getByTestId('send-receipt-preview')).toContainText('B001/25-26/00001');
   await page.getByTestId('send-receipt-submit').click();
 
+  await expect(page.getByText('WHATSAPP receipt queued for delivery.')).toBeVisible();
   await expect(page.getByTestId('receipt-message-row-101')).toContainText('WHATSAPP');
   await expect(page.getByTestId('receipt-message-row-101')).toContainText('******3210');
   await expect(page.getByTestId('receipt-message-row-101')).toContainText('PENDING');

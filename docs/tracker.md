@@ -14,8 +14,8 @@ Working days count Monday to Saturday.
 | Status | Tickets |
 | --- | --- |
 | NOT-STARTED | 5 |
-| APPROVED | 2 |
-| IN-BUILD | 2 |
+| APPROVED | 1 |
+| IN-BUILD | 3 |
 | MERGED | 41 |
 | ABANDONED | 9 |
 | **Total** | **59** |

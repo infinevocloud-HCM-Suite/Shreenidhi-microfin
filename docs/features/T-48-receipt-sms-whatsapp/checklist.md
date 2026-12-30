@@ -2,47 +2,47 @@
 
 | item | spec line | code file:line | test file:line | done |
 |---|---|---|---|---|
-| Rule 1: Reuse `sn_core.notification_outbox` (`SMS`/`WHATSAPP`, `receipt-posted`, `PENDING`, `attempts=0`, `send_after=now` IST) | spec.md:27 | — | — | [x] |
-| Rule 2: `notify.receipt.auto_channel` default `'NONE'` (no outbox rows written while `NONE`) | spec.md:28 | — | — | [x] |
-| Rule 3: `ReceiptMessageListener` never blocks/rolls back receipt posting on missing/invalid phone (logs WARN without name/phone) | spec.md:29 | — | — | [x] |
-| Rule 4: Indian mobile normalisation (`+91<10 digits>`, `^[6-9]\d{9}$`); manual send returns `422 BORROWER_PHONE_INVALID` | spec.md:30 | — | — | [x] |
-| Rule 5: Phone masked as `******XXXX` in API responses and logs | spec.md:31 | — | — | [x] |
-| Rule 6: No sensitive PII (Aadhaar, PAN, bank account, address) in payload or message text | spec.md:32 | — | — | [x] |
-| Rule 7: Message language `en`/`kn` templates (manual default: caller UI language / `'en'`; auto: `'en'`) | spec.md:33 | — | — | [x] |
-| Rule 8: Manual send rejects non-`POSTED` receipts with `422 RECEIPT_REVERSED` | spec.md:34 | — | — | [x] |
-| Rule 9: 60 s cooldown on `(receiptKey, channel)` for `PENDING`/`SENT` (`409 MESSAGE_COOLDOWN_ACTIVE`); `FAILED` does not block | spec.md:35 | — | — | [x] |
-| Rule 10: Manual send checks `collection.receipt.send` + loan scope (`404` out-of-scope) and writes `audit_log` (`INSERT`) | spec.md:36 | — | — | [x] |
-| Rule 11: `OutboxDispatchJob` / `OutboxRowProcessor` claims `SMS`/`WHATSAPP` with `FOR UPDATE SKIP LOCKED`, bounded retries + sanitised `last_error` | spec.md:37 | — | — | [x] |
-| Rule 12: `LoggingMessageSender` default `log` provider masks phone; unknown/misconfigured provider fails fast at startup | spec.md:38 | — | — | [x] |
-| Rule 13: No cross-module imports (`BorrowerNamePort.detailsOf`, `common.messaging` isolated from `core`/`ledger`) | spec.md:39 | — | — | [x] |
-| Migration `V38__T-48_receipt_messaging.sql`: permission `collection.receipt.send`, `ADMIN` grant (`ALL`), 4 `app_setting` seeds | spec.md:64-93 | — | — | [x] |
-| `common.messaging`: `MessageChannelKind`, `OutboundMessage`, `MessageSender`, `LoggingMessageSender`, `MessagingProperties`, `PhoneMasker` | spec.md:102-107 | — | — | [x] |
-| `core.notify`: `OutboxMessagePayload`, `ReceiptMessageTemplate`, `NotificationOutboxRepository` queries, `OutboxRowProcessor.processNextDueMessage`, `OutboxDispatchJob` | spec.md:108-112 | — | — | [x] |
-| `ledger.posting`: `CollectionPermissions.COLLECTION_RECEIPT_SEND`, `ReceiptMessageListener`, `ReceiptMessageService` | spec.md:113-114, 118 | — | — | [x] |
-| `ledger.posting.api`: `SendReceiptMessageRequest`, `ReceiptMessageDto`, `ReceiptMessageController` | spec.md:115-117 | — | — | [x] |
-| Endpoint `GET /api/receipts/{id}/messages` (`collection.view`, scoped, `200`, `401/403/404`) | spec.md:125 | — | — | [x] |
-| Endpoint `POST /api/receipts/{id}/messages` (`collection.receipt.send`, scoped, `202`, `400/401/403/404/409/422`) | spec.md:126 | — | — | [x] |
-| Screen: `ReceiptPage.tsx` toolbar Send receipt button (`.no-print`, gated by `collection.receipt.send` & `POSTED`) | spec.md:164-169 | — | — | [x] |
-| Screen: `SendReceiptDialog.tsx` (channel radio, language select, live preview, Send, 409/422 errors) | spec.md:164, 170 | — | — | [x] |
-| Screen: `ReceiptMessagesPanel.tsx` (`.no-print`, channel/masked phone/status/attempts/time/safe error, refresh on send) | spec.md:164, 171 | — | — | [x] |
-| i18n: `en` and `kn` keys in `frontend/src/features/ledger/i18n/{en,kn}/ledger.json` | spec.md:164 | — | — | [x] |
-| Test U1: `PhoneMaskerTest` | spec.md:187 | — | — | [x] |
-| Test U2: `ReceiptMessageTemplateTest` | spec.md:188 | — | — | [x] |
-| Test U3: `LoggingMessageSenderTest` | spec.md:189 | — | — | [x] |
-| Test U4: `OutboxRowProcessorMessageTest` | spec.md:190 | — | — | [x] |
-| Test U5: `ReceiptMessageListenerTest` | spec.md:191 | — | — | [x] |
-| Test I1: `POST /api/receipts/{id}/messages` without `collection.receipt.send` → `403` | spec.md:196 | — | — | [x] |
-| Test I2: `GET /api/receipts/{id}/messages` without `collection.view` → `403` | spec.md:197 | — | — | [x] |
-| Test I3: `POST /api/receipts/{id}/messages` out-of-scope branch → `404` | spec.md:198 | — | — | [x] |
-| Test I4: `POST /api/receipts/{id}/messages` valid `POSTED` receipt (`ADMIN`, `SMS`, `kn`) → `202`, outbox `PENDING` `+91...`, masked phone, `audit_log` `INSERT` | spec.md:199 | — | — | [x] |
-| Test I5: Duplicate send within 60 s → `409 MESSAGE_COOLDOWN_ACTIVE` | spec.md:200 | — | — | [x] |
-| Test I6: `REVERSED` receipt → `422 RECEIPT_REVERSED` | spec.md:201 | — | — | [x] |
-| Test I7: Invalid/null borrower phone → `422 BORROWER_PHONE_INVALID` | spec.md:202 | — | — | [x] |
-| Test I8: `auto_channel = BOTH` posts receipt, enqueues 2 rows, dispatch marks both `SENT`, GET returns both masked | spec.md:203 | — | — | [x] |
-| Test I9: `auto_channel = SMS` with missing borrower phone posts `201`, 0 outbox rows | spec.md:204 | — | — | [x] |
-| Test I10: `receiptKey` isolation across business receipt id `1` and group receipt id `1` | spec.md:205 | — | — | [x] |
-| Test I11: `ArchitectureTest` passes | spec.md:206 | — | — | [x] |
-| Test E1: `ADMIN` sends WhatsApp receipt in English → toast + Delivery history `WHATSAPP` masked `PENDING` | spec.md:211 | — | — | [x] |
-| Test E2: `ADMIN` immediately resends WhatsApp → cooldown error shown in dialog | spec.md:212 | — | — | [x] |
-| Test E3: `collection.view`-only user sees Delivery history panel, Send button hidden | spec.md:213 | — | — | [x] |
-| Test E4: Send button and Delivery history panel carry `.no-print` | spec.md:214 | — | — | [x] |
+| Rule 1: Reuse `sn_core.notification_outbox` (`SMS`/`WHATSAPP`, `receipt-posted`, `PENDING`, `attempts=0`, `send_after=now` IST) | spec.md:27 | `ReceiptMessageListener.java:108`, `ReceiptMessageService.java:171` | `ReceiptMessageIntegrationTest.java:216` | [x] |
+| Rule 2: `notify.receipt.auto_channel` default `'NONE'` (no outbox rows written while `NONE`) | spec.md:28 | `V38__T-48_receipt_messaging.sql:25`, `ReceiptMessageListener.java:47` | `ReceiptMessageListenerTest.java:40` | [x] |
+| Rule 3: `ReceiptMessageListener` never blocks/rolls back receipt posting on missing/invalid phone (logs WARN without name/phone) | spec.md:29 | `ReceiptMessageListener.java:66` | `ReceiptMessageListenerTest.java:96`, `ReceiptMessageIntegrationTest.java:343` | [x] |
+| Rule 4: Indian mobile normalisation (`+91<10 digits>`, `^[6-9]\d{9}$`); manual send returns `422 BORROWER_PHONE_INVALID` | spec.md:30 | `PhoneMasker.java:21`, `ReceiptMessageService.java:130` | `PhoneMaskerTest.java:11`, `ReceiptMessageIntegrationTest.java:287` | [x] |
+| Rule 5: Phone masked as `******XXXX` in API responses and logs | spec.md:31 | `PhoneMasker.java:42`, `LoggingMessageSender.java:39`, `ReceiptMessageService.java:210` | `PhoneMaskerTest.java:31`, `LoggingMessageSenderTest.java:16`, `ReceiptMessageIntegrationTest.java:234` | [x] |
+| Rule 6: No sensitive PII (Aadhaar, PAN, bank account, address) in payload or message text; `₹` Indian grouping | spec.md:32 | `OutboxMessagePayload.java:4`, `ReceiptMessageTemplate.java:42` | `ReceiptMessageTemplateTest.java:13` | [x] |
+| Rule 7: Message language `en`/`kn` templates (manual default: caller UI language / `'en'`; auto: `'en'`) | spec.md:33 | `ReceiptMessageTemplate.java:42`, `StaffReadService.java:108`, `ReceiptMessageService.java:236` | `ReceiptMessageTemplateTest.java:13`, `ReceiptMessageIntegrationTest.java:274` | [x] |
+| Rule 8: Manual send rejects non-`POSTED` receipts with `422 RECEIPT_REVERSED` | spec.md:34 | `ReceiptMessageService.java:110` | `ReceiptMessageIntegrationTest.java:287` | [x] |
+| Rule 9: 60 s cooldown on `(receiptKey, channel)` for `PENDING`/`SENT` (`409 MESSAGE_COOLDOWN_ACTIVE`); `FAILED` does not block | spec.md:35 | `NotificationOutboxRepository.java:52`, `ReceiptMessageService.java:118` | `ReceiptMessageIntegrationTest.java:253`, `ReceiptMessageIntegrationTest.java:263` | [x] |
+| Rule 10: Manual send checks `collection.receipt.send` + loan scope (`404` out-of-scope) and writes `audit_log` (`INSERT`) | spec.md:36 | `ReceiptMessageController.java:40`, `ReceiptMessageService.java:96`, `ReceiptMessageService.java:178` | `ReceiptMessageIntegrationTest.java:190`, `ReceiptMessageIntegrationTest.java:246` | [x] |
+| Rule 11: `OutboxDispatchJob` / `OutboxRowProcessor` claims `SMS`/`WHATSAPP` with `FOR UPDATE SKIP LOCKED`, bounded retries + sanitised `last_error` | spec.md:37 | `OutboxDispatchJob.java:41`, `NotificationOutboxRepository.java:29`, `OutboxRowProcessor.java:114` | `OutboxRowProcessorMessageTest.java:34`, `OutboxRowProcessorMessageTest.java:53` | [x] |
+| Rule 12: `LoggingMessageSender` default `log` provider masks phone; unknown/misconfigured provider fails fast at startup | spec.md:38 | `LoggingMessageSender.java:11`, `MessagingStartupValidator.java:9` | `LoggingMessageSenderTest.java:16`, `MessagingStartupValidatorTest.java:11` | [x] |
+| Rule 13: No cross-module imports (`BorrowerNamePort.detailsOf`, `common.messaging` isolated from `core`/`ledger`) | spec.md:39 | `MessageChannelKind.java:4`, `ReceiptMessageListener.java:60` | `ArchitectureTest.java:1` | [x] |
+| Migration `V38__T-48_receipt_messaging.sql`: permission `collection.receipt.send`, `ADMIN` grant (`ALL`), 4 `app_setting` seeds | spec.md:64-93 | `V38__T-48_receipt_messaging.sql:1` | `ReceiptMessageIntegrationTest.java:190` | [x] |
+| `common.messaging`: `MessageChannelKind`, `OutboundMessage`, `MessageSender`, `LoggingMessageSender`, `MessagingProperties`, `MessagingStartupValidator`, `PhoneMasker` | spec.md:102-113 | `backend/src/main/java/com/shreenidhi/microfin/common/messaging/` | `PhoneMaskerTest.java`, `LoggingMessageSenderTest.java`, `MessagingStartupValidatorTest.java` | [x] |
+| `core.notify`: `OutboxMessagePayload`, `ReceiptMessageTemplate`, `NotificationOutboxRepository` queries, `OutboxRowProcessor.processNextDueMessage`, `OutboxDispatchJob` | spec.md:114-118 | `backend/src/main/java/com/shreenidhi/microfin/core/notify/` | `ReceiptMessageTemplateTest.java`, `OutboxRowProcessorMessageTest.java` | [x] |
+| `ledger.posting`: `CollectionPermissions.COLLECTION_RECEIPT_SEND`, `ReceiptMessageListener`, `ReceiptMessageService` | spec.md:119-124 | `backend/src/main/java/com/shreenidhi/microfin/ledger/posting/` | `ReceiptMessageListenerTest.java`, `ReceiptMessageIntegrationTest.java` | [x] |
+| `ledger.posting.api`: `SendReceiptMessageRequest`, `ReceiptMessageDto`, `ReceiptMessageController` | spec.md:120-122 | `backend/src/main/java/com/shreenidhi/microfin/ledger/posting/api/` | `ReceiptMessageIntegrationTest.java` | [x] |
+| Endpoint `GET /api/receipts/{id}/messages` (`collection.view`, scoped, `200`, `401/403/404`) | spec.md:130 | `ReceiptMessageController.java:32` | `ReceiptMessageIntegrationTest.java:190`, `ReceiptMessageIntegrationTest.java:362` | [x] |
+| Endpoint `POST /api/receipts/{id}/messages` (`collection.receipt.send`, scoped, `202`, `400/401/403/404/409/422`) | spec.md:131 | `ReceiptMessageController.java:39` | `ReceiptMessageIntegrationTest.java:216`, `ReceiptMessageIntegrationTest.java:287` | [x] |
+| Screen: `ReceiptPage.tsx` toolbar Send receipt button (`.no-print`, gated by `collection.receipt.send` & `POSTED`) | spec.md:169-174 | `ReceiptPage.tsx:134` | `T-48-receipt-sms-whatsapp.spec.ts:146`, `T-48-receipt-sms-whatsapp.spec.ts:189` | [x] |
+| Screen: `SendReceiptDialog.tsx` (channel radio, language select, live preview, Send, 409/422 errors) | spec.md:169, 175 | `SendReceiptDialog.tsx:37` | `T-48-receipt-sms-whatsapp.spec.ts:151` | [x] |
+| Screen: `ReceiptMessagesPanel.tsx` (`.no-print`, channel/masked phone/status/attempts/time/safe error, refresh on send) | spec.md:169, 176 | `ReceiptMessagesPanel.tsx:30` | `T-48-receipt-sms-whatsapp.spec.ts:157` | [x] |
+| i18n: `en` and `kn` keys in `frontend/src/shared/i18n/{en,kn}/{ledger,errors}.json` | spec.md:169 | `frontend/src/shared/i18n/en/ledger.json:325`, `frontend/src/shared/i18n/kn/ledger.json:325` | `T-48-receipt-sms-whatsapp.spec.ts:157` | [x] |
+| Test U1: `PhoneMaskerTest` | spec.md:192 | `PhoneMasker.java:21` | `PhoneMaskerTest.java:1` | [x] |
+| Test U2: `ReceiptMessageTemplateTest` | spec.md:193 | `ReceiptMessageTemplate.java:42` | `ReceiptMessageTemplateTest.java:1` | [x] |
+| Test U3: `LoggingMessageSenderTest` | spec.md:194 | `LoggingMessageSender.java:11` | `LoggingMessageSenderTest.java:1` | [x] |
+| Test U4: `OutboxRowProcessorMessageTest` | spec.md:195 | `OutboxRowProcessor.java:114` | `OutboxRowProcessorMessageTest.java:1` | [x] |
+| Test U5: `ReceiptMessageListenerTest` | spec.md:196 | `ReceiptMessageListener.java:46` | `ReceiptMessageListenerTest.java:1` | [x] |
+| Test I1: `POST /api/receipts/{id}/messages` without `collection.receipt.send` → `403` | spec.md:201 | `ReceiptMessageController.java:40` | `ReceiptMessageIntegrationTest.java:191` | [x] |
+| Test I2: `GET /api/receipts/{id}/messages` without `collection.view` → `403` | spec.md:202 | `ReceiptMessageController.java:33` | `ReceiptMessageIntegrationTest.java:200` | [x] |
+| Test I3: `POST /api/receipts/{id}/messages` out-of-scope branch → `404` | spec.md:203 | `ReceiptMessageService.java:103` | `ReceiptMessageIntegrationTest.java:206` | [x] |
+| Test I4: `POST /api/receipts/{id}/messages` valid `POSTED` receipt (`ADMIN`, `SMS`, `kn`) → `202`, outbox `PENDING` `+91...`, masked phone, `audit_log` `INSERT` + reason | spec.md:204 | `ReceiptMessageService.java:178` | `ReceiptMessageIntegrationTest.java:216` | [x] |
+| Test I5: Duplicate send within 60 s → `409 MESSAGE_COOLDOWN_ACTIVE`; `FAILED` does not block resend | spec.md:205 | `ReceiptMessageService.java:118` | `ReceiptMessageIntegrationTest.java:253`, `ReceiptMessageIntegrationTest.java:263` | [x] |
+| Test I6: `REVERSED` receipt → `422 RECEIPT_REVERSED` | spec.md:206 | `ReceiptMessageService.java:110` | `ReceiptMessageIntegrationTest.java:287` | [x] |
+| Test I7: Invalid/null borrower phone → `422 BORROWER_PHONE_INVALID` | spec.md:207 | `ReceiptMessageService.java:130` | `ReceiptMessageIntegrationTest.java:299` | [x] |
+| Test I8: `auto_channel = BOTH` posts receipt, enqueues 2 rows, dispatch marks both `SENT`, GET returns both masked | spec.md:208 | `ReceiptMessageListener.java:108`, `OutboxDispatchJob.java:41` | `ReceiptMessageIntegrationTest.java:312` | [x] |
+| Test I9: `auto_channel = SMS` with missing borrower phone posts `201`, 0 outbox rows | spec.md:209 | `ReceiptMessageListener.java:66` | `ReceiptMessageIntegrationTest.java:343` | [x] |
+| Test I10: `receiptKey` isolation across business receipt id `1` and group receipt id `1` | spec.md:210 | `NotificationOutboxRepository.java:46` | `ReceiptMessageIntegrationTest.java:362` | [x] |
+| Test I11: `ArchitectureTest` passes | spec.md:211 | `common/messaging/`, `ledger/posting/` | `ArchitectureTest.java:1` | [x] |
+| Test E1: `ADMIN` sends WhatsApp receipt in English → toast + Delivery history `WHATSAPP` masked `PENDING` | spec.md:216 | `SendReceiptDialog.tsx:64`, `ReceiptPage.tsx:192` | `T-48-receipt-sms-whatsapp.spec.ts:151`, `T-48-receipt-sms-whatsapp.spec.ts:157` | [x] |
+| Test E2: `ADMIN` immediately resends WhatsApp → cooldown error shown in dialog | spec.md:217 | `SendReceiptDialog.tsx:69` | `T-48-receipt-sms-whatsapp.spec.ts:163` | [x] |
+| Test E3: `collection.view`-only user sees Delivery history panel, Send button hidden | spec.md:218 | `ReceiptPage.tsx:129` | `T-48-receipt-sms-whatsapp.spec.ts:169` | [x] |
+| Test E4: Send button and Delivery history panel carry `.no-print` | spec.md:219 | `ReceiptPage.tsx:134`, `ReceiptMessagesPanel.tsx:40` | `T-48-receipt-sms-whatsapp.spec.ts:146` | [x] |
