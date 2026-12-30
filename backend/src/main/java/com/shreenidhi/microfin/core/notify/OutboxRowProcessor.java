@@ -4,11 +4,16 @@ import com.shreenidhi.microfin.common.files.FileStore;
 import com.shreenidhi.microfin.common.mail.MailAttachment;
 import com.shreenidhi.microfin.common.mail.MailMessage;
 import com.shreenidhi.microfin.common.mail.Mailer;
+import com.shreenidhi.microfin.common.messaging.MessageChannelKind;
+import com.shreenidhi.microfin.common.messaging.MessageSender;
+import com.shreenidhi.microfin.common.messaging.OutboundMessage;
 import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.core.notify.OutboxMailPayload.AttachmentRef;
+import com.shreenidhi.microfin.core.notify.domain.Channel;
 import com.shreenidhi.microfin.core.notify.domain.NotificationOutbox;
 import com.shreenidhi.microfin.core.notify.domain.NotificationOutboxRepository;
 import com.shreenidhi.microfin.core.notify.domain.OutboxStatus;
+import com.shreenidhi.microfin.core.settings.AppSettings;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Clock;
@@ -31,6 +36,8 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class OutboxRowProcessor {
 
+    public static final String SETTING_SMS_MAX_RETRIES = "notify.sms.max_retries";
+    public static final String SETTING_SMS_RETRY_DELAY = "notify.sms.retry_delay_minutes";
     private static final Pattern SMTP_CODE_PATTERN = Pattern.compile("\\b([45]\\d{2})\\b");
     private static final int RETRY_DELAY_MINUTES = 15;
     private static final int MAX_ERROR_LEN = 1000;
@@ -38,6 +45,8 @@ public class OutboxRowProcessor {
     private final NotificationOutboxRepository outboxRepository;
     private final FileStore fileStore;
     private final Mailer mailer;
+    private final List<MessageSender> messageSenders;
+    private final AppSettings appSettings;
     private final ReportAlertService alertService;
     private final ObjectMapper objectMapper;
     private final Clock clock;
@@ -98,6 +107,63 @@ public class OutboxRowProcessor {
             }
         }
         return new ProcessResult(true, completedFileKey);
+    }
+
+    /** Claims and processes one due {@code SMS} or {@code WHATSAPP} outbox row (T-48 §8.3). */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean processNextDueMessage() {
+        LocalDateTime now = AppTime.now(clock);
+        Optional<NotificationOutbox> maybe = outboxRepository.claimNextDueMessage(now);
+        if (maybe.isEmpty()) {
+            return false;
+        }
+        NotificationOutbox row = maybe.get();
+        try {
+            OutboxMessagePayload payload = objectMapper.readValue(row.getPayloadJson(), OutboxMessagePayload.class);
+            MessageChannelKind kind = toChannelKind(row.getChannel());
+            MessageSender sender = messageSenders.stream()
+                .filter(s -> s.supports(kind))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("No MessageSender for " + row.getChannel()));
+            sender.send(new OutboundMessage(
+                kind,
+                row.getToAddress(),
+                row.getTemplateCode(),
+                payload.language(),
+                payload.body(),
+                Map.of(
+                    "receiptNumber", stringVal(payload.receiptNumber(), ""),
+                    "loanNumber", stringVal(payload.loanNumber(), ""))));
+            row.setStatus(OutboxStatus.SENT);
+            row.setSentAt(now);
+            row.setLastError(null);
+            outboxRepository.saveAndFlush(row);
+        } catch (RuntimeException ex) {
+            int nextAttempts = row.getAttempts() + 1;
+            row.setAttempts(nextAttempts);
+            String safeErr = formatSafeError(ex);
+            row.setLastError(safeErr);
+            long maxRetries = Math.max(0L, Math.min(appSettings.getLong(SETTING_SMS_MAX_RETRIES), 20L));
+            long delayMinutes = Math.max(1L, Math.min(appSettings.getLong(SETTING_SMS_RETRY_DELAY), 1440L));
+            if (nextAttempts <= maxRetries) {
+                row.setSendAfter(now.plusMinutes(delayMinutes));
+                outboxRepository.saveAndFlush(row);
+            } else {
+                row.setStatus(OutboxStatus.FAILED);
+                outboxRepository.saveAndFlush(row);
+                log.warn("Message delivery failed permanently for outbox id={} channel={} error={}",
+                    row.getId(), row.getChannel(), safeErr);
+            }
+        }
+        return true;
+    }
+
+    private static MessageChannelKind toChannelKind(Channel channel) {
+        return switch (channel) {
+            case SMS -> MessageChannelKind.SMS;
+            case WHATSAPP -> MessageChannelKind.WHATSAPP;
+            default -> throw new IllegalStateException("Unsupported messaging channel: " + channel);
+        };
     }
 
     /** Deletes an attachment in a fresh snapshot after the email row's SENT/FAILED commit is visible. */
