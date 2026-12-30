@@ -242,6 +242,15 @@ public class GroupLoanMigrationService {
                     code, "INVALID", "QUARANTINED", code);
                 loansQuarantined++;
                 log.warn("T-14 quarantined {} reason={}", legacyKey, code);
+                if ("DB_ERROR".equals(code)) {
+                    Throwable root = ex;
+                    while (root.getCause() != null && root.getCause() != root) {
+                        root = root.getCause();
+                    }
+                    // Diagnostic only: class and message with digit runs masked, so no identifier or amount is logged.
+                    log.warn("T-14 DB_ERROR detail {}: {}", root.getClass().getSimpleName(),
+                        String.valueOf(root.getMessage()).replaceAll("[0-9]{3,}", "#"));
+                }
             }
         }
 

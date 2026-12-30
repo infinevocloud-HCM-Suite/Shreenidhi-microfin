@@ -38,6 +38,9 @@ import com.shreenidhi.microfin.ledger.penalty.MigrationWaiverCommand;
 import com.shreenidhi.microfin.ledger.penalty.PenaltyService;
 import com.shreenidhi.microfin.ledger.posting.MigrationReceiptCommand;
 import com.shreenidhi.microfin.ledger.posting.PostingService;
+import com.shreenidhi.microfin.ledger.posting.Dues;
+import com.shreenidhi.microfin.ledger.posting.PostingSupport;
+import com.shreenidhi.microfin.ledger.replay.ReplayLeniency;
 import com.shreenidhi.microfin.ledger.posting.api.DuesResponse;
 import com.shreenidhi.microfin.ledger.schedule.ScheduleRequest;
 import com.shreenidhi.microfin.ledger.schedule.ScheduleResult;
@@ -225,8 +228,13 @@ class GroupLoanReplaySupport {
                     }
                     Long approver = support.resolveStaffOrList(runId, "GROUP", legacyKey, "waiver_approved_by",
                         asString(ev.row().get("wby")), null, userMapByLegacyId, userMapByCode);
+                    BigDecimal waiver = ReplayLeniency.fitWaiver(support, runId, "GROUP", legacyKey, ev.key(),
+                        ev.amount(), penaltyService.replayOpenBalance(LoanType.GROUP, loanId, chargeId));
+                    if (waiver == null) {
+                        break;
+                    }
                     penaltyService.replayWaiver(LoanType.GROUP, new MigrationWaiverCommand(
-                        loanId, chargeId, ev.amount(), ev.eventDate(), asString(ev.row().get("rem")), approver, ev.key()
+                        loanId, chargeId, waiver, ev.eventDate(), asString(ev.row().get("rem")), approver, ev.key()
                     ));
                     charges++;
                 }
@@ -238,9 +246,18 @@ class GroupLoanReplaySupport {
                         asString(ev.row().get("cb")), null, userMapByLegacyId, userMapByCode);
                     boolean emiOnly = toBit(ev.row().get("eo")) == 1;
                     String reqPrefix = ev.collectionFallback() ? "MIG-GCOL-" : "MIG-GRCPT-";
+                    LocalDate receiptDate = ReplayLeniency.fitReceiptDate(support, runId, "GROUP", legacyKey,
+                        ev.key(), ev.eventDate(), disbursedOn);
+                    Dues dues = PostingSupport.computeCurrentDues(
+                        ledgerRepositories.forType(LoanType.GROUP), loanId, receiptDate);
+                    ReplayLeniency.FittedReceipt fit = ReplayLeniency.fitReceipt(support, runId, "GROUP", legacyKey,
+                        ev.key(), ev.amount(), emiOnly, dues);
+                    if (fit == null) {
+                        break;
+                    }
                     postingService.replay(LoanType.GROUP, new MigrationReceiptCommand(
-                        loanId, reqPrefix + ev.sortId(), ev.amount(), mode.name(), ref, emiOnly,
-                        ev.eventDate(), collector, null, null, ev.key()
+                        loanId, reqPrefix + ev.sortId(), fit.amount(), mode.name(), ref, fit.emiOnly(),
+                        receiptDate, collector, null, null, ev.key()
                     ));
                     receipts++;
                 }
@@ -252,11 +269,15 @@ class GroupLoanReplaySupport {
                         committedNonCashRefs, pendingNonCashRefs);
                     Long approver = support.resolveStaffOrList(runId, "GROUP", legacyKey, "foreclosure_approved_by",
                         asString(ev.row().get("aby")), null, userMapByLegacyId, userMapByCode);
-                    BigDecimal rebate = Money.scale(Objects.requireNonNullElse(
-                        asNullableBigDecimal(ev.row().get("reb_amt")), BigDecimal.ZERO));
+                    // T-14: the foreclosure row needs settlement = outstanding - rebate, so the rebate is derived from
+                    // the ledger's outstanding; a differing legacy rebate or an over-settlement is listed (OPEN).
+                    Dues fclDues = PostingSupport.computeCurrentDues(
+                        ledgerRepositories.forType(LoanType.GROUP), loanId, ev.eventDate());
+                    ReplayLeniency.FittedForeclosure fcl = ReplayLeniency.fitForeclosure(support, runId, "GROUP",
+                        legacyKey, ev.key(), ev.amount(), asNullableBigDecimal(ev.row().get("reb_amt")), fclDues);
                     try {
                         foreclosureService.replay(LoanType.GROUP, new ForeclosureReplayCommand(
-                            loanId, ev.eventDate(), ev.amount(), rebate, mode.name(), ref,
+                            loanId, ev.eventDate(), fcl.settlement(), fcl.rebate(), mode.name(), ref,
                             trimMax(asString(ev.row().get("rem")), 500), approver, String.valueOf(ev.sortId())
                         ));
                     } catch (IllegalArgumentException | IllegalStateException ex) {

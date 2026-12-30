@@ -2,7 +2,7 @@ const { StepError, startRun, finishRun } = require('../lib/db');
 const { launchMigrationRunner } = require('../lib/java-runner');
 const { findMissingPartBTables } = require('./02_preflight');
 
-const LOG_PATTERN = /T-14 (progress:|quarantined|skipped application|group loan migration finished|group loan migration failed)/i;
+const LOG_PATTERN = /T-14 (progress:|quarantined|DB_ERROR detail|skipped application|group loan migration finished|group loan migration failed)/i;
 
 async function run({ pool, cfg, opts }) {
   if (opts.mode === 'trial') {

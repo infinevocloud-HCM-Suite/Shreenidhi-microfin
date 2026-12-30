@@ -39,6 +39,7 @@ import com.shreenidhi.microfin.ledger.posting.MigrationReceiptCommand;
 import com.shreenidhi.microfin.ledger.posting.PostingService;
 import com.shreenidhi.microfin.ledger.posting.PostingSupport;
 import com.shreenidhi.microfin.ledger.posting.ReversalPostingService;
+import com.shreenidhi.microfin.ledger.replay.ReplayLeniency;
 import com.shreenidhi.microfin.ledger.posting.api.DuesResponse;
 import com.shreenidhi.microfin.ledger.posting.api.ReceiptResponse;
 import com.shreenidhi.microfin.ledger.schedule.ScheduleRequest;
@@ -111,9 +112,12 @@ class BusinessLoanReplaySupport {
         if (principal == null) {
             throw new MigrationSkipException("LOAN_PREREQ_MISSING", "principal", "MISSING", "MISSING_PRINCIPAL");
         }
+        // The schedule's date is the one legacy ran the EMIs and collections from; the disbursement record was
+        // often re-dated later (93 loans in the 2026-12-16 dump differ, 47 of them with receipts before the record
+        // date and only 5 before the schedule date). Rule 17 note, owner 2026-12-30.
         LocalDate disbursedOn = firstDate(
-            disb != null ? disb.get("disbursement_date") : null,
-            sched != null ? sched.get("disbursed_date") : null
+            sched != null ? sched.get("disbursed_date") : null,
+            disb != null ? disb.get("disbursement_date") : null
         );
         if (disbursedOn == null) {
             throw new MigrationSkipException("LOAN_PREREQ_MISSING", "disbursed_on", "MISSING", "MISSING_DISBURSED_DATE");
@@ -327,8 +331,13 @@ class BusinessLoanReplaySupport {
                     Long approver = support.resolveStaffOrList(runId, "BUSINESS", legacyKey, "waiver_approved_by",
                         null, ev.row().get("update_by") == null ? null : String.valueOf(ev.row().get("update_by")),
                         userMapByLegacyId, userMapByCode);
+                    BigDecimal waiver = ReplayLeniency.fitWaiver(support, runId, "BUSINESS", legacyKey, ev.key(),
+                        ev.amount(), penaltyService.replayOpenBalance(LoanType.BUSINESS, loanId, chargeId));
+                    if (waiver == null) {
+                        break;
+                    }
                     penaltyService.replayWaiver(LoanType.BUSINESS, new MigrationWaiverCommand(
-                        loanId, chargeId, ev.amount(), ev.eventDate(), asString(ev.row().get("reason")), approver, ev.key()
+                        loanId, chargeId, waiver, ev.eventDate(), asString(ev.row().get("reason")), approver, ev.key()
                     ));
                     charges++;
                 }
@@ -339,9 +348,18 @@ class BusinessLoanReplaySupport {
                     Long collector = support.resolveStaffOrList(runId, "BUSINESS", legacyKey, "collected_by",
                         asString(ev.row().get("collected_by_user_id")), null, userMapByLegacyId, userMapByCode);
                     boolean emiOnly = toBit(ev.row().get("emi_only")) == 1;
+                    LocalDate receiptDate = ReplayLeniency.fitReceiptDate(support, runId, "BUSINESS", legacyKey,
+                        ev.key(), ev.eventDate(), disbursedOn);
+                    Dues dues = PostingSupport.computeCurrentDues(
+                        ledgerRepositories.forType(LoanType.BUSINESS), loanId, receiptDate);
+                    ReplayLeniency.FittedReceipt fit = ReplayLeniency.fitReceipt(support, runId, "BUSINESS", legacyKey,
+                        ev.key(), ev.amount(), emiOnly, dues);
+                    if (fit == null) {
+                        break;
+                    }
                     ReceiptResponse resp = postingService.replay(LoanType.BUSINESS, new MigrationReceiptCommand(
-                        loanId, "MIG-RCPT-" + ev.sortId(), ev.amount(), mode.name(), ref, emiOnly,
-                        ev.eventDate(), collector, null, null, ev.key()
+                        loanId, "MIG-RCPT-" + ev.sortId(), fit.amount(), mode.name(), ref, fit.emiOnly(),
+                        receiptDate, collector, null, null, ev.key()
                     ));
                     PostedTxn posted = new PostedTxn(ev.sortId(), resp.id(), ev.amount(), mode);
                     receiptsByTxnId.put(ev.sortId(), posted);
