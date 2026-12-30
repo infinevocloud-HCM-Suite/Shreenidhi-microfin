@@ -30,6 +30,7 @@ import { TrialBalancePage } from '../features/ledger/journal/TrialBalancePage';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { ReportSchedulesPage } from '../features/reports/ReportSchedulesPage';
 import { DownloadLogPage } from '../features/reports/DownloadLogPage';
+import { AuditorExportPage } from '../features/reports/AuditorExportPage';
 import { ReceiptPage } from '../features/ledger/receipts/ReceiptPage';
 import { CollectionPage } from '../features/ledger/collection/CollectionPage';
 import { RecordReceiptPage } from '../features/ledger/receipts/RecordReceiptPage';
@@ -84,6 +85,7 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/reports': <ReportsPage />,
   '/app/reports/schedules': <ReportSchedulesPage />,
   '/app/reports/downloads': <DownloadLogPage />,
+  '/app/reports/auditor-export': <AuditorExportPage />,
   ...(import.meta.env.DEV || import.meta.env.VITE_E2E === '1'
     ? { '/app/dev/shared-kit': <SharedKitPage /> }
     : {}),

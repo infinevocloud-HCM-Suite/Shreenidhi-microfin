@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | C. Business loans |
 | Loan type | Both |
 | Branch | `feature/T-55-period-due-list` (from `develop`) |
-| PR | — |
+| PR | #134 (merged 2026-12-30) |
 | Depends on | T-26 (MERGED), T-20 (MERGED) |
 | Approved by / date | Owner, 2026-12-29 |
 

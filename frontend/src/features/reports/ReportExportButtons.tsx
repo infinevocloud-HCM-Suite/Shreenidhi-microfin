@@ -12,9 +12,16 @@ import type { ExportFormat } from './reportsApi';
 interface ReportExportButtonsProps {
   onExport: (format: ExportFormat) => Promise<void>;
   disabled?: boolean;
+  action?: string;
+  testIdPrefix?: string;
 }
 
-export function ReportExportButtons({ onExport, disabled = false }: ReportExportButtonsProps) {
+export function ReportExportButtons({
+  onExport,
+  disabled = false,
+  action = 'report.export',
+  testIdPrefix,
+}: ReportExportButtonsProps) {
   const { t } = useTranslation(['reports', 'errors']);
   const notify = useNotify();
   const [busy, setBusy] = useState<ExportFormat | null>(null);
@@ -32,7 +39,7 @@ export function ReportExportButtons({ onExport, disabled = false }: ReportExport
   }
 
   return (
-    <Can action="report.export">
+    <Can action={action}>
       <Stack direction="row" spacing={1}>
         <Button
           size="small"
@@ -40,7 +47,7 @@ export function ReportExportButtons({ onExport, disabled = false }: ReportExport
           startIcon={<DownloadIcon />}
           disabled={disabled || busy !== null}
           onClick={() => void handleExport('XLSX')}
-          data-testid="export-xlsx-btn"
+          data-testid={testIdPrefix ? `${testIdPrefix}-xlsx` : 'export-xlsx-btn'}
         >
           {busy === 'XLSX' ? t('reports:common.exporting') : t('reports:common.exportXlsx')}
         </Button>
@@ -50,7 +57,7 @@ export function ReportExportButtons({ onExport, disabled = false }: ReportExport
           startIcon={<PictureAsPdfIcon />}
           disabled={disabled || busy !== null}
           onClick={() => void handleExport('PDF')}
-          data-testid="export-pdf-btn"
+          data-testid={testIdPrefix ? `${testIdPrefix}-pdf` : 'export-pdf-btn'}
         >
           {busy === 'PDF' ? t('reports:common.exporting') : t('reports:common.exportPdf')}
         </Button>
