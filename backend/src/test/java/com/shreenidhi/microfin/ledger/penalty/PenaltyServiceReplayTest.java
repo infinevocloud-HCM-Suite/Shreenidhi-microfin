@@ -22,6 +22,11 @@ import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccount;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanAccountRepository;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanCharge;
 import com.shreenidhi.microfin.ledger.domain.business.BusinessLoanChargeRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupJournalEntry;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAccount;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAccountRepository;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanCharge;
+import com.shreenidhi.microfin.ledger.domain.group.GroupLoanChargeRepository;
 import com.shreenidhi.microfin.ledger.journal.JournalEntryRequest;
 import com.shreenidhi.microfin.ledger.journal.JournalService;
 import java.math.BigDecimal;
@@ -195,5 +200,53 @@ class PenaltyServiceReplayTest {
         assertThat(result.getId()).isEqualTo(202L);
         verify(chargeRepo, never()).saveAndFlush(any());
         verify(journalService, never()).post(any(), any());
+    }
+
+    @Test
+    void replayChargeAndWaiverWorkForGroupLoans() {
+        var groupAccountRepo = mock(GroupLoanAccountRepository.class);
+        var groupChargeRepo = mock(GroupLoanChargeRepository.class);
+        LedgerRepositorySet groupRepos = new LedgerRepositorySet(
+            groupAccountRepo, null, groupChargeRepo, null, null, null, null, null, null, null, null);
+        when(penaltyRepositories.forType(LoanType.GROUP)).thenReturn(groupRepos);
+
+        GroupLoanAccount groupLoan = new GroupLoanAccount();
+        groupLoan.setId(20L);
+        groupLoan.setStatus(LoanStatus.ACTIVE);
+        when(groupAccountRepo.lockById(20L)).thenReturn(Optional.of(groupLoan));
+
+        GroupJournalEntry groupJe = new GroupJournalEntry();
+        groupJe.setId(199L);
+        when(journalService.post(eq(LoanType.GROUP), any(JournalEntryRequest.class))).thenReturn(groupJe);
+        when(groupChargeRepo.saveAndFlush(any(GroupLoanCharge.class))).thenAnswer(inv -> {
+            GroupLoanCharge c = inv.getArgument(0);
+            if (c.getId() == null) {
+                c.setId(c.getChargeType() == ChargeType.PENALTY ? 301L : 402L);
+            }
+            return c;
+        });
+        when(groupChargeRepo.findByLoanIdOrderByChargedOnAscIdAsc(20L)).thenReturn(List.of());
+
+        LocalDate chargedOn = LocalDate.of(2026, 2, 10);
+        var charge = penaltyService.replayCharge(
+            LoanType.GROUP,
+            new MigrationPenaltyCommand(20L, new BigDecimal("75.00"), chargedOn, "2026-02-10", "Group late", "GPEN-1")
+        );
+        assertThat(charge).isInstanceOf(GroupLoanCharge.class);
+        assertThat(charge.getId()).isEqualTo(301L);
+
+        when(groupChargeRepo.findByLoanIdOrderByChargedOnAscIdAsc(20L)).thenReturn(List.of((GroupLoanCharge) charge));
+        when(penaltyRepositories.paidByCharge(LoanType.GROUP, 20L)).thenReturn(Map.of());
+
+        LocalDate waivedOn = LocalDate.of(2026, 2, 12);
+        var waiver = penaltyService.replayWaiver(
+            LoanType.GROUP,
+            new MigrationWaiverCommand(20L, 301L, new BigDecimal("75.00"), waivedOn, "Group waived", 8L, "GPEN-1")
+        );
+        assertThat(waiver).isInstanceOf(GroupLoanCharge.class);
+        assertThat(waiver.getAmount()).isEqualByComparingTo("-75.00");
+        assertThat(waiver.getReversesChargeId()).isEqualTo(301L);
+        verify(journalService, times(2)).post(eq(LoanType.GROUP), any(JournalEntryRequest.class));
+        verify(accountRepo, never()).lockById(20L);
     }
 }

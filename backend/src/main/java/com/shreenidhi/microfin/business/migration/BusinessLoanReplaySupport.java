@@ -1,13 +1,19 @@
 package com.shreenidhi.microfin.business.migration;
 
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.asNullableBigDecimal;
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.asString;
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.normalizePaymentMode;
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.toLocalDate;
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.toLong;
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.trimMax;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.asNullableBigDecimal;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.asString;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.firstDate;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.firstPositive;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.maxDate;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toBit;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toLocalDate;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toLong;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.trimMax;
+import static com.shreenidhi.microfin.ledger.migration.LedgerMigrationHelper.normalizePaymentMode;
+import static com.shreenidhi.microfin.ledger.migration.LedgerMigrationHelper.resolveReceiptRef;
 
-import com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.MigrationSkipException;
+import com.shreenidhi.microfin.common.migration.MigrationJdbcSupport;
+import com.shreenidhi.microfin.common.migration.MigrationSkipException;
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.common.security.SystemUser;
@@ -316,7 +322,7 @@ class BusinessLoanReplaySupport {
                     if (chargeId == null) {
                         throw new MigrationSkipException("LOAN_REPLAY_CONFLICT", "waiver", ev.key(), "WAIVER_MISSING_CHARGE");
                     }
-                    Long approver = support.resolveStaffOrList(runId, legacyKey, "waiver_approved_by",
+                    Long approver = support.resolveStaffOrList(runId, "BUSINESS", legacyKey, "waiver_approved_by",
                         null, ev.row().get("update_by") == null ? null : String.valueOf(ev.row().get("update_by")),
                         userMapByLegacyId, userMapByCode);
                     penaltyService.replayWaiver(LoanType.BUSINESS, new MigrationWaiverCommand(
@@ -328,9 +334,9 @@ class BusinessLoanReplaySupport {
                     PaymentMode mode = normalizePaymentMode(asString(ev.row().get("payment_method")));
                     String ref = resolveReceiptRef(mode, asString(ev.row().get("reference_number")), ev.sortId(),
                         committedNonCashRefs, pendingNonCashRefs);
-                    Long collector = support.resolveStaffOrList(runId, legacyKey, "collected_by",
+                    Long collector = support.resolveStaffOrList(runId, "BUSINESS", legacyKey, "collected_by",
                         asString(ev.row().get("collected_by_user_id")), null, userMapByLegacyId, userMapByCode);
-                    boolean emiOnly = MigrationJdbcSupport.toBit(ev.row().get("emi_only")) == 1;
+                    boolean emiOnly = toBit(ev.row().get("emi_only")) == 1;
                     ReceiptResponse resp = postingService.replay(LoanType.BUSINESS, new MigrationReceiptCommand(
                         loanId, "MIG-RCPT-" + ev.sortId(), ev.amount(), mode.name(), ref, emiOnly,
                         ev.eventDate(), collector, null, null, ev.key()
@@ -387,7 +393,7 @@ class BusinessLoanReplaySupport {
         PaymentMode mode = normalizePaymentMode(asString(ev.row().get("payment_method")));
         String ref = resolveReceiptRef(mode, asString(ev.row().get("reference_number")), ev.sortId(),
             committedNonCashRefs, pendingNonCashRefs);
-        Long approver = support.resolveStaffOrList(runId, legacyKey, "foreclosure_approved_by",
+        Long approver = support.resolveStaffOrList(runId, "BUSINESS", legacyKey, "foreclosure_approved_by",
             asString(ev.row().get("collected_by_user_id")), null, userMapByLegacyId, userMapByCode);
         try {
             foreclosureService.replay(LoanType.BUSINESS, new ForeclosureReplayCommand(
@@ -446,47 +452,6 @@ class BusinessLoanReplaySupport {
             }
         }
         return null;
-    }
-
-    private static String resolveReceiptRef(
-        PaymentMode mode,
-        String rawRef,
-        long id,
-        Set<String> committedRefs,
-        Set<String> pendingRefs
-    ) {
-        if (mode == PaymentMode.CASH) {
-            return null;
-        }
-        String candidate = trimMax(rawRef, 50);
-        if (candidate == null || committedRefs.contains(mode + "|" + candidate) || pendingRefs.contains(mode + "|" + candidate)) {
-            candidate = "MIG-" + id;
-        }
-        pendingRefs.add(mode + "|" + candidate);
-        return candidate;
-    }
-
-    private static BigDecimal firstPositive(BigDecimal... vals) {
-        for (BigDecimal v : vals) {
-            if (v != null && v.compareTo(BigDecimal.ZERO) > 0) {
-                return v;
-            }
-        }
-        return null;
-    }
-
-    private static LocalDate firstDate(Object... vals) {
-        for (Object v : vals) {
-            LocalDate d = toLocalDate(v);
-            if (d != null) {
-                return d;
-            }
-        }
-        return null;
-    }
-
-    private static LocalDate maxDate(LocalDate a, LocalDate b) {
-        return b.isAfter(a) ? b : a;
     }
 
     enum EventKind { PENALTY_CHARGE, PENALTY_WAIVER, PAYMENT_ADDED, PAYMENT_REVERSAL, FORECLOSURE }
