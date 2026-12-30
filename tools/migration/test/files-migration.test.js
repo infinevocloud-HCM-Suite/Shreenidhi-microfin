@@ -26,7 +26,7 @@ test('T-29: parseCliArgs accepts --step 06-files and --file-sample-limit', () =>
   );
 });
 
-test('T-29 rule 9-10: 06-files resolves cleanly as a separate step without altering --step all', () => {
+test('T-29 rule 9-10: 06-files resolves cleanly as a separate step and runs before 05-compare in --step all', () => {
   assert.deepEqual(resolveSteps(parseCliArgs(['--step', '06-files'])), ['06-files']);
   assert.equal(PART_B_TABLES.includes('customer_file'), true);
   assert.equal(PART_B_TABLES.includes('application_file'), true);

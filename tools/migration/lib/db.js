@@ -93,8 +93,8 @@ function parseCliArgs(argv) {
   if (!Number.isInteger(opts.sampleLimit) || opts.sampleLimit < 1 || opts.sampleLimit > 1000) {
     throw new GuardError(`Invalid --sample-limit '${opts.sampleLimit}'; expected integer 1..1000`);
   }
-  if (opts.fileSampleLimit !== null && (!Number.isInteger(opts.fileSampleLimit) || opts.fileSampleLimit < 0 || opts.fileSampleLimit > 5000)) {
-    throw new GuardError(`Invalid --file-sample-limit '${opts.fileSampleLimit}'; expected integer 0..5000`);
+  if (opts.fileSampleLimit !== null && (!Number.isInteger(opts.fileSampleLimit) || opts.fileSampleLimit < 1 || opts.fileSampleLimit > 5000)) {
+    throw new GuardError(`Invalid --file-sample-limit '${opts.fileSampleLimit}'; expected integer 1..5000`);
   }
   return opts;
 }

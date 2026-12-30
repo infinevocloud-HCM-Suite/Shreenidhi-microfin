@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED — Part A MERGED (PR #103, 2026-12-24); Part B in owner review (PR #128, 2026-12-29) |
+| Status | APPROVED — Part A MERGED (PR #103, 2026-12-24); Part B in owner review (PR #128, 2026-12-29, fixes 2026-12-30) |
 | Phase | D. Migration and Azure (D5) — `docs/order-of-work.md` |
 | Loan type | Both |
 | Branch | `feature/T-29-private-file-storage` (Part A), `feature/T-29-part-b-files` (Part B) |
@@ -60,6 +60,8 @@ go-live, `KNOWN_GAPS`), the go-live run itself (`T-31a`).
 9. Same ground rules as `T-45` §2 rules 1 to 10: tooling under the `migration` profile, no endpoint, no Flyway
    file, re-runnable, bad rows skipped and listed, no personal data in logs or reports.
 10. One new runner step `06-files`, after `05-compare`. It runs per loan type (`--loan-type`, from T-14).
+    *Owner review 2026-12-30: in `--step all` the runner executes `06-files` before `05-compare`, so the compare
+    report (rule 19) sees the copied files; run on its own, `06-files` stays a step after the compare.*
 11. For each legacy file row whose owner (customer, application, guarantor, member, nominee) was migrated: download
     the file through its legacy link, store it through `FileStore.put`, and insert the file row with
     `migrated_from` = legacy id. Size and SHA-256 come from the downloaded bytes. Files are stored as they are

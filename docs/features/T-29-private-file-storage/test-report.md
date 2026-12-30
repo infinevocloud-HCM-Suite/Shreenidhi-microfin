@@ -36,3 +36,18 @@ Fixed at review: rule 13 limited to migrated rows and never re-activates (`Busin
 (`max-retries` 2), unknown shop type skipped, POSIX `mvnw` profile property restored (`java-runner.js`),
 rehearsal store under `tools/migration/work/files` cleared by `01-restore` (rule 18), `05-compare` counts per
 table and type with migrated-only target counts (rule 19), test names follow the spec IDs, docs paragraph.
+
+## 2026-12-30 — Second owner review of PR #128 (`/review`, reviewer agent: 0 BLOCKING, 8 WARNINGS)
+
+Fixed in the session: `origin/develop` merged into the branch (T-14 review commits); `--step all` now runs
+`06-files` (before `05-compare`, spec rule 10 note); rule 13 (newest active) runs on every run, not only when the
+run copied a file; `--file-sample-limit 0` refused (Java defaulted it to 50); member / nominee type map is the
+exact rule-12 table and an unknown type is skipped and listed as `UNKNOWN_FILE_TYPE` (was folded into `OTHER`);
+business map trimmed to the legacy `FileType` values; `loan_documents` compare count no longer subtracts
+member / nominee prerequisite skips; `removed_at` of an older legacy file is the run time, not its upload time.
+Left as is: downloads are spooled through the OS temp folder and deleted in `finally` (noted, low risk).
+
+| Suite / Check | Result | Detail |
+|---|---|---|
+| Backend `./mvnw verify` (Testcontainers) | see below | |
+| `tools/migration` `npm test` | see below | |

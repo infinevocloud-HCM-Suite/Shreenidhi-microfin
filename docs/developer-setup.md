@@ -114,7 +114,8 @@ npm test    # M1-M7, N1-N6, T-29 file tests; database tests are SKIPPED unless F
 The Spring Boot `migration` profile selects which Java runner executes via `app.migration.scope` /
 `APP_MIGRATION_SCOPE` (`business` default for `04-loans-replay`, `group` for `04b-group-loans-replay`, and `files` from T-29).
 
-`06-files` (T-29 Part B) runs after `04-loans-replay` / `04b-group-loans-replay` for the chosen `--loan-type`: it
+`06-files` (T-29 Part B) runs after `04-loans-replay` / `04b-group-loans-replay` and before `05-compare` in
+`--step all`, for the chosen `--loan-type`: it
 starts the backend once under the `migration` profile (`app.migration.scope=files`, packaged jar if
 `backend/target` has one, else `mvnw spring-boot:run`), downloads every legacy file over plain HTTPS and stores it
 through the `FileStore` into the T-33 / T-34 / T-54 file tables with `migrated_from`. `--mode trial` copies

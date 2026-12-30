@@ -235,6 +235,12 @@ class GroupFileCopySupport {
                 continue;
             }
             String mappedType = mapGroupFileType(asString(r.get("ftype")));
+            if (mappedType == null) {
+                fileSupport.recordDiff(runId, "GROUP", "FILE_UNKNOWN_TYPE", codedKey,
+                    "file_type", "UNKNOWN", "SKIPPED", "UNKNOWN_FILE_TYPE");
+                skippedExistingOut.merge("preFailed", 1, Integer::sum);
+                continue;
+            }
             tasks.add(new GroupFileTask(
                 codedKey, FileCategory.MEMBER_DOCUMENT, targetMemberId, null, "MEMBER",
                 mappedType, mig, asString(r.get("furl")), asString(r.get("fname")), toTimestamp(r.get("uts"))
@@ -289,6 +295,12 @@ class GroupFileCopySupport {
                 continue;
             }
             String mappedType = mapGroupFileType(asString(r.get("ftype")));
+            if (mappedType == null) {
+                fileSupport.recordDiff(runId, "GROUP", "FILE_UNKNOWN_TYPE", codedKey,
+                    "file_type", "UNKNOWN", "SKIPPED", "UNKNOWN_FILE_TYPE");
+                skippedExistingOut.merge("preFailed", 1, Integer::sum);
+                continue;
+            }
             tasks.add(new GroupFileTask(
                 codedKey, FileCategory.MEMBER_DOCUMENT, nomRef.memberId(), nomRef.nomineeId(), "NOMINEE",
                 mappedType, mig, asString(r.get("furl")), asString(r.get("fname")), toTimestamp(r.get("uts"))
@@ -313,6 +325,9 @@ class GroupFileCopySupport {
         String rawType = asString(docRow.get("ftype"));
         String owner = resolveOwner(asString(docRow.get("owner_raw")), rawType);
         String fileType = mapGroupFileType(rawType);
+        if (fileType == null) {
+            return null;
+        }
         return memberFileByKey.get(memberId + ":" + owner + ":" + fileType);
     }
 
@@ -382,27 +397,18 @@ class GroupFileCopySupport {
         return "MEMBER";
     }
 
+    /** Rule 12 member / nominee map (legacy {@code FileType}); {@code null} (unknown or blank) means skip and list (rule 15). */
     static String mapGroupFileType(String raw) {
         if (raw == null || raw.isBlank()) {
-            return "OTHER";
+            return null;
         }
-        String u = raw.trim().toUpperCase(Locale.ROOT);
-        if (u.contains("PHOTO")) {
-            return "PHOTO";
-        }
-        if (u.contains("AADHAR") || u.contains("AADHAAR")) {
-            return "AADHAAR";
-        }
-        if (u.contains("PAN")) {
-            return "PAN";
-        }
-        if (u.contains("ADDRESS")) {
-            return "ADDRESS_PROOF";
-        }
-        if (u.contains("SIGNATURE")) {
-            return "SIGNATURE";
-        }
-        return "OTHER";
+        return switch (raw.trim().toUpperCase(Locale.ROOT)) {
+            case "MEMBER_PHOTO", "NOMINEE_PHOTO" -> "PHOTO";
+            case "MEMBER_AADHAR", "NOMINEE_AADHAR" -> "AADHAAR";
+            case "MEMBER_PAN", "NOMINEE_PAN" -> "PAN";
+            case "MEMBER_OTHER", "NOMINEE_OTHER" -> "OTHER";
+            default -> null;
+        };
     }
 
     static String mapDocStatus(String raw) {

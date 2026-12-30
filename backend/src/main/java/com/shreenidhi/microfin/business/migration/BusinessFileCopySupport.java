@@ -111,7 +111,7 @@ class BusinessFileCopySupport {
                 Long rowId = toLong(rows.get(i).get("id"));
                 jdbc.update(
                     "UPDATE sn_business.customer_file SET active = 0, "
-                        + "removed_at = COALESCE(removed_at, uploaded_at, NOW(3)), "
+                        + "removed_at = COALESCE(removed_at, NOW(3)), "
                         + "removed_by = ?, remove_reason = 'older legacy file' "
                         + "WHERE id = ? AND active = 1 AND migrated_from IS NOT NULL",
                     SystemUser.ID, rowId);
@@ -367,21 +367,17 @@ class BusinessFileCopySupport {
         String u = raw.trim().toUpperCase(Locale.ROOT);
         return switch (u) {
             case "BORROWER_PHOTO", "PHOTO", "APPLICANT_PHOTO" -> new MappedLoanFileType(null, "PHOTO");
-            case "AADHAR", "AADHAAR", "APPLICANT_AADHAR", "APPLICANT_AADHAAR" -> new MappedLoanFileType(null, "AADHAAR");
-            case "PAN", "PAN_CARD", "APPLICANT_PAN" -> new MappedLoanFileType(null, "PAN");
-            case "ADDRESS_PROOF_FILE", "ADDRESS_PROOF" -> new MappedLoanFileType(null, "ADDRESS_PROOF");
-            case "SIGNATURE", "APPLICANT_SIGNATURE" -> new MappedLoanFileType(null, "SIGNATURE");
+            case "AADHAR" -> new MappedLoanFileType(null, "AADHAAR");
+            case "PAN" -> new MappedLoanFileType(null, "PAN");
+            case "ADDRESS_PROOF_FILE" -> new MappedLoanFileType(null, "ADDRESS_PROOF");
+            case "SIGNATURE" -> new MappedLoanFileType(null, "SIGNATURE");
             case "BANK_STATEMENT" -> new MappedLoanFileType(null, "BANK_STATEMENT");
-            case "SIGNED_CHEQUES", "CHEQUE", "SIGNED_CHEQUE" -> new MappedLoanFileType(null, "CHEQUE");
-            case "BUSINESS_PROOF_FILE", "BUSINESS_PROOF", "OTHER" -> new MappedLoanFileType(null, "OTHER");
-            case "GUARANTOR1_AADHAR", "GUARANTOR1_AADHAAR" -> new MappedLoanFileType(1, "AADHAAR");
+            case "SIGNED_CHEQUES" -> new MappedLoanFileType(null, "CHEQUE");
+            case "BUSINESS_PROOF_FILE" -> new MappedLoanFileType(null, "OTHER");
+            case "GUARANTOR1_AADHAR" -> new MappedLoanFileType(1, "AADHAAR");
             case "GUARANTOR1_SIGNATURE" -> new MappedLoanFileType(1, "SIGNATURE");
-            case "GUARANTOR1_PHOTO" -> new MappedLoanFileType(1, "PHOTO");
-            case "GUARANTOR1_PAN" -> new MappedLoanFileType(1, "PAN");
-            case "GUARANTOR2_AADHAR", "GUARANTOR2_AADHAAR" -> new MappedLoanFileType(2, "AADHAAR");
+            case "GUARANTOR2_AADHAR" -> new MappedLoanFileType(2, "AADHAAR");
             case "GUARANTOR2_SIGNATURE" -> new MappedLoanFileType(2, "SIGNATURE");
-            case "GUARANTOR2_PHOTO" -> new MappedLoanFileType(2, "PHOTO");
-            case "GUARANTOR2_PAN" -> new MappedLoanFileType(2, "PAN");
             default -> null;
         };
     }

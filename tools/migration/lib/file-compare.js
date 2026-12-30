@@ -44,18 +44,19 @@ const SKIP_KINDS = ['FILE_SKIPPED', 'FILE_PREREQ_MISSING', 'FILE_UNKNOWN_TYPE'];
 
 function mapLoanFileType(raw) {
   const u = String(raw || '').trim().toUpperCase();
+  // exactly the legacy FileType values of the spec's rule-12 table (be-main enumuration/FileType.java)
   const applicant = {
-    BORROWER_PHOTO: 'PHOTO', PHOTO: 'PHOTO', APPLICANT_PHOTO: 'PHOTO',
-    AADHAR: 'AADHAAR', AADHAAR: 'AADHAAR', APPLICANT_AADHAR: 'AADHAAR', APPLICANT_AADHAAR: 'AADHAAR',
-    PAN: 'PAN', PAN_CARD: 'PAN', APPLICANT_PAN: 'PAN',
-    ADDRESS_PROOF_FILE: 'ADDRESS_PROOF', ADDRESS_PROOF: 'ADDRESS_PROOF',
-    SIGNATURE: 'SIGNATURE', APPLICANT_SIGNATURE: 'SIGNATURE',
+    BORROWER_PHOTO: 'PHOTO',
+    AADHAR: 'AADHAAR',
+    PAN: 'PAN',
+    ADDRESS_PROOF_FILE: 'ADDRESS_PROOF',
+    SIGNATURE: 'SIGNATURE',
     BANK_STATEMENT: 'BANK_STATEMENT',
-    SIGNED_CHEQUES: 'CHEQUE', CHEQUE: 'CHEQUE', SIGNED_CHEQUE: 'CHEQUE',
-    BUSINESS_PROOF_FILE: 'OTHER', BUSINESS_PROOF: 'OTHER', OTHER: 'OTHER'
+    SIGNED_CHEQUES: 'CHEQUE',
+    BUSINESS_PROOF_FILE: 'OTHER'
   };
   if (applicant[u]) return { table: 'customer_file', appliesTo: 'CUSTOMER', fileType: applicant[u] };
-  const g = /^GUARANTOR[12]_(AADHAR|AADHAAR|SIGNATURE|PHOTO|PAN)$/.exec(u);
+  const g = /^GUARANTOR[12]_(AADHAR|SIGNATURE)$/.exec(u);
   if (g) {
     const t = g[1] === 'AADHAR' ? 'AADHAAR' : g[1];
     return { table: 'application_file', appliesTo: 'GUARANTOR', fileType: t };
@@ -71,14 +72,12 @@ function mapShopFileType(raw) {
   return null;
 }
 
+// Rule 12 member / nominee map (legacy FileType); null = unknown type, skipped and listed by the Java step
 function mapGroupFileType(raw, appliesTo) {
   const u = String(raw || '').trim().toUpperCase();
-  let t = 'OTHER';
-  if (u.includes('PHOTO')) t = 'PHOTO';
-  else if (u.includes('AADHAR') || u.includes('AADHAAR')) t = 'AADHAAR';
-  else if (u.includes('PAN')) t = 'PAN';
-  else if (u.includes('ADDRESS')) t = 'ADDRESS_PROOF';
-  else if (u.includes('SIGNATURE')) t = 'SIGNATURE';
+  const g = /^(MEMBER|NOMINEE)_(PHOTO|AADHAR|PAN|OTHER)$/.exec(u);
+  if (!g) return null;
+  const t = g[2] === 'AADHAR' ? 'AADHAAR' : g[2];
   return { table: 'member_file', appliesTo, fileType: t };
 }
 
@@ -283,7 +282,7 @@ async function compareFiles(pool, runId, loanType, bump) {
       pool,
       `SELECT COUNT(DISTINCT legacy_key) FROM sn_legacy.migration_diff
         WHERE run_id = ? AND loan_type = 'GROUP'
-          AND entity_kind IN ('FILE_PREREQ_MISSING', 'LOAN_DOC_UNMATCHED', 'LOAN_DOC_DUPLICATE')`,
+          AND entity_kind IN ('LOAN_DOC_UNMATCHED', 'LOAN_DOC_DUPLICATE')`,
       [latestRunId]
     );
     if (!isTrial && ldCount - docSkipped !== docCount) {

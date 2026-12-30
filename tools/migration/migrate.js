@@ -28,6 +28,7 @@ function resolveSteps(opts) {
     if (opts.loanType === 'group' || opts.loanType === 'all') {
       steps.push('04b-group-loans-replay');
     }
+    steps.push('06-files');
     steps.push('05-compare');
     return steps;
   }

@@ -65,9 +65,8 @@ public class BusinessFileMigrationService implements FileMigrationModule {
                 t, res.stored(), res.sanitizedFileName(), res.originalSizeBytes())
         );
 
-        if (batch.copied() > 0) {
-            copySupport.enforceCustomerNewestActive();
-        }
+        // Rule 13 on every run: a run stopped between the inserts and this step must still settle active/removed.
+        copySupport.enforceCustomerNewestActive();
 
         int totalFailed = preFailed + batch.skippedFailed();
         Map<String, Integer> targetCounts = copySupport.queryTargetCounts();

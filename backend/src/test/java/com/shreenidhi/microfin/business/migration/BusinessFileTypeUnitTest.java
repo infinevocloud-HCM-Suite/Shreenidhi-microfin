@@ -24,6 +24,9 @@ class BusinessFileTypeUnitTest {
         assertThat(BusinessFileCopySupport.mapLoanFileType("GUARANTOR2_SIGNATURE"))
             .isEqualTo(new MappedLoanFileType(2, "SIGNATURE"));
         assertThat(BusinessFileCopySupport.mapLoanFileType("UNKNOWN_XYZ")).isNull();
+        // only the legacy FileType values of the rule-12 table are mapped
+        assertThat(BusinessFileCopySupport.mapLoanFileType("GUARANTOR1_PHOTO")).isNull();
+        assertThat(BusinessFileCopySupport.mapLoanFileType("PHOTO")).isNull();
     }
 
     @Test
