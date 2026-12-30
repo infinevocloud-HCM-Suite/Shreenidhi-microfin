@@ -100,10 +100,11 @@ public class PeriodDueReportService {
             user, ReportPermissions.PERIOD_DUE_VIEW, branchId, today);
         checkOwnAgent(scope, agentId);
 
-        Set<Long> agentLoanIds = agentId != null
+        // Spec §8 step 7: an empty scope returns before any held-loan or borrower lookup (step 8).
+        Set<Long> agentLoanIds = !scope.empty() && agentId != null
             ? loanOwnership.heldLoanIds(scope.loanType(), agentId, today)
             : null;
-        Set<Long> borrowerIds = q != null
+        Set<Long> borrowerIds = !scope.empty() && q != null
             ? borrowerNamePort.matchingIds(scope.loanType(), q)
             : Set.of();
 
@@ -156,10 +157,10 @@ public class PeriodDueReportService {
             user, ReportPermissions.PERIOD_DUE_VIEW, branchId, today);
         checkOwnAgent(scope, agentId);
 
-        Set<Long> agentLoanIds = agentId != null
+        Set<Long> agentLoanIds = !scope.empty() && agentId != null
             ? loanOwnership.heldLoanIds(scope.loanType(), agentId, today)
             : null;
-        Set<Long> borrowerIds = q != null
+        Set<Long> borrowerIds = !scope.empty() && q != null
             ? borrowerNamePort.matchingIds(scope.loanType(), q)
             : Set.of();
 

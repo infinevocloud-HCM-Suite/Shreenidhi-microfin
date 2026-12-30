@@ -268,6 +268,17 @@ class PeriodDueReportIntegrationTest {
             Integer.class);
         assertThat(logCountAfterPage0).isEqualTo(1);
 
+        // Rule 10: the SCREEN row carries the total matching row count, no branch and the filter map
+        Map<String, Object> screenLog = jdbc.queryForMap(
+            "SELECT row_count, branch_id, filters_json FROM sn_core.report_download_log "
+                + "WHERE report_code = 'PERIOD_DUE' AND format = 'SCREEN'");
+        assertThat(((Number) screenLog.get("row_count")).intValue()).isEqualTo(4);
+        assertThat(screenLog.get("branch_id")).isNull();
+        JsonNode screenFilters = objectMapper.readTree(String.valueOf(screenLog.get("filters_json")));
+        assertThat(screenFilters.get("from").asText()).isEqualTo(today.minusDays(3).toString());
+        assertThat(screenFilters.get("to").asText()).isEqualTo(today.plusDays(5).toString());
+        assertThat(screenFilters.get("status").asText()).isEqualTo("ALL");
+
         // I4: page 1 returns remaining 2 rows and does NOT add another SCREEN log
         mockMvc.perform(get("/api/reports/period-due")
                 .param("from", today.minusDays(3).toString())
@@ -507,6 +518,45 @@ class PeriodDueReportIntegrationTest {
             "SELECT format FROM sn_core.report_download_log WHERE report_code = 'PERIOD_DUE' ORDER BY id ASC",
             String.class);
         assertThat(loggedFormats).containsExactly("XLSX", "PDF");
+
+        // Rule 10: every export row carries the total matching row count and the filter map
+        List<Map<String, Object>> exportLogs = jdbc.queryForList(
+            "SELECT row_count, branch_id, filters_json FROM sn_core.report_download_log "
+                + "WHERE report_code = 'PERIOD_DUE' ORDER BY id ASC");
+        for (Map<String, Object> row : exportLogs) {
+            assertThat(((Number) row.get("row_count")).intValue()).isEqualTo(4);
+            assertThat(row.get("branch_id")).isNull();
+            JsonNode f = objectMapper.readTree(String.valueOf(row.get("filters_json")));
+            assertThat(f.get("from").asText()).isEqualTo(today.minusDays(3).toString());
+            assertThat(f.get("status").asText()).isEqualTo("ALL");
+        }
+    }
+
+    @Test // §10: a window entirely in the future never yields OVERDUE
+    void futureWindowShowsUnpaidRowsAsPendingNeverOverdue() throws Exception {
+        Authentication admin = auth(1L, LoanType.BUSINESS, Set.of(),
+            Map.of(ReportPermissions.PERIOD_DUE_VIEW, DataScope.ALL));
+
+        mockMvc.perform(get("/api/reports/period-due")
+                .param("from", today.plusDays(1).toString())
+                .param("to", today.plusDays(7).toString())
+                .with(authentication(admin)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalRows").value(2))
+            .andExpect(jsonPath("$.rows[0].loanNumber").value("B002/55/004"))
+            .andExpect(jsonPath("$.rows[0].status").value("PAID"))
+            .andExpect(jsonPath("$.rows[1].loanNumber").value("B001/55/001"))
+            .andExpect(jsonPath("$.rows[1].seqNo").value(3))
+            .andExpect(jsonPath("$.rows[1].status").value("PENDING"));
+
+        mockMvc.perform(get("/api/reports/period-due")
+                .param("from", today.plusDays(1).toString())
+                .param("to", today.plusDays(7).toString())
+                .param("status", "OVERDUE")
+                .with(authentication(admin)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalRows").value(0))
+            .andExpect(jsonPath("$.rows.length()").value(0));
     }
 
     @Test // I10

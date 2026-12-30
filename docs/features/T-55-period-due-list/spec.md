@@ -103,7 +103,7 @@ No schema/table changes. All required tables (`loan_account`, `loan_installment`
 ```sql
 -- backend/src/main/resources/db/migration/V34__T-55_period_due_permissions.sql
 -- T-55: Period Due List report permission and ADMIN grant.
--- Next free version after V32__T-40_password_reset_token.sql. created_by = 1 (system user, T-07).
+-- Next free version after V33__T-19_loan_pipeline_screen.sql. created_by = 1 (system user, T-07).
 
 SET @now = CURRENT_TIMESTAMP(3);
 SET @report_view = (SELECT id FROM sn_core.permission WHERE code = 'report.view');
@@ -199,8 +199,8 @@ UI elements:
 **Backend unit**
 | ID | Class/method | Given / When / Then |
 |---|---|---|
-| U1 | `ReportFilterValidatorTest` | `validatePeriodDueRange`: defaults to `[today, today+6]`; allows future dates; accepts 366-day span; rejects `from > to` and 367-day span with `INVALID_FILTER`. |
-| U2 | `ReportFilterValidatorTest` | `parsePeriodDueStatus`: null/blank → `ALL`; accepts `UNPAID`/`OVERDUE`/`PAID` case-insensitively; rejects unknown value with `INVALID_FILTER`. |
+| U1 | `ReportFilterValidationTest` | `validatePeriodDueRange`: defaults to `[today, today+6]`; allows future dates; accepts 366-day span; rejects `from > to` and 367-day span with `INVALID_FILTER`. |
+| U2 | `ReportFilterValidationTest` | `parsePeriodDueStatus`: null/blank → `ALL`; accepts `UNPAID`/`OVERDUE`/`PAID` case-insensitively; rejects unknown value with `INVALID_FILTER`. |
 | U3 | `ReportCodeTest` | `PERIOD_DUE` parses cleanly via `parseAny`, rejected by `parseSchedulable`. |
 
 **Backend integration (Testcontainers)** — `PeriodDueReportIntegrationTest`

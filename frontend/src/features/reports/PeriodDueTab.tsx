@@ -254,6 +254,7 @@ export function PeriodDueTab() {
         <TablePagination
           component="div"
           count={data?.totalRows ?? 0}
+          rowsPerPageOptions={[20, 50, 100]}
           page={page}
           onPageChange={(_, p) => setPage(p)}
           rowsPerPage={size}
