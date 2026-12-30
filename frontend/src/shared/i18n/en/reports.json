@@ -4,7 +4,8 @@
     "loan": "Loan Report",
     "dailyCollection": "Daily Collection",
     "overdueEmi": "Overdue EMI",
-    "agentEfficiency": "Agent Efficiency"
+    "agentEfficiency": "Agent Efficiency",
+    "periodDue": "Period Due List"
   },
   "common": {
     "all": "All",
@@ -120,6 +121,37 @@
       "migrated": "Migrated"
     },
     "loansCount": "{{count}} loans"
+  },
+  "periodDue": {
+    "statuses": {
+      "ALL": "All",
+      "UNPAID": "Unpaid",
+      "OVERDUE": "Overdue",
+      "PAID": "Paid"
+    },
+    "rowStatuses": {
+      "PENDING": "Pending",
+      "PARTLY_PAID": "Partly Paid",
+      "OVERDUE": "Overdue",
+      "PAID": "Paid"
+    },
+    "columns": {
+      "dueDate": "Due Date",
+      "loanNumber": "Loan No",
+      "seqNo": "Seq #",
+      "borrower": "Borrower",
+      "mobile": "Mobile",
+      "branch": "Branch",
+      "agent": "Agent",
+      "principalDue": "Principal Due",
+      "interestDue": "Interest Due",
+      "amountDue": "Amount Due",
+      "paidAmount": "Paid",
+      "balanceDue": "Balance Due",
+      "status": "Status",
+      "migrated": "Migrated"
+    },
+    "summaryCount": "{{instalments}} instalments, {{loans}} loans"
   },
   "efficiency": {
     "sheets": {
