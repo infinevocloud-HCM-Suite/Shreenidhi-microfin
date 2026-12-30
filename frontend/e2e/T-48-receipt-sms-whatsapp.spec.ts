@@ -37,55 +37,48 @@ function makeReceipt(overrides: Partial<Record<string, unknown>> = {}) {
 }
 
 async function seedSession(page: Page, actions: string[]) {
-  await page.addInitScript(
-    ({ key, session }) => {
-      window.localStorage.setItem(key, JSON.stringify(session));
-    },
-    {
-      key: SESSION_STORAGE_KEY,
-      session: {
-        accessToken: 'synthetic-token',
-        expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-        user: {
-          userId: 9,
-          username: 't48.user',
-          displayName: 'T48 User',
-          loanType: 'BUSINESS',
-          branchIds: [1],
-          actions,
-          scopes: Object.fromEntries(actions.map((a) => [a, 'ALL'])),
-          mustChangePassword: false,
-          language: 'en',
-        },
-        menu: [],
-      },
-    },
-  );
-
-  await page.route('**/api/auth/me', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        userId: 9,
-        username: 't48.user',
-        displayName: 'T48 User',
-        loanType: 'BUSINESS',
-        branchIds: [1],
-        actions,
-        scopes: Object.fromEntries(actions.map((a) => [a, 'ALL'])),
-        mustChangePassword: false,
-        language: 'en',
-      }),
-    }),
-  );
-
   await page.route('**/api/me/menu', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ items: [], phoneBar: [] }),
+      body: JSON.stringify({
+        workspace: 'BUSINESS',
+        items: [
+          {
+            key: 'home',
+            kind: 'ITEM',
+            labelKey: 'menu.home',
+            label: 'Home',
+            path: '/app/home',
+            icon: 'home',
+            children: [],
+          },
+        ],
+        phoneBar: [],
+        landingPath: '/app/home',
+      }),
     }),
+  );
+
+  const auth = {
+    status: 'authenticated',
+    accessToken: 'synthetic-token',
+    user: {
+      id: 9,
+      username: 't48.user',
+      displayName: 'T48 User',
+      workspaces: ['BUSINESS'],
+      branchIds: [1],
+    },
+    workspace: 'BUSINESS',
+    actions,
+  };
+
+  await page.addInitScript(
+    ({ key, session }) => {
+      window.localStorage.setItem(key, JSON.stringify(session));
+    },
+    { key: SESSION_STORAGE_KEY, session: auth },
   );
 }
 
