@@ -341,7 +341,7 @@ public class PostingService {
                 cmd.tenureMonths(),
                 cmd.repaymentFrequency(),
                 cmd.disbursedOn(),
-                null,
+                cmd.firstDueDate(),
                 cmd.skipSundays(),
                 cmd.skipHolidays(),
                 cmd.collectionCalendar()
@@ -402,7 +402,9 @@ public class PostingService {
     ) {
         BigDecimal feeAmt = fee.feeAmount() == null ? BigDecimal.ZERO : Money.scale(fee.feeAmount());
         BigDecimal gstAmt = fee.gstAmount() == null ? BigDecimal.ZERO : Money.scale(fee.gstAmount());
-        BigDecimal totalFee = Money.scale(feeAmt.add(gstAmt));
+        BigDecimal otherAmt = fee.otherFeeAmount() == null ? BigDecimal.ZERO : Money.scale(fee.otherFeeAmount());
+        BigDecimal incomeAmt = Money.scale(feeAmt.add(otherAmt));
+        BigDecimal totalFee = Money.scale(incomeAmt.add(gstAmt));
         if (totalFee.compareTo(BigDecimal.ZERO) <= 0) {
             return null;
         }
@@ -438,7 +440,7 @@ public class PostingService {
                 "Processing fee charge",
                 "fee-chg-" + applicationId,
                 null,
-                PostingRules.feeChargeLines(feeAmt, gstAmt)
+                PostingRules.feeChargeLines(incomeAmt, gstAmt)
             )
         );
 

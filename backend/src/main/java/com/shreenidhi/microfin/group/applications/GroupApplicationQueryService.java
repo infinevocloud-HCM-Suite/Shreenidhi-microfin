@@ -187,8 +187,12 @@ public class GroupApplicationQueryService {
     }
 
     public void assertViewScope(CurrentUser user, GroupApplication app) {
-        DataScope scope = user.scopeOf(PipelinePermissions.PIPELINE_APPLICATION_VIEW)
-            .orElseThrow(() -> new ForbiddenException("Missing permission: " + PipelinePermissions.PIPELINE_APPLICATION_VIEW));
+        assertScope(user, PipelinePermissions.PIPELINE_APPLICATION_VIEW, app);
+    }
+
+    public void assertScope(CurrentUser user, String permission, GroupApplication app) {
+        DataScope scope = user.scopeOf(permission)
+            .orElseThrow(() -> new ForbiddenException("Missing permission: " + permission));
         switch (scope) {
             case ALL -> { }
             case BRANCH -> {
