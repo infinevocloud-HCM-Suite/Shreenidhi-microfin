@@ -1,4 +1,4 @@
--- backend/src/main/resources/db/migration/V34__T-55_period_due_permissions.sql
+-- backend/src/main/resources/db/migration/V35__T-55_period_due_permissions.sql
 -- T-55: Period Due List report permission and ADMIN grant.
 -- Next free version after V33__T-19_loan_pipeline_screen.sql. created_by = 1 (system user, T-07).
 
