@@ -1,14 +1,16 @@
 package com.shreenidhi.microfin.business.migration;
 
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.asNullableBigDecimal;
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.asNullableRate;
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.asString;
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.normalizeAadhaar;
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.normalizePhone;
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.toLocalDate;
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.toLong;
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.toNullableInt;
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.trimMax;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.asNullableBigDecimal;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.asNullableRate;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.asString;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.normalizeAadhaar;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.normalizePhone;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toLocalDate;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toLong;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toNullableInt;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.trimMax;
+
+import com.shreenidhi.microfin.common.migration.MigrationJdbcSupport;
 
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.core.products.ProductCatalog.ProductTerms;

@@ -102,19 +102,22 @@ node migrate.js --step 01-restore --mode full --dump /path/to/local-dump.sql
 node migrate.js --step 02-preflight --mode full
 node migrate.js --step 03-masters --mode full
 node migrate.js --step 03b-group-masters --mode full   # T-14: GL-STD settings, centres, agents, members, nominees, memberships, size requests
+node migrate.js --step 04-loans-replay --mode full
+node migrate.js --step 04b-group-loans-replay --mode full
 node migrate.js --step 05-compare --mode full
-npm test    # M1-M7; the database tests are SKIPPED unless FLYWAY_USER/FLYWAY_PASSWORD are set (CI fails if they are)
+npm test    # M1-M7, N1-N6; database tests are SKIPPED unless FLYWAY_USER/FLYWAY_PASSWORD are set (CI fails if they are)
 ```
 
 `--loan-type business|group|all` (default `all`) selects which steps `--step all` runs: `group` skips `03-masters` /
-`03-trial-masters` and `04-loans-replay`; `business` skips `03b-group-masters`. The group loan replay (`04b-group-loans-replay`,
-T-14 Part 2) is not built yet.
+`03-trial-masters` and `04-loans-replay`; `business` skips `03b-group-masters` and `04b-group-loans-replay`.
+The Spring Boot `migration` profile selects which Java runner executes via `app.migration.scope` /
+`APP_MIGRATION_SCOPE` (`business` default for `04-loans-replay`, `group` for `04b-group-loans-replay`, and `files` from T-29).
 
 Non-local `DB_HOST` values are refused unless `--target prod --mode full --confirm-backup <backup-id>` is passed
 (go-live `T-31a` only). `01-restore` is local only and needs `MYSQL_ROOT_PASSWORD` (and `MYSQL_ROOT_USER` if not
 `root`) when the migration user may not create `sn_legacy`. `02-preflight` stops unless the database is at the latest
-Flyway file of the checkout; `--require-part-b` also stops it when the `T-34` / `T-54` tables are missing. Part B
-(`04-loans-replay`: applications and loans) is not built yet: the step reports `SKIPPED` and copies nothing.
+Flyway file of the checkout; `--loan-type group` automatically stops if any T-54 group table is missing, and
+`--require-part-b` enforces the same check for `business` / `all`.
 
 ## 4a. Frontend _(T-00)_
 

@@ -1,12 +1,13 @@
 package com.shreenidhi.microfin.business.migration;
 
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.safeErrorCode;
-import static com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.toLong;
+import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toLong;
+import static com.shreenidhi.microfin.ledger.migration.LedgerMigrationHelper.safeErrorCode;
 
 import com.shreenidhi.microfin.business.migration.BusinessLoanReplaySupport.LoanMigrationOutcome;
 import com.shreenidhi.microfin.business.migration.BusinessLoanReplaySupport.ReplaySources;
 import com.shreenidhi.microfin.business.migration.BusinessStageCopier.StageColumns;
-import com.shreenidhi.microfin.business.migration.MigrationJdbcSupport.MigrationSkipException;
+import com.shreenidhi.microfin.common.migration.MigrationJdbcSupport;
+import com.shreenidhi.microfin.common.migration.MigrationSkipException;
 import com.shreenidhi.microfin.common.security.JobActor;
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.core.products.ProductCatalog;
