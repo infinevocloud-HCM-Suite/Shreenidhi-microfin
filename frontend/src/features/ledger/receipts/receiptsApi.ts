@@ -7,6 +7,27 @@ export type ReceiptStatus = 'POSTED' | 'PENDING_CLEARANCE' | 'REVERSED';
 export type AllocationKind = 'PENALTY' | 'INTEREST' | 'PRINCIPAL' | 'FEE' | 'ADVANCE';
 export type ChargeType = 'PROCESSING_FEE' | 'OTHER_FEE' | 'PENALTY' | 'WAIVER' | 'REBATE' | 'WRITE_OFF' | 'BOUNCE';
 export type AccountType = 'ASSET' | 'LIABILITY' | 'INCOME' | 'EXPENSE';
+export type MessageChannel = 'SMS' | 'WHATSAPP';
+export type MessageStatus = 'PENDING' | 'SENT' | 'FAILED';
+
+export interface ReceiptMessageDto {
+  id: number;
+  channel: MessageChannel;
+  maskedRecipient: string;
+  templateCode: string;
+  language: string;
+  status: MessageStatus;
+  attempts: number;
+  lastError: string | null;
+  sendAfter: string;
+  sentAt: string | null;
+  createdAt: string;
+}
+
+export interface SendReceiptMessageRequest {
+  channel: MessageChannel;
+  language: 'en' | 'kn';
+}
 
 export interface LoanLookup {
   loanId: number;
@@ -191,6 +212,16 @@ export const receiptsApi = {
     if (params.asOf) query.asOf = params.asOf;
     if (params.book) query.book = params.book;
     const response = await apiClient.get<TrialBalance>('/ledger/trial-balance', { params: query });
+    return response.data;
+  },
+
+  async listMessages(receiptId: number): Promise<ReceiptMessageDto[]> {
+    const response = await apiClient.get<ReceiptMessageDto[]>(`/receipts/${receiptId}/messages`);
+    return response.data;
+  },
+
+  async sendMessage(receiptId: number, body: SendReceiptMessageRequest): Promise<ReceiptMessageDto> {
+    const response = await apiClient.post<ReceiptMessageDto>(`/receipts/${receiptId}/messages`, body);
     return response.data;
   },
 };

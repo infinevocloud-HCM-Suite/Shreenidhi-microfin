@@ -321,5 +321,27 @@
     "withdrawnToast": "ಮುಂಚಿತ ಮುಕ್ತಾಯ ವಿನಂತಿ ಹಿಂಪಡೆಯಲಾಗಿದೆ",
     "receiptSettlementLine": "ಮುಂಚಿತ ಮುಕ್ತಾಯ ಇತ್ಯರ್ಥ · ರಿಯಾಯಿತಿ {{rebate}}",
     "receiptLoanClosedLine": "ಸಾಲ ಮುಚ್ಚಲಾಗಿದೆ (ಮುಂಚಿತ ಮುಕ್ತಾಯ)"
+  },
+  "messages": {
+    "sendButton": "ರಸೀದಿ ಕಳುಹಿಸಿ",
+    "dialogTitle": "ಗ್ರಾಹಕರಿಗೆ ರಸೀದಿ ಕಳುಹಿಸಿ",
+    "channelLabel": "ಮಾಧ್ಯಮ",
+    "channelWhatsapp": "WhatsApp",
+    "channelSms": "SMS",
+    "languageLabel": "ಸಂದೇಶ ಭಾಷೆ",
+    "languageEn": "English",
+    "languageKn": "ಕನ್ನಡ (Kannada)",
+    "previewLabel": "ಸಂದೇಶ ಪೂರ್ವವೀಕ್ಷಣೆ",
+    "send": "ಕಳುಹಿಸಿ",
+    "sending": "ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...",
+    "cancel": "ರದ್ದು",
+    "queuedToast": "{{channel}} ರಸೀದಿಯನ್ನು ಕಳುಹಿಸಲು ಸರದಿಯಲ್ಲಿ ಇರಿಸಲಾಗಿದೆ.",
+    "historyTitle": "ವಿತರಣಾ ಇತಿಹಾಸ",
+    "empty": "ಈ ರಸೀದಿಗೆ ಇನ್ನೂ ಯಾವುದೇ SMS ಅಥವಾ WhatsApp ಸಂದೇಶಗಳಿಲ್ಲ.",
+    "colChannel": "ಮಾಧ್ಯಮ",
+    "colRecipient": "ಸ್ವೀಕರಿಸುವವರು",
+    "colStatus": "ಸ್ಥಿತಿ",
+    "colAttempts": "ಪ್ರಯತ್ನಗಳು",
+    "colWhen": "ಕಳುಹಿಸಿದ / ನಿಗದಿತ ಸಮಯ"
   }
 }
