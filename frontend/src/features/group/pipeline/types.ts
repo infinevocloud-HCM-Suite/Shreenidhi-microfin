@@ -155,3 +155,91 @@ export interface GroupTeleVerificationRequest {
   toStage?: string | null;
   remarks?: string | null;
 }
+
+export type GroupFeeStatus = 'DUE' | 'PAID' | 'WAIVED';
+export type GroupFeeAction = 'PAY' | 'WAIVE';
+export type GroupMeetingDay = 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN' | 'DAILY';
+
+export interface GroupFeeView {
+  applicationId: number;
+  version: number;
+  sanctionedAmount: number;
+  defaultFeePercent: number;
+  feePercent: number;
+  feePercentOverriddenBy: number | null;
+  feeAmount: number;
+  gstPercent: number | null;
+  gstAmount: number;
+  otherFeeAmount: number;
+  totalDue: number;
+  backdateLimitDays: number;
+  status: GroupFeeStatus;
+  amountPaid: number;
+  paidOn: string | null;
+  paymentMode: string | null;
+  paymentReference: string | null;
+  collectedBy: number | null;
+  remarks: string | null;
+  chargeId: number | null;
+  receiptId: number | null;
+}
+
+export interface GroupFeeActionRequest {
+  version: number;
+  action: GroupFeeAction;
+  feePercent?: number | null;
+  otherFeeAmount?: number | null;
+  amountPaid?: number | null;
+  paidOn?: string | null;
+  paymentMode?: string | null;
+  paymentReference?: string | null;
+  remarks?: string | null;
+}
+
+export interface GroupDisbursementView {
+  applicationId: number;
+  version: number;
+  sanctionedAmount: number;
+  backdateLimitDays: number;
+  centreId: number;
+  centreName: string | null;
+  centreMeetingDay: GroupMeetingDay;
+  centreAgentUserId: number | null;
+  centreAgentName: string | null;
+  repaymentFrequency: RepaymentFrequency;
+  defaultFirstDueDate: string | null;
+  disbursed: boolean;
+  loanId: number | null;
+  loanNumber: string | null;
+  disbursedAmount: number | null;
+  disbursedOn: string | null;
+  firstDueDate: string | null;
+  mode: string | null;
+  reference: string | null;
+  remarks: string | null;
+  disbursedBy: number | null;
+}
+
+export interface GroupDisbursementRequest {
+  version: number;
+  disbursedAmount: number;
+  disbursedOn: string;
+  firstDueDate?: string | null;
+  mode: string;
+  reference?: string | null;
+  remarks?: string | null;
+}
+
+export interface GroupDisbursementResponse {
+  applicationId: number;
+  loanId: number;
+  loanNumber: string;
+  disbursedAmount: number;
+  disbursedOn: string;
+  firstDueDate: string | null;
+  mode: string;
+  centreAgentUserId: number;
+  currentStage: string;
+  stageStatus: string;
+  status: string;
+}

@@ -9,6 +9,11 @@ import type {
   GroupApplicationUpdateRequest,
   GroupDocumentVerifyRequest,
   GroupDocumentView,
+  GroupDisbursementRequest,
+  GroupDisbursementResponse,
+  GroupDisbursementView,
+  GroupFeeActionRequest,
+  GroupFeeView,
   GroupTeleVerificationRequest,
   GroupTeleVerificationView,
 } from './types';
@@ -88,6 +93,34 @@ export const groupPipelineApi = {
     const res = await apiClient.get<ProductOption[]>('/products', {
       params: { loanType: 'GROUP', active: true },
     });
+    return res.data;
+  },
+
+  async getFee(applicationId: number): Promise<GroupFeeView> {
+    const res = await apiClient.get<GroupFeeView>(`/group/applications/${applicationId}/fee`);
+    return res.data;
+  },
+
+  async actFee(applicationId: number, body: GroupFeeActionRequest): Promise<GroupFeeView> {
+    const res = await apiClient.post<GroupFeeView>(`/group/applications/${applicationId}/fee`, body);
+    return res.data;
+  },
+
+  async getDisbursement(applicationId: number): Promise<GroupDisbursementView> {
+    const res = await apiClient.get<GroupDisbursementView>(
+      `/group/applications/${applicationId}/disbursement`
+    );
+    return res.data;
+  },
+
+  async disburse(
+    applicationId: number,
+    body: GroupDisbursementRequest
+  ): Promise<GroupDisbursementResponse> {
+    const res = await apiClient.post<GroupDisbursementResponse>(
+      `/group/applications/${applicationId}/disbursement`,
+      body
+    );
     return res.data;
   },
 };

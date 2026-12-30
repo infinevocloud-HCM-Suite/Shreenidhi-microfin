@@ -21,9 +21,15 @@ import { StageHistoryPanel } from '../../business/pipeline/StageHistoryPanel';
 import { pipelineApi } from '../../business/pipeline/pipelineApi';
 import type { StageEventView } from '../../business/pipeline/types';
 import { GroupDocumentsStageForm } from './GroupDocumentsStageForm';
+import { GroupDisbursementStageForm } from './GroupDisbursementStageForm';
+import { GroupFeeStageForm } from './GroupFeeStageForm';
 import { GroupTeleVerificationStageForm } from './GroupTeleVerificationStageForm';
 import { groupPipelineApi } from './groupPipelineApi';
-import type { GroupApplicationDetail } from './types';
+import type {
+  GroupApplicationDetail,
+  GroupDisbursementView,
+  GroupFeeView,
+} from './types';
 
 interface GroupApplicationDetailDrawerProps {
   applicationId: number | null;
@@ -43,6 +49,8 @@ export function GroupApplicationDetailDrawer({
   const canApply = useCan('pipeline.apply.act');
 
   const [detail, setDetail] = useState<GroupApplicationDetail | null>(null);
+  const [fee, setFee] = useState<GroupFeeView | null>(null);
+  const [disbursement, setDisbursement] = useState<GroupDisbursementView | null>(null);
   const [history, setHistory] = useState<StageEventView[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +58,8 @@ export function GroupApplicationDetailDrawer({
   const load = useCallback(async () => {
     if (!applicationId) {
       setDetail(null);
+      setFee(null);
+      setDisbursement(null);
       return;
     }
     setLoading(true);
@@ -57,6 +67,23 @@ export function GroupApplicationDetailDrawer({
     try {
       const app = await groupPipelineApi.get(applicationId);
       setDetail(app);
+
+      const hasFee =
+        app.currentStage === 'FEE' ||
+        app.currentStage === 'DISBURSEMENT' ||
+        app.status === 'DISBURSED';
+      const hasDisb =
+        app.currentStage === 'DISBURSEMENT' || app.status === 'DISBURSED';
+
+      const [feeRes, disbRes] = await Promise.all([
+        hasFee ? groupPipelineApi.getFee(applicationId).catch(() => null) : Promise.resolve(null),
+        hasDisb
+          ? groupPipelineApi.getDisbursement(applicationId).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      setFee(feeRes && typeof feeRes.applicationId === 'number' ? feeRes : null);
+      setDisbursement(disbRes && typeof disbRes.applicationId === 'number' ? disbRes : null);
+
       if (canHistory) {
         const events = await pipelineApi.history(applicationId).catch(() => []);
         setHistory(events);
@@ -176,6 +203,37 @@ export function GroupApplicationDetailDrawer({
               }}
             />
           </Box>
+
+          {fee && (
+            <>
+              <Divider />
+              <GroupFeeStageForm
+                application={detail}
+                fee={fee}
+                onUpdated={async () => {
+                  await load();
+                  onChanged();
+                }}
+                onConflict={load}
+              />
+            </>
+          )}
+
+          {disbursement && (
+            <>
+              <Divider />
+              <GroupDisbursementStageForm
+                application={detail}
+                disbursement={disbursement}
+                feeStatus={fee?.status ?? null}
+                onUpdated={async () => {
+                  await load();
+                  onChanged();
+                }}
+                onConflict={load}
+              />
+            </>
+          )}
 
           {canHistory && history.length > 0 && (
             <>
