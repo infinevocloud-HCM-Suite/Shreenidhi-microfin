@@ -42,6 +42,30 @@ public final class ReportFilterValidator {
         return effective;
     }
 
+    public static DateRange validatePeriodDueRange(LocalDate from, LocalDate to, LocalDate today) {
+        LocalDate effectiveFrom = from != null ? from : today;
+        LocalDate effectiveTo = to != null ? to : effectiveFrom.plusDays(6);
+        if (effectiveFrom.isAfter(effectiveTo)) {
+            throw new RuleViolationException("INVALID_FILTER", "from date cannot be after to date");
+        }
+        long spanDays = ChronoUnit.DAYS.between(effectiveFrom, effectiveTo) + 1;
+        if (spanDays > MAX_SPAN_DAYS) {
+            throw new RuleViolationException("INVALID_FILTER", "Date span cannot exceed " + MAX_SPAN_DAYS + " days");
+        }
+        return new DateRange(effectiveFrom, effectiveTo);
+    }
+
+    public static PeriodDueStatus parsePeriodDueStatus(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return PeriodDueStatus.ALL;
+        }
+        try {
+            return PeriodDueStatus.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new RuleViolationException("INVALID_FILTER", "Unsupported period due status: " + raw);
+        }
+    }
+
     public static OverdueBounds validateOverdueBounds(
         Integer minDaysOverdue,
         Integer maxDaysOverdue,
@@ -116,5 +140,12 @@ public final class ReportFilterValidator {
     }
 
     public record PageSpec(int page, int size) {
+    }
+
+    public enum PeriodDueStatus {
+        ALL,
+        UNPAID,
+        OVERDUE,
+        PAID
     }
 }

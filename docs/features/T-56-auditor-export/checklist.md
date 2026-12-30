@@ -1,15 +1,15 @@
 # T-56 Checklist — Auditor Export (Journal, Trial Balance, Loan Statements)
 
-Spec: [spec.md](spec.md) (`APPROVED`, Owner 2026-12-29) · Branch: `feature/T-56-auditor-export` · Migration: `V34__T-56_auditor_export_seeds.sql`
+Spec: [spec.md](spec.md) (`APPROVED`, Owner 2026-12-29) · Branch: `feature/T-56-auditor-export` · Migration: `V36__T-56_auditor_export_seeds.sql`
 
 | item | spec line | code file:line | test file:line | done |
 |---|---|---|---|---|
 | **Migration & Seeds** | | | | |
-| `V34__T-56_auditor_export_seeds.sql`: insert `report.auditor.export` (`SCREEN`, parent `report.view`, `BOTH`, sort `709`, `scope_applies = 0`) | §5 | `V34__T-56_auditor_export_seeds.sql:9-13` | `ReportSeedAndMenuIntegrationTest.java:48` | Yes |
-| `V34__T-56_auditor_export_seeds.sql`: grant `report.auditor.export` to `ADMIN` with scope `ALL` | §5 | `V34__T-56_auditor_export_seeds.sql:15-22` | `ReportSeedAndMenuIntegrationTest.java:59` | Yes |
-| `V34__T-56_auditor_export_seeds.sql`: insert `auditor-export` menu item under `reports` (`/app/reports/auditor-export`, sort `540`, `phone_bar_allowed = 0`) | §5 | `V34__T-56_auditor_export_seeds.sql:26-31` | `ReportSeedAndMenuIntegrationTest.java:61` | Yes |
+| `V36__T-56_auditor_export_seeds.sql`: insert `report.auditor.export` (`SCREEN`, parent `report.view`, `BOTH`, sort `710`, `scope_applies = 0`) | §5 | `V36__T-56_auditor_export_seeds.sql:9-13` | `ReportSeedAndMenuIntegrationTest.java:48` | Yes |
+| `V36__T-56_auditor_export_seeds.sql`: grant `report.auditor.export` to `ADMIN` with scope `ALL` | §5 | `V36__T-56_auditor_export_seeds.sql:15-22` | `ReportSeedAndMenuIntegrationTest.java:59` | Yes |
+| `V36__T-56_auditor_export_seeds.sql`: insert `auditor-export` menu item under `reports` (`/app/reports/auditor-export`, sort `540`, `phone_bar_allowed = 0`) | §5 | `V36__T-56_auditor_export_seeds.sql:26-31` | `ReportSeedAndMenuIntegrationTest.java:61` | Yes |
 | **Permissions & Codes** | | | | |
-| `ReportPermissions.AUDITOR_EXPORT = "report.auditor.export"` (`@PermissionDef` matching V34 exactly) | §2.1, §6 | `ReportPermissions.java:99-107` | `PermissionCatalogueTest` (I12) | Yes |
+| `ReportPermissions.AUDITOR_EXPORT = "report.auditor.export"` (`@PermissionDef` matching V36 exactly) | §2.1, §6 | `ReportPermissions.java:99-107` | `PermissionCatalogueTest` (I12) | Yes |
 | `ReportCode.AUDITOR_JOURNAL`, `AUDITOR_TRIAL_BALANCE`, `AUDITOR_LOAN_STATEMENTS` (`schedulable = false`) | §2.9, §6 | `ReportCode.java:14-16` | `AuditorExportIntegrationTest.java:295-298` | Yes |
 | **Business Rules** | | | | |
 | Rule 1: Every endpoint guarded by `@PreAuthorize("hasAuthority('report.auditor.export')")`; `scopeApplies = false` (`ALL`-only) | §2.1 | `AuditorExportController.java:26,40,54,64` | `AuditorExportIntegrationTest.java:172-206` | Yes |
@@ -50,7 +50,7 @@ Spec: [spec.md](spec.md) (`APPROVED`, Owner 2026-12-29) · Branch: `feature/T-56
 | I9: `GET /trial-balance/export?format=XLSX` (`ADMIN`, `GROUP`): `sn_group` only, no `sn_business` leakage | §11 | `AuditorExportService.java:304` | `AuditorExportIntegrationTest.java:339-361` | Yes |
 | I10: `GET /journal/export?format=PDF` exceeding 5,000 lines → `400 EXPORT_LIMIT_EXCEEDED`, no log row written | §11 | `AuditorExportService.java:220,550-557` | `AuditorExportIntegrationTest.java:371-397` | Yes |
 | I11: `ReportJdbc` executes in read-only snapshot transaction | §11 | `ReportSnapshotSupport.java:22-35` | `AuditorExportIntegrationTest.java:400-411` | Yes |
-| I12: `PermissionCatalogueTest`, `EndpointSecurityTest`, `MenuIntegrationTest` pass | §11 | `ReportPermissions.java:99-107`, `V34__T-56_auditor_export_seeds.sql:9-31` | `ReportSeedAndMenuIntegrationTest.java` | Yes |
+| I12: `PermissionCatalogueTest`, `EndpointSecurityTest`, `MenuIntegrationTest` pass | §11 | `ReportPermissions.java:99-107`, `V36__T-56_auditor_export_seeds.sql:9-31` | `ReportSeedAndMenuIntegrationTest.java` | Yes |
 | **Tests — Playwright (`frontend/e2e/T-56-auditor-export.spec.ts`)** | | | | |
 | P1: `ADMIN` (`BUSINESS`) opens Reports → Auditor Export; 3 cards + balanced chip render | §11 | `AuditorExportPage.tsx:1-319` | `T-56-auditor-export.spec.ts:197-214` | Yes |
 | P2: `ADMIN` (`BUSINESS`) downloads Excel/PDF on Journal, Trial Balance, Loan Statements (`200` + attachment headers); Download Log shows entries | §11 | `AuditorExportPage.tsx:86-107`, `ReportExportButtons.tsx:12-67` | `T-56-auditor-export.spec.ts:216-237` | Yes |

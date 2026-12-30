@@ -47,7 +47,7 @@ Money is `BigDecimal` (scale 2, `HALF_UP`); DB `DECIMAL(15,2)`. Dates and times 
 1. **Permission.** Every endpoint requires `@PreAuthorize("hasAuthority('" + ReportPermissions.AUDITOR_EXPORT + "')")`.
    | Code | Kind | Parent | Loan type | Sort | Scope applies |
    |---|---|---|---|---|---|
-   | `report.auditor.export` | `SCREEN` | `report.view` | `BOTH` | `709` | `false` (`ALL`-only; seeded to `ADMIN`) |
+   | `report.auditor.export` | `SCREEN` | `report.view` | `BOTH` | `710` | `false` (`ALL`-only; seeded to `ADMIN`) |
    - Why `scopeApplies = false`: `journal_entry.loan_id` is nullable for `HANDOVER` entries (`V21__T-37_cash_handover.sql:29`), and a trial balance must cover the whole book to balance to zero. Granting a branch-scoped auditor partial journal lines would break debit = credit reconciliation.
 2. **Workspace.** `CurrentUser.loanType()` selects the schema (`sn_business` or `sn_group`) via `ReportJdbc.schemaOf(loanType)`. It is never read from request parameters or headers. Missing workspace → `403 FORBIDDEN`.
 3. **Read-only snapshot datasource.** All SQL queries in `T-56` execute through `ReportJdbc.inSnapshot(...)` (single `REPEATABLE READ` read-only transaction, 30 s timeout, `sn_report` pool in production). No JPA repositories are used in `reports.query` (preserves T-26 rule 18 and ArchUnit boundaries).
@@ -117,14 +117,14 @@ CHECK constraint (`V26__T-54_remaining_target_tables.sql:46`).
 
 | Schema.table | New/Changed | Columns / notes |
 |---|---|---|
-| `sn_core.permission` | New row | `report.auditor.export` (`SCREEN`, parent `report.view`, `BOTH`, sort `709`, `scope_applies = 0`) |
+| `sn_core.permission` | New row | `report.auditor.export` (`SCREEN`, parent `report.view`, `BOTH`, sort `710`, `scope_applies = 0`) |
 | `sn_core.role_permission` | New row | Granted to `ADMIN` with scope `ALL` |
 | `sn_core.menu_item` | New row | `auditor-export` under `reports` group (`path = '/app/reports/auditor-export'`, sort `540`, `phone_bar_allowed = 0`) |
 
-**File number:** `V33` is `T-19` on `main`, so the next free number is **`V34__T-56_auditor_export_seeds.sql`**.
+**File number:** `V33` is `T-19` on `main`, so the next free number is **`V36__T-56_auditor_export_seeds.sql`**.
 
 ```sql
--- backend/src/main/resources/db/migration/V34__T-56_auditor_export_seeds.sql
+-- backend/src/main/resources/db/migration/V36__T-56_auditor_export_seeds.sql
 -- T-56: auditor export permission, ADMIN grant, and Reports menu item (decision A6).
 -- created_by = 1 (system user).
 
@@ -135,7 +135,7 @@ SET @report_view = (SELECT id FROM sn_core.permission WHERE code = 'report.view'
 INSERT INTO sn_core.permission (code, kind, parent_id, label, loan_type, sort_order, scope_applies, created_at, created_by)
 SELECT 'report.auditor.export', 'SCREEN', @report_view,
        'Reports: auditor export (journal, trial balance, loan statements)',
-       'BOTH', 709, 0, @now, 1
+       'BOTH', 710, 0, @now, 1
  WHERE NOT EXISTS (SELECT 1 FROM sn_core.permission WHERE code = 'report.auditor.export');
 
 INSERT INTO sn_core.role_permission (role_id, permission_id, scope, created_at, created_by)
@@ -163,7 +163,7 @@ Data from legacy: N/A — new read-only export over the new platform's journal a
 
 | Class | Package | New/Changed | Fields |
 |---|---|---|---|
-| `ReportPermissions` | `reports` | Changed | Add `AUDITOR_EXPORT = "report.auditor.export"` (`@PermissionDef`, `SCREEN`, parent `REPORT_VIEW`, `BOTH`, sort `709`, `scopeApplies = false`) |
+| `ReportPermissions` | `reports` | Changed | Add `AUDITOR_EXPORT = "report.auditor.export"` (`@PermissionDef`, `SCREEN`, parent `REPORT_VIEW`, `BOTH`, sort `710`, `scopeApplies = false`) |
 | `ReportCode` | `reports` | Changed | Add `AUDITOR_JOURNAL(false, "Auditor Journal Export", "auditor-journal")`, `AUDITOR_TRIAL_BALANCE(false, "Auditor Trial Balance Export", "auditor-trial-balance")`, `AUDITOR_LOAN_STATEMENTS(false, "Auditor Loan Statements Export", "auditor-loan-statements")` |
 | `AuditorExportSummary` | `reports.api` | New | `from`, `to`, `asOf`, `journalLineCount`, `trialBalanceAccountCount`, `trialBalanceBalanced`, `trialBalanceDifference`, `loanCount`, `receiptCount`, `chargeCount` |
 | `AuditorExportController` | `reports.api` | New | REST controller under `/api/reports/auditor` |
@@ -276,7 +276,7 @@ Layout:
 
 ## 13. Docs to update (docs-sync)
 
-- [ ] `docs/base/database.md` (new `V34` permission/menu seed notes)
+- [ ] `docs/base/database.md` (new `V36` permission/menu seed notes)
 - [ ] `docs/base/api.md` (4 new `/api/reports/auditor/*` endpoints)
 - [ ] `docs/base/screens.md` (`/app/reports/auditor-export`)
 - [ ] `docs/architecture.md` (note `T-56` completes decision `A6` auditor export)
@@ -289,7 +289,7 @@ Layout:
 3. `XLSX` auditor exports allow up to **50,000** rows per sheet (streaming `SXSSFWorkbook`), while `PDF` stays capped at **5,000** rows (`ReportJdbc.MAX_EXPORT_ROWS`).
 4. No CSV format is added so `ck_report_download_format` (`V26`) remains unchanged.
 5. `T-56` reuses the existing `ReportExporter`, `ExportResponses`, `DownloadLogService`, `ReportJdbc`, and `FigureSql` from `T-21` / `T-26`.
-6. Next free Flyway version is **`V34`** (after `V33__T-19_loan_pipeline_screen.sql` on `main`). Note that `T-22` (SPEC-DRAFT) mentions `V31` in tracker, which `T-49` already took — whichever of `T-22` / `T-56` builds first takes `V34`.
+6. Next free Flyway version at approval was **`V34`** (shipped as **`V36`**: `V34` taken by T-42 and T-55 during review) (after `V33__T-19_loan_pipeline_screen.sql` on `main`). Note that `T-22` (SPEC-DRAFT) mentions `V31` in tracker, which `T-49` already took — whichever of `T-22` / `T-56` builds first takes `V34`.
 
 ## 15. Open questions
 

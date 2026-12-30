@@ -1,4 +1,4 @@
--- backend/src/main/resources/db/migration/V34__T-56_auditor_export_seeds.sql
+-- backend/src/main/resources/db/migration/V36__T-56_auditor_export_seeds.sql
 -- T-56: auditor export permission, ADMIN grant, and Reports menu item (decision A6).
 -- created_by = 1 (system user).
 
@@ -9,7 +9,7 @@ SET @report_view = (SELECT id FROM sn_core.permission WHERE code = 'report.view'
 INSERT INTO sn_core.permission (code, kind, parent_id, label, loan_type, sort_order, scope_applies, created_at, created_by)
 SELECT 'report.auditor.export', 'SCREEN', @report_view,
        'Reports: auditor export (journal, trial balance, loan statements)',
-       'BOTH', 709, 0, @now, 1
+       'BOTH', 710, 0, @now, 1
  WHERE NOT EXISTS (SELECT 1 FROM sn_core.permission WHERE code = 'report.auditor.export');
 
 INSERT INTO sn_core.role_permission (role_id, permission_id, scope, created_at, created_by)
