@@ -28,6 +28,7 @@
     "reports-hub": "Reports",
     "report-schedules": "Report Schedules",
     "report-downloads": "Download Log",
+    "auditor-export": "Auditor Export",
     "more": "More",
     "loadFailed": "Menu could not be loaded",
     "retry": "Retry"
