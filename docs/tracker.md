@@ -16,19 +16,19 @@ Working days count Monday to Saturday.
 | NOT-STARTED | 6 |
 | SPEC-DRAFT | 1 |
 | APPROVED | 1 |
-| IN-BUILD | 3 |
-| MERGED | 39 |
+| IN-BUILD | 2 |
+| MERGED | 40 |
 | ABANDONED | 9 |
 | **Total** | **59** |
 
-Progress: 316 of 380 estimated days merged (83%).
+Progress: 324 of 380 estimated days merged (85%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
 | A. Foundation | 12 | 12 | 0 | 76 |
 | B. Money | 8 | 8 | 0 | 58 |
 | C. Business loans | 11 | 9 | 2 | 113 |
-| D. Migration and Azure | 6 | 4 | 2 | 62 |
+| D. Migration and Azure | 6 | 5 | 1 | 62 |
 | Dropped | 9 | 0 | 0 | 0 |
 | E. Polish | 1 | 1 | 0 | 1 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
@@ -77,7 +77,7 @@ Progress: 316 of 380 estimated days merged (83%).
 | T-54 | Remaining target tables, schema first: 20 tables (reports, business fee / shop visit / disbursement and the T-52 tables, all group tables) in one Flyway file, so migration can be rehearsed on the real target | Both | High | D. Migration and Azure | M | 4 | T-34; T-07, T-32, T-33, T-47 | MERGED | Aishwariya | S Banerjee (owner) | 2026-12-23 | 2026-12-23 | #100 | 2026-12-23 | 2026-12-23 | 0 | 1 | new (owner 2026-12-23); spec [T-54](features/T-54-remaining-target-tables/spec.md) drafted 2026-12-23 against the approved, unmerged T-34; Flyway V26 (spec said V27; next free number after T-20 took V25); no endpoint, no screen; also adds the two group loan_account links and updates the ledger test set-up; all 7 open questions answered by the owner 2026-12-23; built by Aishwariya on a side branch; owner review 2026-12-23: no LARGE, SMALL fixed in session (renumber to V26, tighter I5 / I16 / I17 / I18 assertions, T-20 collection test given a real group member and application); merged PR #100 2026-12-23, CI all green |
 | T-57 | Public landing page before login: company-branded home at `/` with Login and APK download buttons (legacy parity) | Core | Low | E. Polish | S | 1 | T-30 | MERGED | Mohit | S Banerjee (owner) | 2026-12-24 | 2026-12-24 | #110 | 2026-12-28 | 2026-12-29 |  |  | new (owner 2026-12-24); spec [T-57](features/T-57-public-landing/spec.md) drafted and approved 2026-12-24; frontend-only, no Flyway, no endpoint; T-55/T-56 reserved by the owner for other work; built by Mohit, PR #110 2026-12-28; owner review 2026-12-29: no LARGE, SMALL fixed in session (spec documents the `VITE_CLIENT_KIND=APP` app detection, P4 assertion relaxed to `/app`); manual M1 (device APK opens on login) pending until the release smoke test; merged PR #110 2026-12-29, CI all green |
 | T-28 | Azure for the new app, production only; Docker; Bicep; monitoring; temporary test environment | Both | Medium | D. Migration and Azure | XL | 18 | T-00; decisions 7, N1, E1, Q8-Q10, O5, A3, A5, A6 | MERGED | Mohit | S Banerjee (owner) | 2026-12-07 |  | #84 | 2026-12-23 | 2026-12-23 |  |  | new app only; spec [T-28](features/T-28-azure-production/spec.md) draft 2026-12-07; trial env moved to T-31a; developer Mohit (owner 2026-12-09); gitleaks fingerprints for rbac.bicep GUIDs added to .gitleaksignore (KNOWN_GAPS 8); spec amendment (live `rg-sn-prod` alignment, PR #72) approved by the owner 2026-12-22; owner 2026-12-23: MySQL stays B2s after go-live, read replica dropped; merged 2026-12-23 (PR #84, Mohit + owner review fixes and live parity by owner session) |
-| T-29 | Customer files in private storage; copy legacy files | Both | Medium | D. Migration and Azure | L | 8 | T-28, T-33; part B: T-34, T-45, T-54 (group files: T-14) | IN-BUILD | Mohit | S Banerjee (owner) | 2026-12-23 | 2026-12-24 | #103 | 2026-12-24 |  |  | 1 | spec [T-29](features/T-29-private-file-storage/spec.md) drafted 2026-12-23; no Flyway, no endpoint; open questions answered by the owner 2026-12-23; developer Mohit (owner 2026-12-23); **Part A (Blob store) merged 2026-12-24 (PR #103)**: built by Mohit, owner review 2026-12-24: no LARGE, SMALL fixed in session (I5 SHA-256 check, bounded upload buffering, https-only endpoint, clear error for a wrong `FILE_STORE_KIND`, spec rule 8 lists `AZURE_CLIENT_ID`), CI all green; Part B (copy of legacy files from Cloudinary) not built, after T-45 Part B; stays IN-BUILD until Part B merges |
+| T-29 | Customer files in private storage; copy legacy files | Both | Medium | D. Migration and Azure | L | 8 | T-28, T-33; part B: T-34, T-45, T-54 (group files: T-14) | MERGED | Mohit | S Banerjee (owner) | 2026-12-23 | 2026-12-24 | #103, #128 | 2026-12-29 | 2026-12-30 |  | 2 | spec [T-29](features/T-29-private-file-storage/spec.md) drafted 2026-12-23; no Flyway, no endpoint; open questions answered by the owner 2026-12-23; developer Mohit (owner 2026-12-23); **Part A (Blob store) merged 2026-12-24 (PR #103)**: built by Mohit, owner review 2026-12-24: no LARGE, SMALL fixed in session (I5 SHA-256 check, bounded upload buffering, https-only endpoint, clear error for a wrong `FILE_STORE_KIND`, spec rule 8 lists `AZURE_CLIENT_ID`), CI all green; **Part B (`06-files`, copy of legacy files) merged 2026-12-30 (PR #128)**: built by Mohit on the T-14 Part 2 branch, owner reviews 2026-12-29 (3 BLOCKING + 9 WARNINGS fixed in session) and 2026-12-30 (0 BLOCKING, 8 WARNINGS, SMALL fixed in session: `--step all` runs `06-files`, rule 13 every run, exact rule-12 type maps, compare and CLI fixes), CI all green |
 | T-30 | Release pipeline with approval, backup, rollback; Flyway tests | Both | Medium | D. Migration and Azure | L | 8 | T-28 | MERGED | S Banerjee (owner) |  | 2026-12-07 |  | #87 | 2026-12-23 | 2026-12-23 |  |  | spec [T-30](features/T-30-release-pipeline/spec.md) drafted and approved 2026-12-07 against the approved T-28 spec; HCM deploy model (Flyway job, traffic shift); Capacitor APK with new key and automatic minimum version; open questions 1-5 answered 2026-12-07; built in the owner session (owner 2026-12-23: Claude builds T-28 and T-30); merged 2026-12-23 (PR #87) |
 | T-31a | Business switch: trial, legacy read-only, final copy, checks, users move | Business | High | E. Business go-live | M | 4 | C and D complete; N4-N7 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
 | T-41 | Members and nominees: rules, validation, files, screens | Group | High | F. Group loans | L | 8 | T-33, T-25 | MERGED | Sarthak | S Banerjee (owner) | 2026-12-29 | 2026-12-24 | #117 | 2026-12-29 | 2026-12-29 |  | 1 | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs; the group loan_account link to member is also in T-54, no ALTER needed here; spec drafted 2026-12-24 by Sarthak on `spec/T-41-members-nominees` (DRAFT, owner review decisions incorporated, not approved); **code already pushed on `feature/T-41-members-nominees-v2` before approval**: spec approved by the owner 2026-12-29 (same content as the feature branch, Flyway V30); code review in progress on the owner side (integration PR #117 with T-26 and T-45 B); **owner review 2026-12-29: code clean against the spec, tests deepened, migration renumbered `V28` → `V30`, BIT(1)/JPEG test fixes; merged through integration PR #117 with T-26 and T-45 Part B, resolves KNOWN_GAPS 35; duplicate branch `feature/T-41-menber-nominees` to delete** |
@@ -125,7 +125,7 @@ are not counted against the developer. Read the figures with the ticket mix in m
 | Biren | 0 | 5 | 24 | 13 | 185% | 0.2 | 1.4 | 0 | 0 |
 | Krushna | 0 | 2 | 12 | 4 | 300% | 0.0 | 1.0 | 0 | 0 |
 | Krushna Sonalkar | 1 | 6 | 48 | 19 | 253% | 0.7 | 1.3 | 0 | 0 |
-| Mohit | 1 | 2 | 9 | 11 | 82% | 0.0 | 1.0 | 0 | 0 |
+| Mohit | 0 | 3 | 17 | 17 | 100% | 0.0 | 1.3 | 0 | 0 |
 | S Banerjee | 0 | 0 | 0 | - | - | - | - | 0 | 0 |
 | Sarthak | 1 | 10 | 76 | 20 | 380% | 0.3 | 1.4 | 0 | 0 |
 | Sayeed | 0 | 7 | 81 | 13 | 623% | 0.1 | 1.0 | 0 | 0 |
