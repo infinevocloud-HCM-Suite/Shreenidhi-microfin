@@ -416,6 +416,58 @@ CREATE TABLE `member_loans` (
   `member_loan_id` varchar(255) DEFAULT NULL,
   `member_id` varchar(255) DEFAULT NULL,
   `center_id` varchar(255) DEFAULT NULL,
+  `loan_amount` decimal(38,2) DEFAULT NULL,
+  `interest_rate` decimal(10,4) DEFAULT NULL,
+  `interest_basis` varchar(20) DEFAULT NULL,
+  `tenure_months` int DEFAULT NULL,
+  `interest_amount` decimal(38,2) DEFAULT NULL,
+  `total_payable_amount` decimal(38,2) DEFAULT NULL,
+  `emi_frequency` varchar(20) DEFAULT NULL,
+  `miscellenous_fee` decimal(38,2) DEFAULT NULL,
+  `loan_purpose` varchar(255) DEFAULT NULL,
+  `stage` varchar(50) DEFAULT NULL,
+  `status` varchar(30) DEFAULT NULL,
+  `applied_date` date DEFAULT NULL,
+  `rejection_reason` varchar(500) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `loan_televerification` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `member_loan_id` varchar(255) DEFAULT NULL,
+  `call_date` date DEFAULT NULL,
+  `called_by` varchar(50) DEFAULT NULL,
+  `call_status` varchar(30) DEFAULT NULL,
+  `result` varchar(30) DEFAULT NULL,
+  `reschedule_date` date DEFAULT NULL,
+  `remarks` varchar(500) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `loan_processing_fee` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `member_loan_id` varchar(255) DEFAULT NULL,
+  `processing_fee` decimal(9,4) DEFAULT NULL,
+  `fee_amount` decimal(38,2) DEFAULT NULL,
+  `fee_amount_received` decimal(38,2) DEFAULT NULL,
+  `payment_mode` varchar(30) DEFAULT NULL,
+  `payment_reference` varchar(80) DEFAULT NULL,
+  `payment_status` varchar(20) DEFAULT NULL,
+  `paid_date` date DEFAULT NULL,
+  `collected_by` varchar(50) DEFAULT NULL,
+  `remarks` varchar(500) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `loan_disbursement` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `member_loan_id` varchar(255) DEFAULT NULL,
+  `disbursed_amount` decimal(38,2) DEFAULT NULL,
+  `disbursed_date` date DEFAULT NULL,
+  `payment_mode` varchar(30) DEFAULT NULL,
+  `reference_number` varchar(80) DEFAULT NULL,
+  `disbursed_by` varchar(50) DEFAULT NULL,
+  `remarks` varchar(500) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -423,13 +475,35 @@ CREATE TABLE `loan_emi` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `emi_id` varchar(255) DEFAULT NULL,
   `member_loan_id` varchar(255) DEFAULT NULL,
+  `installment_no` int DEFAULT NULL,
+  `due_date` date DEFAULT NULL,
+  `emi_amount` decimal(38,2) DEFAULT NULL,
+  `paid_amount` decimal(38,2) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `loan_penalty` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `member_loan_id` varchar(255) DEFAULT NULL,
+  `emi_id` varchar(255) DEFAULT NULL,
+  `penalty_amount` decimal(38,2) DEFAULT NULL,
+  `paid_amount` decimal(38,2) DEFAULT NULL,
+  `penalty_status` varchar(30) DEFAULT NULL,
+  `calculated_date` date DEFAULT NULL,
+  `waived_at` datetime DEFAULT NULL,
+  `waived_by` varchar(50) DEFAULT NULL,
+  `waive_reason` varchar(500) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE `loan_collection` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `member_loan_id` varchar(255) DEFAULT NULL,
+  `receipt_id` varchar(40) DEFAULT NULL,
   `collected_amount` decimal(38,2) DEFAULT NULL,
+  `collection_date` date DEFAULT NULL,
+  `payment_mode` varchar(30) DEFAULT NULL,
+  `collected_by` varchar(50) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -437,7 +511,97 @@ CREATE TABLE `loan_collection_receipt` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `receipt_id` varchar(40) NOT NULL,
   `member_loan_id` varchar(255) NOT NULL,
+  `total_amount` decimal(38,2) DEFAULT NULL,
+  `emi_applied_amount` decimal(38,2) DEFAULT NULL,
+  `penalty_applied_amount` decimal(38,2) DEFAULT NULL,
+  `payment_mode` varchar(30) DEFAULT NULL,
+  `reference_number` varchar(80) DEFAULT NULL,
+  `collected_by` varchar(50) DEFAULT NULL,
+  `collection_date` date DEFAULT NULL,
+  `emi_only` bit(1) DEFAULT b'0',
   PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `loan_foreclosure` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `member_loan_id` varchar(255) NOT NULL,
+  `outstanding_amount` decimal(38,2) DEFAULT NULL,
+  `penalty_amount` decimal(38,2) DEFAULT NULL,
+  `penalty_waived_amount` decimal(38,2) DEFAULT NULL,
+  `rebate_amount` decimal(38,2) DEFAULT NULL,
+  `settlement_amount` decimal(38,2) DEFAULT NULL,
+  `settlement_date` date DEFAULT NULL,
+  `payment_mode` varchar(30) DEFAULT NULL,
+  `reference_number` varchar(80) DEFAULT NULL,
+  `approved_by` varchar(50) DEFAULT NULL,
+  `remarks` varchar(500) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `loan_files` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `loan_application_id` bigint NOT NULL,
+  `file_type` varchar(60) NOT NULL,
+  `file_url` varchar(1000) NOT NULL,
+  `file_name` varchar(255) DEFAULT NULL,
+  `uploaded_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `shop_verification_files` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `loan_application_id` bigint NOT NULL,
+  `file_type` varchar(60) NOT NULL,
+  `file_url` varchar(1000) NOT NULL,
+  `file_name` varchar(255) DEFAULT NULL,
+  `uploaded_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `disbursement_files` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `loan_application_id` bigint NOT NULL,
+  `file_type` varchar(60) NOT NULL,
+  `file_url` varchar(1000) NOT NULL,
+  `file_name` varchar(255) DEFAULT NULL,
+  `uploaded_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `member_files` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `member_id` varchar(255) NOT NULL,
+  `file_type` varchar(60) NOT NULL,
+  `file_url` varchar(1000) NOT NULL,
+  `file_name` varchar(255) DEFAULT NULL,
+  `uploaded_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `nominee_files` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `nominee_id` bigint NOT NULL,
+  `file_type` varchar(60) NOT NULL,
+  `file_url` varchar(1000) NOT NULL,
+  `file_name` varchar(255) DEFAULT NULL,
+  `uploaded_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Columns as be-gl model/groupLoans/LoanDocument.java maps them (no owner column; the owner follows from the type)
+CREATE TABLE `loan_documents` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `loan_document_id` varchar(255) DEFAULT NULL,
+  `member_loan_id` varchar(255) DEFAULT NULL,
+  `document_type` varchar(60) DEFAULT NULL,
+  `document_url` varchar(1000) DEFAULT NULL,
+  `verification_status` varchar(255) DEFAULT NULL,
+  `verified_by` varchar(255) DEFAULT NULL,
+  `remarks` varchar(255) DEFAULT NULL,
+  `uploaded_at` datetime(6) DEFAULT NULL,
+  `verified_at` datetime(6) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_loan_documents_doc_id` (`loan_document_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- Synthetic sample rows
@@ -573,6 +737,46 @@ INSERT INTO `center_size_request` (`id`, `center_id`, `requested_value`, `reason
   (2, 'C001', 'not-a-number', 'Bad value synthetic', 'PENDING', '99999', '2026-01-12 10:00:00', NULL, NULL, NULL),
   (3, 'C001', '18', 'Unmapped user synthetic', 'PENDING', '99999', '2026-01-13 10:00:00', NULL, NULL, NULL),
   (4, 'C002', '12', 'Default current size test', 'PENDING', '10002', '2026-01-14 10:00:00', NULL, NULL, NULL);
+
+-- Synthetic group loan applications and loans for T-14 N4 and 05-compare (zero real PII)
+INSERT INTO `member_loans` (
+  `id`, `member_loan_id`, `member_id`, `center_id`, `loan_amount`, `interest_rate`, `interest_basis`,
+  `tenure_months`, `interest_amount`, `total_payable_amount`, `emi_frequency`, `miscellenous_fee`,
+  `loan_purpose`, `stage`, `status`, `applied_date`, `rejection_reason`
+) VALUES
+  (1, 'ML-SYN-001', 'M001', 'C001', 10000.00, 2.0000, 'MONTHLY', 3, 600.00, 10600.00, 'WEEKLY', 0.00, 'GroupAppliedSyn', 'UNKNOWN_GROUP_STAGE', 'APPLIED', '2026-01-05', NULL),
+  (2, 'ML-SYN-002', 'M002', 'C001', 10000.00, 2.0000, 'MONTHLY', 3, 600.00, 10600.00, 'WEEKLY', 0.00, 'GroupRejectedSyn', 'TELE_PENDING', 'REJECTED', '2026-01-06', 'RejectedGroupSyn'),
+  (3, 'ML-SYN-003', 'M006', 'C004', 10000.00, 2.0000, 'MONTHLY', 3, 600.00, 10600.00, 'MONTHLY', 50.00, 'GroupMonthlyActiveSyn', 'DISBURSED', 'ACTIVE', '2026-01-01', NULL),
+  (4, 'ML-SYN-004', 'M007', 'C004', 10000.00, 2.0000, 'MONTHLY', 3, 600.00, 10600.00, 'MONTHLY', 0.00, 'GroupMonthlyClosedSyn', 'DISBURSED', 'COMPLETED', '2026-01-01', NULL),
+  (5, 'ML-SYN-005', 'M006', 'C004', 10000.00, 2.0000, NULL, 3, 1500.00, 11500.00, 'MONTHLY', 0.00, 'GroupBadOneTimeSyn', 'DISBURSED', 'ACTIVE', '2026-01-01', NULL);
+
+INSERT INTO `loan_televerification` (`id`, `member_loan_id`, `call_date`, `called_by`, `call_status`, `result`, `remarks`) VALUES
+  (1, 'ML-SYN-003', '2026-01-01', '10002', 'SUCCESS', 'VERIFIED', 'Syn group call ok');
+
+INSERT INTO `loan_processing_fee` (`id`, `member_loan_id`, `processing_fee`, `fee_amount`, `fee_amount_received`, `payment_mode`, `payment_status`, `paid_date`, `collected_by`) VALUES
+  (1, 'ML-SYN-003', 2.0000, 200.00, 200.00, 'CASH', 'PAID', '2026-01-01', '10002');
+
+INSERT INTO `loan_disbursement` (`id`, `member_loan_id`, `disbursed_amount`, `disbursed_date`, `payment_mode`, `reference_number`, `disbursed_by`) VALUES
+  (1, 'ML-SYN-003', 10000.00, '2026-01-01', 'BANK_TRANSFER', 'GDISB-SYN-3', '10002'),
+  (2, 'ML-SYN-004', 10000.00, '2026-01-01', 'CASH', NULL, '10002'),
+  (3, 'ML-SYN-005', 10000.00, '2026-01-01', 'CASH', NULL, '10002');
+
+INSERT INTO `loan_emi` (`id`, `emi_id`, `member_loan_id`, `installment_no`, `due_date`, `emi_amount`, `paid_amount`) VALUES
+  (1, 'E-3-1', 'ML-SYN-003', 1, '2026-02-01', 3533.33, 500.00),
+  (2, 'E-3-2', 'ML-SYN-003', 2, '2026-03-01', 3533.33, 0.00),
+  (3, 'E-3-3', 'ML-SYN-003', 3, '2026-04-01', 3533.34, 0.00),
+  (4, 'E-4-1', 'ML-SYN-004', 1, '2026-02-01', 3533.33, 3533.33),
+  (5, 'E-4-2', 'ML-SYN-004', 2, '2026-03-01', 3533.33, 3533.33),
+  (6, 'E-4-3', 'ML-SYN-004', 3, '2026-04-01', 3533.34, 3533.34),
+  (7, 'E-5-1', 'ML-SYN-005', 1, '2026-02-01', 3833.33, 0.00);
+
+INSERT INTO `loan_collection_receipt` (`id`, `receipt_id`, `member_loan_id`, `total_amount`, `emi_applied_amount`, `penalty_applied_amount`, `payment_mode`, `reference_number`, `collected_by`, `collection_date`, `emi_only`) VALUES
+  (1, 'RCP-SYN-301', 'ML-SYN-003', 500.00, 500.00, 0.00, 'UPI', 'GUTR-SYN-301', '10002', '2026-01-15', b'0'),
+  (2, 'RCP-SYN-401', 'ML-SYN-004', 10600.00, 10600.00, 0.00, 'CASH', NULL, '10002', '2026-02-10', b'0');
+
+-- T-14 §10: a loan_collection row with no receipt is replayed as one payment (GCOL-1)
+INSERT INTO `loan_collection` (`id`, `member_loan_id`, `receipt_id`, `collected_amount`, `collection_date`, `payment_mode`, `collected_by`) VALUES
+  (1, 'ML-SYN-003', NULL, 200.00, '2026-01-20', 'CASH', '10002');
 
 -- Synthetic RBAC, users, applications, and customers for T-46 full masters & people tests (zero real PII)
 INSERT INTO `roles` (`id`, `loan_type`, `role_description`, `role_name`) VALUES

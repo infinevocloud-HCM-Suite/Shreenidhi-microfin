@@ -53,11 +53,17 @@ public class StaffReadService {
 
     @Transactional(readOnly = true)
     public boolean holdsPermissionInBranch(Long userId, String permissionCode, Long branchId) {
-        if (!isActiveInBranch(userId, branchId) || permissionCode == null || permissionCode.isBlank()) {
+        return holdsPermissionInBranch(userId, LoanType.BUSINESS, permissionCode, branchId);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean holdsPermissionInBranch(Long userId, LoanType loanType, String permissionCode, Long branchId) {
+        if (loanType == null || !isActiveInBranch(userId, branchId) || permissionCode == null || permissionCode.isBlank()) {
             return false;
         }
+        RoleLoanType workspaceType = loanType == LoanType.BUSINESS ? RoleLoanType.BUSINESS : RoleLoanType.GROUP;
         return !roleRepository.findActiveByUserIdHoldingPermission(
-                userId, permissionCode, List.of(RoleLoanType.BOTH, RoleLoanType.BUSINESS))
+                userId, permissionCode, List.of(RoleLoanType.BOTH, workspaceType))
             .isEmpty();
     }
 

@@ -8,7 +8,9 @@ const STEPS = {
   '03-masters': require('./steps/03_masters'),
   '03b-group-masters': require('./steps/03b_group_masters'),
   '04-loans-replay': require('./steps/04_loans_replay'),
-  '05-compare': require('./steps/05_compare')
+  '04b-group-loans-replay': require('./steps/04b_group_loans_replay'),
+  '05-compare': require('./steps/05_compare'),
+  '06-files': require('./steps/06_files')
 };
 
 function resolveSteps(opts) {
@@ -23,6 +25,10 @@ function resolveSteps(opts) {
     if (opts.loanType === 'business' || opts.loanType === 'all') {
       steps.push('04-loans-replay');
     }
+    if (opts.loanType === 'group' || opts.loanType === 'all') {
+      steps.push('04b-group-loans-replay');
+    }
+    steps.push('06-files');
     steps.push('05-compare');
     return steps;
   }
@@ -31,14 +37,15 @@ function resolveSteps(opts) {
 
 function printHelp() {
   console.log(`Usage: node tools/migration/migrate.js [options]
-  --step <all|01-restore|02-preflight|03-trial-masters|03-masters|03b-group-masters|04-loans-replay|05-compare>
+  --step <all|01-restore|02-preflight|03-trial-masters|03-masters|03b-group-masters|04-loans-replay|04b-group-loans-replay|05-compare|06-files>
   --mode <trial|full>             (default: trial)
   --loan-type <business|group|all> (default: all)
   --target <local|prod>           (default: local)
   --dump <path/to/dump.sql>       (required for 01-restore / all)
-  --sample-limit <N>              (default: 5; trial mode only)
+  --sample-limit <N>              (default: 5; masters trial mode)
+  --file-sample-limit <N>         (default: 50; 06-files trial mode)
   --confirm-backup <backup-id>    (required when --target prod)
-  --require-part-b                (fail 02-preflight if T-34/T-54 tables are missing)
+  --require-part-b                (fail 02-preflight if T-34 tables are missing; implied unless --loan-type business)
 `);
 }
 

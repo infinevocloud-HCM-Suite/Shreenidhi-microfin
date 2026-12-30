@@ -31,6 +31,8 @@ export const APP_ROUTES: readonly AppRouteEntry[] = [
   { path: '/app/pipeline', requiredAction: 'pipeline.application.view', fallbackLanding: true },
   { path: '/app/group/members', requiredAction: 'member.view', fallbackLanding: false },
   { path: '/app/group/members/:id', requiredAction: 'member.view' },
+  { path: '/app/group/centres', requiredAction: 'centre.view', fallbackLanding: false },
+  { path: '/app/group/centres/:id', requiredAction: 'centre.view' },
   { path: '/app/penalties', requiredAction: 'penalty.view', fallbackLanding: true },
   { path: '/app/loans/status', requiredAction: 'loan.status.view', fallbackLanding: true },
   { path: '/app/loans', requiredAction: 'loan.account.view', fallbackLanding: true },
@@ -40,6 +42,7 @@ export const APP_ROUTES: readonly AppRouteEntry[] = [
   { path: '/app/reports', requiredAction: 'report.view', fallbackLanding: true },
   { path: '/app/reports/schedules', requiredAction: 'report.schedule.view', fallbackLanding: true },
   { path: '/app/reports/downloads', requiredAction: 'report.download_log.view', fallbackLanding: true },
+  { path: '/app/reports/auditor-export', requiredAction: 'report.auditor.export', fallbackLanding: true },
   { path: '/app/account', requiredAction: 'account.view' },
   ...(import.meta.env.DEV || import.meta.env.VITE_E2E === '1'
     ? [{ path: '/app/dev/shared-kit', requiredAction: 'home.view' }]

@@ -1,10 +1,15 @@
 const { startRun, finishRun, formatLocationCode, safeErrorText } = require('../lib/db');
 const { recordDiff } = require('../lib/masters-sync');
+const { compareGroupMasters, compareGroupLoans } = require('../lib/group-compare');
+const { compareFiles } = require('../lib/file-compare');
 const { normalizeAadhaar, normalizeIndianPhone, cleanText } = require('../lib/normalize');
 
 async function compareLocationsAndSettings(pool, runId, opts, bump) {
+  const loanType = opts.loanType || 'all';
   const [legacySettings] = await pool.query(`SELECT * FROM sn_legacy.loan_settings`);
   for (const ls of legacySettings) {
+    if (loanType === 'business' && ls.loan_type !== 'business') continue;
+    if (loanType === 'group' && ls.loan_type !== 'group') continue;
     const productCode = ls.loan_type === 'business' ? 'BL-STD' : ls.loan_type === 'group' ? 'GL-STD' : null;
     if (!productCode) continue;
     const [prods] = await pool.query(
@@ -400,10 +405,13 @@ async function run({ pool, opts }) {
         WHERE d.status = 'OPEN'`
     );
 
+    const loanType = opts.loanType || 'all';
     const locCounts = await compareLocationsAndSettings(pool, runId, opts, bump);
-    const fullCounts = opts.mode === 'full' ? await compareFullMastersAndPeople(pool, runId, bump) : {};
+    const fullCounts = (opts.mode === 'full' && loanType !== 'group')
+      ? await compareFullMastersAndPeople(pool, runId, bump)
+      : {};
     let loanCounts = {};
-    if (opts.mode === 'full') {
+    if (opts.mode === 'full' && loanType !== 'group') {
       const [replayRunRows] = await pool.query(
         `SELECT COUNT(*) AS cnt
            FROM sn_legacy.migration_run
@@ -418,22 +426,67 @@ async function run({ pool, opts }) {
       }
     }
 
-    const stepNames = opts.mode === 'full'
-      ? `('03-masters', '04-loans-replay')`
-      : `('03-trial-masters')`;
+    let groupMasterCounts = {};
+    let groupLoanCounts = {};
+    if (loanType !== 'business') {
+      const [groupMasterRows] = await pool.query(
+        `SELECT COUNT(*) AS cnt
+           FROM sn_legacy.migration_run
+          WHERE step_name = '03b-group-masters'
+            AND status = 'SUCCESS'`
+      );
+      if (Number(groupMasterRows[0].cnt) > 0) {
+        groupMasterCounts = await compareGroupMasters(pool, runId, bump);
+      } else {
+        groupMasterCounts = { groupMastersSkipped: '03b-group-masters not run yet' };
+      }
+      if (opts.mode === 'full') {
+        const [groupReplayRows] = await pool.query(
+          `SELECT COUNT(*) AS cnt
+             FROM sn_legacy.migration_run
+            WHERE step_name = '04b-group-loans-replay'
+              AND status = 'SUCCESS'
+              AND JSON_EXTRACT(counts_json, '$.message') IS NULL`
+        );
+        if (Number(groupReplayRows[0].cnt) > 0) {
+          groupLoanCounts = await compareGroupLoans(pool, runId, bump);
+        } else {
+          groupLoanCounts = { groupLoansSkipped: '04b-group-loans-replay not run yet' };
+        }
+      }
+    }
+
+    const fileCounts = await compareFiles(pool, runId, loanType, bump);
+
+    const activeSteps = [];
+    if (opts.mode === 'full') {
+      if (loanType !== 'group') activeSteps.push('03-masters', '04-loans-replay');
+      if (loanType !== 'business') activeSteps.push('03b-group-masters', '04b-group-loans-replay');
+    } else {
+      if (loanType !== 'group') activeSteps.push('03-trial-masters');
+      if (loanType !== 'business') activeSteps.push('03b-group-masters');
+    }
+    if (!fileCounts.filesSkipped) {
+      activeSteps.push('06-files');
+    }
+    const stepPlaceholders = activeSteps.map(() => '?').join(', ');
     const [priorOpen] = await pool.query(
       `SELECT COUNT(*) AS cnt
          FROM sn_legacy.migration_diff
         WHERE status = 'OPEN'
           AND run_id IN (
-            SELECT MAX(id) FROM sn_legacy.migration_run WHERE step_name IN ${stepNames} GROUP BY step_name
-          )`
+            SELECT MAX(id) FROM sn_legacy.migration_run WHERE step_name IN (${stepPlaceholders}) GROUP BY step_name
+          )`,
+      activeSteps
     );
 
     const counts = {
       ...locCounts,
       ...fullCounts,
       ...loanCounts,
+      ...groupMasterCounts,
+      ...groupLoanCounts,
+      ...fileCounts,
       earlierDiffsResolvedByDecision: Number(resolved.affectedRows),
       openDiffsInCompare: openDiffs,
       resolvedDiffsInCompare: resolvedDiffs,

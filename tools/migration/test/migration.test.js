@@ -1,8 +1,12 @@
 const fs = require('node:fs');
+const os = require('node:os');
+const http = require('node:http');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { execFile, execFileSync } = require('node:child_process');
+const { promisify } = require('node:util');
+const execFileAsync = promisify(execFile);
 const {
   MIGRATION_ROOT,
   parseCliArgs,
@@ -163,6 +167,13 @@ const SYNTHETIC_PII_TOKENS = [
   'DupAadhaar',
   'NoCentre',
   'DoubleActive',
+  'GroupAppliedSyn',
+  'GroupRejectedSyn',
+  'GroupMonthlyActiveSyn',
+  'GroupMonthlyClosedSyn',
+  'GroupBadOneTimeSyn',
+  'RejectedGroupSyn',
+  'Syn group call ok',
   'OverSizeOne',
   'OverSizeTwo',
   'BadPhone',
@@ -783,6 +794,83 @@ test('N1-N3, N6: T-14 group masters copy, extended fields, nominee relations, si
     assert.deepEqual(diffsRun2, diffsRun1);
     assert.equal(await countGlAudit(), 1);
 
+    // N4: Group loan applications, 04b-group-loans-replay, and 05-compare (--loan-type group)
+    const outPreflightGroup = execFileSync(process.execPath, [migrateJs, '--step', '02-preflight', '--loan-type', 'group', '--mode', 'full'], { encoding: 'utf8' });
+    assert.match(outPreflightGroup, /02-preflight: PASS/);
+    assert.match(outPreflightGroup, /"groupLoansMissingBasis":1/);
+
+    const outGroupReplay1 = execFileSync(process.execPath, [migrateJs, '--step', '04b-group-loans-replay', '--loan-type', 'group', '--mode', 'full'], { encoding: 'utf8' });
+    assert.match(outGroupReplay1, /04b-group-loans-replay: PASS/);
+    assert.match(outGroupReplay1, /"loansMigrated":2/);
+    assert.match(outGroupReplay1, /"loansClosed":1/);
+    assert.match(outGroupReplay1, /"loansQuarantined":1/);
+
+    const [ml1] = await pool.query(
+      `SELECT status, current_stage FROM sn_group.member_loan_application WHERE application_number = 'ML-SYN-001'`
+    );
+    assert.equal(ml1.length, 1);
+    assert.equal(ml1[0].status, 'IN_PROGRESS');
+    assert.equal(ml1[0].current_stage, null);
+
+    const [stageNotSetDiff] = await pool.query(
+      `SELECT difference FROM sn_legacy.migration_diff WHERE legacy_key = 'ML-1' AND difference = 'STAGE_NOT_SET'`
+    );
+    assert.equal(stageNotSetDiff.length, 1);
+
+    const [ml2] = await pool.query(
+      `SELECT status FROM sn_group.member_loan_application WHERE application_number = 'ML-SYN-002'`
+    );
+    assert.equal(ml2.length, 1);
+    assert.equal(ml2[0].status, 'REJECTED');
+
+    const [ml3Loan] = await pool.query(
+      `SELECT status, cached_outstanding FROM sn_group.loan_account WHERE migrated_from = '3'`
+    );
+    assert.equal(ml3Loan.length, 1);
+    assert.equal(ml3Loan[0].status, 'ACTIVE');
+    // 10600 receivable - 500 receipt - 200 receiptless loan_collection (T-14 §10, GCOL-1)
+    assert.equal(String(ml3Loan[0].cached_outstanding), '9900.00');
+    const [gcolReceipt] = await pool.query(
+      `SELECT amount FROM sn_group.loan_receipt WHERE migrated_from = 'GCOL-1' AND status = 'POSTED'`
+    );
+    assert.equal(gcolReceipt.length, 1);
+    assert.equal(String(gcolReceipt[0].amount), '200.00');
+
+    const [ml4Loan] = await pool.query(
+      `SELECT status, cached_outstanding FROM sn_group.loan_account WHERE migrated_from = '4'`
+    );
+    assert.equal(ml4Loan.length, 1);
+    assert.equal(ml4Loan[0].status, 'CLOSED');
+    assert.equal(String(ml4Loan[0].cached_outstanding), '0.00');
+
+    const [ml5Loan] = await pool.query(
+      `SELECT id FROM sn_group.loan_account WHERE migrated_from = '5'`
+    );
+    assert.equal(ml5Loan.length, 0);
+
+    const outGroupCompare = execFileSync(process.execPath, [migrateJs, '--step', '05-compare', '--loan-type', 'group', '--mode', 'full'], { encoding: 'utf8' });
+    assert.match(outGroupCompare, /05-compare: PASS/);
+    assert.match(outGroupCompare, /"groupMembershipsMigrated":5/);
+    assert.match(outGroupCompare, /"groupSizeRequestsMigrated":3/);
+    assert.match(outGroupCompare, /"groupAppsByStatusMigrated":\{"IN_PROGRESS":1,"APPROVED":0,"REJECTED":1,"DISBURSED":2\}/);
+    assert.match(outGroupCompare, /"groupLoansMigrated":2/);
+    assert.match(outGroupCompare, /"groupLoansReconciled":2/);
+    assert.match(outGroupCompare, /"groupLoanDiffs":0/);
+    assert.match(outGroupCompare, /"groupReceiptsMigrated":3/);
+    assert.match(outGroupCompare, /"groupPenaltiesMigrated":0/);
+    assert.match(outGroupCompare, /"groupForeclosuresMigrated":0/);
+    assert.match(outGroupCompare, /"groupTeleVerifMigrated":1/);
+    assert.match(outGroupCompare, /"groupProcessingFeeReceivedMigrated":200/);
+    assert.match(outGroupCompare, /"groupDisbursementsMigrated":2/);
+    assert.match(outGroupCompare, /"groupSumLegacyOutstanding":9900/);
+    assert.match(outGroupCompare, /"groupSumOutstanding":9900/);
+    assert.match(outGroupCompare, /"groupJournalBalanced":true/);
+
+    // Idempotent second run of 04b-group-loans-replay adds 0 rows
+    const outGroupReplay2 = execFileSync(process.execPath, [migrateJs, '--step', '04b-group-loans-replay', '--loan-type', 'group', '--mode', 'full'], { encoding: 'utf8' });
+    assert.match(outGroupReplay2, /"loansMigrated":0/);
+    assert.match(outGroupReplay2, /"loansSkippedExisting":2/);
+
     // SMALL #1 / N5 fallback: after 01-restore empties migration_id_map, 03b-group-masters still resolves
     // branches by code against sn_core.branch without failing MISSING_BRANCH.
     execFileSync(process.execPath, [migrateJs, '--step', '01-restore', '--mode', 'full', '--dump', dumpPath], { encoding: 'utf8' });
@@ -797,13 +885,160 @@ test('N1-N3, N6: T-14 group masters copy, extended fields, nominee relations, si
     assert.equal(Number(missingBranchAfter[0].cnt), 0);
 
     // N6: No PII leaked in stdout or staging tables
-    assertNoPiiLeak([outRestore, outMasters, outGroup1, outGroup2].join('\n'), 'T-14 CLI stdout');
+    assertNoPiiLeak([outRestore, outMasters, outGroup1, outGroup2, outPreflightGroup, outGroupReplay1, outGroupCompare, outGroupReplay2].join('\n'), 'T-14 CLI stdout');
     for (const tbl of ['migration_run', 'migration_diff', 'migration_decision', 'migration_id_map']) {
       const [rows] = await pool.query(`SELECT * FROM sn_legacy.${tbl}`);
       assertNoPiiLeak(JSON.stringify(rows), `sn_legacy.${tbl}`);
     }
   } finally {
     if (fs.existsSync(decFile)) fs.unlinkSync(decFile);
+    await pool.end();
+  }
+});
+
+test('T-29 (06-files + 05-compare): copies files via Java runner, reconciles counts/bytes, checks idempotency, and never leaks URLs', { skip: !hasLiveDb }, async () => {
+  const cfg = validateGuardrails(parseCliArgs(['--mode', 'full']), process.env);
+  const dumpPath = path.join(MIGRATION_ROOT, 'testdata', 'sample_legacy.sql');
+  const migrateJs = path.join(MIGRATION_ROOT, 'migrate.js');
+  const tmpStoreDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sn-t29-store-'));
+  const sampleJpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00]);
+  const samplePdf = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n');
+  const samplePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00]);
+  const badHtml = Buffer.from('<html>not-an-image</html>');
+
+  const urlToken = 'secret-node-9911';
+  const origNameToken = 'secret_orig_9922';
+
+  const server = http.createServer((req, res) => {
+    const reqPath = req.url || '';
+    let body = null;
+    let status = 200;
+    if (reqPath.endsWith(`/${origNameToken}.jpg`) || reqPath.endsWith('/ok.jpg')) body = sampleJpg;
+    else if (reqPath.endsWith('/ok.pdf')) body = samplePdf;
+    else if (reqPath.endsWith('/ok.png')) body = samplePng;
+    else if (reqPath.endsWith('/bad.jpg')) body = badHtml;
+    else status = 404;
+    res.statusCode = status;
+    if (body) res.setHeader('Content-Length', String(body.length));
+    if (req.method === 'HEAD' || !body) res.end();
+    else res.end(body);
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}/${urlToken}`;
+
+  const pool = createPool(cfg);
+  const childEnv = {
+    ...process.env,
+    APP_MIGRATION_FILES_ALLOW_LOOPBACK_HTTP: 'true',
+    FILE_STORE_DIR: tmpStoreDir
+  };
+  try {
+    execFileSync(process.execPath, [migrateJs, '--step', '01-restore', '--mode', 'full', '--dump', dumpPath], { encoding: 'utf8', env: childEnv });
+    execFileSync(process.execPath, [migrateJs, '--step', '03-masters', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
+    execFileSync(process.execPath, [migrateJs, '--step', '03b-group-masters', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
+    execFileSync(process.execPath, [migrateJs, '--step', '04-loans-replay', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
+    execFileSync(process.execPath, [migrateJs, '--step', '04b-group-loans-replay', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
+
+    // Empty legacy file tables succeed cleanly without failing
+    const { stdout: outEmpty } = await execFileAsync(process.execPath, [migrateJs, '--step', '06-files', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
+    assert.match(outEmpty, /06-files: PASS/);
+    assert.match(outEmpty, /"filesCopied":0/);
+
+    // Seed synthetic legacy file rows pointing to local HTTP server
+    await pool.query(
+      `INSERT INTO sn_legacy.loan_files (id, loan_application_id, file_type, file_url, file_name, uploaded_at) VALUES
+        (1, 1, 'BORROWER_PHOTO', ?, ?, '2026-01-10 10:00:00'),
+        (2, 1, 'AADHAR', ?, 'aadhaar_new.png', '2026-01-12 10:00:00'),
+        (3, 4, 'AADHAR', ?, 'aadhaar_old.jpg', '2026-01-05 10:00:00'),
+        (4, 1, 'GUARANTOR1_AADHAR', ?, 'g1.pdf', '2026-01-10 10:00:00'),
+        (5, 1, 'PAN', ?, 'bad.jpg', '2026-01-10 10:00:00'),
+        (6, 1, 'SIGNATURE', ?, 'missing.jpg', '2026-01-10 10:00:00')`,
+      [`${baseUrl}/${origNameToken}.jpg`, `${origNameToken}.jpg`, `${baseUrl}/ok.png`, `${baseUrl}/ok.jpg`, `${baseUrl}/ok.pdf`, `${baseUrl}/bad.jpg`, `${baseUrl}/missing.jpg`]
+    );
+    await pool.query(
+      `INSERT INTO sn_legacy.shop_verification_files (id, loan_application_id, file_type, file_url, file_name, uploaded_at)
+       VALUES (1, 1, 'SHOP_FRONT_PHOTO', ?, 'shop.jpg', '2026-01-10 11:00:00')`,
+      [`${baseUrl}/ok.jpg`]
+    );
+    await pool.query(
+      `INSERT INTO sn_legacy.disbursement_files (id, loan_application_id, file_type, file_url, file_name, uploaded_at)
+       VALUES (1, 1, 'DISBURSEMENT_RECEIPT', ?, 'disb.pdf', '2026-01-10 12:00:00')`,
+      [`${baseUrl}/ok.pdf`]
+    );
+    await pool.query(
+      `INSERT INTO sn_legacy.member_files (id, member_id, file_type, file_url, file_name, uploaded_at)
+       VALUES (1, 'M006', 'MEMBER_PHOTO', ?, 'mem.jpg', '2026-01-10 10:00:00')`,
+      [`${baseUrl}/ok.jpg`]
+    );
+    await pool.query(
+      `INSERT INTO sn_legacy.nominee_files (id, nominee_id, file_type, file_url, file_name, uploaded_at)
+       VALUES (1, 1, 'NOMINEE_AADHAR', ?, 'nom.png', '2026-01-10 10:00:00')`,
+      [`${baseUrl}/ok.png`]
+    );
+    await pool.query(
+      `INSERT INTO sn_legacy.loan_documents (id, loan_document_id, member_loan_id, document_type, document_url, verification_status, uploaded_at, verified_at)
+       VALUES (1, 'LDOC-1', 'ML-SYN-003', 'MEMBER_PHOTO', ?, 'VERIFIED', '2026-01-10 10:00:00', '2026-01-11 09:00:00'),
+              (2, 'LDOC-2', 'ML-SYN-003', 'MEMBER_PAN', ?, 'PENDING', '2026-01-10 10:00:00', NULL)`,
+      [`${baseUrl}/ok.jpg`, `${baseUrl}/ok.pdf`]
+    );
+
+    const { stdout: outPreflight } = await execFileAsync(process.execPath, [migrateJs, '--step', '02-preflight', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
+    assert.match(outPreflight, /"businessLoanFilesCount":6/);
+    assert.match(outPreflight, /"groupMemberFilesCount":1/);
+
+    const { stdout: outTrial } = await execFileAsync(process.execPath, [migrateJs, '--step', '06-files', '--mode', 'trial', '--file-sample-limit', '1'], { encoding: 'utf8', env: childEnv });
+    assert.match(outTrial, /06-files: PASS/);
+    assert.match(outTrial, /"headChecked":/);
+    assert.match(outTrial, /"headBroken":1/);
+
+    const { stdout: outFull1 } = await execFileAsync(process.execPath, [migrateJs, '--step', '06-files', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
+    assert.match(outFull1, /06-files: PASS/);
+    assert.match(outFull1, /"filesSkippedFailed":3/);
+
+    const [[custFileStats]] = await pool.query(
+      `SELECT COUNT(*) AS total, SUM(active = 1) AS active_cnt, SUM(active = 0 AND remove_reason = 'older legacy file') AS old_cnt FROM sn_business.customer_file`
+    );
+    assert.equal(Number(custFileStats.total), 3);
+    assert.equal(Number(custFileStats.active_cnt), 2);
+    assert.equal(Number(custFileStats.old_cnt), 1);
+
+    const [[appFileStats]] = await pool.query(`SELECT COUNT(*) AS total FROM sn_business.application_file`);
+    assert.equal(Number(appFileStats.total), 3);
+
+    const [[memFileStats]] = await pool.query(`SELECT COUNT(*) AS total FROM sn_group.member_file`);
+    assert.equal(Number(memFileStats.total), 2);
+
+    const [[docStats]] = await pool.query(`SELECT COUNT(*) AS total FROM sn_group.loan_document WHERE verification_status = 'OK'`);
+    assert.equal(Number(docStats.total), 1);
+
+    const { stdout: outCompare } = await execFileAsync(process.execPath, [migrateJs, '--step', '05-compare', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
+    assert.match(outCompare, /05-compare: PASS/);
+    assert.match(outCompare, /"customer_file":3/);
+    assert.match(outCompare, /"application_file":3/);
+    assert.match(outCompare, /"member_file":2/);
+    assert.match(outCompare, /"loan_document":1/);
+    assert.match(outCompare, /"totalBytesCopied":[1-9]/);
+
+    const { stdout: outFull2 } = await execFileAsync(process.execPath, [migrateJs, '--step', '06-files', '--mode', 'full'], { encoding: 'utf8', env: childEnv });
+    assert.match(outFull2, /"filesCopied":0/);
+    assert.match(outFull2, /"filesSkippedExisting":9/);
+
+    const allOut = [outPreflight, outTrial, outFull1, outCompare, outFull2].join('\n');
+    assert.equal(allOut.includes(urlToken), false);
+    assert.equal(allOut.includes(origNameToken), false);
+    assertNoPiiLeak(allOut, 'T-29 CLI stdout');
+    for (const tbl of ['migration_run', 'migration_diff']) {
+      const [rows] = await pool.query(`SELECT * FROM sn_legacy.${tbl}`);
+      const dump = JSON.stringify(rows);
+      assert.equal(dump.includes(urlToken), false, `${tbl} leaked raw URL`);
+      assert.equal(dump.includes(origNameToken), false, `${tbl} leaked raw filename`);
+      assertNoPiiLeak(dump, `sn_legacy.${tbl}`);
+    }
+  } finally {
+    server.close();
+    fs.rmSync(tmpStoreDir, { recursive: true, force: true });
     await pool.end();
   }
 });

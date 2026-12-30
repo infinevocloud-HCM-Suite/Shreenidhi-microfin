@@ -4,7 +4,8 @@
     "loan": "ಸಾಲ ವರದಿ",
     "dailyCollection": "ದೈನಂದಿನ ವಸೂಲಾತಿ",
     "overdueEmi": "ಬಾಕಿ EMI",
-    "agentEfficiency": "ಏಜೆಂಟ್ ದಕ್ಷತೆ"
+    "agentEfficiency": "ಏಜೆಂಟ್ ದಕ್ಷತೆ",
+    "periodDue": "ಅವಧಿ ಬಾಕಿ ಪಟ್ಟಿ"
   },
   "common": {
     "all": "ಎಲ್ಲಾ",
@@ -121,6 +122,37 @@
     },
     "loansCount": "{{count}} ಸಾಲಗಳು"
   },
+  "periodDue": {
+    "statuses": {
+      "ALL": "ಎಲ್ಲಾ",
+      "UNPAID": "ಪಾವತಿಸದ",
+      "OVERDUE": "ಅವಧಿ ಮೀರಿದ",
+      "PAID": "ಪಾವತಿಸಿದ"
+    },
+    "rowStatuses": {
+      "PENDING": "ಬಾಕಿ",
+      "PARTLY_PAID": "ಭಾಗಶಃ ಪಾವತಿ",
+      "OVERDUE": "ಅವಧಿ ಮೀರಿದ",
+      "PAID": "ಪಾವತಿಸಿದ"
+    },
+    "columns": {
+      "dueDate": "ಬಾಕಿ ದಿನಾಂಕ",
+      "loanNumber": "ಸಾಲ ಸಂಖ್ಯೆ",
+      "seqNo": "ಕ್ರಮ #",
+      "borrower": "ಸಾಲಗಾರ",
+      "mobile": "ಮೊಬೈಲ್",
+      "branch": "ಶಾಖೆ",
+      "agent": "ಏಜೆಂಟ್",
+      "principalDue": "ಅಸಲು ಬಾಕಿ",
+      "interestDue": "ಬಡ್ಡಿ ಬಾಕಿ",
+      "amountDue": "ಒಟ್ಟು ಬಾಕಿ ಮೊತ್ತ",
+      "paidAmount": "ಪಾವತಿ",
+      "balanceDue": "ಶೇಷ ಬಾಕಿ",
+      "status": "ಸ್ಥಿತಿ",
+      "migrated": "ವರ್ಗಾಯಿಸಲಾಗಿದೆ"
+    },
+    "summaryCount": "{{instalments}} ಕಂತುಗಳು, {{loans}} ಸಾಲಗಳು"
+  },
   "efficiency": {
     "sheets": {
       "agents": "ಏಜೆಂಟ್‌ಗಳು",
@@ -216,5 +248,23 @@
       "rowCount": "ಸಾಲುಗಳು",
       "filters": "ಫಿಲ್ಟರ್‌ಗಳು"
     }
+  },
+  "auditor": {
+    "title": "ಲೆಕ್ಕಪರಿಶೋಧಕ ರಫ್ತು",
+    "subtitle": "ಲೆಕ್ಕಪರಿಶೋಧನೆಗಾಗಿ ಲೆಡ್ಜರ್ ಜರ್ನಲ್, ಟ್ರಯಲ್ ಬ್ಯಾಲೆನ್ಸ್ ಮತ್ತು ಸಾಲದ ವಿವರಗಳನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ.",
+    "checkCounts": "ಸಂಖ್ಯೆ ಪರಿಶೀಲಿಸಿ",
+    "journalTitle": "ಸಾಮಾನ್ಯ ಲೆಡ್ಜರ್ ಜರ್ನಲ್",
+    "journalDesc": "ಖಾತೆ ಕೋಡ್‌ಗಳು, ರದ್ದತಿ ಲಿಂಕ್‌ಗಳು ಮತ್ತು ಡೆಬಿಟ್/ಕ್ರೆಡಿಟ್ ಮೊತ್ತಗಳೊಂದಿಗೆ ದಾಖಲಾದ ಜರ್ನಲ್ ಸಾಲುಗಳು.",
+    "trialBalanceTitle": "ಟ್ರಯಲ್ ಬ್ಯಾಲೆನ್ಸ್",
+    "trialBalanceDesc": "ಆಯ್ದ ದಿನಾಂಕದಂತೆ ಖಾತೆವಾರು ಡೆಬಿಟ್, ಕ್ರೆಡಿಟ್ ಮತ್ತು ಬ್ಯಾಲೆನ್ಸ್.",
+    "loanStatementsTitle": "ಸಾಲದ ವಿವರಗಳ ಪ್ಯಾಕ್",
+    "loanStatementsDesc": "ಸಾಲದ ಸಾರಾಂಶ, ರಸೀದಿಗಳು ಮತ್ತು ಶುಲ್ಕಗಳ ಮೂರು ಶೀಟ್‌ಗಳ ರಫ್ತು.",
+    "entryType": "ದಾಖಲೆ ಪ್ರಕಾರ",
+    "accountCode": "ಖಾತೆ ಕೋಡ್",
+    "balanced": "ಸಮತೋಲಿತ",
+    "unbalanced": "ಅಸಮತೋಲಿತ",
+    "rowsCount": "{{count}} ಸಾಲುಗಳು",
+    "accountsCount": "{{count}} ಖಾತೆಗಳು",
+    "packCounts": "{{loans}} ಸಾಲಗಳು · {{receipts}} ರಸೀದಿಗಳು · {{charges}} ಶುಲ್ಕಗಳು"
   }
 }

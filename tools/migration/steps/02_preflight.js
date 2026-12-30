@@ -26,7 +26,17 @@ async function tableSet(pool, schema) {
   return new Set(rows.map((r) => String(r.tbl ?? r.TABLE_NAME ?? r.table_name).toLowerCase()));
 }
 
+async function columnSet(pool, schema, table) {
+  const [rows] = await pool.query(
+    `SELECT LOWER(column_name) AS col FROM information_schema.columns WHERE table_schema = ? AND table_name = ?`,
+    [schema, table]
+  );
+  return new Set(rows.map((r) => String(r.col)));
+}
+
 const PART_B_TABLES = [
+  'customer_file',
+  'application_file',
   'loan_application',
   'guarantor',
   'tele_verification',
@@ -37,9 +47,107 @@ const PART_B_TABLES = [
   'agent_loan_assignment'
 ];
 
-async function findMissingPartBTables(pool) {
-  const businessTables = await tableSet(pool, 'sn_business');
-  return PART_B_TABLES.filter((t) => !businessTables.has(t)).map((t) => `sn_business.${t}`);
+const GROUP_PART_B_TABLES = [
+  'member',
+  'nominee',
+  'member_file',
+  'centre',
+  'centre_agent',
+  'centre_member',
+  'centre_size_request',
+  'member_loan_application',
+  'loan_document',
+  'tele_verification',
+  'processing_fee',
+  'disbursement'
+];
+
+async function findMissingPartBTables(pool, loanType = 'all') {
+  const missing = [];
+  if (loanType === 'business' || loanType === 'all') {
+    const businessTables = await tableSet(pool, 'sn_business');
+    for (const t of PART_B_TABLES) {
+      if (!businessTables.has(t)) missing.push(`sn_business.${t}`);
+    }
+  }
+  if (loanType === 'group' || loanType === 'all') {
+    const groupTables = await tableSet(pool, 'sn_group');
+    for (const t of GROUP_PART_B_TABLES) {
+      if (!groupTables.has(t)) missing.push(`sn_group.${t}`);
+    }
+  }
+  return missing;
+}
+
+async function computeGroupPreflightCounts(pool, legacyTables) {
+  const out = {
+    groupCentresCount: legacyTables.has('center')
+      ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.center`)
+      : 0,
+    groupMembersCount: legacyTables.has('members')
+      ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.members`)
+      : 0,
+    groupMembersInvalidAadhaar: 0,
+    groupMembersDuplicateAadhaar: 0,
+    groupLoansCount: legacyTables.has('member_loans')
+      ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.member_loans`)
+      : 0,
+    groupLoansByStatus: {},
+    groupLoansMissingBasis: 0,
+    groupCollectionsWithoutReceipt: 0
+  };
+  if (legacyTables.has('members')) {
+    const mCols = await columnSet(pool, 'sn_legacy', 'members');
+    if (mCols.has('aadhaar_card_number')) {
+      out.groupMembersInvalidAadhaar = await safeCount(
+        pool,
+        `SELECT COUNT(*) FROM sn_legacy.members WHERE aadhaar_card_number IS NULL OR REPLACE(REPLACE(TRIM(aadhaar_card_number), ' ', ''), '-', '') NOT REGEXP '^[0-9]{12}$'`
+      );
+      out.groupMembersDuplicateAadhaar = await safeCount(
+        pool,
+        `SELECT COUNT(*) FROM (SELECT REPLACE(REPLACE(TRIM(aadhaar_card_number), ' ', ''), '-', '') AS a FROM sn_legacy.members WHERE aadhaar_card_number IS NOT NULL AND TRIM(aadhaar_card_number) <> '' GROUP BY a HAVING COUNT(*) > 1) x`
+      );
+    }
+  }
+  if (legacyTables.has('member_loans')) {
+    const mlCols = await columnSet(pool, 'sn_legacy', 'member_loans');
+    const stCol = mlCols.has('status') ? 'status' : mlCols.has('loan_status') ? 'loan_status' : null;
+    if (stCol) {
+      const [rows] = await pool.query(
+        `SELECT UPPER(COALESCE(${stCol}, 'UNKNOWN')) AS st, COUNT(*) AS cnt FROM sn_legacy.member_loans GROUP BY UPPER(COALESCE(${stCol}, 'UNKNOWN'))`
+      );
+      rows.forEach((r) => { out.groupLoansByStatus[r.st] = Number(r.cnt); });
+    }
+    if (mlCols.has('interest_basis')) {
+      out.groupLoansMissingBasis = await safeCount(
+        pool,
+        `SELECT COUNT(*) FROM sn_legacy.member_loans WHERE interest_basis IS NULL OR TRIM(interest_basis) = ''`
+      );
+    }
+  }
+  if (legacyTables.has('loan_collection')) {
+    const cCols = await columnSet(pool, 'sn_legacy', 'loan_collection');
+    if (cCols.has('receipt_id')) {
+      out.groupCollectionsWithoutReceipt = await safeCount(
+        pool,
+        `SELECT COUNT(*) FROM sn_legacy.loan_collection WHERE receipt_id IS NULL OR TRIM(receipt_id) = ''`
+      );
+    } else if (legacyTables.has('loan_collection_receipt')) {
+      out.groupCollectionsWithoutReceipt = await safeCount(
+        pool,
+        `SELECT COUNT(*) FROM sn_legacy.loan_collection lc WHERE NOT EXISTS (SELECT 1 FROM sn_legacy.loan_collection_receipt lcr WHERE lcr.member_loan_id = lc.member_loan_id)`
+      );
+    } else {
+      out.groupCollectionsWithoutReceipt = await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.loan_collection`);
+    }
+  }
+  return out;
+}
+
+// T-14 spec §10: missing T-54 tables stop preflight whenever group steps can run (--loan-type group or all).
+// Business-only runs need --require-part-b to stop on missing T-34 tables (T-45 behaviour kept).
+function shouldRequirePartB(opts) {
+  return Boolean(opts && (opts.requirePartB || (opts.loanType || 'all') !== 'business'));
 }
 
 async function run({ pool, opts }) {
@@ -67,12 +175,13 @@ async function run({ pool, opts }) {
       throw new StepError(`Expected seeded BL-STD and GL-STD in sn_core.loan_product, found ${productsPresent}.`);
     }
 
-    const missingPartBTables = await findMissingPartBTables(pool);
-    if (opts.requirePartB && missingPartBTables.length > 0) {
+    const missingPartBTables = await findMissingPartBTables(pool, opts.loanType || 'all');
+    if (shouldRequirePartB(opts) && missingPartBTables.length > 0) {
       throw new StepError(`Target schema is missing Part B tables (T-34 / T-54): ${missingPartBTables.join(', ')}`);
     }
 
     const legacyTables = await tableSet(pool, 'sn_legacy');
+    const groupCounts = await computeGroupPreflightCounts(pool, legacyTables);
     const counts = {
       flywayVersion,
       partBReady: missingPartBTables.length === 0,
@@ -158,7 +267,26 @@ async function run({ pool, opts }) {
         : 0,
       businessGuarantorsCount: legacyTables.has('guarantors')
         ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.guarantors`)
-        : 0
+        : 0,
+      businessLoanFilesCount: legacyTables.has('loan_files')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.loan_files`)
+        : 0,
+      shopVerificationFilesCount: legacyTables.has('shop_verification_files')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.shop_verification_files`)
+        : 0,
+      disbursementFilesCount: legacyTables.has('disbursement_files')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.disbursement_files`)
+        : 0,
+      groupMemberFilesCount: legacyTables.has('member_files')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.member_files`)
+        : 0,
+      groupNomineeFilesCount: legacyTables.has('nominee_files')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.nominee_files`)
+        : 0,
+      groupLoanDocumentsCount: legacyTables.has('loan_documents')
+        ? await safeCount(pool, `SELECT COUNT(*) FROM sn_legacy.loan_documents`)
+        : 0,
+      ...groupCounts
     };
 
     await finishRun(pool, runId, 'SUCCESS', counts);
@@ -169,4 +297,4 @@ async function run({ pool, opts }) {
   }
 }
 
-module.exports = { run, findMissingPartBTables, PART_B_TABLES, expectedFlywayVersion };
+module.exports = { run, findMissingPartBTables, shouldRequirePartB, PART_B_TABLES, GROUP_PART_B_TABLES, expectedFlywayVersion };

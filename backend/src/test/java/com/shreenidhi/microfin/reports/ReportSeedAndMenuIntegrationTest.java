@@ -44,7 +44,9 @@ class ReportSeedAndMenuIntegrationTest {
             "report.export",
             "report.schedule.view",
             "report.schedule.manage",
-            "report.download_log.view");
+            "report.download_log.view",
+            "report.period_due.view",
+            "report.auditor.export");
 
         Integer adminGrantCount = jdbc.queryForObject("""
             SELECT COUNT(*)
@@ -55,7 +57,7 @@ class ReportSeedAndMenuIntegrationTest {
                AND p.code LIKE 'report.%'
                AND rp.scope = 'ALL'
             """, Integer.class);
-        assertThat(adminGrantCount).isEqualTo(9);
+        assertThat(adminGrantCount).isEqualTo(11);
 
         List<Map<String, Object>> menuItems = jdbc.queryForList("""
             SELECT m.item_key, m.kind, m.path, m.icon, m.phone_bar_allowed, m.sort_order, p.code AS perm

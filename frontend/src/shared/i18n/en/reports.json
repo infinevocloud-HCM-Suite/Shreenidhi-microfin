@@ -4,7 +4,8 @@
     "loan": "Loan Report",
     "dailyCollection": "Daily Collection",
     "overdueEmi": "Overdue EMI",
-    "agentEfficiency": "Agent Efficiency"
+    "agentEfficiency": "Agent Efficiency",
+    "periodDue": "Period Due List"
   },
   "common": {
     "all": "All",
@@ -121,6 +122,37 @@
     },
     "loansCount": "{{count}} loans"
   },
+  "periodDue": {
+    "statuses": {
+      "ALL": "All",
+      "UNPAID": "Unpaid",
+      "OVERDUE": "Overdue",
+      "PAID": "Paid"
+    },
+    "rowStatuses": {
+      "PENDING": "Pending",
+      "PARTLY_PAID": "Partly Paid",
+      "OVERDUE": "Overdue",
+      "PAID": "Paid"
+    },
+    "columns": {
+      "dueDate": "Due Date",
+      "loanNumber": "Loan No",
+      "seqNo": "Seq #",
+      "borrower": "Borrower",
+      "mobile": "Mobile",
+      "branch": "Branch",
+      "agent": "Agent",
+      "principalDue": "Principal Due",
+      "interestDue": "Interest Due",
+      "amountDue": "Amount Due",
+      "paidAmount": "Paid",
+      "balanceDue": "Balance Due",
+      "status": "Status",
+      "migrated": "Migrated"
+    },
+    "summaryCount": "{{instalments}} instalments, {{loans}} loans"
+  },
   "efficiency": {
     "sheets": {
       "agents": "Agents",
@@ -216,6 +248,24 @@
       "rowCount": "Rows",
       "filters": "Filters"
     }
+  },
+  "auditor": {
+    "title": "Auditor Export",
+    "subtitle": "Download read-only general ledger journal, trial balance, and loan statement packs for audit.",
+    "checkCounts": "Check counts",
+    "journalTitle": "General Ledger Journal",
+    "journalDesc": "Posted journal entries and lines with account codes, reversal links, and debit/credit totals.",
+    "trialBalanceTitle": "Trial Balance",
+    "trialBalanceDesc": "Account-level debits, credits, and natural balances as of the selected date.",
+    "loanStatementsTitle": "Loan Statements Pack",
+    "loanStatementsDesc": "Three-sheet workbook covering loan summary, receipts with allocation splits, and charges.",
+    "entryType": "Entry Type",
+    "accountCode": "Account Code",
+    "balanced": "Balanced",
+    "unbalanced": "Unbalanced",
+    "rowsCount": "{{count}} rows",
+    "accountsCount": "{{count}} accounts",
+    "packCounts": "{{loans}} loans · {{receipts}} receipts · {{charges}} charges"
   }
 }
 

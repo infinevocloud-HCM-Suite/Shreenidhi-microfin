@@ -20,6 +20,8 @@ import { CustomersPage } from '../features/business/customers/CustomersPage';
 import { PipelinePage } from '../features/business/pipeline/PipelinePage';
 import { MemberProfilePage } from '../features/group/members/MemberProfilePage';
 import { MembersPage } from '../features/group/members/MembersPage';
+import { CentreDetailPage } from '../features/group/centres/CentreDetailPage';
+import { CentresPage } from '../features/group/centres/CentresPage';
 import { PenaltiesPage } from '../features/ledger/penalties/PenaltiesPage';
 import { LoanAccountsPage } from '../features/ledger/accounts/LoanAccountsPage';
 import { LoanStatementPage } from '../features/ledger/accounts/LoanStatementPage';
@@ -28,6 +30,7 @@ import { TrialBalancePage } from '../features/ledger/journal/TrialBalancePage';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { ReportSchedulesPage } from '../features/reports/ReportSchedulesPage';
 import { DownloadLogPage } from '../features/reports/DownloadLogPage';
+import { AuditorExportPage } from '../features/reports/AuditorExportPage';
 import { ReceiptPage } from '../features/ledger/receipts/ReceiptPage';
 import { CollectionPage } from '../features/ledger/collection/CollectionPage';
 import { RecordReceiptPage } from '../features/ledger/receipts/RecordReceiptPage';
@@ -71,6 +74,8 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/pipeline': <PipelinePage />,
   '/app/group/members': <MembersPage />,
   '/app/group/members/:id': <MemberProfilePage />,
+  '/app/group/centres': <CentresPage />,
+  '/app/group/centres/:id': <CentreDetailPage />,
   '/app/penalties': <PenaltiesPage />,
   '/app/loans/status': <LoanStatusPage />,
   '/app/loans': <LoanAccountsPage />,
@@ -80,6 +85,7 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/reports': <ReportsPage />,
   '/app/reports/schedules': <ReportSchedulesPage />,
   '/app/reports/downloads': <DownloadLogPage />,
+  '/app/reports/auditor-export': <AuditorExportPage />,
   ...(import.meta.env.DEV || import.meta.env.VITE_E2E === '1'
     ? { '/app/dev/shared-kit': <SharedKitPage /> }
     : {}),

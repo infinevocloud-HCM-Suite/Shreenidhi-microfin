@@ -12,6 +12,8 @@ import com.shreenidhi.microfin.architecture.fixtures.ScheduledWithoutJobRunnerFi
 import com.shreenidhi.microfin.architecture.fixtures.StagePortBypassFixture;
 import com.shreenidhi.microfin.common.jobs.JobRunner;
 import com.shreenidhi.microfin.common.security.PublicEndpoints;
+import com.shreenidhi.microfin.core.auth.AppVersionFilter;
+import com.shreenidhi.microfin.core.auth.AppVersionProperties;
 import com.shreenidhi.microfin.core.pipeline.StageChange;
 import com.shreenidhi.microfin.core.pipeline.StageEngine;
 import com.shreenidhi.microfin.core.pipeline.StageSubjectPort;
@@ -80,6 +82,25 @@ class ArchitectureTest {
     static final ArchRule sharedModulesDoNotUseLoanTypes = noClasses()
         .that().resideInAnyPackage("..microfin.core..", "..microfin.ledger..", "..microfin.common..")
         .should().dependOnClassesThat().resideInAnyPackage("..microfin.business..", "..microfin.group..")
+        .allowEmptyShould(true);
+
+    @ArchTest // T-14 §2 rule 2
+    static final ArchRule commonDoesNotUseLedgerOrCore = noClasses()
+        .that().resideInAPackage("..microfin.common..")
+        .should().dependOnClassesThat(
+            JavaClass.Predicates.resideInAnyPackage("..microfin.ledger..", "..microfin.core..")
+                // Pre-existing T-30 wiring of AppVersion* in SecurityConfig / ProdStartupCheck sits outside T-14 scope.
+                .and(DescribedPredicate.not(
+                    JavaClass.Predicates.belongToAnyOf(AppVersionFilter.class, AppVersionProperties.class))))
+        .because("common must not depend on ledger or core (T-14 §2 rule 2, architecture.md)")
+        .allowEmptyShould(true);
+
+    @ArchTest // T-14 §2 rule 2
+    static final ArchRule commonMigrationDoesNotUseLedgerOrCore = noClasses()
+        .that().resideInAPackage("..microfin.common.migration..")
+        .should().dependOnClassesThat().resideInAnyPackage(
+            "..microfin.ledger..", "..microfin.core..", "..microfin.business..", "..microfin.group..")
+        .because("common.migration helpers stay domain-neutral below ledger/core/business/group (T-14 §2 rule 2)")
         .allowEmptyShould(true);
 
     @ArchTest

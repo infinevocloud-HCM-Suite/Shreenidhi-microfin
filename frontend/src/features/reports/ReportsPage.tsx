@@ -7,8 +7,9 @@ import { AgentEfficiencyTab } from './AgentEfficiencyTab';
 import { DailyCollectionTab } from './DailyCollectionTab';
 import { LoanReportTab } from './LoanReportTab';
 import { OverdueEmiTab } from './OverdueEmiTab';
+import { PeriodDueTab } from './PeriodDueTab';
 
-type ReportTabKey = 'loan' | 'daily-collection' | 'overdue-emi' | 'agent-efficiency';
+type ReportTabKey = 'loan' | 'daily-collection' | 'overdue-emi' | 'agent-efficiency' | 'period-due';
 
 export function ReportsPage() {
   const { t } = useTranslation(['reports', 'errors']);
@@ -18,6 +19,7 @@ export function ReportsPage() {
   const canDaily = useCan('report.daily_collection.view');
   const canOverdue = useCan('report.overdue_emi.view');
   const canEfficiency = useCan('report.agent_efficiency.view');
+  const canPeriodDue = useCan('report.period_due.view');
 
   const visibleTabs = useMemo(() => {
     const list: Array<{ key: ReportTabKey; label: string }> = [];
@@ -25,8 +27,9 @@ export function ReportsPage() {
     if (canDaily) list.push({ key: 'daily-collection', label: t('reports:tabs.dailyCollection') });
     if (canOverdue) list.push({ key: 'overdue-emi', label: t('reports:tabs.overdueEmi') });
     if (canEfficiency) list.push({ key: 'agent-efficiency', label: t('reports:tabs.agentEfficiency') });
+    if (canPeriodDue) list.push({ key: 'period-due', label: t('reports:tabs.periodDue') });
     return list;
-  }, [canLoan, canDaily, canOverdue, canEfficiency, t]);
+  }, [canLoan, canDaily, canOverdue, canEfficiency, canPeriodDue, t]);
 
   const requested = searchParams.get('tab') as ReportTabKey | null;
   const activeTab: ReportTabKey | null = visibleTabs.some((tab) => tab.key === requested)
@@ -59,6 +62,7 @@ export function ReportsPage() {
           {activeTab === 'daily-collection' && <DailyCollectionTab />}
           {activeTab === 'overdue-emi' && <OverdueEmiTab />}
           {activeTab === 'agent-efficiency' && <AgentEfficiencyTab />}
+          {activeTab === 'period-due' && <PeriodDueTab />}
         </>
       )}
     </Stack>

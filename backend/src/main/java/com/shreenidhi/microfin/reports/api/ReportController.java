@@ -6,6 +6,7 @@ import com.shreenidhi.microfin.reports.query.AgentEfficiencyReportService;
 import com.shreenidhi.microfin.reports.query.DailyCollectionReportService;
 import com.shreenidhi.microfin.reports.query.LoanReportService;
 import com.shreenidhi.microfin.reports.query.OverdueEmiReportService;
+import com.shreenidhi.microfin.reports.query.PeriodDueReportService;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -27,6 +28,7 @@ public class ReportController {
     private final LoanReportService loanReportService;
     private final DailyCollectionReportService dailyCollectionReportService;
     private final OverdueEmiReportService overdueEmiReportService;
+    private final PeriodDueReportService periodDueReportService;
     private final AgentEfficiencyReportService agentEfficiencyReportService;
 
     @GetMapping("/loan")
@@ -142,5 +144,37 @@ public class ReportController {
     ) throws IOException {
         agentEfficiencyReportService.export(
             CurrentUsers.require(), from, to, branchId, agentId, format, response);
+    }
+
+    @GetMapping("/period-due")
+    @PreAuthorize("hasAuthority('" + ReportPermissions.PERIOD_DUE_VIEW + "')")
+    public PeriodDueResponse periodDue(
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+        @RequestParam(required = false) Long branchId,
+        @RequestParam(required = false) Long agentId,
+        @RequestParam(required = false) String status,
+        @RequestParam(required = false) String q,
+        @RequestParam(defaultValue = "0") Integer page,
+        @RequestParam(defaultValue = "20") Integer size
+    ) {
+        return periodDueReportService.run(
+            CurrentUsers.require(), from, to, branchId, agentId, status, q, page, size);
+    }
+
+    @GetMapping("/period-due/export")
+    @PreAuthorize("hasAuthority('" + ReportPermissions.EXPORT + "')")
+    public void exportPeriodDue(
+        @RequestParam(required = false) String format,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+        @RequestParam(required = false) Long branchId,
+        @RequestParam(required = false) Long agentId,
+        @RequestParam(required = false) String status,
+        @RequestParam(required = false) String q,
+        HttpServletResponse response
+    ) throws IOException {
+        periodDueReportService.export(
+            CurrentUsers.require(), from, to, branchId, agentId, status, q, format, response);
     }
 }

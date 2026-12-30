@@ -123,5 +123,46 @@ class ReportFilterValidationTest {
             .isInstanceOf(RuleViolationException.class)
             .extracting("code").isEqualTo("INVALID_FILTER");
     }
+
+    @Test // T-55 U1
+    void periodDueRangeDefaultsAllowsFutureAndRejectsInvalidBounds() {
+        var defaulted = ReportFilterValidator.validatePeriodDueRange(null, null, TODAY);
+        assertThat(defaulted.from()).isEqualTo(TODAY);
+        assertThat(defaulted.to()).isEqualTo(TODAY.plusDays(6));
+
+        var future = ReportFilterValidator.validatePeriodDueRange(TODAY.plusDays(10), TODAY.plusDays(40), TODAY);
+        assertThat(future.from()).isEqualTo(TODAY.plusDays(10));
+        assertThat(future.to()).isEqualTo(TODAY.plusDays(40));
+
+        var maxSpan = ReportFilterValidator.validatePeriodDueRange(TODAY, TODAY.plusDays(365), TODAY);
+        assertThat(maxSpan.from()).isEqualTo(TODAY);
+        assertThat(maxSpan.to()).isEqualTo(TODAY.plusDays(365));
+
+        assertThatThrownBy(() -> ReportFilterValidator.validatePeriodDueRange(TODAY.plusDays(5), TODAY, TODAY))
+            .isInstanceOf(RuleViolationException.class)
+            .extracting("code").isEqualTo("INVALID_FILTER");
+
+        assertThatThrownBy(() -> ReportFilterValidator.validatePeriodDueRange(TODAY, TODAY.plusDays(366), TODAY))
+            .isInstanceOf(RuleViolationException.class)
+            .extracting("code").isEqualTo("INVALID_FILTER");
+    }
+
+    @Test // T-55 U2
+    void periodDueStatusDefaultsToAllAndRejectsUnknownValues() {
+        assertThat(ReportFilterValidator.parsePeriodDueStatus(null))
+            .isEqualTo(ReportFilterValidator.PeriodDueStatus.ALL);
+        assertThat(ReportFilterValidator.parsePeriodDueStatus("  "))
+            .isEqualTo(ReportFilterValidator.PeriodDueStatus.ALL);
+        assertThat(ReportFilterValidator.parsePeriodDueStatus("unpaid"))
+            .isEqualTo(ReportFilterValidator.PeriodDueStatus.UNPAID);
+        assertThat(ReportFilterValidator.parsePeriodDueStatus("Overdue"))
+            .isEqualTo(ReportFilterValidator.PeriodDueStatus.OVERDUE);
+        assertThat(ReportFilterValidator.parsePeriodDueStatus("PAID"))
+            .isEqualTo(ReportFilterValidator.PeriodDueStatus.PAID);
+
+        assertThatThrownBy(() -> ReportFilterValidator.parsePeriodDueStatus("BOGUS"))
+            .isInstanceOf(RuleViolationException.class)
+            .extracting("code").isEqualTo("INVALID_FILTER");
+    }
 }
 

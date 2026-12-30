@@ -7,7 +7,24 @@ export type ReportCode =
   | 'OVERDUE_EMI'
   | 'AGENT_EFFICIENCY'
   | 'LOAN_ACCOUNTS'
-  | 'LOAN_STATEMENT';
+  | 'LOAN_STATEMENT'
+  | 'PERIOD_DUE'
+  | 'AUDITOR_JOURNAL'
+  | 'AUDITOR_TRIAL_BALANCE'
+  | 'AUDITOR_LOAN_STATEMENTS';
+
+export interface AuditorExportSummary {
+  from: string;
+  to: string;
+  asOf: string;
+  journalLineCount: number;
+  trialBalanceAccountCount: number;
+  trialBalanceBalanced: boolean;
+  trialBalanceDifference: number;
+  loanCount: number;
+  receiptCount: number;
+  chargeCount: number;
+}
 
 export type SchedulableReportCode =
   | 'LOAN_REPORT'
@@ -183,6 +200,45 @@ export interface OverdueEmiResponse {
     penaltyDue: number;
     totalReceivable: number;
     loans: number;
+  };
+}
+
+export type PeriodDueStatus = 'ALL' | 'UNPAID' | 'OVERDUE' | 'PAID';
+
+export interface PeriodDueRow {
+  installmentId: number;
+  loanId: number;
+  loanNumber: string;
+  seqNo: number;
+  dueDate: string;
+  borrowerName: string;
+  mobile: string;
+  branchName: string;
+  agentName: string;
+  principalDue: number;
+  interestDue: number;
+  amountDue: number;
+  paidAmount: number;
+  balanceDue: number;
+  status: string;
+  migrated: boolean;
+}
+
+export interface PeriodDueResponse {
+  from: string;
+  to: string;
+  rows: PeriodDueRow[];
+  page: number;
+  size: number;
+  totalRows: number;
+  totals: {
+    instalments: number;
+    loans: number;
+    principalDue: number;
+    interestDue: number;
+    amountDue: number;
+    paidAmount: number;
+    balanceDue: number;
   };
 }
 
@@ -371,6 +427,15 @@ export const reportsApi = {
     return downloadReport('/reports/overdue-emi/export', params, format, 'overdue-emi');
   },
 
+  async periodDue(params: Record<string, unknown>): Promise<PeriodDueResponse> {
+    const { data } = await apiClient.get<PeriodDueResponse>(`/reports/period-due?${toParams(params).toString()}`);
+    return data;
+  },
+
+  exportPeriodDue(params: Record<string, unknown>, format: ExportFormat): Promise<void> {
+    return downloadReport('/reports/period-due/export', params, format, 'period-due');
+  },
+
   async agentEfficiency(params: Record<string, unknown>): Promise<AgentEfficiencyResponse> {
     const { data } = await apiClient.get<AgentEfficiencyResponse>(
       `/reports/agent-efficiency?${toParams(params).toString()}`,
@@ -416,6 +481,25 @@ export const reportsApi = {
       `/reports/downloads?${toParams(params).toString()}`,
     );
     return data;
+  },
+
+  async auditorSummary(params: Record<string, unknown>): Promise<AuditorExportSummary> {
+    const { data } = await apiClient.get<AuditorExportSummary>(
+      `/reports/auditor/summary?${toParams(params).toString()}`,
+    );
+    return data;
+  },
+
+  exportAuditorJournal(params: Record<string, unknown>, format: ExportFormat): Promise<void> {
+    return downloadReport('/reports/auditor/journal/export', params, format, 'auditor-journal');
+  },
+
+  exportAuditorTrialBalance(params: Record<string, unknown>, format: ExportFormat): Promise<void> {
+    return downloadReport('/reports/auditor/trial-balance/export', params, format, 'auditor-trial-balance');
+  },
+
+  exportAuditorLoanStatements(params: Record<string, unknown>, format: ExportFormat): Promise<void> {
+    return downloadReport('/reports/auditor/loan-statements/export', params, format, 'auditor-loan-statements');
   },
 };
 
