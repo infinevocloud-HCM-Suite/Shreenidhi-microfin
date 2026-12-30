@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | F2 (`docs/order-of-work.md`, F. Group loans) |
 | Loan type | Group |
 | Branch | `feature/T-42-centres` (from `develop`) |
-| PR | #… |
+| PR | #132 (merged 2026-12-30) |
 | Depends on | T-41 (MERGED), T-36 (MERGED), T-54 (MERGED) · questions S3, B4 |
 | Approved by / date | Owner, 2026-12-29 |
 
