@@ -106,8 +106,7 @@ public class ReceiptMessageService {
         String language = validateLanguage(request == null ? null : request.language());
 
         if (receipt.getStatus() != ReceiptStatus.POSTED) {
-            throw new ApiException(
-                HttpStatus.UNPROCESSABLE_ENTITY,
+            throw unprocessable(
                 "RECEIPT_REVERSED",
                 "Only POSTED receipts can be sent by SMS or WhatsApp");
         }
@@ -125,8 +124,7 @@ public class ReceiptMessageService {
             .detailsOf(effectiveType, Set.of(loan.getBorrowerId()))
             .get(loan.getBorrowerId());
         String normalizedPhone = PhoneMasker.normalizeIndianMobile(borrower == null ? null : borrower.phone())
-            .orElseThrow(() -> new ApiException(
-                HttpStatus.UNPROCESSABLE_ENTITY,
+            .orElseThrow(() -> unprocessable(
                 "BORROWER_PHONE_INVALID",
                 "Borrower has no valid 10-digit Indian mobile number on file"));
 
@@ -246,10 +244,15 @@ public class ReceiptMessageService {
     }
 
     private String resolveModeLabel(String modeCode) {
-        return lookupService.activeValues("PAYMENT_MODE").stream()
+        return lookupService.values("PAYMENT_MODE", false).stream()
             .filter(v -> v.code().equalsIgnoreCase(modeCode))
             .map(LookupValueDto::label)
             .findFirst()
             .orElse(modeCode);
+    }
+
+    private static ApiException unprocessable(String code, String detail) {
+        return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, code, detail) {
+        };
     }
 }

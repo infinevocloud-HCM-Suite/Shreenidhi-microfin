@@ -134,7 +134,7 @@ public class ReceiptMessageListener {
     }
 
     private String resolveModeLabel(String modeCode) {
-        return lookupService.activeValues("PAYMENT_MODE").stream()
+        return lookupService.values("PAYMENT_MODE", false).stream()
             .filter(v -> v.code().equalsIgnoreCase(modeCode))
             .map(LookupValueDto::label)
             .findFirst()
