@@ -34,7 +34,8 @@ test('N5: resolveSteps isolates --loan-type group from business steps and orders
 test('T-14 §10: 02-preflight enforces Part B tables whenever --loan-type group is selected', () => {
   assert.equal(shouldRequirePartB(parseCliArgs(['--loan-type', 'group'])), true);
   assert.equal(shouldRequirePartB(parseCliArgs(['--loan-type', 'business'])), false);
-  assert.equal(shouldRequirePartB(parseCliArgs(['--loan-type', 'all', '--require-part-b'])), true);
+  assert.equal(shouldRequirePartB(parseCliArgs(['--loan-type', 'all'])), true);
+  assert.equal(shouldRequirePartB(parseCliArgs(['--loan-type', 'business', '--require-part-b'])), true);
 });
 
 test('toBit and isRowError handle mysql2 bit Buffers and fail fast on schema errors', () => {

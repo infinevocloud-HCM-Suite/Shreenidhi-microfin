@@ -390,8 +390,29 @@ class GroupLoanMigrationIntegrationTest {
             "SELECT collected_by FROM sn_group.loan_receipt WHERE migrated_from = 'GR-102'", Long.class);
         assertThat(gr102Collector).isEqualTo(1L);
         assertThat(jdbc.queryForObject(
-            "SELECT COUNT(*) FROM sn_legacy.migration_diff WHERE legacy_key = 'ML-1' AND entity_kind = 'USER_UNMAPPED_FALLBACK' AND figure = 'collected_by'",
+            "SELECT COUNT(*) FROM sn_legacy.migration_diff WHERE legacy_key = 'ML-1' AND entity_kind = 'STAFF_UNMAPPED' AND figure = 'collected_by'",
             Integer.class)).isEqualTo(1);
+
+        // §10 edge case: loan_collection row with no receipt is replayed as one payment of its amount on its date
+        Long loan2Id = jdbc.queryForObject(
+            "SELECT id FROM sn_group.loan_account WHERE migrated_from = '2'", Long.class);
+        Map<String, Object> gcol = jdbc.queryForMap(
+            "SELECT loan_id, amount, receipt_date FROM sn_group.loan_receipt WHERE migrated_from = 'GCOL-1'");
+        assertThat(((Number) gcol.get("loan_id")).longValue()).isEqualTo(loan2Id);
+        assertThat(new BigDecimal(gcol.get("amount").toString())).isEqualByComparingTo("200.00");
+        assertThat(gcol.get("receipt_date").toString()).isEqualTo("2026-01-10");
+        assertThat(jdbc.queryForObject(
+            "SELECT COALESCE(SUM(a.amount), 0) FROM sn_group.loan_allocation a "
+                + "JOIN sn_group.loan_receipt r ON r.id = a.receipt_id WHERE r.migrated_from = 'GCOL-1'",
+            BigDecimal.class)).isEqualByComparingTo("200.00");
+
+        // §10 edge case: foreclosure row for a loan that is not FORECLOSED in legacy is listed; loan migrated without it
+        Long loan3Id = jdbc.queryForObject(
+            "SELECT id FROM sn_group.loan_account WHERE migrated_from = '3'", Long.class);
+        assertThat(jdbc.queryForObject(
+            "SELECT status FROM sn_group.loan_account WHERE id = ?", String.class, loan3Id)).isEqualTo("ACTIVE");
+        assertThat(countWhere("sn_group.foreclosure", "loan_id = " + loan3Id)).isEqualTo(0);
+        assertThat(countDiff("ML-3", "LOAN_NOT_FORECLOSED")).isEqualTo(1);
     }
 
     @Test
@@ -406,6 +427,9 @@ class GroupLoanMigrationIntegrationTest {
         int feeBefore = countTable("sn_group.processing_fee");
         int disbBefore = countTable("sn_group.disbursement");
         int fclBefore = countTable("sn_group.foreclosure");
+        java.util.List<Map<String, Object>> diffsBefore = jdbc.queryForList(
+            "SELECT loan_type, entity_kind, legacy_key, figure, legacy_value, new_value, difference "
+                + "FROM sn_legacy.migration_diff WHERE loan_type = 'GROUP' ORDER BY entity_kind, legacy_key, figure");
 
         GroupLoanMigrationService service = migrationCtx.getBean(GroupLoanMigrationService.class);
         Map<String, Object> second = service.migrateGroupLoans();
@@ -421,6 +445,12 @@ class GroupLoanMigrationIntegrationTest {
         assertThat(countTable("sn_group.processing_fee")).isEqualTo(feeBefore);
         assertThat(countTable("sn_group.disbursement")).isEqualTo(disbBefore);
         assertThat(countTable("sn_group.foreclosure")).isEqualTo(fclBefore);
+
+        // §10 "same report": the second run lists the same differences, no new or changed line
+        java.util.List<Map<String, Object>> diffsAfter = jdbc.queryForList(
+            "SELECT loan_type, entity_kind, legacy_key, figure, legacy_value, new_value, difference "
+                + "FROM sn_legacy.migration_diff WHERE loan_type = 'GROUP' ORDER BY entity_kind, legacy_key, figure");
+        assertThat(diffsAfter).isEqualTo(diffsBefore);
     }
 
     @Test
@@ -628,8 +658,14 @@ class GroupLoanMigrationIntegrationTest {
             + "(7, 'GR-1601', 'ML-16', 500.00, 'CASH', NULL, '10002', '2026-01-05', b'0', 500.00, 0.00),"
             + "(8, 'GR-1701', 'ML-17', 11000.00, 'CASH', NULL, '10002', '2026-01-15', b'0', 11000.00, 0.00)");
 
-        // G5 foreclosure with waived penalty 100 + rebate 200 -> 10400 settlement
+        // §10: receiptless loan_collection row on ML-2 -> one payment of 200 on 2026-01-10 (GCOL-1)
+        jdbc.update("INSERT INTO sn_legacy.loan_collection VALUES "
+            + "(1, 'ML-2', NULL, 200.00, '2026-01-10', 'CASH', '10002')");
+
+        // G5 foreclosure with waived penalty 100 + rebate 200 -> 10400 settlement;
+        // §10: foreclosure row on ML-3, which is ACTIVE in legacy -> listed, loan migrated without it
         jdbc.update("INSERT INTO sn_legacy.loan_foreclosure VALUES "
-            + "(1, 'ML-6', 10600.00, 100.00, 100.00, 200.00, 10400.00, '2026-02-15', 'UPI', 'GFCL-6', '10003', 'Syn group foreclosure')");
+            + "(1, 'ML-6', 10600.00, 100.00, 100.00, 200.00, 10400.00, '2026-02-15', 'UPI', 'GFCL-6', '10003', 'Syn group foreclosure'),"
+            + "(2, 'ML-3', 10600.00, 0.00, 0.00, 0.00, 10600.00, '2026-02-20', 'CASH', NULL, '10003', 'Syn stray foreclosure')");
     }
 }

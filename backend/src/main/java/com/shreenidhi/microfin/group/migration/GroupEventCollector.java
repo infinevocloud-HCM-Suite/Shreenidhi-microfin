@@ -327,6 +327,11 @@ class GroupEventCollector {
         if (fclRows.isEmpty()) {
             throw new MigrationSkipException("LOAN_REPLAY_CONFLICT", "foreclosure", "MISSING", "FORECLOSURE_DATA_MISSING");
         }
+        // Rows are ordered by id DESC: the latest row is replayed, older ones are listed (same as disbursement/fee extras).
+        for (int i = 1; i < fclRows.size(); i++) {
+            support.recordDiff(runId, "GROUP", "FORECLOSURE_EXTRA", legacyKey,
+                "fcl_row", "GFCL-" + fclRows.get(i).get("id"), "IGNORED", "SUPERSEDED_BY_LATEST");
+        }
         Map<String, Object> f = fclRows.get(0);
         long id = ((Number) f.get("id")).longValue();
         LocalDate dt = toLocalDate(f.get("dt"));

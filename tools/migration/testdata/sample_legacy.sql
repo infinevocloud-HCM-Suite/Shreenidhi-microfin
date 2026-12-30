@@ -708,6 +708,10 @@ INSERT INTO `loan_collection_receipt` (`id`, `receipt_id`, `member_loan_id`, `to
   (1, 'RCP-SYN-301', 'ML-SYN-003', 500.00, 500.00, 0.00, 'UPI', 'GUTR-SYN-301', '10002', '2026-01-15', b'0'),
   (2, 'RCP-SYN-401', 'ML-SYN-004', 10600.00, 10600.00, 0.00, 'CASH', NULL, '10002', '2026-02-10', b'0');
 
+-- T-14 §10: a loan_collection row with no receipt is replayed as one payment (GCOL-1)
+INSERT INTO `loan_collection` (`id`, `member_loan_id`, `receipt_id`, `collected_amount`, `collection_date`, `payment_mode`, `collected_by`) VALUES
+  (1, 'ML-SYN-003', NULL, 200.00, '2026-01-20', 'CASH', '10002');
+
 -- Synthetic RBAC, users, applications, and customers for T-46 full masters & people tests (zero real PII)
 INSERT INTO `roles` (`id`, `loan_type`, `role_description`, `role_name`) VALUES
   (1, 'both', 'System admin', 'ADMIN'),

@@ -499,7 +499,11 @@ async function compareGroupLoans(pool, runId, bump) {
     );
     groupForeclosuresLegacy = Number(fr.cnt || 0);
   }
-  const [[fclMigRow]] = await pool.query(`SELECT COUNT(*) AS cnt FROM sn_group.foreclosure`);
+  const [[fclMigRow]] = await pool.query(
+    `SELECT COUNT(*) AS cnt FROM sn_group.foreclosure f
+       JOIN sn_group.loan_account la ON la.id = f.loan_id
+      WHERE la.migrated_from IS NOT NULL`
+  );
   const groupForeclosuresMigrated = Number(fclMigRow.cnt || 0);
   if (groupForeclosuresLegacy !== groupForeclosuresMigrated) {
     bump((await recordDiff(pool, runId, 'GROUP', 'COUNT', 'ALL', 'foreclosures',
