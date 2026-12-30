@@ -47,6 +47,37 @@ class ReportFilterValidationTest {
             .extracting("code").isEqualTo("INVALID_FILTER");
     }
 
+    @Test // T-22 U1
+    void dashboardPeriodDefaultsBothNullToTodayAndRejectsOneNullBadBoundsOrOver366Days() {
+        var defaulted = ReportFilterValidator.validatePeriod(null, null, TODAY);
+        assertThat(defaulted.from()).isEqualTo(TODAY);
+        assertThat(defaulted.to()).isEqualTo(TODAY);
+
+        assertThatThrownBy(() -> ReportFilterValidator.validatePeriod(TODAY, null, TODAY))
+            .isInstanceOf(RuleViolationException.class)
+            .extracting("code").isEqualTo("VALIDATION_FAILED");
+
+        assertThatThrownBy(() -> ReportFilterValidator.validatePeriod(null, TODAY, TODAY))
+            .isInstanceOf(RuleViolationException.class)
+            .extracting("code").isEqualTo("VALIDATION_FAILED");
+
+        assertThatThrownBy(() -> ReportFilterValidator.validatePeriod(TODAY, TODAY.minusDays(1), TODAY))
+            .isInstanceOf(RuleViolationException.class)
+            .extracting("code").isEqualTo("VALIDATION_FAILED");
+
+        assertThatThrownBy(() -> ReportFilterValidator.validatePeriod(TODAY, TODAY.plusDays(1), TODAY))
+            .isInstanceOf(RuleViolationException.class)
+            .extracting("code").isEqualTo("VALIDATION_FAILED");
+
+        var maxOk = ReportFilterValidator.validatePeriod(TODAY.minusDays(365), TODAY, TODAY);
+        assertThat(maxOk.from()).isEqualTo(TODAY.minusDays(365));
+        assertThat(maxOk.to()).isEqualTo(TODAY);
+
+        assertThatThrownBy(() -> ReportFilterValidator.validatePeriod(TODAY.minusDays(366), TODAY, TODAY))
+            .isInstanceOf(RuleViolationException.class)
+            .extracting("code").isEqualTo("VALIDATION_FAILED");
+    }
+
     @Test
     void asOfDefaultsToTodayAndRejectsFuture() {
         assertThat(ReportFilterValidator.validateAsOf(null, TODAY)).isEqualTo(TODAY);
