@@ -318,10 +318,12 @@ async function compareGroupLoans(pool, runId, bump) {
       ['outstanding', legacyOutstanding, newOutstanding],
       ['net_penalty', legPen, newPen]
     ];
-    if (legRcpt.emiPaid !== null && fclSettle === 0) {
+    // Receiptless loan_collection rows carry no EMI/penalty split in legacy, so the split is only
+    // compared when every payment of the loan came through a receipt (total_paid still covers them).
+    if (legRcpt.emiPaid !== null && fclSettle === 0 && legColl === 0) {
       moneyPairs.push(['emi_paid', legRcpt.emiPaid, rStats.emiPaid]);
     }
-    if (legRcpt.penPaid !== null && fclSettle === 0) {
+    if (legRcpt.penPaid !== null && fclSettle === 0 && legColl === 0) {
       moneyPairs.push(['penalty_paid', legRcpt.penPaid, rStats.penPaid]);
     }
     for (const [fig, lv, nv] of moneyPairs) {
