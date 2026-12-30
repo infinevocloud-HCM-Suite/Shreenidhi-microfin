@@ -15,6 +15,7 @@ import com.shreenidhi.microfin.common.migration.MigrationJdbcSupport;
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.core.products.ProductCatalog.ProductTerms;
 import com.shreenidhi.microfin.ledger.domain.RateBasis;
+import com.shreenidhi.microfin.ledger.schedule.LegacyFlatInterest;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.Timestamp;
@@ -89,13 +90,20 @@ class BusinessStageCopier {
                     "interest_rate", "MISSING", "SKIPPED", "MISSING_RATE");
                 return null;
             }
-            RateBasis rateBasis = resolveRateBasis(sched, app);
-            if (rateBasis == null) {
+            Integer tenure = resolveTenure(sched, app);
+            RateTerms terms = resolveRateTerms(sched, app, rate, tenure);
+            if (terms == null) {
                 support.recordDiff(runId, "BUSINESS", "APP_PREREQ_MISSING", legacyKey,
                     "interest_basis", "MISSING", "SKIPPED", "MISSING_RATE_BASIS");
                 return null;
             }
-            Integer tenure = resolveTenure(sched, app);
+            rate = terms.rate();
+            RateBasis rateBasis = terms.basis();
+            if (terms.legacyRate() != null) {
+                support.recordResolvedDiff(runId, "BUSINESS", "RATE_BASIS_DERIVED", legacyKey,
+                    "interest_rate", terms.legacyRate().toPlainString() + " FLAT",
+                    rate.toPlainString() + " " + rateBasis.name(), "LEGACY_ONE_TIME_INTEREST");
+            }
             if (tenure == null || tenure < 1) {
                 support.recordDiff(runId, "BUSINESS", "APP_PREREQ_MISSING", legacyKey,
                     "tenure_months", "MISSING", "SKIPPED", "MISSING_TENURE");
@@ -226,7 +234,32 @@ class BusinessStageCopier {
         return (candidate != null && candidate.compareTo(BigDecimal.ZERO) > 0) ? candidate : null;
     }
 
-    /** Rule 9: the basis comes from legacy or the loan is listed; it is never assumed. */
+    /** Rate and basis stored on the new rows; {@code legacyRate} is set only when derived from one-time interest. */
+    record RateTerms(BigDecimal rate, RateBasis basis, BigDecimal legacyRate) {
+    }
+
+    /**
+     * Rule 9: the basis comes from legacy, or from the stored one-time interest when a basis reproduces it exactly
+     * ({@link LegacyFlatInterest}); otherwise the loan is listed. Nothing is assumed.
+     */
+    static RateTerms resolveRateTerms(Map<String, Object> sched, Map<String, Object> app, BigDecimal rate, Integer tenure) {
+        if (rate == null) {
+            return null;
+        }
+        RateBasis stored = resolveRateBasis(sched, app);
+        if (stored != null) {
+            return new RateTerms(rate, stored, null);
+        }
+        if (sched == null) {
+            return null;
+        }
+        LegacyFlatInterest.Terms derived = LegacyFlatInterest.resolve(
+            asNullableBigDecimal(sched.get("disbursed_amount")), rate, tenure,
+            asNullableBigDecimal(sched.get("interest_amount")));
+        return derived == null ? null : new RateTerms(derived.rate(), derived.basis(), derived.legacyRate());
+    }
+
+    /** The basis as legacy stored it, or null when absent or unknown. */
     static RateBasis resolveRateBasis(Map<String, Object> sched, Map<String, Object> app) {
         String raw = sched != null ? asString(sched.get("interest_basis")) : null;
         if (raw == null || raw.isBlank()) {

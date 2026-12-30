@@ -118,9 +118,11 @@ class GroupLoanReplaySupport {
         if (rate == null || tenure == null || frequency == null) {
             throw new MigrationSkipException("LOAN_PREREQ_MISSING", "terms", "MISSING", "MISSING_TERMS");
         }
-        String appRateBasisStr = jdbc.queryForObject(
-            "SELECT rate_basis FROM sn_group.member_loan_application WHERE id = ?", String.class, targetAppId);
-        RateBasis rateBasis = RateBasis.valueOf(appRateBasisStr);
+        // The application row carries the terms the copier settled (rule 16: a one-time rate may have been converted).
+        Map<String, Object> appTerms = jdbc.queryForMap(
+            "SELECT rate_basis, interest_rate FROM sn_group.member_loan_application WHERE id = ?", targetAppId);
+        RateBasis rateBasis = RateBasis.valueOf(String.valueOf(appTerms.get("rate_basis")));
+        rate = asNullableRate(appTerms.get("interest_rate"));
 
         LocalDate firstDueDate = resolveFirstDueDate(emiRows);
         if (frequency != RepaymentFrequency.DAILY && firstDueDate == null) {

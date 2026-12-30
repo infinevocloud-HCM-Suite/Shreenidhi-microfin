@@ -71,6 +71,26 @@ public class MigrationJdbcSupport {
         );
     }
 
+    /** A listed-but-settled line (status RESOLVED): kept for the owner's report, never a gate for the run. */
+    public void recordResolvedDiff(
+        Long runId,
+        String loanType,
+        String kind,
+        String legacyKey,
+        String figure,
+        String legacyVal,
+        String newVal,
+        String reason
+    ) {
+        jdbc.update(
+            "INSERT INTO sn_legacy.migration_diff "
+                + "(run_id, loan_type, entity_kind, legacy_key, figure, legacy_value, new_value, difference, status, chosen_source, reason) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'RESOLVED', 'NEW', ?)",
+            runId, loanType, kind, trimMax(legacyKey, 64), trimMax(figure, 64),
+            trimMax(legacyVal, 255), trimMax(newVal, 255), trimMax(reason, 255), trimMax(reason, 500)
+        );
+    }
+
     public void upsertIdMap(String kind, long legacyId, String code, String schema, String table, Long targetId) {
         jdbc.update(
             "INSERT INTO sn_legacy.migration_id_map "

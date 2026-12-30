@@ -11,11 +11,11 @@ import static com.shreenidhi.microfin.group.migration.GroupStageRecordCopier.pic
 
 import com.shreenidhi.microfin.common.migration.MigrationJdbcSupport;
 import com.shreenidhi.microfin.common.migration.MigrationSkipException;
-import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.common.security.SystemUser;
 import com.shreenidhi.microfin.core.products.ProductCatalog.ProductTerms;
 import com.shreenidhi.microfin.group.migration.GroupStageRecordCopier.GroupLoanColumns;
 import com.shreenidhi.microfin.ledger.domain.RateBasis;
+import com.shreenidhi.microfin.ledger.schedule.LegacyFlatInterest;
 import com.shreenidhi.microfin.ledger.domain.RepaymentFrequency;
 import java.math.BigDecimal;
 import java.sql.Date;
@@ -38,7 +38,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class GroupApplicationCopier {
 
-    private static final BigDecimal HUNDRED = new BigDecimal("100");
 
     private final JdbcTemplate jdbc;
     private final MigrationJdbcSupport support;
@@ -100,7 +99,14 @@ class GroupApplicationCopier {
                 if (frequency == null) {
                     throw new MigrationSkipException("LOAN_PREREQ_MISSING", "emi_frequency", "MISSING", "MISSING_FREQUENCY");
                 }
-                rateBasis = resolveRateBasis(requested, rate, tenure, rawBasis, storedInterest);
+                RateTerms terms = resolveRateTerms(requested, rate, tenure, rawBasis, storedInterest);
+                rate = terms.rate();
+                rateBasis = terms.basis();
+                if (terms.legacyRate() != null) {
+                    support.recordResolvedDiff(runId, "GROUP", "RATE_BASIS_DERIVED", legacyKey,
+                        "interest_rate", terms.legacyRate().toPlainString() + " FLAT",
+                        rate.toPlainString() + " " + rateBasis.name(), "LEGACY_ONE_TIME_INTEREST");
+                }
             } else {
                 // Rule 10: every APPLIED / REJECTED row becomes an application; fall back missing terms to GL-STD.
                 boolean defaulted = false;
@@ -116,7 +122,11 @@ class GroupApplicationCopier {
                     frequency = defaultFrequency(productTerms);
                     defaulted = true;
                 }
-                rateBasis = tryParseNonDisbursedBasis(requested, rate, tenure, rawBasis, storedInterest);
+                RateTerms parsed = tryParseNonDisbursedTerms(requested, rate, tenure, rawBasis, storedInterest);
+                rateBasis = parsed == null ? null : parsed.basis();
+                if (parsed != null) {
+                    rate = parsed.rate();
+                }
                 if (rateBasis == null) {
                     rateBasis = RateBasis.valueOf(productTerms.rateBasis().name());
                     defaulted = true;
@@ -160,8 +170,16 @@ class GroupApplicationCopier {
         return targetAppId;
     }
 
-    /** Rule 16: null basis fits only when stored interest matches amount * monthly_rate * tenure / 100. */
-    static RateBasis resolveRateBasis(
+    /** Rate and basis stored on the new rows; {@code legacyRate} is set only when derived from one-time interest. */
+    record RateTerms(BigDecimal rate, RateBasis basis, BigDecimal legacyRate) {
+    }
+
+    /**
+     * Rule 16: a stored basis is used as is. A null basis (legacy one-time interest) is accepted only as the ANNUAL
+     * or MONTHLY terms that reproduce the stored interest exactly ({@link LegacyFlatInterest}); otherwise the loan
+     * is skipped and listed.
+     */
+    static RateTerms resolveRateTerms(
         BigDecimal principal,
         BigDecimal rate,
         int tenureMonths,
@@ -171,21 +189,16 @@ class GroupApplicationCopier {
         if (rawBasis != null && !rawBasis.isBlank()) {
             String upper = rawBasis.trim().toUpperCase(Locale.ROOT);
             if ("ANNUAL".equals(upper)) {
-                return RateBasis.ANNUAL;
+                return new RateTerms(rate, RateBasis.ANNUAL, null);
             }
             if ("MONTHLY".equals(upper)) {
-                return RateBasis.MONTHLY;
+                return new RateTerms(rate, RateBasis.MONTHLY, null);
             }
             throw new MigrationSkipException("LOAN_PREREQ_MISSING", "interest_basis", "INVALID", "INVALID_RATE_BASIS");
         }
-        if (storedInterest != null) {
-            BigDecimal expected = Money.scale(principal
-                .multiply(rate)
-                .multiply(BigDecimal.valueOf(tenureMonths))
-                .divide(HUNDRED, Money.SCALE, Money.ROUNDING));
-            if (expected.compareTo(Money.scale(storedInterest)) == 0) {
-                return RateBasis.MONTHLY;
-            }
+        LegacyFlatInterest.Terms derived = LegacyFlatInterest.resolve(principal, rate, tenureMonths, storedInterest);
+        if (derived != null) {
+            return new RateTerms(derived.rate(), derived.basis(), derived.legacyRate());
         }
         throw new MigrationSkipException("LOAN_PREREQ_MISSING", "interest_basis", "ONE_TIME_MISMATCH", "INVALID_ONE_TIME_INTEREST");
     }
@@ -203,7 +216,7 @@ class GroupApplicationCopier {
         };
     }
 
-    private static RateBasis tryParseNonDisbursedBasis(
+    private static RateTerms tryParseNonDisbursedTerms(
         BigDecimal principal,
         BigDecimal rate,
         int tenureMonths,
@@ -213,23 +226,15 @@ class GroupApplicationCopier {
         if (rawBasis != null && !rawBasis.isBlank()) {
             String upper = rawBasis.trim().toUpperCase(Locale.ROOT);
             if ("ANNUAL".equals(upper)) {
-                return RateBasis.ANNUAL;
+                return new RateTerms(rate, RateBasis.ANNUAL, null);
             }
             if ("MONTHLY".equals(upper)) {
-                return RateBasis.MONTHLY;
+                return new RateTerms(rate, RateBasis.MONTHLY, null);
             }
             return null;
         }
-        if (storedInterest != null) {
-            BigDecimal expected = Money.scale(principal
-                .multiply(rate)
-                .multiply(BigDecimal.valueOf(tenureMonths))
-                .divide(HUNDRED, Money.SCALE, Money.ROUNDING));
-            if (expected.compareTo(Money.scale(storedInterest)) == 0) {
-                return RateBasis.MONTHLY;
-            }
-        }
-        return null;
+        LegacyFlatInterest.Terms derived = LegacyFlatInterest.resolve(principal, rate, tenureMonths, storedInterest);
+        return derived == null ? null : new RateTerms(derived.rate(), derived.basis(), derived.legacyRate());
     }
 
     private static RepaymentFrequency defaultFrequency(ProductTerms terms) {

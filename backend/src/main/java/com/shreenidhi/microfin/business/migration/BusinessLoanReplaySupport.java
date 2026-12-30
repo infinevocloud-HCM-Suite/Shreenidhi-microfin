@@ -122,11 +122,13 @@ class BusinessLoanReplaySupport {
         if (rate == null) {
             throw new MigrationSkipException("LOAN_PREREQ_MISSING", "interest_rate", "MISSING", "MISSING_RATE");
         }
-        RateBasis rateBasis = BusinessStageCopier.resolveRateBasis(sched, app);
-        if (rateBasis == null) {
+        Integer tenure = BusinessStageCopier.resolveTenure(sched, app);
+        BusinessStageCopier.RateTerms terms = BusinessStageCopier.resolveRateTerms(sched, app, rate, tenure);
+        if (terms == null) {
             throw new MigrationSkipException("LOAN_PREREQ_MISSING", "interest_basis", "MISSING", "MISSING_RATE_BASIS");
         }
-        Integer tenure = BusinessStageCopier.resolveTenure(sched, app);
+        rate = terms.rate();
+        RateBasis rateBasis = terms.basis();
         if (tenure == null) {
             throw new MigrationSkipException("LOAN_PREREQ_MISSING", "tenure_months", "MISSING", "MISSING_TENURE");
         }
