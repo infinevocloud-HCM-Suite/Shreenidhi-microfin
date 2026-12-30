@@ -7,7 +7,8 @@ import { Link as RouterLink, useNavigate, useParams } from 'react-router';
 import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
 import { formatDate } from '../../../shared/format';
-import { useAppDispatch } from '../../../app/hooks';
+import { useDispatch } from 'react-redux';
+import type { AppDispatch } from '../../../app/store';
 import { showNotification } from '../../../shared/notifications/notificationsSlice';
 import { useCan } from '../../core/auth/useCan';
 import { ReversalRequestDialog } from '../reversals/ReversalRequestDialog';
@@ -22,7 +23,7 @@ export function ReceiptPage() {
   const { id } = useParams<{ id: string }>();
   const { t } = useTranslation(['ledger', 'errors']);
   const navigate = useNavigate();
-  const dispatch = useAppDispatch();
+  const dispatch = useDispatch<AppDispatch>();
   const canRecord = useCan('collection.record');
   const canSendMessage = useCan('collection.receipt.send');
 
