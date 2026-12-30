@@ -159,11 +159,11 @@ Paths: `BM` = `be-main/src/main/java/sreenidhi/microfinanceSystem`, `FM` = `fe-m
 | `sn_core.role_permission` | New rows | `ADMIN` granted the three with scope `ALL` |
 | `sn_core.menu_item` | Unchanged | The `home` item (`/app/home`, `home.view`, phone bar allowed) already exists (V10) |
 
-No table or column changes. Flyway number: the next free on `develop` at build time (`V34` after `V33` T-19;
+No table or column changes. Flyway number: the next free on `develop` at build time (`V37` at merge time;
 re-check before building, T-14 is in flight).
 
 ```sql
--- backend/src/main/resources/db/migration/V34__T-22_dashboard_permissions.sql
+-- backend/src/main/resources/db/migration/V37__T-22_dashboard_permissions.sql
 -- T-22: three scoped dashboard actions under home.view, granted to ADMIN. created_by = 1 (system user, T-07).
 SET @now = CURRENT_TIMESTAMP(3);
 SET @home_view = (SELECT id FROM sn_core.permission WHERE code = 'home.view');
@@ -299,7 +299,7 @@ All three methods run inside `reportJdbc.inSnapshot(...)` and return within one 
 | ID | Class/method | Given / When / Then |
 |---|---|---|
 | U1 | `ReportFilterValidatorTest.validatePeriod` | null/null → today/today; one null → 400; `from > to` → 400; `to` tomorrow → 400; span 366 ok, 367 → 400 |
-| U2 | `DashboardPermissionsCatalogueTest` (existing catalogue test picks up the new class) | codes, parent `home.view`, `scopeApplies` match V34 |
+| U2 | `DashboardPermissionsCatalogueTest` (existing catalogue test picks up the new class) | codes, parent `home.view`, `scopeApplies` match V37 |
 | U3 | `EfficiencyCalculatorTest` (existing) | `expected = 0` → null; cap 100.0 (covers the dashboard use) |
 
 **Backend integration (Testcontainers)**: `reports/DashboardIntegrationTest.java`, seeded as
@@ -357,7 +357,7 @@ Data impact: none (read-only feature). Roles that were granted the codes on the 
 rows; the Home screen falls back to the greeting.
 
 ## 13. Docs to update (docs-sync)
-- [ ] `docs/base/database.md` (permission rows, V34)  - [ ] `docs/base/api.md` (three endpoints)  - [ ] `docs/base/screens.md` (Home row: replace the placeholder entry)
+- [ ] `docs/base/database.md` (permission rows, V37)  - [ ] `docs/base/api.md` (three endpoints)  - [ ] `docs/base/screens.md` (Home row: replace the placeholder entry)
 - [ ] `docs/architecture.md` (section 10 Reports: dashboard endpoints in `reports`; no structure change)  - [ ] `docs/KNOWN_GAPS.md`
 - [ ] `docs/base/features.md` J3 → T-22 built; `docs/base/open-questions.md` K1 → answered by this spec
 
@@ -374,7 +374,7 @@ rows; the Home screen falls back to the greeting.
 4. "Pending" applications are `status = 'IN_PROGRESS'` whatever the `stage_status` (`PENDING` or `SENT_BACK`);
    a sent-back application is still waiting at that stage.
 5. `rejected` counts `status = 'REJECTED'` by `updated_at`, as legacy did; T-47's stage history is not read.
-6. The migration number is `V34` (`V31` was taken by T-49, `V32` by T-40, `V33` by T-19); the builder takes the next free number.
+6. The migration number is `V37`: `V34` (T-42), `V35` (T-55) and `V36` (T-56) reached `develop` while T-22 was in review, so the file was renumbered from `V34` at merge time.
 7. Rule 4 is `ReportFilterValidator.validatePeriod`, a thin wrapper over `validateEfficiencyRange` (T-26,
    `MAX_SPAN_DAYS = 366`) that adds the dashboard defaults (null / null → today) and the `VALIDATION_FAILED` code.
 8. Agents normally hold `dashboard.collection.view` at `OWN` and `dashboard.pipeline.view` at `OWN`; whether they

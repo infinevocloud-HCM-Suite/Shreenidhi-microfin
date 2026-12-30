@@ -4,7 +4,7 @@ import com.shreenidhi.microfin.common.security.PermissionDef;
 import com.shreenidhi.microfin.common.security.PermissionKind;
 import com.shreenidhi.microfin.common.security.RoleLoanType;
 
-/** Scoped permission action codes for the unified Home dashboard sections (T-22 rule 1, seeded in V34). */
+/** Scoped permission action codes for the unified Home dashboard sections (T-22 rule 1, seeded in V37). */
 public final class DashboardPermissions {
 
     @PermissionDef(
