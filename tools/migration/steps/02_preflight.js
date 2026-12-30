@@ -144,6 +144,12 @@ async function computeGroupPreflightCounts(pool, legacyTables) {
   return out;
 }
 
+// T-14 spec §10: missing T-54 tables stop preflight whenever group steps can run (--loan-type group or all).
+// Business-only runs need --require-part-b to stop on missing T-34 tables (T-45 behaviour kept).
+function shouldRequirePartB(opts) {
+  return Boolean(opts && (opts.requirePartB || (opts.loanType || 'all') !== 'business'));
+}
+
 async function run({ pool, opts }) {
   const runId = await startRun(pool, '02-preflight', opts.mode);
   try {
@@ -170,7 +176,7 @@ async function run({ pool, opts }) {
     }
 
     const missingPartBTables = await findMissingPartBTables(pool, opts.loanType || 'all');
-    if (opts.requirePartB && missingPartBTables.length > 0) {
+    if (shouldRequirePartB(opts) && missingPartBTables.length > 0) {
       throw new StepError(`Target schema is missing Part B tables (T-34 / T-54): ${missingPartBTables.join(', ')}`);
     }
 
@@ -291,4 +297,4 @@ async function run({ pool, opts }) {
   }
 }
 
-module.exports = { run, findMissingPartBTables, PART_B_TABLES, GROUP_PART_B_TABLES, expectedFlywayVersion };
+module.exports = { run, findMissingPartBTables, shouldRequirePartB, PART_B_TABLES, GROUP_PART_B_TABLES, expectedFlywayVersion };

@@ -44,7 +44,7 @@ function printHelp() {
   --sample-limit <N>              (default: 5; masters trial mode)
   --file-sample-limit <N>         (default: 50; 06-files trial mode)
   --confirm-backup <backup-id>    (required when --target prod)
-  --require-part-b                (fail 02-preflight if T-34/T-54 tables are missing)
+  --require-part-b                (fail 02-preflight if T-34 tables are missing; implied unless --loan-type business)
 `);
 }
 

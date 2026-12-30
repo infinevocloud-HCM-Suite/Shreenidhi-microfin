@@ -124,16 +124,21 @@ public class MigrationJdbcSupport {
     }
 
     public Long findProductId(String code) {
+        return findProductId(code, "PRODUCT_MISSING_" + code);
+    }
+
+    public Long findProductId(String code, String missingCode) {
         List<Long> ids = jdbc.queryForList(
             "SELECT id FROM sn_core.loan_product WHERE code = ? LIMIT 1", Long.class, code);
         if (ids.isEmpty()) {
-            throw new IllegalStateException("PRODUCT_MISSING_" + code);
+            throw new IllegalStateException(missingCode);
         }
         return ids.get(0);
     }
 
+    /** Business error code kept as before the T-14 refactor (T-45 `BL_PRODUCT_MISSING`). */
     public Long findBlProductId() {
-        return findProductId("BL-STD");
+        return findProductId("BL-STD", "BL_PRODUCT_MISSING");
     }
 
     public boolean tableExists(String schema, String table) {

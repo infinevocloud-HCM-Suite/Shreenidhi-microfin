@@ -6,12 +6,12 @@ import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.asSt
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.firstDate;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.firstPositive;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.maxDate;
-import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.normalizePaymentMode;
-import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.resolveReceiptRef;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toBit;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toLocalDate;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.toNullableInt;
 import static com.shreenidhi.microfin.common.migration.MigrationValueHelper.trimMax;
+import static com.shreenidhi.microfin.ledger.migration.LedgerMigrationHelper.normalizePaymentMode;
+import static com.shreenidhi.microfin.ledger.migration.LedgerMigrationHelper.resolveReceiptRef;
 
 import com.shreenidhi.microfin.common.LoanType;
 import com.shreenidhi.microfin.common.migration.MigrationJdbcSupport;
@@ -118,9 +118,9 @@ class GroupLoanReplaySupport {
         if (rate == null || tenure == null || frequency == null) {
             throw new MigrationSkipException("LOAN_PREREQ_MISSING", "terms", "MISSING", "MISSING_TERMS");
         }
-        RateBasis rateBasis = GroupApplicationCopier.resolveRateBasis(
-            principal, rate, tenure, asString(ml.get("interest_basis")), asNullableBigDecimal(ml.get("interest_amount"))
-        );
+        String appRateBasisStr = jdbc.queryForObject(
+            "SELECT rate_basis FROM sn_group.member_loan_application WHERE id = ?", String.class, targetAppId);
+        RateBasis rateBasis = RateBasis.valueOf(appRateBasisStr);
 
         LocalDate firstDueDate = resolveFirstDueDate(emiRows);
         if (frequency != RepaymentFrequency.DAILY && firstDueDate == null) {

@@ -158,7 +158,7 @@ class GroupEventCollector {
         String dtCol = pickFirst(pCols, "calculated_date", "created_at", "penalty_date");
         String stCol = pickFirst(pCols, "penalty_status", "status");
         String paidCol = pickFirst(pCols, "paid_amount");
-        String wdtCol = pickFirst(pCols, "waived_date", "updated_at");
+        String wdtCol = pickFirst(pCols, "waived_at", "waived_date", "updated_at");
         String wbyCol = pickFirst(pCols, "waived_by", "updated_by");
         String remCol = pickFirst(pCols, "waive_reason", "remarks", "reason");
 
@@ -192,16 +192,13 @@ class GroupEventCollector {
                 paid = BigDecimal.ZERO;
             }
             String basePeriod = chargedOn.toString();
-            if (waived && paid.compareTo(BigDecimal.ZERO) > 0 && paid.compareTo(penAmt) < 0) {
-                BigDecimal waivedAmt = Money.scale(penAmt.subtract(paid));
-                events.add(new ReplayEvent(chargedOn, 1, penId, EventKind.PENALTY_CHARGE, p, paid, "GPEN-" + penId + "-P", basePeriod + "-P", false));
-                events.add(new ReplayEvent(chargedOn, 1, penId, EventKind.PENALTY_CHARGE, p, waivedAmt, "GPEN-" + penId + "-W", basePeriod + "-W", false));
-                events.add(new ReplayEvent(waivedOn, 2, penId, EventKind.PENALTY_WAIVER, p, waivedAmt, "GPEN-" + penId + "-W", basePeriod + "-W", false));
-            } else {
-                events.add(new ReplayEvent(chargedOn, 1, penId, EventKind.PENALTY_CHARGE, p, penAmt, "GPEN-" + penId, basePeriod, false));
-                if (waived) {
-                    events.add(new ReplayEvent(waivedOn, 2, penId, EventKind.PENALTY_WAIVER, p, penAmt, "GPEN-" + penId, basePeriod, false));
-                }
+            // Spec §4 row 3: one PENALTY charge per legacy row; partial payment leaves (penAmt - paid) waived on it.
+            events.add(new ReplayEvent(chargedOn, 1, penId, EventKind.PENALTY_CHARGE, p, penAmt, "GPEN-" + penId, basePeriod, false));
+            if (waived) {
+                BigDecimal waivedAmt = paid.compareTo(BigDecimal.ZERO) > 0 && paid.compareTo(penAmt) < 0
+                    ? Money.scale(penAmt.subtract(paid))
+                    : Money.scale(penAmt);
+                events.add(new ReplayEvent(waivedOn, 2, penId, EventKind.PENALTY_WAIVER, p, waivedAmt, "GPEN-" + penId, basePeriod, false));
             }
         }
     }
@@ -329,6 +326,11 @@ class GroupEventCollector {
         }
         if (fclRows.isEmpty()) {
             throw new MigrationSkipException("LOAN_REPLAY_CONFLICT", "foreclosure", "MISSING", "FORECLOSURE_DATA_MISSING");
+        }
+        // Rows are ordered by id DESC: the latest row is replayed, older ones are listed (same as disbursement/fee extras).
+        for (int i = 1; i < fclRows.size(); i++) {
+            support.recordDiff(runId, "GROUP", "FORECLOSURE_EXTRA", legacyKey,
+                "fcl_row", "GFCL-" + fclRows.get(i).get("id"), "IGNORED", "SUPERSEDED_BY_LATEST");
         }
         Map<String, Object> f = fclRows.get(0);
         long id = ((Number) f.get("id")).longValue();

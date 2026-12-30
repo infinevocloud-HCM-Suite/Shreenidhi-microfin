@@ -828,7 +828,13 @@ test('N1-N3, N6: T-14 group masters copy, extended fields, nominee relations, si
     );
     assert.equal(ml3Loan.length, 1);
     assert.equal(ml3Loan[0].status, 'ACTIVE');
-    assert.equal(String(ml3Loan[0].cached_outstanding), '10100.00');
+    // 10600 receivable - 500 receipt - 200 receiptless loan_collection (T-14 §10, GCOL-1)
+    assert.equal(String(ml3Loan[0].cached_outstanding), '9900.00');
+    const [gcolReceipt] = await pool.query(
+      `SELECT amount FROM sn_group.loan_receipt WHERE migrated_from = 'GCOL-1' AND status = 'POSTED'`
+    );
+    assert.equal(gcolReceipt.length, 1);
+    assert.equal(String(gcolReceipt[0].amount), '200.00');
 
     const [ml4Loan] = await pool.query(
       `SELECT status, cached_outstanding FROM sn_group.loan_account WHERE migrated_from = '4'`
@@ -844,8 +850,20 @@ test('N1-N3, N6: T-14 group masters copy, extended fields, nominee relations, si
 
     const outGroupCompare = execFileSync(process.execPath, [migrateJs, '--step', '05-compare', '--loan-type', 'group', '--mode', 'full'], { encoding: 'utf8' });
     assert.match(outGroupCompare, /05-compare: PASS/);
+    assert.match(outGroupCompare, /"groupMembershipsMigrated":5/);
+    assert.match(outGroupCompare, /"groupSizeRequestsMigrated":3/);
+    assert.match(outGroupCompare, /"groupAppsByStatusMigrated":\{"IN_PROGRESS":1,"APPROVED":0,"REJECTED":1,"DISBURSED":2\}/);
+    assert.match(outGroupCompare, /"groupLoansMigrated":2/);
     assert.match(outGroupCompare, /"groupLoansReconciled":2/);
     assert.match(outGroupCompare, /"groupLoanDiffs":0/);
+    assert.match(outGroupCompare, /"groupReceiptsMigrated":3/);
+    assert.match(outGroupCompare, /"groupPenaltiesMigrated":0/);
+    assert.match(outGroupCompare, /"groupForeclosuresMigrated":0/);
+    assert.match(outGroupCompare, /"groupTeleVerifMigrated":1/);
+    assert.match(outGroupCompare, /"groupProcessingFeeReceivedMigrated":200/);
+    assert.match(outGroupCompare, /"groupDisbursementsMigrated":2/);
+    assert.match(outGroupCompare, /"groupSumLegacyOutstanding":9900/);
+    assert.match(outGroupCompare, /"groupSumOutstanding":9900/);
     assert.match(outGroupCompare, /"groupJournalBalanced":true/);
 
     // Idempotent second run of 04b-group-loans-replay adds 0 rows

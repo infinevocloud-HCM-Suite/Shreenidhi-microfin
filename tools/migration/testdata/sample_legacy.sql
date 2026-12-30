@@ -427,7 +427,7 @@ CREATE TABLE `member_loans` (
   `loan_purpose` varchar(255) DEFAULT NULL,
   `stage` varchar(50) DEFAULT NULL,
   `status` varchar(30) DEFAULT NULL,
-  `applied_on` date DEFAULT NULL,
+  `applied_date` date DEFAULT NULL,
   `rejection_reason` varchar(500) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -447,12 +447,12 @@ CREATE TABLE `loan_televerification` (
 CREATE TABLE `loan_processing_fee` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `member_loan_id` varchar(255) DEFAULT NULL,
-  `fee_percent` decimal(9,4) DEFAULT NULL,
+  `processing_fee` decimal(9,4) DEFAULT NULL,
   `fee_amount` decimal(38,2) DEFAULT NULL,
-  `amount_received` decimal(38,2) DEFAULT NULL,
+  `fee_amount_received` decimal(38,2) DEFAULT NULL,
   `payment_mode` varchar(30) DEFAULT NULL,
   `payment_reference` varchar(80) DEFAULT NULL,
-  `status` varchar(20) DEFAULT NULL,
+  `payment_status` varchar(20) DEFAULT NULL,
   `paid_date` date DEFAULT NULL,
   `collected_by` varchar(50) DEFAULT NULL,
   `remarks` varchar(500) DEFAULT NULL,
@@ -490,7 +490,7 @@ CREATE TABLE `loan_penalty` (
   `paid_amount` decimal(38,2) DEFAULT NULL,
   `penalty_status` varchar(30) DEFAULT NULL,
   `calculated_date` date DEFAULT NULL,
-  `waived_date` datetime DEFAULT NULL,
+  `waived_at` datetime DEFAULT NULL,
   `waived_by` varchar(50) DEFAULT NULL,
   `waive_reason` varchar(500) DEFAULT NULL,
   PRIMARY KEY (`id`)
@@ -512,8 +512,8 @@ CREATE TABLE `loan_collection_receipt` (
   `receipt_id` varchar(40) NOT NULL,
   `member_loan_id` varchar(255) NOT NULL,
   `total_amount` decimal(38,2) DEFAULT NULL,
-  `emi_applied` decimal(38,2) DEFAULT NULL,
-  `penalty_applied` decimal(38,2) DEFAULT NULL,
+  `emi_applied_amount` decimal(38,2) DEFAULT NULL,
+  `penalty_applied_amount` decimal(38,2) DEFAULT NULL,
   `payment_mode` varchar(30) DEFAULT NULL,
   `reference_number` varchar(80) DEFAULT NULL,
   `collected_by` varchar(50) DEFAULT NULL,
@@ -742,7 +742,7 @@ INSERT INTO `center_size_request` (`id`, `center_id`, `requested_value`, `reason
 INSERT INTO `member_loans` (
   `id`, `member_loan_id`, `member_id`, `center_id`, `loan_amount`, `interest_rate`, `interest_basis`,
   `tenure_months`, `interest_amount`, `total_payable_amount`, `emi_frequency`, `miscellenous_fee`,
-  `loan_purpose`, `stage`, `status`, `applied_on`, `rejection_reason`
+  `loan_purpose`, `stage`, `status`, `applied_date`, `rejection_reason`
 ) VALUES
   (1, 'ML-SYN-001', 'M001', 'C001', 10000.00, 2.0000, 'MONTHLY', 3, 600.00, 10600.00, 'WEEKLY', 0.00, 'GroupAppliedSyn', 'UNKNOWN_GROUP_STAGE', 'APPLIED', '2026-01-05', NULL),
   (2, 'ML-SYN-002', 'M002', 'C001', 10000.00, 2.0000, 'MONTHLY', 3, 600.00, 10600.00, 'WEEKLY', 0.00, 'GroupRejectedSyn', 'TELE_PENDING', 'REJECTED', '2026-01-06', 'RejectedGroupSyn'),
@@ -753,7 +753,7 @@ INSERT INTO `member_loans` (
 INSERT INTO `loan_televerification` (`id`, `member_loan_id`, `call_date`, `called_by`, `call_status`, `result`, `remarks`) VALUES
   (1, 'ML-SYN-003', '2026-01-01', '10002', 'SUCCESS', 'VERIFIED', 'Syn group call ok');
 
-INSERT INTO `loan_processing_fee` (`id`, `member_loan_id`, `fee_percent`, `fee_amount`, `amount_received`, `payment_mode`, `status`, `paid_date`, `collected_by`) VALUES
+INSERT INTO `loan_processing_fee` (`id`, `member_loan_id`, `processing_fee`, `fee_amount`, `fee_amount_received`, `payment_mode`, `payment_status`, `paid_date`, `collected_by`) VALUES
   (1, 'ML-SYN-003', 2.0000, 200.00, 200.00, 'CASH', 'PAID', '2026-01-01', '10002');
 
 INSERT INTO `loan_disbursement` (`id`, `member_loan_id`, `disbursed_amount`, `disbursed_date`, `payment_mode`, `reference_number`, `disbursed_by`) VALUES
@@ -770,9 +770,13 @@ INSERT INTO `loan_emi` (`id`, `emi_id`, `member_loan_id`, `installment_no`, `due
   (6, 'E-4-3', 'ML-SYN-004', 3, '2026-04-01', 3533.34, 3533.34),
   (7, 'E-5-1', 'ML-SYN-005', 1, '2026-02-01', 3833.33, 0.00);
 
-INSERT INTO `loan_collection_receipt` (`id`, `receipt_id`, `member_loan_id`, `total_amount`, `emi_applied`, `penalty_applied`, `payment_mode`, `reference_number`, `collected_by`, `collection_date`, `emi_only`) VALUES
+INSERT INTO `loan_collection_receipt` (`id`, `receipt_id`, `member_loan_id`, `total_amount`, `emi_applied_amount`, `penalty_applied_amount`, `payment_mode`, `reference_number`, `collected_by`, `collection_date`, `emi_only`) VALUES
   (1, 'RCP-SYN-301', 'ML-SYN-003', 500.00, 500.00, 0.00, 'UPI', 'GUTR-SYN-301', '10002', '2026-01-15', b'0'),
   (2, 'RCP-SYN-401', 'ML-SYN-004', 10600.00, 10600.00, 0.00, 'CASH', NULL, '10002', '2026-02-10', b'0');
+
+-- T-14 §10: a loan_collection row with no receipt is replayed as one payment (GCOL-1)
+INSERT INTO `loan_collection` (`id`, `member_loan_id`, `receipt_id`, `collected_amount`, `collection_date`, `payment_mode`, `collected_by`) VALUES
+  (1, 'ML-SYN-003', NULL, 200.00, '2026-01-20', 'CASH', '10002');
 
 -- Synthetic RBAC, users, applications, and customers for T-46 full masters & people tests (zero real PII)
 INSERT INTO `roles` (`id`, `loan_type`, `role_description`, `role_name`) VALUES

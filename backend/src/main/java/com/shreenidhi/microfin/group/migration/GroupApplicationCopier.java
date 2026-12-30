@@ -13,6 +13,7 @@ import com.shreenidhi.microfin.common.migration.MigrationJdbcSupport;
 import com.shreenidhi.microfin.common.migration.MigrationSkipException;
 import com.shreenidhi.microfin.common.money.Money;
 import com.shreenidhi.microfin.common.security.SystemUser;
+import com.shreenidhi.microfin.core.products.ProductCatalog.ProductTerms;
 import com.shreenidhi.microfin.group.migration.GroupStageRecordCopier.GroupLoanColumns;
 import com.shreenidhi.microfin.ledger.domain.RateBasis;
 import com.shreenidhi.microfin.ledger.domain.RepaymentFrequency;
@@ -55,6 +56,8 @@ class GroupApplicationCopier {
         Long targetCentreId,
         Long targetBranchId,
         Long productId,
+        ProductTerms productTerms,
+        int fallbackTenure,
         Set<String> validGroupStages,
         GroupLoanColumns cols,
         List<Map<String, Object>> disbRows,
@@ -76,24 +79,52 @@ class GroupApplicationCopier {
             if (requested == null || requested.compareTo(BigDecimal.ZERO) <= 0) {
                 throw new MigrationSkipException("LOAN_PREREQ_MISSING", "loan_amount", "MISSING_OR_ZERO", "MISSING_AMOUNT");
             }
-            BigDecimal rate = asNullableRate(ml.get("interest_rate"));
-            if (rate == null || rate.compareTo(BigDecimal.ZERO) <= 0) {
-                throw new MigrationSkipException("LOAN_PREREQ_MISSING", "interest_rate", "MISSING", "MISSING_RATE");
-            }
-            Integer tenure = toNullableInt(ml.get("tenure_months"));
-            if (tenure == null || tenure < 1) {
-                throw new MigrationSkipException("LOAN_PREREQ_MISSING", "tenure_months", "MISSING", "MISSING_TENURE");
-            }
-            RepaymentFrequency frequency = resolveFrequency(asString(ml.get("emi_frequency")));
-            if (frequency == null) {
-                throw new MigrationSkipException("LOAN_PREREQ_MISSING", "emi_frequency", "MISSING", "MISSING_FREQUENCY");
-            }
-            RateBasis rateBasis = resolveRateBasis(
-                requested, rate, tenure, asString(ml.get("interest_basis")), asNullableBigDecimal(ml.get("interest_amount"))
-            );
             appliedOn = resolveAppliedDate(ml, disbRows);
             if (appliedOn == null) {
                 throw new MigrationSkipException("APP_PREREQ_MISSING", "applied_on", "MISSING", "MISSING_DATE");
+            }
+            BigDecimal rate = asNullableRate(ml.get("interest_rate"));
+            Integer tenure = toNullableInt(ml.get("tenure_months"));
+            RepaymentFrequency frequency = resolveFrequency(asString(ml.get("emi_frequency")));
+            String rawBasis = asString(ml.get("interest_basis"));
+            BigDecimal storedInterest = asNullableBigDecimal(ml.get("interest_amount"));
+            RateBasis rateBasis;
+
+            if (isDisbursed) {
+                if (rate == null || rate.compareTo(BigDecimal.ZERO) <= 0) {
+                    throw new MigrationSkipException("LOAN_PREREQ_MISSING", "interest_rate", "MISSING", "MISSING_RATE");
+                }
+                if (tenure == null || tenure < 1) {
+                    throw new MigrationSkipException("LOAN_PREREQ_MISSING", "tenure_months", "MISSING", "MISSING_TENURE");
+                }
+                if (frequency == null) {
+                    throw new MigrationSkipException("LOAN_PREREQ_MISSING", "emi_frequency", "MISSING", "MISSING_FREQUENCY");
+                }
+                rateBasis = resolveRateBasis(requested, rate, tenure, rawBasis, storedInterest);
+            } else {
+                // Rule 10: every APPLIED / REJECTED row becomes an application; fall back missing terms to GL-STD.
+                boolean defaulted = false;
+                if (rate == null || rate.compareTo(BigDecimal.ZERO) <= 0) {
+                    rate = productTerms.interestRate();
+                    defaulted = true;
+                }
+                if (tenure == null || tenure < 1) {
+                    tenure = Math.max(1, fallbackTenure);
+                    defaulted = true;
+                }
+                if (frequency == null) {
+                    frequency = defaultFrequency(productTerms);
+                    defaulted = true;
+                }
+                rateBasis = tryParseNonDisbursedBasis(requested, rate, tenure, rawBasis, storedInterest);
+                if (rateBasis == null) {
+                    rateBasis = RateBasis.valueOf(productTerms.rateBasis().name());
+                    defaulted = true;
+                }
+                if (defaulted) {
+                    support.recordDiff(runId, "GROUP", "APP_TERMS_DEFAULTED", legacyKey,
+                        "terms", "MISSING_NON_DISBURSED", "GL_STD_DEFAULT", "TERMS_DEFAULTED");
+                }
             }
 
             BigDecimal sanctioned = isDisbursed ? requested : null;
@@ -172,6 +203,48 @@ class GroupApplicationCopier {
         };
     }
 
+    private static RateBasis tryParseNonDisbursedBasis(
+        BigDecimal principal,
+        BigDecimal rate,
+        int tenureMonths,
+        String rawBasis,
+        BigDecimal storedInterest
+    ) {
+        if (rawBasis != null && !rawBasis.isBlank()) {
+            String upper = rawBasis.trim().toUpperCase(Locale.ROOT);
+            if ("ANNUAL".equals(upper)) {
+                return RateBasis.ANNUAL;
+            }
+            if ("MONTHLY".equals(upper)) {
+                return RateBasis.MONTHLY;
+            }
+            return null;
+        }
+        if (storedInterest != null) {
+            BigDecimal expected = Money.scale(principal
+                .multiply(rate)
+                .multiply(BigDecimal.valueOf(tenureMonths))
+                .divide(HUNDRED, Money.SCALE, Money.ROUNDING));
+            if (expected.compareTo(Money.scale(storedInterest)) == 0) {
+                return RateBasis.MONTHLY;
+            }
+        }
+        return null;
+    }
+
+    private static RepaymentFrequency defaultFrequency(ProductTerms terms) {
+        if (terms.allowedFrequencies() == null || terms.allowedFrequencies().isEmpty()) {
+            return RepaymentFrequency.MONTHLY;
+        }
+        if (terms.allowedFrequencies().contains(com.shreenidhi.microfin.core.products.api.RepaymentFrequency.WEEKLY)) {
+            return RepaymentFrequency.WEEKLY;
+        }
+        if (terms.allowedFrequencies().contains(com.shreenidhi.microfin.core.products.api.RepaymentFrequency.MONTHLY)) {
+            return RepaymentFrequency.MONTHLY;
+        }
+        return RepaymentFrequency.valueOf(terms.allowedFrequencies().iterator().next().name());
+    }
+
     private String resolveGroupStage(
         Long runId,
         String legacyKey,
@@ -180,9 +253,6 @@ class GroupApplicationCopier {
         Set<String> validGroupStages
     ) {
         if (rawStage == null || rawStage.isBlank()) {
-            if (isDisbursed && validGroupStages.contains("DISBURSEMENT")) {
-                return "DISBURSEMENT";
-            }
             support.recordDiff(runId, "GROUP", "APP_STAGE_NOT_SET", legacyKey,
                 "current_stage", "MISSING", "NULL", "STAGE_NOT_SET");
             return null;
@@ -235,8 +305,8 @@ class GroupApplicationCopier {
         List<String> cols = c.loanColumns();
         String statusCol = pickFirst(cols, "status", "loan_status");
         String stageCol = pickFirst(cols, "stage", "current_stage");
-        String appliedCol = pickFirst(cols, "applied_on", "application_date");
-        String createdCol = pickFirst(cols, "created_at", "applied_on");
+        String appliedCol = pickFirst(cols, "applied_date", "applied_on", "application_date");
+        String createdCol = pickFirst(cols, "created_at", "applied_date", "applied_on");
         String rejCol = pickFirst(cols, "rejection_reason");
         String purpCol = pickFirst(cols, "loan_purpose", "purpose");
         String miscCol = pickFirst(cols, "miscellenous_fee", "miscellaneous_fee");

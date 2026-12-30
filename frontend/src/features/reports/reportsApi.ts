@@ -7,7 +7,8 @@ export type ReportCode =
   | 'OVERDUE_EMI'
   | 'AGENT_EFFICIENCY'
   | 'LOAN_ACCOUNTS'
-  | 'LOAN_STATEMENT';
+  | 'LOAN_STATEMENT'
+  | 'PERIOD_DUE';
 
 export type SchedulableReportCode =
   | 'LOAN_REPORT'
@@ -183,6 +184,45 @@ export interface OverdueEmiResponse {
     penaltyDue: number;
     totalReceivable: number;
     loans: number;
+  };
+}
+
+export type PeriodDueStatus = 'ALL' | 'UNPAID' | 'OVERDUE' | 'PAID';
+
+export interface PeriodDueRow {
+  installmentId: number;
+  loanId: number;
+  loanNumber: string;
+  seqNo: number;
+  dueDate: string;
+  borrowerName: string;
+  mobile: string;
+  branchName: string;
+  agentName: string;
+  principalDue: number;
+  interestDue: number;
+  amountDue: number;
+  paidAmount: number;
+  balanceDue: number;
+  status: string;
+  migrated: boolean;
+}
+
+export interface PeriodDueResponse {
+  from: string;
+  to: string;
+  rows: PeriodDueRow[];
+  page: number;
+  size: number;
+  totalRows: number;
+  totals: {
+    instalments: number;
+    loans: number;
+    principalDue: number;
+    interestDue: number;
+    amountDue: number;
+    paidAmount: number;
+    balanceDue: number;
   };
 }
 
@@ -369,6 +409,15 @@ export const reportsApi = {
 
   exportOverdueEmi(params: Record<string, unknown>, format: ExportFormat): Promise<void> {
     return downloadReport('/reports/overdue-emi/export', params, format, 'overdue-emi');
+  },
+
+  async periodDue(params: Record<string, unknown>): Promise<PeriodDueResponse> {
+    const { data } = await apiClient.get<PeriodDueResponse>(`/reports/period-due?${toParams(params).toString()}`);
+    return data;
+  },
+
+  exportPeriodDue(params: Record<string, unknown>, format: ExportFormat): Promise<void> {
+    return downloadReport('/reports/period-due/export', params, format, 'period-due');
   },
 
   async agentEfficiency(params: Record<string, unknown>): Promise<AgentEfficiencyResponse> {

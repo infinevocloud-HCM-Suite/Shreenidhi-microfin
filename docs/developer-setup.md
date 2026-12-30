@@ -111,6 +111,8 @@ npm test    # M1-M7, N1-N6, T-29 file tests; database tests are SKIPPED unless F
 
 `--loan-type business|group|all` (default `all`) selects which steps `--step all` runs: `group` skips `03-masters` /
 `03-trial-masters` and `04-loans-replay`; `business` skips `03b-group-masters` and `04b-group-loans-replay`.
+The Spring Boot `migration` profile selects which Java runner executes via `app.migration.scope` /
+`APP_MIGRATION_SCOPE` (`business` default for `04-loans-replay`, `group` for `04b-group-loans-replay`, and `files` from T-29).
 
 `06-files` (T-29 Part B) runs after `04-loans-replay` / `04b-group-loans-replay` for the chosen `--loan-type`: it
 starts the backend once under the `migration` profile (`app.migration.scope=files`, packaged jar if
@@ -127,8 +129,8 @@ legacy table and type (`FILE_COUNT`, `FILE_TYPE_COUNT`), skipped files by reason
 Non-local `DB_HOST` values are refused unless `--target prod --mode full --confirm-backup <backup-id>` is passed
 (go-live `T-31a` only). `01-restore` is local only and needs `MYSQL_ROOT_PASSWORD` (and `MYSQL_ROOT_USER` if not
 `root`) when the migration user may not create `sn_legacy`. `02-preflight` stops unless the database is at the latest
-Flyway file of the checkout; `--require-part-b` also stops it when the `T-34` / `T-54` tables for the selected
-`--loan-type` are missing.
+Flyway file of the checkout; `--loan-type group` automatically stops if any T-54 group table is missing, and
+`--require-part-b` enforces the same check for `business` / `all`.
 
 ## 4a. Frontend _(T-00)_
 
