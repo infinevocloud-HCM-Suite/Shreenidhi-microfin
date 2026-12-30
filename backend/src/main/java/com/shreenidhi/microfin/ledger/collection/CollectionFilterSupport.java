@@ -11,7 +11,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /** Validation and query-parameter parsing for Collection screen endpoints (T-20 rules 7, 9, 10). */
-final class CollectionFilterSupport {
+public final class CollectionFilterSupport {
 
     static final int DEFAULT_PAGE_SIZE = 20;
     static final int MAX_PAGE_SIZE = 100;
@@ -87,7 +87,7 @@ final class CollectionFilterSupport {
         throw new RuleViolationException("INVALID_FILTER", "Unsupported sort: " + rawSort);
     }
 
-    static String validateSearchQuery(String rawQ) {
+    public static String validateSearchQuery(String rawQ) {
         if (rawQ == null) {
             return null;
         }
@@ -106,7 +106,7 @@ final class CollectionFilterSupport {
         return trimmed;
     }
 
-    static void validatePageParams(int page, int size) {
+    public static void validatePageParams(int page, int size) {
         if (page < 0) {
             throw new RuleViolationException("INVALID_FILTER", "Page index must be non-negative");
         }
@@ -139,7 +139,7 @@ final class CollectionFilterSupport {
         }
     }
 
-    static String likeContainsPattern(String q) {
+    public static String likeContainsPattern(String q) {
         String escaped = q.toLowerCase(Locale.ROOT)
             .replace("!", "!!")
             .replace("%", "!%")

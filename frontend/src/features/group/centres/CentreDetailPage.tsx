@@ -23,7 +23,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router';
 import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
 import { useNotify } from '../../../shared/feedback/useNotify';
@@ -51,7 +51,7 @@ const REQ_CHIP: Record<SizeRequestStatus, 'warning' | 'success' | 'error'> = {
 };
 
 export function CentreDetailPage() {
-  const { t } = useTranslation(['centres', 'common', 'errors']);
+  const { t } = useTranslation(['centres', 'centreCollection', 'common', 'errors']);
   const { id } = useParams();
   const centreId = Number(id);
   const navigate = useNavigate();
@@ -189,6 +189,19 @@ export function CentreDetailPage() {
           </Box>
 
           <Stack direction="row" spacing={1} flexWrap="wrap" alignItems="flex-start">
+            {centre.status !== 'CLOSED' && (
+              <Can action="collection.centre_sheet.view">
+                <Button
+                  variant="contained"
+                  color="secondary"
+                  component={RouterLink}
+                  to={`/app/collection/centre-sheet?centreId=${centre.id}`}
+                  data-testid="centre-detail-collect-sheet-btn"
+                >
+                  {t('centreCollection:actions.collectSheet')}
+                </Button>
+              </Can>
+            )}
             {centre.status !== 'CLOSED' && (
               <Can action="centre.edit">
                 <Button variant="outlined" onClick={() => setEditOpen(true)}>

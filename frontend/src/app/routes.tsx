@@ -22,6 +22,7 @@ import { MemberProfilePage } from '../features/group/members/MemberProfilePage';
 import { MembersPage } from '../features/group/members/MembersPage';
 import { CentreDetailPage } from '../features/group/centres/CentreDetailPage';
 import { CentresPage } from '../features/group/centres/CentresPage';
+import { CentreCollectionPage } from '../features/group/collection/CentreCollectionPage';
 import { PenaltiesPage } from '../features/ledger/penalties/PenaltiesPage';
 import { LoanAccountsPage } from '../features/ledger/accounts/LoanAccountsPage';
 import { LoanStatementPage } from '../features/ledger/accounts/LoanStatementPage';
@@ -64,6 +65,7 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/settings/loan': <LoanSettingsPage />,
   '/app/tools/emi-calculator': <EmiCalculatorPage />,
   '/app/collection': <CollectionPage />,
+  '/app/collection/centre-sheet': <CentreCollectionPage />,
   '/app/collection/receipt': <RecordReceiptPage />,
   '/app/collection/cash-handover': <CashHandoverPage />,
   '/app/collection/reversals': <ReversalsPage />,

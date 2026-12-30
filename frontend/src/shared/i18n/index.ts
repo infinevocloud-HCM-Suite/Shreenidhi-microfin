@@ -20,6 +20,7 @@ import membersEn from './en/members.json';
 import centresEn from './en/centres.json';
 import loansEn from './en/loans.json';
 import collectionEn from './en/collection.json';
+import centreCollectionEn from './en/centreCollection.json';
 import reportsEn from './en/reports.json';
 import sharedEn from './en/shared.json';
 import appEn from './en/app.json';
@@ -44,6 +45,7 @@ import membersKn from './kn/members.json';
 import centresKn from './kn/centres.json';
 import loansKn from './kn/loans.json';
 import collectionKn from './kn/collection.json';
+import centreCollectionKn from './kn/centreCollection.json';
 import reportsKn from './kn/reports.json';
 import sharedKn from './kn/shared.json';
 import appKn from './kn/app.json';
@@ -113,6 +115,7 @@ const NAMESPACES = [
   'centres',
   'loans',
   'collection',
+  'centreCollection',
   'reports',
   'shared',
   'app',
@@ -150,6 +153,7 @@ export async function initI18n(): Promise<typeof i18n> {
         centres: centresEn,
         loans: loansEn,
         collection: collectionEn,
+        centreCollection: centreCollectionEn,
         reports: reportsEn,
         shared: sharedEn,
         app: appEn,
@@ -176,6 +180,7 @@ export async function initI18n(): Promise<typeof i18n> {
         centres: centresKn,
         loans: loansKn,
         collection: collectionKn,
+        centreCollection: centreCollectionKn,
         reports: reportsKn,
         shared: sharedKn,
         app: appKn,
