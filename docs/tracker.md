@@ -9,14 +9,14 @@ Status values: NOT-STARTED · SPEC-DRAFT · APPROVED · IN-BUILD · PR-OPEN · M
 Working days count Monday to Saturday.
 
 <!-- summary:start -->
-## Summary _(generated 2026-12-29)_
+## Summary _(generated 2026-12-30)_
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 9 |
+| NOT-STARTED | 8 |
 | SPEC-DRAFT | 1 |
 | APPROVED | 1 |
-| IN-BUILD | 2 |
+| IN-BUILD | 3 |
 | MERGED | 37 |
 | ABANDONED | 9 |
 | **Total** | **59** |
@@ -32,7 +32,7 @@ Progress: 304 of 380 estimated days merged (80%).
 | Dropped | 9 | 0 | 0 | 0 |
 | E. Polish | 1 | 1 | 0 | 1 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
-| F. Group loans | 7 | 1 | 1 | 48 |
+| F. Group loans | 7 | 1 | 2 | 48 |
 | G. Later | 4 | 3 | 0 | 18 |
 <!-- summary:end -->
 
@@ -81,7 +81,7 @@ Progress: 304 of 380 estimated days merged (80%).
 | T-30 | Release pipeline with approval, backup, rollback; Flyway tests | Both | Medium | D. Migration and Azure | L | 8 | T-28 | MERGED | S Banerjee (owner) |  | 2026-12-07 |  | #87 | 2026-12-23 | 2026-12-23 |  |  | spec [T-30](features/T-30-release-pipeline/spec.md) drafted and approved 2026-12-07 against the approved T-28 spec; HCM deploy model (Flyway job, traffic shift); Capacitor APK with new key and automatic minimum version; open questions 1-5 answered 2026-12-07; built in the owner session (owner 2026-12-23: Claude builds T-28 and T-30); merged 2026-12-23 (PR #87) |
 | T-31a | Business switch: trial, legacy read-only, final copy, checks, users move | Business | High | E. Business go-live | M | 4 | C and D complete; N4-N7 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
 | T-41 | Members and nominees: rules, validation, files, screens | Group | High | F. Group loans | L | 8 | T-33, T-25 | MERGED | Sarthak | S Banerjee (owner) | 2026-12-29 | 2026-12-24 | #117 | 2026-12-29 | 2026-12-29 |  | 1 | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs; the group loan_account link to member is also in T-54, no ALTER needed here; spec drafted 2026-12-24 by Sarthak on `spec/T-41-members-nominees` (DRAFT, owner review decisions incorporated, not approved); **code already pushed on `feature/T-41-members-nominees-v2` before approval**: spec approved by the owner 2026-12-29 (same content as the feature branch, Flyway V30); code review in progress on the owner side (integration PR #117 with T-26 and T-45 B); **owner review 2026-12-29: code clean against the spec, tests deepened, migration renumbered `V28` → `V30`, BIT(1)/JPEG test fixes; merged through integration PR #117 with T-26 and T-45 Part B, resolves KNOWN_GAPS 35; duplicate branch `feature/T-41-menber-nominees` to delete** |
-| T-42 | Centres: meeting day, agent history, members, leader, size requests | Group | High | F. Group loans | L | 8 | T-41, T-36 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
+| T-42 | Centres: meeting day, agent history, members, leader, size requests | Group | High | F. Group loans | L | 8 | T-41, T-36 | IN-BUILD | Sarthak |  | 2026-12-29 | 2026-12-29 |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds; spec [T-42](features/T-42-centres/spec.md) drafted and approved 2026-12-29 |
 | T-53 | Group centre collection sheet (B5): bulk collection per centre | Group | Medium | F. Group loans | L | 8 | T-42, T-20 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new (owner 2026-12-22, moved out of T-20) |
 | T-43 | Group application, documents, tele-verification with attempts | Group | High | F. Group loans | L | 8 | T-42, T-47 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs; the group loan_account link to the application is also in T-54, no ALTER needed here |
 | T-44 | Group fee and disbursement on meeting day; schedule by frequency | Group | High | F. Group loans | M | 4 | T-43, T-09, T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
@@ -113,7 +113,7 @@ Bugs found in a ticket after its PR was merged (UAT, another ticket, production)
 | --- | --- | --- | --- | --- | --- | --- |
 
 <!-- perf:start -->
-## Developer performance _(generated 2026-12-29)_
+## Developer performance _(generated 2026-12-30)_
 
 Counts only merged tickets for delivery figures. Actual days = working days from Build start to Merged, minus blocked
 days. On-estimate = estimated ÷ actual (100% = as estimated, above 100% = faster). Blocked days are shown separately and
@@ -127,6 +127,6 @@ are not counted against the developer. Read the figures with the ticket mix in m
 | Krushna Sonalkar | 0 | 5 | 44 | 17 | 259% | 0.6 | 1.4 | 0 | 0 |
 | Mohit | 2 | 1 | 1 | 5 | 20% | 0.0 | 0.0 | 0 | 0 |
 | S Banerjee | 0 | 0 | 0 | - | - | - | - | 0 | 0 |
-| Sarthak | 0 | 10 | 76 | 20 | 380% | 0.3 | 1.4 | 0 | 0 |
+| Sarthak | 1 | 10 | 76 | 20 | 380% | 0.3 | 1.4 | 0 | 0 |
 | Sayeed | 0 | 7 | 81 | 13 | 623% | 0.1 | 1.0 | 0 | 0 |
 <!-- perf:end -->
