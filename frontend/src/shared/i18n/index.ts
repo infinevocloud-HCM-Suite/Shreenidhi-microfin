@@ -15,6 +15,7 @@ import ledgerEn from './en/ledger.json';
 import agentAllocationEn from './en/agentAllocation.json';
 import handoverEn from './en/handover.json';
 import customersEn from './en/customers.json';
+import pipelineEn from './en/pipeline.json';
 import membersEn from './en/members.json';
 import centresEn from './en/centres.json';
 import loansEn from './en/loans.json';
@@ -37,6 +38,7 @@ import ledgerKn from './kn/ledger.json';
 import agentAllocationKn from './kn/agentAllocation.json';
 import handoverKn from './kn/handover.json';
 import customersKn from './kn/customers.json';
+import pipelineKn from './kn/pipeline.json';
 import membersKn from './kn/members.json';
 import centresKn from './kn/centres.json';
 import loansKn from './kn/loans.json';
@@ -104,6 +106,7 @@ const NAMESPACES = [
   'agentAllocation',
   'handover',
   'customers',
+  'pipeline',
   'members',
   'centres',
   'loans',
@@ -139,6 +142,7 @@ export async function initI18n(): Promise<typeof i18n> {
         agentAllocation: agentAllocationEn,
         handover: handoverEn,
         customers: customersEn,
+        pipeline: pipelineEn,
         members: membersEn,
         centres: centresEn,
         loans: loansEn,
@@ -163,6 +167,7 @@ export async function initI18n(): Promise<typeof i18n> {
         agentAllocation: agentAllocationKn,
         handover: handoverKn,
         customers: customersKn,
+        pipeline: pipelineKn,
         members: membersKn,
         centres: centresKn,
         loans: loansKn,

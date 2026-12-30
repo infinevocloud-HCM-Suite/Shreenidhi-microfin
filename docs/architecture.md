@@ -218,6 +218,7 @@ One stage engine for both loan types; the stages are data, not code.
   or rejecting it is done by `StageEngine`, which checks the stage permission and scope, writes insert-only `sn_core.stage_event`, publishes `StageMoved`, and writes the audit log.
 - Each loan module keeps its own stage records and supplies the form for each stage, plugging into `StageEngine` in `core` through `StageSubjectPort` (`core` never imports `business` or `group`). _(T-47)_
 - Business applications plug in through `BusinessStageSubjectPort`, the only writer of `current_stage`, `stage_status` and `status`. The interest rate of an application and of the T-09 quote both come from `ledger.schedule.RateResolver` (one rule order: override not allowed, product rate locked, rate required, out of range). Guarantee checks lock `sn_business.guarantor_lock` rows in ascending Aadhaar order before counting, and resubmit takes those locks before the application row. The customer profile reads applications through `CustomerApplicationsPort`, owned by `customers` and implemented in `applications`. _(T-34)_
+- The staff screen is one **Loan Pipeline** page (`/app/pipeline`, `pipeline.application.view`) with a tab per stage and a detail drawer that hosts the stage forms; each loan module ships its own forms (business forms in `features/business/pipeline`, group forms with T-43 / T-44). Generic send-back and reject are offered only on stages that allow them (FEE, SHOP_VERIFICATION, DISBURSEMENT). _(T-19)_
 
 ## 8. Login and permissions
 
@@ -303,7 +304,7 @@ decides to add one. Consequences, each still open:
 
 | Topic | Consequence | Open question |
 |---|---|---|
-| Merges to `develop` | Nothing is deployed on merge. Only a named person's approval deploys to production | **Decided** (Q8) |
+| Merges to `develop` | Nothing is deployed on merge to `develop`. A fast-forward of `main` deploys to production automatically once PR checks are green: the required-reviewer rule on the GitHub `production` environment was removed by the owner on 2026-12-29 (a run from 2026-12-24 waiting for that approval had blocked every later deploy) | **Decided** (Q8, revised 2026-12-29) |
 | Migration trials | Run on the owner's local machine: the legacy dump is restored into a local `sn_legacy`, and `/migrate` runs from the IDE against the local database | **Decided** (Q9) |
 | Staff trial | Needs somewhere other than production: the same local copy, or a temporary environment created for the trial. Settle at T-31a | Open (Q9) |
 | Test data | With no UAT, all automated testing is with made-up data; the production database holds real customers from day one | — |
