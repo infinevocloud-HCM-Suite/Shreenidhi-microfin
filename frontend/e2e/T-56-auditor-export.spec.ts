@@ -205,6 +205,7 @@ test('P1 & P2: ADMIN opens Auditor Export, sees counts/balanced chip, and downlo
 
   await expect(page).toHaveURL(/\/app\/reports\/auditor-export$/);
   await expect(page.getByTestId('auditor-export-page')).toBeVisible();
+  await expect(page.getByTestId('auditor-workspace-badge')).toContainText('Business');
   await expect(page.getByTestId('auditor-card-journal')).toBeVisible();
   await expect(page.getByTestId('auditor-card-trial-balance')).toBeVisible();
   await expect(page.getByTestId('auditor-card-loan-statements')).toBeVisible();

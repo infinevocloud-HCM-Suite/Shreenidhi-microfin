@@ -12,6 +12,8 @@ import {
 } from '@mui/material';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
+import { useSelector } from 'react-redux';
+import type { RootState } from '../../app/store';
 import { toApiError } from '../../shared/api/client';
 import { formatMoney } from '../../shared/format';
 import { ReportExportButtons } from './ReportExportButtons';
@@ -40,7 +42,8 @@ const LOAN_STATUSES = [
 ] as const;
 
 export function AuditorExportPage() {
-  const { t } = useTranslation(['reports', 'errors']);
+  const { t } = useTranslation(['reports', 'errors', 'common']);
+  const workspace = useSelector((state: RootState) => state.auth.workspace);
   const today = dayjs().format('YYYY-MM-DD');
   const monthStart = dayjs().startOf('month').format('YYYY-MM-DD');
 
@@ -108,9 +111,19 @@ export function AuditorExportPage() {
     <Stack spacing={2.5} data-testid="auditor-export-page">
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={1}>
         <Stack spacing={0.5}>
-          <Typography variant="h5" fontWeight={700}>
-            {t('reports:auditor.title')}
-          </Typography>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Typography variant="h5" fontWeight={700}>
+              {t('reports:auditor.title')}
+            </Typography>
+            {workspace && (
+              <Chip
+                size="small"
+                color="primary"
+                label={t(`common:workspaces.${workspace}`)}
+                data-testid="auditor-workspace-badge"
+              />
+            )}
+          </Stack>
           <Typography variant="body2" color="text.secondary">
             {t('reports:auditor.subtitle')}
           </Typography>

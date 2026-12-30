@@ -61,7 +61,7 @@ import org.springframework.stereotype.Service;
 public class AuditorExportService {
 
     public static final int MAX_PDF_ROWS = ReportJdbc.MAX_EXPORT_ROWS;
-    public static final int MAX_XLSX_ROWS = 50_000;
+    public static final int AUDITOR_MAX_XLSX_ROWS = 50_000;
 
     private static final DateTimeFormatter HEADER_DATE_FMT = DateTimeFormatter.ofPattern("dd-MM-yyyy");
     private static final DateTimeFormatter POSTED_AT_FMT = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss");
@@ -81,7 +81,7 @@ public class AuditorExportService {
         new ExportColumn("Debit", ColumnKind.MONEY, 12),
         new ExportColumn("Credit", ColumnKind.MONEY, 12),
         new ExportColumn("Agent User ID", ColumnKind.TEXT, 11),
-        new ExportColumn("Reversal Of", ColumnKind.TEXT, 11),
+        new ExportColumn("Reversal Of Entry ID", ColumnKind.TEXT, 11),
         new ExportColumn("Description", ColumnKind.TEXT, 24),
         new ExportColumn("Memo", ColumnKind.TEXT, 20),
         new ExportColumn("Posted At (IST)", ColumnKind.TEXT, 18)
@@ -129,7 +129,7 @@ public class AuditorExportService {
         new ExportColumn("Other Paid", ColumnKind.MONEY, 12),
         new ExportColumn("EMI Only", ColumnKind.TEXT, 9),
         new ExportColumn("Collected By", ColumnKind.TEXT, 12),
-        new ExportColumn("Reversal Of", ColumnKind.TEXT, 11),
+        new ExportColumn("Reversal Of Receipt ID", ColumnKind.TEXT, 11),
         new ExportColumn("Reference", ColumnKind.TEXT, 18)
     );
 
@@ -164,7 +164,7 @@ public class AuditorExportService {
         LoanType loanType = ReportScopeSupport.requireWorkspace(user);
         LocalDate today = AppTime.today(clock);
         DateRange range = ReportFilterValidator.validateLoanReportRange(from, to, today);
-        LocalDate effectiveAsOf = asOf != null ? ReportFilterValidator.validateAsOf(asOf, today) : range.to();
+        LocalDate effectiveAsOf = ReportFilterValidator.validateAsOf(asOf, today);
         JournalEntryType entryType = parseEntryType(rawEntryType);
         LoanStatus status = ReportFilterValidator.parseStatus(rawStatus);
         String accountCode = normalizeAccountCode(rawAccountCode);
@@ -221,7 +221,7 @@ public class AuditorExportService {
             SqlWithParams q = AuditorExportQueries.journalLines(
                 loanType, range.from(), range.to(), entryType, accountCode);
             BigDecimal[] totals = {ZERO, ZERO};
-            List<ExportRow> rows = new ArrayList<>((int) Math.min(count, MAX_XLSX_ROWS));
+            List<ExportRow> rows = new ArrayList<>((int) Math.min(count, AUDITOR_MAX_XLSX_ROWS));
             reportJdbc.query(q.sql(), q.params(), (rs, rowNum) -> {
                 String dir = rs.getString("direction");
                 BigDecimal amount = Money.scale(FigureSql.money(rs, "amount"));
@@ -551,7 +551,7 @@ public class AuditorExportService {
     }
 
     static void enforceRowCap(ExportFormat format, long count, String sheetName) {
-        int cap = format == ExportFormat.PDF ? MAX_PDF_ROWS : MAX_XLSX_ROWS;
+        int cap = format == ExportFormat.PDF ? MAX_PDF_ROWS : AUDITOR_MAX_XLSX_ROWS;
         if (count > cap) {
             throw new RuleViolationException(
                 "EXPORT_LIMIT_EXCEEDED",
