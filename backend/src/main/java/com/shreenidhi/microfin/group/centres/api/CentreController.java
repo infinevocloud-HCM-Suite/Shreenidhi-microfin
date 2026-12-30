@@ -60,7 +60,12 @@ public class CentreController {
 
     @GetMapping("/centres/eligible-agents")
     @PreAuthorize("hasAuthority('" + CentrePermissions.VIEW + "')")
-    public List<StaffRef> eligibleAgents(@RequestParam Long branchId) {
+    public List<StaffRef> eligibleAgents(@RequestParam(required = false) Long branchId) {
+        // Optional at binding so authorization (403) is decided before a missing parameter (400).
+        if (branchId == null) {
+            throw new FieldValidationException(List.of(new FieldValidationError(
+                "branchId", "REQUIRED", "branchId is required")));
+        }
         return queryService.eligibleAgents(branchId);
     }
 

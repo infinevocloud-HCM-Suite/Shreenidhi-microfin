@@ -139,7 +139,8 @@ class LoanProductsAndSettingsIntegrationTest {
         assertThat(jdbcTemplate.queryForList("SELECT code FROM sn_core.lookup_type ORDER BY code", String.class))
             .containsExactly("ADDRESS_PROOF_TYPE", "BUSINESS_TYPE", "FILE_TYPE", "OCCUPATION", "PAYMENT_MODE", "RELATION");
         assertThat(jdbcTemplate.queryForList("SELECT setting_key FROM sn_core.app_setting ORDER BY setting_key", String.class))
-            .containsExactly("cash.limit_per_agent", "golive.business_date", "golive.group_date",
+            .containsExactly("cash.limit_per_agent", "centre.default_max_members", "centre.default_min_members",
+                "golive.business_date", "golive.group_date",
                 "pipeline.tele_max_attempts",
                 "receipt.bounce_charge", "receipt.bounce_window_days", "receipt.reversal_window_days",
                 "report.email_alert_recipients", "report.email_allowed_domains", "report.email_max_retries",
