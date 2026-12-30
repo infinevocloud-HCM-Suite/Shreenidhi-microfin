@@ -366,7 +366,7 @@ class BusinessFileCopySupport {
         }
         String u = raw.trim().toUpperCase(Locale.ROOT);
         return switch (u) {
-            case "BORROWER_PHOTO", "PHOTO", "APPLICANT_PHOTO" -> new MappedLoanFileType(null, "PHOTO");
+            case "BORROWER_PHOTO" -> new MappedLoanFileType(null, "PHOTO");
             case "AADHAR" -> new MappedLoanFileType(null, "AADHAAR");
             case "PAN" -> new MappedLoanFileType(null, "PAN");
             case "ADDRESS_PROOF_FILE" -> new MappedLoanFileType(null, "ADDRESS_PROOF");
