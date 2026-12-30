@@ -272,7 +272,7 @@ public class CentreService {
             throw new ConflictException("CENTRE_NOT_ACTIVE", "Members can only be added to an ACTIVE centre");
         }
         Member member = memberRepository.findById(req.memberId())
-            .orElseThrow(() -> new NotFoundException("MEMBER_NOT_FOUND", "Member not found"));
+            .orElseThrow(() -> NotFoundException.withCode("MEMBER_NOT_FOUND", "Member not found"));
 
         if (!Objects.equals(member.getBranchId(), centre.getBranchId())) {
             throw new RuleViolationException("BRANCH_MISMATCH", "Member belongs to a different branch");
@@ -312,7 +312,7 @@ public class CentreService {
         DataScopes.filter(CentrePermissions.MANAGE_MEMBERS).assertBranch(centre.getBranchId());
 
         CentreMember active = centreMemberRepository.findByCentreIdAndMemberIdAndLeftOnIsNull(id, memberId)
-            .orElseThrow(() -> new NotFoundException("MEMBER_NOT_IN_CENTRE", "Member is not active in this centre"));
+            .orElseThrow(() -> NotFoundException.withCode("MEMBER_NOT_IN_CENTRE", "Member is not active in this centre"));
 
         if (groupLoanAccountRepository.countByBorrowerIdAndStatusIn(memberId, BLOCKING_LOAN_STATUSES) > 0) {
             throw new ConflictException("MEMBER_HAS_ACTIVE_LOAN",
@@ -354,7 +354,7 @@ public class CentreService {
             target = activeMembers.stream()
                 .filter(cm -> Objects.equals(cm.getMemberId(), req.memberId()))
                 .findFirst()
-                .orElseThrow(() -> new NotFoundException("MEMBER_NOT_IN_CENTRE",
+                .orElseThrow(() -> NotFoundException.withCode("MEMBER_NOT_IN_CENTRE",
                     "Member is not active in this centre"));
         }
 
@@ -418,11 +418,11 @@ public class CentreService {
     public CentreSizeRequestRow approveSizeRequest(Long requestId, CentreSizeRequestDecision req) {
         Long actorId = CurrentUsers.require().userId();
         CentreSizeRequest lookup = sizeRequestRepository.findById(requestId)
-            .orElseThrow(() -> new NotFoundException("SIZE_REQUEST_NOT_FOUND", "Size request not found"));
+            .orElseThrow(() -> NotFoundException.withCode("SIZE_REQUEST_NOT_FOUND", "Size request not found"));
         Centre centre = lockCentre(lookup.getCentreId());
         DataScopes.filter(CentrePermissions.SIZE_APPROVE).assertBranch(centre.getBranchId());
         CentreSizeRequest sizeReq = sizeRequestRepository.findByIdForUpdate(requestId)
-            .orElseThrow(() -> new NotFoundException("SIZE_REQUEST_NOT_FOUND", "Size request not found"));
+            .orElseThrow(() -> NotFoundException.withCode("SIZE_REQUEST_NOT_FOUND", "Size request not found"));
 
         if (sizeReq.getStatus() != SizeRequestStatus.PENDING) {
             throw new ConflictException("SIZE_REQUEST_ALREADY_DECIDED", "Size request has already been decided");
@@ -451,11 +451,11 @@ public class CentreService {
     public CentreSizeRequestRow rejectSizeRequest(Long requestId, CentreSizeRequestDecision req) {
         Long actorId = CurrentUsers.require().userId();
         CentreSizeRequest lookup = sizeRequestRepository.findById(requestId)
-            .orElseThrow(() -> new NotFoundException("SIZE_REQUEST_NOT_FOUND", "Size request not found"));
+            .orElseThrow(() -> NotFoundException.withCode("SIZE_REQUEST_NOT_FOUND", "Size request not found"));
         Centre centre = lockCentre(lookup.getCentreId());
         DataScopes.filter(CentrePermissions.SIZE_APPROVE).assertBranch(centre.getBranchId());
         CentreSizeRequest sizeReq = sizeRequestRepository.findByIdForUpdate(requestId)
-            .orElseThrow(() -> new NotFoundException("SIZE_REQUEST_NOT_FOUND", "Size request not found"));
+            .orElseThrow(() -> NotFoundException.withCode("SIZE_REQUEST_NOT_FOUND", "Size request not found"));
 
         if (sizeReq.getStatus() != SizeRequestStatus.PENDING) {
             throw new ConflictException("SIZE_REQUEST_ALREADY_DECIDED", "Size request has already been decided");
@@ -478,7 +478,7 @@ public class CentreService {
 
     private Centre lockCentre(Long id) {
         return centreRepository.findByIdForUpdate(id)
-            .orElseThrow(() -> new NotFoundException("CENTRE_NOT_FOUND", "Centre not found"));
+            .orElseThrow(() -> NotFoundException.withCode("CENTRE_NOT_FOUND", "Centre not found"));
     }
 
     private CentreSizeRequestRow mapSingleSizeRequest(CentreSizeRequest saved, Centre centre) {

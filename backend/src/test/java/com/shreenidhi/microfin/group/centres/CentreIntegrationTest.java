@@ -168,9 +168,13 @@ class CentreIntegrationTest {
     }
 
     @Test // I1
-    void migrationV31SeedsPermissionsSettingsMenuAndAllEndpointsEnforce403() throws Exception {
+    void migrationV34SeedsPermissionsSettingsMenuAndAllEndpointsEnforce403() throws Exception {
         List<Map<String, Object>> perms = appJdbc.queryForList(
             "SELECT code, sort_order FROM sn_core.permission WHERE code LIKE 'centre.%' ORDER BY sort_order");
+        List<Map<String, Object>> settings = appJdbc.queryForList(
+            "SELECT setting_key, setting_value FROM sn_core.app_setting WHERE setting_key LIKE 'centre.%' ORDER BY setting_key");
+        assertThat(settings).extracting(r -> r.get("setting_key") + "=" + r.get("setting_value"))
+            .containsExactly("centre.default_max_members=10", "centre.default_min_members=1");
         assertThat(perms).extracting(r -> r.get("code")).containsExactly(
             "centre.view", "centre.create", "centre.edit", "centre.members.manage",
             "centre.size.request", "centre.size.approve", "centre.hold");
@@ -254,7 +258,13 @@ class CentreIntegrationTest {
                 .content("""
                     {"name":"Stale","meetingDay":"MON","version":0}
                     """))
-            .andExpect(status().isConflict());
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("STALE_VERSION"));
+
+        // Unknown centre -> 404 CENTRE_NOT_FOUND
+        mockMvc.perform(get("/api/group/centres/{id}", 999_999L).with(authentication(admin)))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("CENTRE_NOT_FOUND"));
 
         // Change agent -> AGENT_UNCHANGED, ineligible agent, then closes old row & opens new row + audit_log
         mockMvc.perform(post("/api/group/centres/{id}/agent", centreId).with(authentication(admin))
@@ -315,7 +325,21 @@ class CentreIntegrationTest {
         mockMvc.perform(post("/api/group/centres/{id}/members", centre1).with(authentication(admin))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"memberId\":" + wrongBranch.getId() + "}"))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("BRANCH_MISMATCH"));
+
+        // Not a member of this centre -> 404 MEMBER_NOT_IN_CENTRE (remove and leader)
+        mockMvc.perform(post("/api/group/centres/{id}/members/{mid}/remove", centre1, wrongBranch.getId())
+                .with(authentication(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Not here\"}"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("MEMBER_NOT_IN_CENTRE"));
+        mockMvc.perform(put("/api/group/centres/{id}/leader", centre1).with(authentication(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"memberId\":" + wrongBranch.getId() + "}"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("MEMBER_NOT_IN_CENTRE"));
 
         // Add m1 and m2
         mockMvc.perform(post("/api/group/centres/{id}/members", centre1).with(authentication(admin))
@@ -498,6 +522,13 @@ class CentreIntegrationTest {
             .andExpect(status().isCreated())
             .andReturn();
         long rejectReqId = objectMapper.readTree(rejectCreate.getResponse().getContentAsString()).path("id").asLong();
+        mockMvc.perform(post("/api/group/centre-size-requests/{reqId}/reject", rejectReqId)
+                .with(authentication(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+            .andExpect(jsonPath("$.errors[0].code").value("REMARKS_REQUIRED"));
         mockMvc.perform(post("/api/group/centre-size-requests/{reqId}/reject", rejectReqId)
                 .with(authentication(admin))
                 .contentType(MediaType.APPLICATION_JSON)

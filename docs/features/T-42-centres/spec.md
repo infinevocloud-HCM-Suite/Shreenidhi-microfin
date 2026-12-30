@@ -58,7 +58,7 @@ centre bulk collection sheet (T-53), copying legacy centres/members (T-14), movi
 5. A new centre starts `status = ACTIVE`.
 6. Editing a centre (`PUT /api/group/centres/{id}`, `centre.edit`) updates `name`, `meetingDay`, `meetingTime`,
    `meetingPlace`, and `minMembers` (must remain `<= maxMembers` and `>= 1`). `maxMembers` is **not**
-   directly editable on `PUT /{id}` once created — increases go through `centre_size_request` (rules 20–24).
+   directly editable on `PUT /{id}` once created — increases go through `centre_size_request` (rules 20–23).
    `PUT /{id}` checks `centre.version` (`409 CONFLICT` on stale version).
 7. Status transitions (`PUT /api/group/centres/{id}/status`, `centre.edit`):
    - `ACTIVE` ↔ `INACTIVE` allowed at any time; setting the same status is refused (`STATUS_UNCHANGED`, 400).
@@ -96,12 +96,12 @@ centre bulk collection sheet (T-53), copying legacy centres/members (T-14), movi
     (`CENTRE_FULL`, 409). The service locks the `centre` row (`FOR UPDATE`) before counting active members and
     inserting `centre_member` (`joined_on = today`, `left_on = NULL`, `is_leader = 0`).
 16. **Removing a member** (`POST /api/group/centres/{id}/members/{memberId}/remove`, `centre.members.manage`):
-    - Requires `leaveReason` (5–200 chars).
+    - Requires `reason` (5–200 chars).
     - Refused if the member is not currently active in this centre (`MEMBER_NOT_IN_CENTRE`, 404).
     - Refused if the member has any group loan in `ACTIVE`, `OVERDUE`, or `NPA` status
       (`MEMBER_HAS_ACTIVE_LOAN`, 409), or an open `member_loan_application` in `IN_PROGRESS` or `APPROVED`
       status (`MEMBER_HAS_OPEN_APPLICATION`, 409).
-    - Sets `left_on = today`, `leave_reason = leaveReason`, and `is_leader = 0`.
+    - Sets `left_on = today`, `leave_reason = reason`, and `is_leader = 0`.
 17. **Leader designation** (`PUT /api/group/centres/{id}/leader`, `centre.members.manage`):
     - A centre has **at most one** active leader (`centre_member.is_leader = 1` with `left_on IS NULL`).
     - Setting `memberId` as leader requires that `memberId` is an active member of this centre
@@ -171,12 +171,12 @@ changes are required in T-42.
 | `sn_group.centre_agent` | Existing (T-54 V26) | `id`, `centre_id`, `agent_user_id`, `start_date`, `end_date`, `reason`, `open_centre_id` (generated U), `migrated_from`, audit cols |
 | `sn_group.centre_member` | Existing (T-54 V26) | `id`, `centre_id`, `member_id`, `is_leader`, `joined_on`, `left_on`, `leave_reason`, `active_member_id` (generated U), `migrated_from`, `version`, audit cols |
 | `sn_group.centre_size_request` | Existing (T-54 V26) | `id`, `centre_id`, `current_size`, `requested_size`, `reason`, `status`, `requested_by`, `requested_at`, `decided_by`, `decided_at`, `decision_remarks`, `pending_centre_id` (generated U), `migrated_from`, `version`, audit cols |
-| `sn_core.permission` | New rows (V33) | 7 permissions (`centre.view`, `centre.create`, `centre.edit`, `centre.members.manage`, `centre.size.request`, `centre.size.approve`, `centre.hold`), `ADMIN` grants |
-| `sn_core.app_setting` | New rows (V33) | `centre.default_min_members` (`1`), `centre.default_max_members` (`10`) |
-| `sn_core.menu_item` | New row (V33) | `centres` (`/app/group/centres`, `GROUP`, `sort_order = 320`) |
+| `sn_core.permission` | New rows (V34) | 7 permissions (`centre.view`, `centre.create`, `centre.edit`, `centre.members.manage`, `centre.size.request`, `centre.size.approve`, `centre.hold`), `ADMIN` grants |
+| `sn_core.app_setting` | New rows (V34) | `centre.default_min_members` (`1`), `centre.default_max_members` (`10`) |
+| `sn_core.menu_item` | New row (V34) | `centres` (`/app/group/centres`, `GROUP`, `sort_order = 320`) |
 
 ```sql
--- backend/src/main/resources/db/migration/V33__T-42_group_centre_permissions_menu.sql
+-- backend/src/main/resources/db/migration/V34__T-42_group_centre_permissions_menu.sql
 -- T-42: permissions, ADMIN grants, default size settings, and menu item for group centres.
 -- Tables sn_group.centre, centre_agent, centre_member, centre_size_request already exist from V26 (T-54).
 SET @now = CURRENT_TIMESTAMP(3);
@@ -231,7 +231,7 @@ SELECT 'centres', 'ITEM', NULL, 'menu.centres', 'Centres', '/app/group/centres',
 | `CentrePermissions` | `group.centres` | New | `@PermissionDef` constants for all 7 `centre.*` codes |
 | `CentreService`, `CentreQueryService`, `CentreReadService`, `CentreScope` | `group.centres` | New | Transactional write, paged/detail read, cross-module read port, OWN scope predicate |
 | `MemberScope` | `group.members` | Changed | Extend `own(ScopeFilter)` to include active members in centres currently held by `userId` |
-| `StaffReadService` | `core.identity` | Changed | Add `holdsPermissionInBranch(Long userId, LoanType loanType, String permissionCode, Long branchId)` |
+| `StaffReadService` | `core.identity` | Changed | Add `holdsPermissionInBranch(Long userId, LoanType loanType, String permissionCode, Long branchId)` and `activeHoldersInBranch(LoanType, String permissionCode, Long branchId)` (eligible-agents list) |
 | Request/Response DTOs | `group.centres.api` | New | `CentreCreateRequest`, `CentreUpdateRequest`, `CentreStatusRequest`, `CentreAgentChangeRequest`, `CentreAddMemberRequest`, `CentreRemoveMemberRequest`, `CentreLeaderRequest`, `CentreSizeRequestCreate`, `CentreSizeRequestDecision`, `CentreListRow`, `CentreDetailResponse`, `CentreMemberRow`, `CentreAgentHistoryRow`, `CentreSizeRequestRow` |
 
 ## 7. Endpoints
@@ -261,7 +261,7 @@ Acting user always comes from `CurrentUsers.require()`, never from the request p
      (falling back to `app_setting`).
    - Generate `centre_number` via `NumberGenerator.next(CENTRE, GROUP, branchId, today)`.
    - Save `Centre` (`status = ACTIVE`) and initial `CentreAgent` (`startDate = today`, `endDate = NULL`).
-   - Write `audit_log` (`CREATE`).
+   - Write `audit_log` (`INSERT`).
 2. **Change agent (`@Transactional`):**
    - Lock `Centre` (`FOR UPDATE`), check branch scope (`centre.edit`), reject if `CLOSED` or same agent.
    - Verify new `agentUserId` eligibility in `centre.branchId`.
@@ -360,4 +360,4 @@ Data impact: none on `sn_group.centre*` tables (created in V26).
 - `app_setting` keys `centre.default_min_members` (1) and `centre.default_max_members` (10) provide the default bounds when creating a centre if not overridden in the request.
 
 ## 15. Open questions
-- None. (`centre.hold` is seeded on `ADMIN` only in V33; owner confirmed 2026-12-29.)
+- None. (`centre.hold` is seeded on `ADMIN` only in V34; owner confirmed 2026-12-29.)

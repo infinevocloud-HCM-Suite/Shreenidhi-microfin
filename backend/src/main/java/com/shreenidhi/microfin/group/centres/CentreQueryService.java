@@ -158,7 +158,7 @@ public class CentreQueryService {
         Centre centre = centreRepository.findOne(
                 ScopeSpecifications.<Centre>of(scope, "branchId", CentreScope::own)
                     .and((root, query, cb) -> cb.equal(root.get("id"), id)))
-            .orElseThrow(() -> new NotFoundException("CENTRE_NOT_FOUND", "Centre not found"));
+            .orElseThrow(() -> NotFoundException.withCode("CENTRE_NOT_FOUND", "Centre not found"));
 
         return buildDetail(centre);
     }
