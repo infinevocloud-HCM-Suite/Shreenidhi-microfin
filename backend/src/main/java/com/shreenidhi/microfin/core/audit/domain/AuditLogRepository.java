@@ -29,4 +29,20 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
         @Param("rowId") Long rowId,
         Pageable pageable
     );
+
+    @Query("""
+        select distinct a.rowId from AuditLog a
+        where a.schemaName = :schemaName
+          and a.tableName = :tableName
+          and a.action = :action
+          and a.userId = :userId
+          and a.rowId in :rowIds
+        """)
+    List<Long> findActedRowIds(
+        @Param("schemaName") String schemaName,
+        @Param("tableName") String tableName,
+        @Param("action") AuditAction action,
+        @Param("userId") Long userId,
+        @Param("rowIds") Collection<Long> rowIds
+    );
 }

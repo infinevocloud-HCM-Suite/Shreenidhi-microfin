@@ -33,7 +33,10 @@ import type { FilterField } from '../../../shared/filters/types';
 import { useFilterParams } from '../../../shared/filters/useFilterParams';
 import { useMyBranches } from '../../../shared/filters/useMyBranches';
 import { formatDate, formatMoney } from '../../../shared/format';
+import { useSelector } from 'react-redux';
+import type { RootState } from '../../../app/store';
 import { Can } from '../../core/auth/Can';
+import { GroupPipelineView } from '../../group/pipeline/GroupPipelineView';
 import { ApplicationDetailDrawer } from './ApplicationDetailDrawer';
 import { ApplyStageForm } from './ApplyStageForm';
 import { pipelineApi } from './pipelineApi';
@@ -46,6 +49,14 @@ import type {
 } from './types';
 
 export function PipelinePage() {
+  const workspace = useSelector((s: RootState) => s.auth.workspace);
+  if (workspace === 'GROUP') {
+    return <GroupPipelineView />;
+  }
+  return <BusinessPipelineView />;
+}
+
+function BusinessPipelineView() {
   const { t } = useTranslation(['pipeline', 'errors']);
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down('md'));

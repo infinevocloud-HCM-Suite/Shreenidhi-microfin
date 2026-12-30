@@ -6,12 +6,16 @@ import com.shreenidhi.microfin.common.security.JobActor;
 import com.shreenidhi.microfin.common.text.Mask;
 import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.common.web.RequestIdFilter;
+import com.shreenidhi.microfin.core.audit.domain.AuditAction;
 import com.shreenidhi.microfin.core.audit.domain.AuditLog;
 import com.shreenidhi.microfin.core.audit.domain.AuditLogRepository;
 import java.time.Clock;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
@@ -59,6 +63,16 @@ public class AuditLogService {
         entry.setRequestId(MDC.get(RequestIdFilter.MDC_KEY));
 
         auditLogRepository.save(entry);
+    }
+
+    /** Returns the subset of {@code rowIds} that {@code userId} has viewed via {@link AuditAction#FILE_VIEW}. */
+    @Transactional(readOnly = true)
+    public Set<Long> viewedRowIds(String schemaName, String tableName, Collection<Long> rowIds, Long userId) {
+        if (rowIds == null || rowIds.isEmpty() || userId == null) {
+            return Set.of();
+        }
+        return new HashSet<>(auditLogRepository.findActedRowIds(
+            schemaName, tableName, AuditAction.FILE_VIEW, userId, rowIds));
     }
 
     private String serializeAndMask(Object value) {
