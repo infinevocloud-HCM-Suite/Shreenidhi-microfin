@@ -13,15 +13,15 @@ Working days count Monday to Saturday.
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 8 |
+| NOT-STARTED | 7 |
 | SPEC-DRAFT | 1 |
 | APPROVED | 1 |
 | IN-BUILD | 3 |
-| MERGED | 37 |
+| MERGED | 38 |
 | ABANDONED | 9 |
 | **Total** | **59** |
 
-Progress: 304 of 380 estimated days merged (80%).
+Progress: 312 of 380 estimated days merged (82%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
@@ -32,7 +32,7 @@ Progress: 304 of 380 estimated days merged (80%).
 | Dropped | 9 | 0 | 0 | 0 |
 | E. Polish | 1 | 1 | 0 | 1 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
-| F. Group loans | 7 | 1 | 2 | 48 |
+| F. Group loans | 7 | 2 | 1 | 48 |
 | G. Later | 4 | 3 | 0 | 18 |
 <!-- summary:end -->
 
@@ -85,7 +85,7 @@ Progress: 304 of 380 estimated days merged (80%).
 | T-53 | Group centre collection sheet (B5): bulk collection per centre | Group | Medium | F. Group loans | L | 8 | T-42, T-20 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new (owner 2026-12-22, moved out of T-20) |
 | T-43 | Group application, documents, tele-verification with attempts | Group | High | F. Group loans | L | 8 | T-42, T-47 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs; the group loan_account link to the application is also in T-54, no ALTER needed here |
 | T-44 | Group fee and disbursement on meeting day; schedule by frequency | Group | High | F. Group loans | M | 4 | T-43, T-09, T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
-| T-14 | Copy group loans and members; comparison | Group | High | F. Group loans | L | 8 | T-45, T-54; decision 9 | IN-BUILD | Mohit | S Banerjee (owner) | 2026-12-23 | 2026-12-24 | #115 | 2026-12-29 |  |  | 1 | smaller: no nightly job; copies into the T-54 tables (schema first, owner 2026-12-23); copy order: members, applications, then loan accounts (links enforced by T-54); developer Mohit (owner 2026-12-23, first Aishwariya); depends on T-45 and T-54 only, since T-54 creates the group tables that T-42 and T-44 used to provide; spec [T-14](features/T-14-group-migration/spec.md) drafted 2026-12-23 against the approved, unmerged T-45 and T-54; no Flyway, no endpoint; open questions answered by the owner 2026-12-23; **Part 1 merged 2026-12-29 (PR #115)**: `03b-group-masters` step, `--loan-type`, normalisers, fixtures, N1-N3/N5/N6, built by Mohit; owner review 2026-12-29: 0 LARGE, SMALL fixed in session (rule 4/6/7 assertions, `CENTRE_SKIPPED` vs `MISSING_CENTRE`, skipped agent and defaulted remark listed, KNOWN_GAPS 64), CI all green; Part 2 (`04b-group-loans-replay`, preflight and compare group parts, G1-G11, N4) unblocked by T-45 Part B; stays IN-BUILD until Part 2 merges |
+| T-14 | Copy group loans and members; comparison | Group | High | F. Group loans | L | 8 | T-45, T-54; decision 9 | MERGED | Mohit | S Banerjee (owner) | 2026-12-23 | 2026-12-24 | #115, #125 | 2026-12-29 | 2026-12-30 |  | 2 | smaller: no nightly job; copies into the T-54 tables (schema first, owner 2026-12-23); copy order: members, applications, then loan accounts (links enforced by T-54); developer Mohit (owner 2026-12-23, first Aishwariya); depends on T-45 and T-54 only, since T-54 creates the group tables that T-42 and T-44 used to provide; spec [T-14](features/T-14-group-migration/spec.md) drafted 2026-12-23 against the approved, unmerged T-45 and T-54; no Flyway, no endpoint; open questions answered by the owner 2026-12-23; **Part 1 merged 2026-12-29 (PR #115)**: `03b-group-masters` step, `--loan-type`, normalisers, fixtures, N1-N3/N5/N6, built by Mohit; owner review 2026-12-29: 0 LARGE, SMALL fixed in session (rule 4/6/7 assertions, `CENTRE_SKIPPED` vs `MISSING_CENTRE`, skipped agent and defaulted remark listed, KNOWN_GAPS 64), CI all green; **Part 2 merged 2026-12-30 (PR #125)**: `04b-group-loans-replay` (`group.migration` under the `migration` profile, `app.migration.scope=group`), shared `common.migration` / `ledger.migration` helpers, preflight and compare group parts, G1-G11, N4-N6, built by Mohit; owner review round 1 (2026-12-29) sent back 10 items (missing columns, `common -> ledger` imports, rule 18 outstanding and book totals, fully-paid status, rule 10 non-disbursed apps, §10 edge tests, duplicate open application, preflight stop, docs), all fixed by the developer; round 2 (2026-12-30): 1 LARGE (receiptless `loan_collection` and stray foreclosure untested) and 7 SMALL fixed in session by the owner (`STAFF_UNMAPPED` assertion, `BL_PRODUCT_MISSING` kept, `FORECLOSURE_EXTRA` listed, compare foreclosure filter and EMI split for receiptless loans, preflight stops unless `--loan-type business`, KNOWN_GAPS 71, spec §4 row 8), CI all green |
 | T-31b | Group switch | Group | High | F. Group loans | M | 4 | T-41 to T-14 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
 | T-40 | Forgot password by email link | Both | Low | G. Later | S | 2 | T-01 | MERGED | Sarthak | S Banerjee (owner) | 2026-12-28 | 2026-12-28 | #123 | 2026-12-29 | 2026-12-29 |  | 1 | spec approved by the owner inside the build session 2026-12-28 (never went through `/approve`; the owner confirmed proceeding at review 2026-12-29); built in one commit; review 2026-12-29: migration V29 → V32, audit/used_at/revoked assertions, P4 missing-token test, Kannada strings, `APP_PUBLIC_BASE_URL` documented; merged #123 2026-12-29 |
 | T-48 | Receipt to customer by SMS or WhatsApp via outbox | Both | Low | G. Later | M | 4 | T-08, T-26 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new |
@@ -125,7 +125,7 @@ are not counted against the developer. Read the figures with the ticket mix in m
 | Biren | 0 | 5 | 24 | 13 | 185% | 0.2 | 1.4 | 0 | 0 |
 | Krushna | 0 | 2 | 12 | 4 | 300% | 0.0 | 1.0 | 0 | 0 |
 | Krushna Sonalkar | 0 | 5 | 44 | 17 | 259% | 0.6 | 1.4 | 0 | 0 |
-| Mohit | 2 | 1 | 1 | 5 | 20% | 0.0 | 0.0 | 0 | 0 |
+| Mohit | 1 | 2 | 9 | 11 | 82% | 0.0 | 1.0 | 0 | 0 |
 | S Banerjee | 0 | 0 | 0 | - | - | - | - | 0 | 0 |
 | Sarthak | 1 | 10 | 76 | 20 | 380% | 0.3 | 1.4 | 0 | 0 |
 | Sayeed | 0 | 7 | 81 | 13 | 623% | 0.1 | 1.0 | 0 | 0 |
