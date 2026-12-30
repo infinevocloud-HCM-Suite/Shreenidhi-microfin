@@ -141,7 +141,7 @@ public class OutboxRowProcessor {
         } catch (RuntimeException ex) {
             int nextAttempts = row.getAttempts() + 1;
             row.setAttempts(nextAttempts);
-            String safeErr = formatSafeError(ex);
+            String safeErr = formatSafeMessageError(ex);
             row.setLastError(safeErr);
             long maxRetries = Math.max(0L, Math.min(appSettings.getLong(SETTING_SMS_MAX_RETRIES), 20L));
             long delayMinutes = Math.max(1L, Math.min(appSettings.getLong(SETTING_SMS_RETRY_DELAY), 1440L));
@@ -209,17 +209,25 @@ public class OutboxRowProcessor {
     }
 
     public static String formatSafeError(Throwable ex) {
+        return formatSafeError(ex, "SMTP");
+    }
+
+    public static String formatSafeMessageError(Throwable ex) {
+        return formatSafeError(ex, "HTTP");
+    }
+
+    private static String formatSafeError(Throwable ex, String codeLabel) {
         if (ex == null) {
             return "UnknownError";
         }
         Throwable root = ex;
-        String smtpCode = null;
+        String statusCode = null;
         while (root != null) {
             String msg = root.getMessage();
-            if (msg != null && smtpCode == null) {
+            if (msg != null && statusCode == null) {
                 Matcher m = SMTP_CODE_PATTERN.matcher(msg);
                 if (m.find()) {
-                    smtpCode = m.group(1);
+                    statusCode = m.group(1);
                 }
             }
             if (root.getCause() == null || root.getCause() == root) {
@@ -228,7 +236,7 @@ public class OutboxRowProcessor {
             root = root.getCause();
         }
         String className = root.getClass().getSimpleName();
-        String summary = smtpCode != null ? className + " SMTP " + smtpCode : className;
+        String summary = statusCode != null ? className + " " + codeLabel + " " + statusCode : className;
         return summary.length() > MAX_ERROR_LEN ? summary.substring(0, MAX_ERROR_LEN) : summary;
     }
 

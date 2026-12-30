@@ -306,6 +306,23 @@ class ReceiptMessageIntegrationTest {
                     """))
             .andExpect(status().isUnprocessableEntity())
             .andExpect(jsonPath("$.code").value("BORROWER_PHONE_INVALID"));
+
+        // Invalid channel (EMAIL) and unsupported language -> 400 Bad Request
+        mockMvc.perform(post("/api/receipts/{id}/messages", bizReceipt.getId())
+                .with(authentication(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"channel":"EMAIL","language":"en"}
+                    """))
+            .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/receipts/{id}/messages", bizReceipt.getId())
+                .with(authentication(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"channel":"SMS","language":"fr"}
+                    """))
+            .andExpect(status().isBadRequest());
     }
 
     @Test // I8, I9
@@ -332,13 +349,18 @@ class ReceiptMessageIntegrationTest {
         int dispatched = outboxDispatchJob.dispatchBatch();
         assertThat(dispatched).isEqualTo(2);
 
-        mockMvc.perform(get("/api/receipts/{id}/messages", newReceiptId)
+        String rawPhone = migrateJdbc.queryForObject(
+            "SELECT phone FROM sn_business.customer WHERE id = ?", String.class, customer1Id);
+        MvcResult listRes = mockMvc.perform(get("/api/receipts/{id}/messages", newReceiptId)
                 .with(authentication(actor)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(2))
             .andExpect(jsonPath("$[0].status").value("SENT"))
             .andExpect(jsonPath("$[1].status").value("SENT"))
-            .andExpect(jsonPath("$[0].maskedRecipient").value(org.hamcrest.Matchers.startsWith("******")));
+            .andExpect(jsonPath("$[0].maskedRecipient").value(org.hamcrest.Matchers.startsWith("******")))
+            .andExpect(jsonPath("$[1].maskedRecipient").value(org.hamcrest.Matchers.startsWith("******")))
+            .andReturn();
+        assertThat(listRes.getResponse().getContentAsString()).doesNotContain(rawPhone);
 
         // I9: missing/invalid phone does not roll back receipt posting
         migrateJdbc.update(
@@ -360,6 +382,7 @@ class ReceiptMessageIntegrationTest {
 
     @Test // I10
     void isolatesMessagesByWorkspaceReceiptKey() throws Exception {
+        assertThat(bizReceipt.getId()).isEqualTo(grpReceipt.getId());
         Authentication bizAdmin = auth(staff1.getId(), LoanType.BUSINESS, Set.of(branch1.getId()),
             Map.of(
                 CollectionPermissions.COLLECTION_VIEW, DataScope.ALL,
@@ -400,6 +423,8 @@ class ReceiptMessageIntegrationTest {
             migrateJdbc.update("DELETE FROM " + schema + ".loan_status_history");
             migrateJdbc.update("DELETE FROM " + schema + ".loan_account");
         }
+        migrateJdbc.execute("ALTER TABLE sn_business.loan_receipt AUTO_INCREMENT = 1");
+        migrateJdbc.execute("ALTER TABLE sn_group.loan_receipt AUTO_INCREMENT = 1");
         migrateJdbc.update("DELETE FROM sn_business.application_file");
         migrateJdbc.update("DELETE FROM sn_business.guarantor");
         migrateJdbc.update("DELETE FROM sn_business.guarantor_lock");

@@ -72,6 +72,8 @@ class OutboxRowProcessorMessageTest {
         assertThat(retryRow.getSendAfter()).isEqualTo(AppTime.now(FIXED_CLOCK).plusMinutes(15));
         assertThat(retryRow.getLastError())
             .contains("IllegalStateException")
+            .contains("HTTP 503")
+            .doesNotContain("SMTP")
             .doesNotContain("9876543210");
 
         NotificationOutbox exhaustedRow = sampleRow(2);
@@ -81,6 +83,8 @@ class OutboxRowProcessorMessageTest {
         assertThat(exhaustedRow.getAttempts()).isEqualTo(3);
         assertThat(exhaustedRow.getLastError())
             .contains("IllegalStateException")
+            .contains("HTTP 503")
+            .doesNotContain("SMTP")
             .doesNotContain("9876543210");
     }
 
