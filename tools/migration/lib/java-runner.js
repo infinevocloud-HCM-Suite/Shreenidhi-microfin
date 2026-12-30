@@ -2,7 +2,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
-const { REPO_ROOT, StepError } = require('./db');
+const { REPO_ROOT, MIGRATION_ROOT, StepError } = require('./db');
+
+/** Local rehearsal FileStore (T-29 rule 18): `tools/migration/work/files`, git-ignored, removed by `01-restore`. */
+const REHEARSAL_FILE_STORE_DIR = path.join(MIGRATION_ROOT, 'work', 'files');
 
 function findPackagedJar(backendDir) {
   const targetDir = path.join(backendDir, 'target');
@@ -48,7 +51,7 @@ function runJavaStreaming(cmd, args, cwd, env, logPattern) {
   });
 }
 
-async function launchMigrationRunner(cfg, scope, logPattern) {
+async function launchMigrationRunner(cfg, scope, logPattern, extraArgs = []) {
   const backendDir = path.join(REPO_ROOT, 'backend');
   const childEnv = {
     ...process.env,
@@ -61,14 +64,17 @@ async function launchMigrationRunner(cfg, scope, logPattern) {
     SPRING_PROFILES_ACTIVE: 'migration',
     APP_MIGRATION_SCOPE: scope,
     APP_JWT_SECRET: process.env.APP_JWT_SECRET || crypto.randomBytes(48).toString('base64'),
-    FILE_STORE_SIGNING_KEY: process.env.FILE_STORE_SIGNING_KEY || crypto.randomBytes(24).toString('hex')
+    FILE_STORE_SIGNING_KEY: process.env.FILE_STORE_SIGNING_KEY || crypto.randomBytes(24).toString('hex'),
+    // T-29 rule 18: a local rehearsal stores files under the git-ignored work folder, cleared by 01-restore.
+    FILE_STORE_DIR: process.env.FILE_STORE_DIR || REHEARSAL_FILE_STORE_DIR
   };
 
+  const allArgs = ['--spring.profiles.active=migration', `--app.migration.scope=${scope}`, ...extraArgs];
   const jarPath = findPackagedJar(backendDir);
   if (jarPath) {
     await runJavaStreaming(
       'java',
-      ['-jar', jarPath, '--spring.profiles.active=migration', `--app.migration.scope=${scope}`],
+      ['-jar', jarPath, ...allArgs],
       backendDir,
       childEnv,
       logPattern
@@ -77,7 +83,7 @@ async function launchMigrationRunner(cfg, scope, logPattern) {
     await runJavaStreaming(
       'cmd.exe',
       ['/c', 'mvnw.cmd', '-o', '-q', 'spring-boot:run', '-Dspring-boot.run.profiles=migration',
-        `-Dspring-boot.run.arguments=--app.migration.scope=${scope}`],
+        `-Dspring-boot.run.arguments=${allArgs.join(' ')}`],
       backendDir,
       childEnv,
       logPattern
@@ -86,7 +92,7 @@ async function launchMigrationRunner(cfg, scope, logPattern) {
     await runJavaStreaming(
       './mvnw',
       ['-o', '-q', 'spring-boot:run', '-Dspring-boot.run.profiles=migration',
-        `-Dspring-boot.run.arguments=--app.migration.scope=${scope}`],
+        `-Dspring-boot.run.arguments=${allArgs.join(' ')}`],
       backendDir,
       childEnv,
       logPattern
@@ -94,4 +100,4 @@ async function launchMigrationRunner(cfg, scope, logPattern) {
   }
 }
 
-module.exports = { findPackagedJar, launchMigrationRunner };
+module.exports = { findPackagedJar, launchMigrationRunner, REHEARSAL_FILE_STORE_DIR };
