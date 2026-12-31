@@ -17,7 +17,9 @@ import com.shreenidhi.microfin.core.identity.StaffReadService;
 import com.shreenidhi.microfin.core.masters.BranchReadService;
 import com.shreenidhi.microfin.core.numbers.NumberGenerator;
 import com.shreenidhi.microfin.core.numbers.domain.NumberKind;
+import com.shreenidhi.microfin.core.pipeline.ApplicationStatus;
 import com.shreenidhi.microfin.core.settings.AppSettings;
+import com.shreenidhi.microfin.group.applications.domain.GroupApplicationRepository;
 import com.shreenidhi.microfin.group.centres.api.CentreAddMemberRequest;
 import com.shreenidhi.microfin.group.centres.api.CentreAgentChangeRequest;
 import com.shreenidhi.microfin.group.centres.api.CentreCreateRequest;
@@ -44,7 +46,6 @@ import com.shreenidhi.microfin.group.members.domain.MemberRepository;
 import com.shreenidhi.microfin.group.members.domain.MemberStatus;
 import com.shreenidhi.microfin.ledger.domain.LoanStatus;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAccountRepository;
-import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -69,6 +70,8 @@ public class CentreService {
     private static final String SETTING_MAX_MEMBERS = "centre.default_max_members";
     private static final Set<LoanStatus> BLOCKING_LOAN_STATUSES = EnumSet.of(
         LoanStatus.ACTIVE, LoanStatus.OVERDUE, LoanStatus.NPA);
+    private static final Set<ApplicationStatus> OPEN_APP_STATUSES = EnumSet.of(
+        ApplicationStatus.IN_PROGRESS, ApplicationStatus.APPROVED);
 
     private final CentreRepository centreRepository;
     private final CentreAgentRepository centreAgentRepository;
@@ -76,6 +79,7 @@ public class CentreService {
     private final CentreSizeRequestRepository sizeRequestRepository;
     private final MemberRepository memberRepository;
     private final GroupLoanAccountRepository groupLoanAccountRepository;
+    private final GroupApplicationRepository groupApplicationRepository;
     private final BranchReadService branchReadService;
     private final StaffReadService staffReadService;
     private final AppSettings appSettings;
@@ -83,7 +87,6 @@ public class CentreService {
     private final AuditLogService auditLogService;
     private final CentreQueryService queryService;
     private final Clock clock;
-    private final EntityManager entityManager;
 
     @Transactional
     public CentreDetailResponse create(CentreCreateRequest req) {
@@ -318,12 +321,7 @@ public class CentreService {
             throw new ConflictException("MEMBER_HAS_ACTIVE_LOAN",
                 "Member has an active, overdue, or NPA loan and cannot leave the centre");
         }
-        Number openApps = (Number) entityManager.createNativeQuery(
-                "SELECT COUNT(*) FROM sn_group.member_loan_application "
-                    + "WHERE member_id = :memberId AND status IN ('IN_PROGRESS', 'APPROVED')")
-            .setParameter("memberId", memberId)
-            .getSingleResult();
-        if (openApps != null && openApps.longValue() > 0) {
+        if (groupApplicationRepository.existsByMemberIdAndStatusIn(memberId, OPEN_APP_STATUSES)) {
             throw new ConflictException("MEMBER_HAS_OPEN_APPLICATION",
                 "Member has an open loan application and cannot leave the centre");
         }

@@ -8,8 +8,11 @@ import com.shreenidhi.microfin.group.centres.domain.CentreMemberRepository;
 import com.shreenidhi.microfin.group.centres.domain.CentreRepository;
 import com.shreenidhi.microfin.group.centres.domain.CentreStatus;
 import com.shreenidhi.microfin.group.centres.domain.MeetingDay;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -72,6 +75,19 @@ public class CentreReadService {
         return centreRepository.findById(centreId)
             .map(c -> new CentreSummary(c.getId(), c.getCentreNumber(), c.getName(),
                 c.getBranchId(), c.getMeetingDay(), c.getStatus()));
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, CentreSummary> summariesOf(Collection<Long> centreIds) {
+        if (centreIds == null || centreIds.isEmpty()) {
+            return Map.of();
+        }
+        return centreRepository.findAllById(centreIds).stream()
+            .collect(Collectors.toMap(
+                Centre::getId,
+                c -> new CentreSummary(c.getId(), c.getCentreNumber(), c.getName(),
+                    c.getBranchId(), c.getMeetingDay(), c.getStatus()),
+                (a, b) -> a));
     }
 
     /** Lightweight centre summary for downstream group modules. */

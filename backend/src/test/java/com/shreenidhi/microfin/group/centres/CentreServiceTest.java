@@ -20,6 +20,7 @@ import com.shreenidhi.microfin.core.identity.StaffReadService;
 import com.shreenidhi.microfin.core.masters.BranchReadService;
 import com.shreenidhi.microfin.core.numbers.NumberGenerator;
 import com.shreenidhi.microfin.core.settings.AppSettings;
+import com.shreenidhi.microfin.group.applications.domain.GroupApplicationRepository;
 import com.shreenidhi.microfin.group.centres.api.CentreCreateRequest;
 import com.shreenidhi.microfin.group.centres.api.CentreSizeRequestCreate;
 import com.shreenidhi.microfin.group.centres.api.CentreSizeRequestDecision;
@@ -35,7 +36,6 @@ import com.shreenidhi.microfin.group.centres.domain.MeetingDay;
 import com.shreenidhi.microfin.group.centres.domain.SizeRequestStatus;
 import com.shreenidhi.microfin.group.members.domain.MemberRepository;
 import com.shreenidhi.microfin.ledger.domain.group.GroupLoanAccountRepository;
-import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -77,8 +77,9 @@ class CentreServiceTest {
 
         service = new CentreService(
             centreRepository, centreAgentRepository, centreMemberRepository, sizeRequestRepository,
-            memberRepository, groupLoanAccountRepository, branchReadService, staffReadService,
-            appSettings, numberGenerator, auditLogService, queryService, clock, mock(EntityManager.class));
+            memberRepository, groupLoanAccountRepository, mock(GroupApplicationRepository.class),
+            branchReadService, staffReadService,
+            appSettings, numberGenerator, auditLogService, queryService, clock);
 
         AccessClaims claims = new AccessClaims(10L, LoanType.GROUP, Set.of(1L), Map.of(
             CentrePermissions.CREATE, DataScope.BRANCH,
