@@ -15,12 +15,11 @@ Working days count Monday to Saturday.
 | --- | --- |
 | NOT-STARTED | 6 |
 | APPROVED | 1 |
-| IN-BUILD | 1 |
-| MERGED | 44 |
+| MERGED | 45 |
 | ABANDONED | 9 |
 | **Total** | **61** |
 
-Progress: 352 of 396 estimated days merged (89%).
+Progress: 356 of 396 estimated days merged (90%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
@@ -32,7 +31,7 @@ Progress: 352 of 396 estimated days merged (89%).
 | E. Polish | 1 | 1 | 0 | 1 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
 | F. Group loans | 8 | 4 | 0 | 56 |
-| G. Later | 4 | 3 | 1 | 18 |
+| G. Later | 4 | 4 | 0 | 18 |
 <!-- summary:end -->
 
 ## Tickets
@@ -89,7 +88,7 @@ Progress: 352 of 396 estimated days merged (89%).
 | T-14 | Copy group loans and members; comparison | Group | High | F. Group loans | L | 8 | T-45, T-54; decision 9 | MERGED | Mohit | S Banerjee (owner) | 2026-12-23 | 2026-12-24 | #115, #125 | 2026-12-29 | 2026-12-30 |  | 2 | smaller: no nightly job; copies into the T-54 tables (schema first, owner 2026-12-23); copy order: members, applications, then loan accounts (links enforced by T-54); developer Mohit (owner 2026-12-23, first Aishwariya); depends on T-45 and T-54 only, since T-54 creates the group tables that T-42 and T-44 used to provide; spec [T-14](features/T-14-group-migration/spec.md) drafted 2026-12-23 against the approved, unmerged T-45 and T-54; no Flyway, no endpoint; open questions answered by the owner 2026-12-23; **Part 1 merged 2026-12-29 (PR #115)**: `03b-group-masters` step, `--loan-type`, normalisers, fixtures, N1-N3/N5/N6, built by Mohit; owner review 2026-12-29: 0 LARGE, SMALL fixed in session (rule 4/6/7 assertions, `CENTRE_SKIPPED` vs `MISSING_CENTRE`, skipped agent and defaulted remark listed, KNOWN_GAPS 64), CI all green; **Part 2 merged 2026-12-30 (PR #125)**: `04b-group-loans-replay` (`group.migration` under the `migration` profile, `app.migration.scope=group`), shared `common.migration` / `ledger.migration` helpers, preflight and compare group parts, G1-G11, N4-N6, built by Mohit; owner review round 1 (2026-12-29) sent back 10 items (missing columns, `common -> ledger` imports, rule 18 outstanding and book totals, fully-paid status, rule 10 non-disbursed apps, §10 edge tests, duplicate open application, preflight stop, docs), all fixed by the developer; round 2 (2026-12-30): 1 LARGE (receiptless `loan_collection` and stray foreclosure untested) and 7 SMALL fixed in session by the owner (`STAFF_UNMAPPED` assertion, `BL_PRODUCT_MISSING` kept, `FORECLOSURE_EXTRA` listed, compare foreclosure filter and EMI split for receiptless loans, preflight stops unless `--loan-type business`, KNOWN_GAPS 71, spec §4 row 8), CI all green |
 | T-31b | Group switch | Group | High | F. Group loans | M | 4 | T-41 to T-14 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
 | T-40 | Forgot password by email link | Both | Low | G. Later | S | 2 | T-01 | MERGED | Sarthak | S Banerjee (owner) | 2026-12-28 | 2026-12-28 | #123 | 2026-12-29 | 2026-12-29 |  | 1 | spec approved by the owner inside the build session 2026-12-28 (never went through `/approve`; the owner confirmed proceeding at review 2026-12-29); built in one commit; review 2026-12-29: migration V29 → V32, audit/used_at/revoked assertions, P4 missing-token test, Kannada strings, `APP_PUBLIC_BASE_URL` documented; merged #123 2026-12-29 |
-| T-48 | Receipt to customer by SMS or WhatsApp via outbox | Both | Low | G. Later | M | 4 | T-08, T-26 | IN-BUILD |  |  | 2026-12-30 | 2026-12-30 |  |  |  |  |  | new; spec [T-48](features/T-48-receipt-sms-whatsapp/spec.md) drafted and approved 2026-12-30 |
+| T-48 | Receipt to customer by SMS or WhatsApp via outbox | Both | Low | G. Later | M | 4 | T-08, T-26 | MERGED |  | S Banerjee (owner) | 2026-12-30 | 2026-12-30 | #146 | 2026-12-31 | 2026-12-31 | 1 | 1 | new; spec [T-48](features/T-48-receipt-sms-whatsapp/spec.md) drafted and approved 2026-12-30 (spec branch never fast-forwarded to main; carried by the feature PR); built on the side branch, PR #146 opened by the owner as the merge vehicle; owner review 2026-12-31: 0 LARGE, SMALL fixed in session (listener guard so no lookup failure rolls back a receipt, I4 mask assertions, E1 control clicks, stale-response guard), plus CI fallout fixed (older receipt-page specs mock the messages call, `ReportScheduleAndMail` I10 and settings seed test updated, dispatch reads `payload_json` leniently); migration V38 → V39 after T-53; KNOWN_GAPS 75 (preview text drift), 76 (gateway adapter); merged 2026-12-31 |
 | T-49 | Kannada and per-user language | Both | Low | G. Later | M | 4 | T-00 | MERGED | Krushna | S Banerjee (owner) | 2026-12-28 | 2026-12-28 | #118 | 2026-12-29 | 2026-12-29 |  | 1 | new; spec [T-49](features/T-49-kannada-user-language/spec.md) drafted and approved 2026-12-28; review 2026-12-29: migration V27 → V31 (three merges to develop in between), Kannada files for members/reports/landing, E4 revert test; merged #118 2026-12-29 |
 | T-50 | Offline collection queue on the phone | Both | Low | G. Later | L | 8 | T-20 | MERGED | Krushna | S Banerjee (owner) | 2026-12-28 | 2026-12-28 | #121 | 2026-12-29 | 2026-12-29 |  | 1 | new; spec [T-50](features/T-50-offline-collection-queue/spec.md) approved 2026-12-28 (on the feature branch, not via /approve); frontend-only, no Flyway, no endpoint: IndexedDB dues/payment-mode cache and FIFO single-flight receipt queue reusing the T-08 `requestId`; built on side branch, owner review 2026-12-29: no LARGE, SMALL fixed in session (mid-pass enqueue rerun, SYNCING recovery, unfiltered dues cache, FAILED in banner amount, E2E-3 race); PR #121 opened by the owner as merge vehicle, CI all green, merged 2026-12-29; manual M1 (APK airplane mode) pending until the release smoke test |
 | T-51 | Join the shared platform network: Container Apps in `snet-sn-cae`, private endpoints, shared Front Door | Core | Medium | D. Migration and Azure | M | 4 | T-28, T-30 | APPROVED |  |  | 2026-12-15 |  |  |  |  |  |  | new (owner 2026-12-14, decisions P-3, P-3b); needs the shared production network; spec [T-51](features/T-51-shared-platform-network/spec.md) drafted 2026-12-14 and approved 2026-12-15 (owner OK) against the APPROVED (unmerged) T-28/T-30 specs; T-28 (PR #84) and T-30 (PR #87) are now merged; build waits only for the shared platform network |

@@ -67,6 +67,7 @@ flowchart LR
 | Database | MySQL 8.4, one server, three schemas | Same server allows joins between `sn_core` and a loan schema |
 | Files | Private file storage behind one `FileStore` interface, with `FileUploadService` (magic-byte sniffing, 50 MP/size checks, EXIF upright + GPS strip + JPEG ≤ 1 MB compression) and `FileLinks` / `FileViewController` signed 5-min links _(T-25)_ | `app.files.store` (`FILE_STORE_KIND`) picks one store: local folder (`LocalFileStore`) in development, tests and CI; private Azure Blob (`BlobFileStore`, container `loan-docs` in `stsndocsprod`, signed in with managed identity `id-sn-app-prod`, no key or SAS) in production. Browsers only ever get the app's signed link, the app streams the blob _(T-29)_ |
 | Email | One `Mailer` interface (**Proposed**); legacy uses Brevo | Development logs the mail instead of sending it |
+| SMS / WhatsApp | One `MessageSender` port in `common.messaging` (`supports(channel)`, `send(OutboundMessage)`), rows in `sn_core.notification_outbox`; `LoggingMessageSender` until a gateway is chosen, `MessagingStartupValidator` fails startup on an unknown provider _(T-48)_ | Development logs the masked recipient instead of sending |
 | Scheduled jobs | Inside the backend, with a lock and a run log | Safe when two copies of the app run during a release |
 
 One app, not microservices: one team, one database server, and money postings that must be one database
