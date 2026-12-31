@@ -13,13 +13,13 @@ Working days count Monday to Saturday.
 
 | Status | Tickets |
 | --- | --- |
-| NOT-STARTED | 5 |
-| APPROVED | 2 |
+| NOT-STARTED | 4 |
+| APPROVED | 3 |
 | MERGED | 45 |
 | ABANDONED | 9 |
 | **Total** | **61** |
 
-Progress: 356 of 396 estimated days merged (90%).
+Progress: 356 of 398 estimated days merged (89%).
 
 | Phase | Tickets | Merged | In progress | Est. days |
 | --- | --- | --- | --- | --- |
@@ -30,7 +30,7 @@ Progress: 356 of 396 estimated days merged (90%).
 | Dropped | 9 | 0 | 0 | 0 |
 | E. Polish | 1 | 1 | 0 | 1 |
 | E. Business go-live | 1 | 0 | 0 | 4 |
-| F. Group loans | 8 | 4 | 1 | 56 |
+| F. Group loans | 8 | 4 | 2 | 58 |
 | G. Later | 4 | 4 | 0 | 18 |
 <!-- summary:end -->
 
@@ -84,7 +84,7 @@ Progress: 356 of 396 estimated days merged (90%).
 | T-53 | Group centre collection sheet (B5): bulk collection per centre | Group | Medium | F. Group loans | L | 8 | T-42, T-20 | MERGED | Mohit | S Banerjee (owner) | 2026-12-31 | 2026-12-30 | #144 | 2026-12-31 | 2026-12-31 |  | 1 | new (owner 2026-12-22, moved out of T-20); spec [T-53](features/T-53-centre-collection-sheet/spec.md) drafted 2026-12-30 by Mohit, spec and code reviewed together and spec approved by the owner 2026-12-31; Flyway V38; owner review 2026-12-31: 0 LARGE, 7 SMALL fixed in session (replay test data, spec §6/§7, non-reversal predicate on closed-today loans, row highlight colour, test gaps U1/I3/I6/P4/P5/P6, KNOWN_GAPS 74); merged 2026-12-31 (PR #144), docs-sync 2026-12-31 |
 | T-59 | Group loan: penalty and interest after the loan end date (post-maturity): same `After loan end date` settings on the group product, `maturity_status` + `overdue_since` on the member loan, one `POST_MATURITY` charge per loan per month after the ₹5/₹10/₹300 slab stops, badge and filter on Penalty List, Loan Details and Collection Sheet, manual % penalty, settle-with-waiver with audit row | Group | Medium | F. Group loans | L | 8 | T-58, T-44, T-53, T-10 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new (owner 2026-12-31); brief [T-59](features/T-59-group-post-maturity-penalty/brief.html) (owner's section-wise guide, 9 areas, shared rules and 6 decisions); shares settings, charge type and job step with T-58 through `ledger.penalty` (business and group packages never import each other); group legacy slab rules are untested (be-gl) |
 | T-43 | Group application, documents, tele-verification with attempts | Group | High | F. Group loans | L | 8 | T-42, T-47 | APPROVED |  | S Banerjee (owner) | 2026-12-31 |  |  |  |  |  |  | new; spec [T-43](features/T-43-group-application/spec.md) approved 2026-12-30, revised and re-approved 2026-12-31 after the review of branch `e5138f63` (draft/submit design, 400 vs 409, test coverage, i18n): owner chose a fresh build against the revision, the old branch is superseded; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only the `loan-pipeline` menu widening (next free V<n>, V40 as of 2026-12-31); the group loan_account link to the application is also in T-54, no ALTER needed here |
-| T-44 | Group fee and disbursement on meeting day; schedule by frequency | Group | High | F. Group loans | M | 4 | T-43, T-09, T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
+| T-44 | Group fee and disbursement on meeting day; schedule by frequency | Group | High | F. Group loans | L | 6 | T-43, T-09, T-08 | APPROVED |  | S Banerjee (owner) | 2026-12-31 |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): spec [T-44](features/T-44-group-fee-disbursement/spec.md) drafted and approved 2026-12-31 against the approved, unmerged T-43 spec (owner exception): grown 2026-12-31: processing fees of both loan types posted to the ledger when paid (one small Flyway, next free V<n>); build only after T-43 is merged and spec §14.1 is rechecked |
 | T-14 | Copy group loans and members; comparison | Group | High | F. Group loans | L | 8 | T-45, T-54; decision 9 | MERGED | Mohit | S Banerjee (owner) | 2026-12-23 | 2026-12-24 | #115, #125 | 2026-12-29 | 2026-12-30 |  | 2 | smaller: no nightly job; copies into the T-54 tables (schema first, owner 2026-12-23); copy order: members, applications, then loan accounts (links enforced by T-54); developer Mohit (owner 2026-12-23, first Aishwariya); depends on T-45 and T-54 only, since T-54 creates the group tables that T-42 and T-44 used to provide; spec [T-14](features/T-14-group-migration/spec.md) drafted 2026-12-23 against the approved, unmerged T-45 and T-54; no Flyway, no endpoint; open questions answered by the owner 2026-12-23; **Part 1 merged 2026-12-29 (PR #115)**: `03b-group-masters` step, `--loan-type`, normalisers, fixtures, N1-N3/N5/N6, built by Mohit; owner review 2026-12-29: 0 LARGE, SMALL fixed in session (rule 4/6/7 assertions, `CENTRE_SKIPPED` vs `MISSING_CENTRE`, skipped agent and defaulted remark listed, KNOWN_GAPS 64), CI all green; **Part 2 merged 2026-12-30 (PR #125)**: `04b-group-loans-replay` (`group.migration` under the `migration` profile, `app.migration.scope=group`), shared `common.migration` / `ledger.migration` helpers, preflight and compare group parts, G1-G11, N4-N6, built by Mohit; owner review round 1 (2026-12-29) sent back 10 items (missing columns, `common -> ledger` imports, rule 18 outstanding and book totals, fully-paid status, rule 10 non-disbursed apps, §10 edge tests, duplicate open application, preflight stop, docs), all fixed by the developer; round 2 (2026-12-30): 1 LARGE (receiptless `loan_collection` and stray foreclosure untested) and 7 SMALL fixed in session by the owner (`STAFF_UNMAPPED` assertion, `BL_PRODUCT_MISSING` kept, `FORECLOSURE_EXTRA` listed, compare foreclosure filter and EMI split for receiptless loans, preflight stops unless `--loan-type business`, KNOWN_GAPS 71, spec §4 row 8), CI all green |
 | T-31b | Group switch | Group | High | F. Group loans | M | 4 | T-41 to T-14 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
 | T-40 | Forgot password by email link | Both | Low | G. Later | S | 2 | T-01 | MERGED | Sarthak | S Banerjee (owner) | 2026-12-28 | 2026-12-28 | #123 | 2026-12-29 | 2026-12-29 |  | 1 | spec approved by the owner inside the build session 2026-12-28 (never went through `/approve`; the owner confirmed proceeding at review 2026-12-29); built in one commit; review 2026-12-29: migration V29 → V32, audit/used_at/revoked assertions, P4 missing-token test, Kannada strings, `APP_PUBLIC_BASE_URL` documented; merged #123 2026-12-29 |

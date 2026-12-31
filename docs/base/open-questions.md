@@ -37,6 +37,8 @@ first: they shape the database or the money rules.
 | O3 Android app | **As legacy:** Capacitor wrap, APK downloaded from the web portal, same app id, HTTPS only |
 | Trials (Q9) | Migration trials on the owner's local machine from a restored dump, run from the IDE |
 | N3, N4, N5, N7, Q8 | Private files from the start; business first; copy every loan; final copy by a named person over VPN or jump box; release only after approval |
+| P8, P9 fee and amount, group loans (2026-12-31) | **As T-35:** GST from the product, other % and waive by permission; fee collected separately; disbursed amount never above sanctioned, lower only with permission (T-44) |
+| S3, S4, S5 meeting day, group loans (2026-12-31) | Disburse on the centre's meeting day (any day for `DAILY`); monthly EMI on the **same nth weekday**; back-dating to a past meeting day within the product limit, never future (T-44) |
 
 ## 1. Interest, EMI and rounding
 
