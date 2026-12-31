@@ -179,6 +179,9 @@ class CentreCollectionControllerIntegrationTest {
                 "UPDATE sn_core.app_setting SET setting_value = ? WHERE setting_key = 'cash.limit_per_agent'",
                 originalCashLimit);
         }
+        if (grpProdId != null) {
+            jdbc.update("UPDATE sn_core.loan_product SET backdate_limit_days = 0 WHERE id = ?", grpProdId);
+        }
         cleanAll();
     }
 
@@ -585,6 +588,8 @@ class CentreCollectionControllerIntegrationTest {
         addMember(centre.getId(), m3, false);
         GroupLoanAccount loanC = createGroupLoan("G01-B03", m3, centre.getId(), branch1.getId(), LoanStatus.ACTIVE);
         saveInst(loanC.getId(), 1, TODAY.minusDays(1), "400.00", "0.00", InstallmentStatus.PENDING);
+        // The seeded group product allows no back-dating; a 1-day receipt needs a product limit of at least 1 day
+        jdbc.update("UPDATE sn_core.loan_product SET backdate_limit_days = 7 WHERE id = ?", grpProdId);
 
         String backdateBody = """
             {
