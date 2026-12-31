@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shreenidhi Finance — Business Loan: Penalty After Loan End Date (Section-Wise Guide)</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 10mm;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #0f172a;
+      background: #f1f5f9;
+      line-height: 1.5;
+      font-size: 13.5px;
+    }
+
+    .topbar {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #ffffff;
+      padding: 24px 24px 18px;
+      border-bottom: 4px solid #3b82f6;
+    }
+
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    .brand-tag {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 13.5px;
+      color: #dbeafe;
+      max-width: 860px;
+    }
+
+    .print-bar {
+      float: right;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #ffffff;
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .nav-tabs {
+      background: #ffffff;
+      border-bottom: 1px solid #cbd5e1;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    }
+
+    .nav-tabs-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      gap: 8px;
+      padding: 10px 24px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+      color: #ffffff;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 20px auto 50px;
+      padding: 0 24px;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .highlight-banner {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-left: 5px solid #2563eb;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      color: #1e3a8a;
+    }
+
+    /* Section Jump Bar */
+    .jump-bar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .jump-link {
+      text-decoration: none;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #1e293b;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .jump-link:hover {
+      background: #dbeafe;
+      border-color: #93c5fd;
+      color: #1d4ed8;
+    }
+
+    /* Each Row Section Card */
+    .section-card {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      overflow: hidden;
+      margin-bottom: 22px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      page-break-inside: avoid;
+    }
+
+    .section-head {
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 13px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .section-head-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sec-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: #1d4ed8;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .sec-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .sec-kind {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .kind-screen { background: #dbeafe; color: #1e40af; }
+    .kind-db { background: #f3e8ff; color: #6b21a8; }
+    .kind-job { background: #fef3c7; color: #92400e; }
+
+    .section-body {
+      padding: 16px 18px;
+    }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 880px) {
+      .compare-grid { grid-template-columns: 1fr; }
+    }
+
+    .pane {
+      border-radius: 11px;
+      border: 1px solid #e2e8f0;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .pane-old { border-color: #fecaca; }
+    .pane-new { border-color: #86efac; }
+
+    .pane-hdr {
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .pane-old .pane-hdr { background: #fef2f2; color: #b91c1c; border-bottom: 1px solid #fecaca; }
+    .pane-new .pane-hdr { background: #f0fdf4; color: #15803d; border-bottom: 1px solid #bbf7d0; }
+
+    .pane-content {
+      padding: 12px;
+      font-size: 12.5px;
+    }
+
+    /* Mini Screen Wireframes */
+    .ui-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #ffffff;
+      margin-bottom: 10px;
+    }
+
+    .ui-bar {
+      background: #1e293b;
+      color: #ffffff;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .ui-inner {
+      padding: 10px;
+    }
+
+    .ui-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .ui-field {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 5px 8px;
+      background: #f8fafc;
+    }
+
+    .ui-field.new-hl {
+      border: 1.5px solid #22c55e;
+      background: #f0fdf4;
+    }
+
+    .ui-lbl { font-size: 10px; color: #64748b; font-weight: 700; }
+    .ui-val { font-size: 12px; color: #0f172a; font-weight: 700; margin-top: 1px; }
+
+    .ui-btn {
+      display: inline-block;
+      margin-top: 8px;
+      background: #1d4ed8;
+      color: #ffffff;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .explain-box {
+      margin-top: 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid #3b82f6;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      color: #334155;
+    }
+
+    .explain-box strong { color: #0f172a; }
+
+    code {
+      font-family: Consolas, Monaco, "Courier New", monospace;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 1px 4px;
+      font-size: 11.5px;
+      color: #0f172a;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .pill-red { background: #fee2e2; color: #b91c1c; }
+    .pill-amber { background: #fef3c7; color: #92400e; }
+    .pill-green { background: #dcfce7; color: #166534; }
+    .pill-blue { background: #dbeafe; color: #1e40af; }
+    .pill-purple { background: #f3e8ff; color: #6b21a8; }
+    .pill-slate { background: #e2e8f0; color: #334155; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 6px;
+    }
+
+    th {
+      background: #f1f5f9;
+      color: #0f172a;
+      text-align: left;
+      padding: 7px 8px;
+      border: 1px solid #e2e8f0;
+      font-weight: 700;
+    }
+
+    td {
+      padding: 7px 8px;
+      border: 1px solid #e2e8f0;
+      color: #334155;
+      vertical-align: top;
+    }
+
+    td.new-col, th.new-col {
+      background: #f0fdf4 !important;
+      border-color: #86efac;
+    }
+
+    .click-path {
+      display: inline-block;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    /* Simulator */
+    .card {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+
+    .sim-controls {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin: 12px 0;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 820px) {
+      .sim-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .sim-field label { display: block; font-size: 11px; font-weight: 700; color: #475569; margin-bottom: 4px; }
+    .sim-field select, .sim-field input {
+      width: 100%; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12.5px; background: #fff;
+    }
+
+    .sim-kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 820px) {
+      .sim-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .kpi-mini {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .kpi-mini .k-label { font-size: 11px; color: #64748b; }
+    .kpi-mini .k-val { font-size: 17px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+
+    @media print {
+      .nav-tabs, .print-bar, .jump-bar, .sim-controls { display: none !important; }
+      .tab-panel { display: block !important; }
+      body { background: #ffffff; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="print-bar" onclick="window.print()">Print / Save PDF</button>
+      <div class="brand-tag">Shreenidhi Finance • Business Loan</div>
+      <h1>Penalty After Loan End Date — Section-by-Section Visual Guide</h1>
+      <p class="subtitle">
+        Shows every single Business Loan screen, database table, and job row-by-row: <strong>what exists previously</strong> vs <strong>what is newly added</strong>, with real examples and click paths.
+      </p>
+    </div>
+  </header>
+
+  <nav class="nav-tabs">
+    <div class="nav-tabs-inner">
+      <button class="tab-btn active" onclick="showTab('sections', this)">1. Section-Wise Screens &amp; Tables (All 10 Areas)</button>
+      <button class="tab-btn" onclick="showTab('calculator', this)">2. Live Interactive Example (Ramesh Loan)</button>
+      <button class="tab-btn" onclick="showTab('decisions', this)">3. 6 Client Decisions to Confirm</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <!-- ==================== TAB 1: ALL 7 SECTIONS ==================== -->
+    <section id="tab-sections" class="tab-panel active">
+      <div class="highlight-banner">
+        <strong>Core Design Rule:</strong> Loans past their end date stay <code>status = ACTIVE</code>, so existing collection lists, agent allocations, and dashboards keep working with zero disruption. A new flag <code>maturity_status</code> marks the loan overdue after its end date.
+      </div>
+
+      <div class="jump-bar">
+        <a class="jump-link" href="#sec-1">1. Loan Settings Screen</a>
+        <a class="jump-link" href="#sec-2">2. Collections Screen</a>
+        <a class="jump-link" href="#sec-3">3. Agent Collection Screen</a>
+        <a class="jump-link" href="#sec-4">4. loan_settings Table</a>
+        <a class="jump-link" href="#sec-5">5. loan_schedule Table</a>
+        <a class="jump-link" href="#sec-6">6. penalty Table</a>
+        <a class="jump-link" href="#sec-7">7. Monthly Penalty Job</a>
+        <a class="jump-link" href="#sec-8">8. Settlement &amp; Waiver Screen + DB Storage</a>
+        <a class="jump-link" href="#sec-9">9. Edit Penalty Modal (Waived Off Only)</a>
+        <a class="jump-link" href="#sec-10">10. Agent Collect Payment Labels</a>
+      </div>
+
+      <!-- SECTION 1: LOAN SETTINGS SCREEN -->
+      <article id="sec-1" class="section-card">
+        <div class="section-head">
+          <div class="section-head-left">
+            <span class="sec-num">1</span>
+            <span class="sec-title">Loan Settings Screen (<code>/app/loan-settings</code>)</span>
+          </div>
+          <span class="sec-kind kind-screen">UI Screen • Admin</span>
+        </div>
+        <div class="section-body">
+          <div class="click-path">Where to go: Left Menu → Loan Settings → Scroll to "After loan end date" → Click "Save General Settings"</div>
+          <div class="compare-grid">
+            <div class="pane pane-old">
+              <div class="pane-hdr">❌ Previously (Current Screen)</div>
+              <div class="pane-content">
+                <div class="ui-box">
+                  <div class="ui-bar"><span>Loan Settings (Business)</span><span>/loan-settings</span></div>
+                  <div class="ui-inner">
+                    <div class="ui-grid-2">
+                      <div class="ui-field"><div class="ui-lbl">Default Interest Rate</div><div class="ui-val">1.50 %</div></div>
+                      <div class="ui-field"><div class="ui-lbl">Processing Fee</div><div class="ui-val">3.00 %</div></div>
+                      <div class="ui-field"><div class="ui-lbl">Penalty Amount (₹)</div><div class="ui-val">₹500</div></div>
+                      <div class="ui-field"><div class="ui-lbl">Grace Days (0–28)</div><div class="ui-val">5 days</div></div>
+                    </div>
+                    <div style="margin-top:8px;font-size:11px;color:#b91c1c;">
+                      Only 1 penalty setting exists — the same ₹500 applies both during the loan and forever after the end date.
+                    </div>
+                    <span class="ui-btn">Save General Settings</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pane pane-new">
+              <div class="pane-hdr">✅ Newly Added (Proposed Screen)</div>
+              <div class="pane-content">
+                <div class="ui-box">
+                  <div class="ui-bar"><span>Loan Settings (Business)</span><span>/loan-settings</span></div>
+                  <div class="ui-inner">
+                    <div class="ui-grid-2" style="margin-bottom:8px;">
+                      <div class="ui-field"><div class="ui-lbl">In-Tenure Penalty Amount (₹)</div><div class="ui-val">₹500 *(unchanged)*</div></div>
+                      <div class="ui-field"><div class="ui-lbl">Grace Days (0–28)</div><div class="ui-val">5 days *(unchanged)*</div></div>
+                    </div>
+                    <div style="font-size:11px;font-weight:800;color:#15803d;margin-bottom:5px;">+ NEW SECTION: "After loan end date"</div>
+                    <div class="ui-grid-2">
+                      <div class="ui-field new-hl"><div class="ui-lbl">Penalty Mode</div><div class="ui-val">% of Unpaid Principal / Unpaid EMI / Flat ₹ ▾</div></div>
+                      <div class="ui-field new-hl"><div class="ui-lbl">Penalty Value</div><div class="ui-val">1.50 % (or Manual %)</div></div>
+                      <div class="ui-field new-hl"><div class="ui-lbl">After-End Interest Rate</div><div class="ui-val">1.50 % (Monthly / p.a. ▾)</div></div>
+                      <div class="ui-field new-hl"><div class="ui-lbl">After-End Interest Mode</div><div class="ui-val">Simple / Monthly Compound ▾</div></div>
+                      <div class="ui-field new-hl"><div class="ui-lbl">Grace Days (After End Date)</div><div class="ui-val">0–15 days</div></div>
+                      <div class="ui-field new-hl"><div class="ui-lbl">Limit Type &amp; Value</div><div class="ui-val">Max Months: 3 (or % Principal)</div></div>
+                    </div>
+                    <span class="ui-btn">👆 Click: Save General Settings</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="explain-box">
+            <strong>Explanation &amp; Example:</strong> Previously Admin only had one <code>Penalty Amount (₹500)</code> and <code>Grace Days (0–28)</code>. Now <strong>"After loan end date"</strong> lets Admin configure both:
+            <br>• <strong>Post-Maturity Penalty:</strong> e.g. <strong>1.5% of remaining unpaid principal</strong> (<code>₹10,000 × 1.5% = ₹150</code>), stored separately from principal.
+            <br>• <strong>After-End Interest Rate:</strong> e.g. <strong>1.5%/month</strong> using <strong>Simple</strong> (<code>₹150/mo</code>) or <strong>Monthly Compound</strong> (<code>₹150.00 → ₹152.25 → ₹154.53</code>, requires KFS/Compliance sign-off).
+          </div>
+        </div>
+      </article>
+
+      <!-- SECTION 2: COLLECTIONS SCREEN -->
+      <article id="sec-2" class="section-card">
+        <div class="section-head">
+          <div class="section-head-left">
+            <span class="sec-num">2</span>
+            <span class="sec-title">Collections Screen — Penalty Section (<code>/app/collections</code>)</span>
+          </div>
+          <span class="sec-kind kind-screen">UI Screen • Staff / Manager</span>
+        </div>
+        <div class="section-body">
+          <div class="click-path">Where to go: Left Menu → Collections → Open Customer Loan → Penalty Section → Use Filter Dropdown</div>
+          <div class="compare-grid">
+            <div class="pane pane-old">
+              <div class="pane-hdr">❌ Previously (Current Screen)</div>
+              <div class="pane-content">
+                <div class="ui-box">
+                  <div class="ui-bar"><span>Collections — Penalties (Ramesh)</span><span>/collections</span></div>
+                  <div class="ui-inner">
+                    <div style="font-size:12px;font-weight:700;margin-bottom:6px;">Penalties (No badge, no filter)</div>
+                    <table>
+                      <thead>
+                        <tr><th>Period</th><th>Amount</th><th>Status</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td>Sep 2026</td><td>₹500.00</td><td><span class="pill pill-amber">Unpaid</span></td></tr>
+                        <tr><td>Nov 2026</td><td>₹500.00</td><td><span class="pill pill-amber">Unpaid</span></td></tr>
+                      </tbody>
+                    </table>
+                    <div style="margin-top:8px;font-size:11px;color:#b91c1c;">
+                      Staff cannot tell that Ramesh's loan ended on 31-10-2026 or that Nov 2026 is an after-end-date penalty.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pane pane-new">
+              <div class="pane-hdr">✅ Newly Added (Badge, Filter, Manual % &amp; End-Tenure Waiver)</div>
+              <div class="pane-content">
+                <div class="ui-box">
+                  <div class="ui-bar"><span>Collections — Penalties (Ramesh)</span><span>End: 31-10-2026 • Unpaid Prin: ₹10,000</span></div>
+                  <div class="ui-inner">
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+                      <span class="pill pill-red">+ Badge: Overdue since · 2 months</span>
+                      <span style="border:1px solid #22c55e;background:#f0fdf4;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;color:#15803d;">
+                        Filter: All / In Tenure / After End Date ▾
+                      </span>
+                      <span style="background:#1d4ed8;color:#fff;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;">
+                        + Manual % Penalty
+                      </span>
+                    </div>
+                    <table>
+                      <thead>
+                        <tr><th>Period</th><th class="new-col">+ Penalty Type</th><th>Amount</th><th>Status &amp; Action</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td>Sep 2026</td><td class="new-col"><span class="pill pill-slate">In Tenure</span></td><td>₹500.00</td><td><span class="pill pill-amber">Unpaid</span></td></tr>
+                        <tr><td>Nov 2026</td><td class="new-col"><span class="pill pill-purple">After End Date</span></td><td>₹150.00 *(1.5%)*</td><td><span class="pill pill-green">Waived</span> *(Filterable)*</td></tr>
+                        <tr><td>Dec 2026</td><td class="new-col"><span class="pill pill-purple">After End Date</span></td><td>₹150.00 *(Manual)*</td><td><span class="pill pill-amber">Unpaid</span> • [Waive]</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="explain-box">
+            <strong>Explanation, Manual % &amp; Waiver Tracking:</strong>
+            <br>1. <strong>Manual % Entry:</strong> Admin/Manager can click <strong>+ Manual % Penalty</strong> on an overdue loan after end date, type a custom <code>%</code> (e.g. <code>1.5%</code> on ₹10,000 remaining principal = <code>₹150</code>) + reason → saved as <code>POST_MATURITY</code>.
+            <br>2. <strong>End-Tenure Waiver &amp; Identification:</strong> Clicking <strong>Waive</strong> uses the existing waive workflow with reason &amp; audit trail. To find all end-tenure waivers in UI or reports, simply filter <strong><code>Status = Waived</code> + <code>Penalty Type = After End Date (POST_MATURITY)</code></strong>.
+          </div>
+        </div>
+      </article>
+
+      <!-- SECTION 3: AGENT COLLECTION SCREEN -->
+      <article id="sec-3" class="section-card">
+        <div class="section-head">
+          <div class="section-head-left">
+            <span class="sec-num">3</span>
+            <span class="sec-title">Agent Collection Screen (<code>/app/AgentCollection</code>)</span>
+          </div>
+          <span class="sec-kind kind-screen">UI Screen • Field Agent</span>
+        </div>
+        <div class="section-body">
+          <div class="click-path">Where to go: Left Menu → Agent Collection → Customer List / Collect Screen</div>
+          <div class="compare-grid">
+            <div class="pane pane-old">
+              <div class="pane-hdr">❌ Previously (Current Screen)</div>
+              <div class="pane-content">
+                <div class="ui-box">
+                  <div class="ui-bar"><span>Agent Collection</span><span>/AgentCollection</span></div>
+                  <div class="ui-inner">
+                    <table>
+                      <thead><tr><th>Customer</th><th>EMI Due</th><th>Penalty Due</th></tr></thead>
+                      <tbody>
+                        <tr><td>Ramesh Kumar</td><td>₹10,000</td><td>₹1,000</td></tr>
+                        <tr><td>Suresh Das</td><td>₹393</td><td>₹0</td></tr>
+                      </tbody>
+                    </table>
+                    <div style="margin-top:8px;font-size:11px;color:#b91c1c;">
+                      Agent only sees ₹1,000 penalty due — no warning that Ramesh's loan tenure already ended 2 months ago.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pane pane-new">
+              <div class="pane-hdr">✅ Newly Added (Proposed Screen)</div>
+              <div class="pane-content">
+                <div class="ui-box">
+                  <div class="ui-bar"><span>Agent Collection</span><span>/AgentCollection</span></div>
+                  <div class="ui-inner">
+                    <table>
+                      <thead><tr><th>Customer</th><th>EMI Due</th><th>Penalty Due &amp; Badge</th></tr></thead>
+                      <tbody>
+                        <tr>
+                          <td>Ramesh Kumar</td>
+                          <td>₹10,000</td>
+                          <td class="new-col"><strong>₹700</strong><br><span class="pill pill-red">Overdue since · 2 months</span></td>
+                        </tr>
+                        <tr>
+                          <td>Suresh Das</td>
+                          <td>₹393</td>
+                          <td>₹0 <span class="pill pill-green">In Tenure</span></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="explain-box">
+            <strong>Explanation &amp; Example:</strong> Field agents open <code>Agent Collection</code> just like before, and immediately spot post-maturity customers like Ramesh via the red <strong><code>Overdue since · 2 months</code></strong> badge next to <code>Penalty Due</code> so they can prioritize closing overdue loans.
+          </div>
+        </div>
+      </article>
+
+      <!-- SECTION 4: loan_settings TABLE -->
+      <article id="sec-4" class="section-card">
+        <div class="section-head">
+          <div class="section-head-left">
+            <span class="sec-num">4</span>
+            <span class="sec-title"><code>loan_settings</code> Database Table</span>
+          </div>
+          <span class="sec-kind kind-db">Database • Config</span>
+        </div>
+        <div class="section-body">
+          <div class="compare-grid">
+            <div class="pane pane-old">
+              <div class="pane-hdr">❌ Previously (Current Columns)</div>
+              <div class="pane-content">
+                <table>
+                  <thead><tr><th>id</th><th>loan_type</th><th>penalty_amount</th><th>grace_days</th></tr></thead>
+                  <tbody><tr><td>1</td><td>business</td><td>500.00</td><td>5</td></tr></tbody>
+                </table>
+                <div style="margin-top:8px;font-size:11px;color:#64748b;">
+                  Only stores one penalty amount and one grace-days value for everything.
+                </div>
+              </div>
+            </div>
+
+            <div class="pane pane-new">
+              <div class="pane-hdr">✅ Newly Added (Penalty + After-End Interest Columns via Flyway)</div>
+              <div class="pane-content">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Existing</th>
+                      <th class="new-col">post_maturity_penalty_mode / value</th>
+                      <th class="new-col">post_maturity_interest_rate / basis / mode</th>
+                      <th class="new-col">post_maturity_grace_days</th>
+                      <th class="new-col">post_maturity_cap_type / value</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><code>500 / 5</code></td>
+                      <td class="new-col"><code>PERCENT_UNPAID_PRINCIPAL</code> / <code>1.50</code></td>
+                      <td class="new-col"><code>1.50%</code> / <code>MONTHLY</code> / <code>SIMPLE</code> *(or <code>COMPOUND</code>)*</td>
+                      <td class="new-col"><code>0–15</code></td>
+                      <td class="new-col"><code>MAX_MONTHS</code> / <code>3</code></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="explain-box">
+            <strong>Explanation:</strong> Saves whatever Admin enters in <strong>"After loan end date"</strong> on <code>/loan-settings</code>: penalty mode (<code>PERCENT_UNPAID_PRINCIPAL</code>, <code>PERCENT_UNPAID_EMI</code>, or <code>FLAT</code>), value, separate after-end interest rate (<code>MONTHLY</code>/<code>ANNUAL</code> + <code>SIMPLE</code> or <code>COMPOUND</code>), grace days, and stop cap.
+          </div>
+        </div>
+      </article>
+
+      <!-- SECTION 5: loan_schedule TABLE -->
+      <article id="sec-5" class="section-card">
+        <div class="section-head">
+          <div class="section-head-left">
+            <span class="sec-num">5</span>
+            <span class="sec-title"><code>loan_schedule</code> Database Table</span>
+          </div>
+          <span class="sec-kind kind-db">Database • Loan State</span>
+        </div>
+        <div class="section-body">
+          <div class="compare-grid">
+            <div class="pane pane-old">
+              <div class="pane-hdr">❌ Previously (Current Columns)</div>
+              <div class="pane-content">
+                <table>
+                  <thead><tr><th>loan_application_id</th><th>loan_end_date</th><th>status</th></tr></thead>
+                  <tbody><tr><td>108 (Ramesh)</td><td>2026-10-31</td><td><code>ACTIVE</code></td></tr></tbody>
+                </table>
+                <div style="margin-top:8px;font-size:11px;color:#b91c1c;">
+                  Nothing in this row tells you that <code>2026-10-31</code> passed and the customer still owes money.
+                </div>
+              </div>
+            </div>
+
+            <div class="pane pane-new">
+              <div class="pane-hdr">✅ Newly Added (2 New Columns)</div>
+              <div class="pane-content">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>loan_application_id</th>
+                      <th>status *(unchanged)*</th>
+                      <th class="new-col">maturity_status</th>
+                      <th class="new-col">overdue_since</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>108 (Ramesh)</td>
+                      <td><code>ACTIVE</code></td>
+                      <td class="new-col"><span class="pill pill-red">OVERDUE_AFTER_END</span></td>
+                      <td class="new-col"><code>2026-10-31</code></td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div style="margin-top:8px;font-size:11.5px;">
+                  <strong>3 possible values:</strong>
+                  <span class="pill pill-green">IN_TENURE</span> →
+                  <span class="pill pill-red">OVERDUE_AFTER_END</span> →
+                  <span class="pill pill-blue">SETTLED_AFTER_END</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="explain-box">
+            <strong>Explanation &amp; Example:</strong> <code>status</code> stays <code>ACTIVE</code> so dashboards, agent allocation, and collection lists continue working. When Ramesh's loan passes <code>2026-10-31</code> unpaid, <code>maturity_status</code> changes from <code>IN_TENURE</code> to <code>OVERDUE_AFTER_END</code> and <code>overdue_since = 2026-10-31</code> (creating the <code>2 months</code> badge). As soon as Ramesh pays everything off, it flips to <code>SETTLED_AFTER_END</code>.
+          </div>
+        </div>
+      </article>
+
+      <!-- SECTION 6: penalty TABLE -->
+      <article id="sec-6" class="section-card">
+        <div class="section-head">
+          <div class="section-head-left">
+            <span class="sec-num">6</span>
+            <span class="sec-title"><code>penalty</code> Database Table</span>
+          </div>
+          <span class="sec-kind kind-db">Database • Penalty Rows</span>
+        </div>
+        <div class="section-body">
+          <div class="compare-grid">
+            <div class="pane pane-old">
+              <div class="pane-hdr">❌ Previously (Current Columns)</div>
+              <div class="pane-content">
+                <table>
+                  <thead><tr><th>id</th><th>loan_id</th><th>penalty_period</th><th>penalty_amount</th></tr></thead>
+                  <tbody>
+                    <tr><td>111</td><td>108</td><td>2026-09</td><td>₹500.00</td></tr>
+                    <tr><td>301</td><td>108</td><td>2026-11</td><td>₹500.00</td></tr>
+                    <tr><td>402</td><td>108</td><td>2026-12</td><td>₹500.00</td></tr>
+                  </tbody>
+                </table>
+                <div style="margin-top:8px;font-size:11px;color:#b91c1c;">
+                  Every row is flat ₹500 with no type distinguishing during-loan vs after-end-date charges.
+                </div>
+              </div>
+            </div>
+
+            <div class="pane pane-new">
+              <div class="pane-hdr">✅ Newly Added (<code>penalty_type</code> + Waiver &amp; Manual Audit)</div>
+              <div class="pane-content">
+                <table>
+                  <thead><tr><th>id</th><th>loan_id</th><th>period</th><th>amount</th><th>status</th><th class="new-col">+ penalty_type / source</th></tr></thead>
+                  <tbody>
+                    <tr><td>111</td><td>108</td><td>2026-09</td><td>₹500.00</td><td>UNPAID</td><td class="new-col"><span class="pill pill-slate">IN_TENURE</span> *(old row)*</td></tr>
+                    <tr><td>301</td><td>108</td><td>2026-11</td><td>₹150.00</td><td><span class="pill pill-green">WAIVED</span></td><td class="new-col"><span class="pill pill-purple">POST_MATURITY</span> *(Auto 1.5%)*</td></tr>
+                    <tr><td>402</td><td>108</td><td>2026-12</td><td>₹150.00</td><td>UNPAID</td><td class="new-col"><span class="pill pill-purple">POST_MATURITY</span> *(Manual %)*</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="explain-box">
+            <strong>Explanation &amp; How End-Tenure Waivers Are Found:</strong> Every pre-migration row is tagged <code>IN_TENURE</code>. Post-maturity charges (both auto monthly and Admin/Manager manual <code>%</code> on unpaid principal) are stored as separate <code>POST_MATURITY</code> rows — never merged into principal (RBI compliant). Waiving marks <code>status = WAIVED</code> + writes <code>PENALTY_WAIVED</code> in <code>loan_transaction</code> &amp; <code>penalty_history</code>, so querying <code>penalty_type = 'POST_MATURITY' AND status = 'WAIVED'</code> lists every end-tenure waiver cleanly.
+          </div>
+        </div>
+      </article>
+
+      <!-- SECTION 7: MONTHLY PENALTY JOB -->
+      <article id="sec-7" class="section-card">
+        <div class="section-head">
+          <div class="section-head-left">
+            <span class="sec-num">7</span>
+            <span class="sec-title">Monthly Penalty &amp; Post-Maturity Interest Job (Nightly 11:30 PM IST)</span>
+          </div>
+          <span class="sec-kind kind-job">Backend Automation</span>
+        </div>
+        <div class="section-body">
+          <div class="compare-grid">
+            <div class="pane pane-old">
+              <div class="pane-hdr">❌ Previously (Current Job)</div>
+              <div class="pane-content">
+                <div class="ui-box">
+                  <div class="ui-inner">
+                    <p style="margin-bottom:6px;"><strong>1.</strong> Find all <code>ACTIVE</code> loans.</p>
+                    <p style="margin-bottom:6px;"><strong>2.</strong> Compare <code>emi_paid &lt; expected</code> (capped at <code>total_amount</code>).</p>
+                    <p style="margin-bottom:6px;color:#b91c1c;"><strong>3.</strong> Even if <code>loan_end_date</code> passed months ago, blindly adds <strong>₹500</strong> every month with <strong>no grace check, no after-end interest setting, and no stop</strong>.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pane pane-new">
+              <div class="pane-hdr">✅ Newly Added (Smart Post-Maturity Job)</div>
+              <div class="pane-content">
+                <div class="ui-box">
+                  <div class="ui-inner">
+                    <p style="margin-bottom:5px;"><strong>1. During Loan Tenure:</strong> Uses regular ₹500 rule → tags <code>IN_TENURE</code>.</p>
+                    <p style="margin-bottom:5px;"><strong>2. After <code>loan_end_date</code>:</strong> Sets <code>maturity_status = OVERDUE_AFTER_END</code> &amp; <code>overdue_since</code>; waits <code>post_maturity_grace_days</code>.</p>
+                    <p style="margin-bottom:5px;"><strong>3. Penalty Row:</strong> Charges Flat ₹ or <code>%</code> on remaining <strong>unpaid principal</strong> / unpaid EMI → separate <code>POST_MATURITY</code> row (never capitalized).</p>
+                    <p style="margin-bottom:5px;"><strong>4. After-End Interest (if configured):</strong> Calculates <code>Simple</code> or <code>Monthly Compound</code> interest (<code>BigDecimal</code>, scale 2, <code>HALF_UP</code>) separately from penalty.</p>
+                    <p style="color:#15803d;"><strong>5. Stops automatically</strong> when <strong>Paid</strong> (<code>SETTLED_AFTER_END</code>), <strong>CLOSED</strong>, <strong>FORECLOSED</strong>, or <strong>Cap reached</strong>.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="explain-box">
+            <strong>RBI Compliance &amp; Simple vs Compound Example (₹10,000 Unpaid Principal, 1.5%/mo):</strong>
+            <br>• <strong>Simple Interest:</strong> Month 1 = <code>₹150.00</code>, Month 2 = <code>₹150.00</code>, Month 3 = <code>₹150.00</code> (Balance = <code>₹10,450.00</code>) — RBI-safe by default.
+            <br>• <strong>Monthly Compound Interest:</strong> Month 1 = <code>10,000 × 1.5% = ₹150.00</code> (Bal <code>₹10,150.00</code>) → Month 2 = <code>10,150 × 1.5% = ₹152.25</code> (Bal <code>₹10,302.25</code>) → Month 3 = <code>10,302.25 × 1.5% = ₹154.53</code> (Bal <code>₹10,456.78</code>). <em>Requires KFS/Compliance approval; penalties always stay separate and never compound.</em>
+          </div>
+        </div>
+      </article>
+
+      <!-- SECTION 8: SETTLEMENT & END-TENURE WAIVER SCREEN + DB STORAGE -->
+      <article id="sec-8" class="section-card">
+        <div class="section-head">
+          <div class="section-head-left">
+            <span class="sec-num">8</span>
+            <span class="sec-title">Post-Maturity Settlement &amp; Waiver Screen + How Data Stores</span>
+          </div>
+          <span class="sec-kind kind-screen">UI Screen + 4-Table Storage (Separate) • Admin / Manager</span>
+        </div>
+        <div class="section-body">
+          <div class="click-path">Where to go: Collections (/app/collections) → Filter: "Overdue After End Date (Active)" → Click "Settle with Waiver"</div>
+
+          <div class="ui-box" style="margin-bottom:14px;">
+            <div class="ui-bar">
+              <span>Post-Maturity Active Queue (Shows ONLY: Tenure Ended + status = ACTIVE)</span>
+              <span>2 Customers</span>
+            </div>
+            <div class="ui-inner">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Customer (Loan ID)</th>
+                    <th>Loan End Date</th>
+                    <th>Loan Status</th>
+                    <th>Remaining Prin</th>
+                    <th>After-End Int</th>
+                    <th>Total Due</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Ramesh Kumar</strong> (<code>#108</code>)</td>
+                    <td>31-10-2026 <span class="pill pill-red">Overdue · 2 mo</span></td>
+                    <td><span class="pill pill-blue">ACTIVE</span> <span class="pill pill-purple">OVERDUE_AFTER_END</span></td>
+                    <td>₹10,000.00</td>
+                    <td>₹352.00</td>
+                    <td><strong>₹10,352.00</strong></td>
+                    <td><span class="ui-btn" style="margin-top:0;">Settle / Waive</span></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Mahesh Sahoo</strong> (<code>#114</code>)</td>
+                    <td>15-11-2026 <span class="pill pill-red">Overdue · 1 mo</span></td>
+                    <td><span class="pill pill-blue">ACTIVE</span> <span class="pill pill-purple">OVERDUE_AFTER_END</span></td>
+                    <td>₹6,000.00</td>
+                    <td>₹90.00</td>
+                    <td><strong>₹6,090.00</strong></td>
+                    <td><span class="ui-btn" style="margin-top:0;">Settle / Waive</span></td>
+                  </tr>
+                </tbody>
+              </table>
+              <div style="margin-top:6px;font-size:11.5px;color:#475569;">
+                <em>Note:</em> Running loans (<code>IN_TENURE</code>) and already settled loans (<code>CLOSED</code> / <code>SETTLED_AFTER_END</code>) do <strong>not</strong> appear in this list.
+              </div>
+            </div>
+          </div>
+
+          <div class="compare-grid">
+            <div class="pane pane-old">
+              <div class="pane-hdr">❌ Previously (Penalty-Only Waive)</div>
+              <div class="pane-content">
+                <div class="ui-box">
+                  <div class="ui-bar"><span>Penalty Waive Only</span><span>No Principal Settlement</span></div>
+                  <div class="ui-inner">
+                    <p style="margin-bottom:6px;">Suppose Ramesh owes <strong>₹10,000</strong> remaining balance + <strong>₹352</strong> after-end charges (<strong>₹10,352 total</strong>), pays <strong>₹8,000</strong>, and Management wants to waive the remaining <strong>₹2,352</strong>.</p>
+                    <p style="color:#b91c1c;">Previously, clicking <em>Waive</em> only cleared penalty rows (₹352). It could <strong>not</strong> waive the remaining ₹2,000 principal to close the loan.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pane pane-new">
+              <div class="pane-hdr">✅ Newly Added ("Settle with Waiver" Screen)</div>
+              <div class="pane-content">
+                <div class="ui-box">
+                  <div class="ui-bar"><span>Post-Maturity Settlement (Ramesh)</span><span>@PreAuthorize Admin/Manager</span></div>
+                  <div class="ui-inner">
+                    <div class="ui-grid-2" style="margin-bottom:8px;">
+                      <div class="ui-field"><div class="ui-lbl">Remaining Principal Due</div><div class="ui-val">₹10,000.00</div></div>
+                      <div class="ui-field"><div class="ui-lbl">After-End EMIs Due (POST_MATURITY)</div><div class="ui-val">₹352.00 (Mo 1: ₹150, Mo 2: ₹152...)</div></div>
+                      <div class="ui-field new-hl"><div class="ui-lbl">Customer Cash / UPI Paid</div><div class="ui-val">₹8,000.00 (typed)</div></div>
+                      <div class="ui-field new-hl"><div class="ui-lbl">Management Waiver (Auto)</div><div class="ui-val">₹2,352.00</div></div>
+                    </div>
+                    <div style="font-size:11.5px;background:#f0fdf4;border:1px solid #86efac;border-radius:6px;padding:6px 8px;color:#166534;">
+                      <strong>Split Preview:</strong> Waiving <strong>₹352.00</strong> after-end EMIs + <strong>₹2,000.00</strong> remaining principal • <strong>Reason:</strong> Full &amp; final settlement
+                    </div>
+                    <span class="ui-btn">👆 Click: Confirm Settlement &amp; Close Loan</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <h4 style="font-size:13px;font-weight:800;color:#0f172a;margin:14px 0 6px;">How Database Stores This Exact Example (₹10,000 Prin + ₹352 After-End Interest, ₹0 Penalty → Pay ₹8,000 + Waive ₹2,352):</h4>
+          <table>
+            <thead>
+              <tr><th>Table</th><th>Action / When Updated</th><th>Exact Stored Values (₹8,000 Paid + ₹2,352 Waived)</th><th>Why Reports Stay Accurate</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. <code>loan_transaction</code></strong></td>
+                <td>Inserts <code>PAYMENT_ADDED</code> + new <code>SETTLEMENT_WAIVER</code></td>
+                <td>Row A: <code>PAYMENT_ADDED</code>, <code>paid_amount = 8000.00</code><br>Row B: <code>SETTLEMENT_WAIVER</code>, <code>paid_amount = 0.00</code></td>
+                <td>Cash &amp; Agent dashboards sum only <code>PAYMENT_ADDED</code> = exact <strong>₹8,000</strong> cash (never inflated by waiver).</td>
+              </tr>
+              <tr>
+                <td><strong>2. <code>post_maturity_waiver</code></strong> *(New Flyway Table)*</td>
+                <td>Always stores 1 complete settlement audit row</td>
+                <td><code>cash_collected = 8000.00</code>, <code>waived_interest = 352.00</code>, <code>waived_principal = 2000.00</code>, <code>waived_penalty = 0.00</code>, <code>total_waived = 2352.00</code>, <code>approved_by</code> (JWT)</td>
+                <td>Cleanly separates <strong>Interest Waived (₹352)</strong>, <strong>Principal Waived (₹2,000)</strong>, and Penalty Waived without mixing interest into <code>penalty</code> table.</td>
+              </tr>
+              <tr>
+                <td><strong>3. <code>payment_collection</code></strong> *(EMI Table)*</td>
+                <td>Marks <code>POST_MATURITY</code> EMIs waived</td>
+                <td><strong><code>POST_MATURITY</code> EMIs (Mo 1 ₹150, Mo 2 ₹152... = ₹352):</strong> marked <code>collection_status = WAIVED</code></td>
+                <td>After-end EMIs clear cleanly without faking <code>paid_amount</code> on waived rows.</td>
+              </tr>
+              <tr>
+                <td><strong>4. <code>loan_schedule</code></strong> *(Loan Summary)*</td>
+                <td>Zeroes loan balance &amp; closes loan</td>
+                <td><code>total_paid_amount += 8000.00</code>, <code>total_outstanding_amount = 0.00</code>, <code>maturity_status = SETTLED_AFTER_END</code>, <code>status = CLOSED</code></td>
+                <td>Monthly <code>1.5%</code> scheduler stops forever once <code>status = CLOSED</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- SECTION 9: EDIT PENALTY MODAL — WAIVED OFF ONLY -->
+      <article id="sec-9" class="section-card">
+        <div class="section-head">
+          <div class="section-head-left">
+            <span class="sec-num">9</span>
+            <span class="sec-title">Collections Screen — Edit Penalty Modal (<code>Waived Off</code> Only)</span>
+          </div>
+          <span class="sec-kind kind-screen">UI Screen • Single Collection Path Fix</span>
+        </div>
+        <div class="section-body">
+          <div class="click-path">Where to go: Collections (/app/collections) → Open Loan (e.g. Md Samshad #76) → Penalties → Click Edit (✏️)</div>
+          <div class="compare-grid">
+            <div class="pane pane-old">
+              <div class="pane-hdr">❌ Previously (Paid / Unpaid / Waived Off Dropdown)</div>
+              <div class="pane-content">
+                <div class="ui-box">
+                  <div class="ui-bar"><span>Edit Penalty Modal (Md Samshad • #76)</span><span>2 Collection Paths Bug</span></div>
+                  <div class="ui-inner">
+                    <div style="border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;background:#fff;">
+                      <div style="padding:7px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;background:#f8fafc;">Status Dropdown ▾</div>
+                      <div style="padding:6px 10px;color:#94a3b8;font-size:12px;">Partly paid (set by payments) *(disabled)*</div>
+                      <div style="padding:6px 10px;color:#b91c1c;font-weight:700;background:#fef2f2;">❌ Paid *(Allowed manual mark paid!)*</div>
+                      <div style="padding:6px 10px;color:#b91c1c;font-weight:700;background:#fef2f2;">❌ Unpaid *(Allowed manual flip back!)*</div>
+                      <div style="padding:6px 10px;color:#0f172a;">Waived Off</div>
+                    </div>
+                    <div style="margin-top:8px;font-size:11.5px;color:#b91c1c;">
+                      Marking <strong>Paid</strong> here skipped <code>penalty_applied_amount</code> &amp; <code>allocated_agent_user_id</code> in <code>loan_transaction</code>, causing Dashboard date-filter &amp; Efficiency report mismatches.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pane pane-new">
+              <div class="pane-hdr">✅ Newly Added (Only "Waived Off" Allowed Manually)</div>
+              <div class="pane-content">
+                <div class="ui-box">
+                  <div class="ui-bar"><span>Edit Penalty Modal (Md Samshad • #76)</span><span>Clean 1-Path Collection</span></div>
+                  <div class="ui-inner">
+                    <div style="border:1.5px solid #22c55e;border-radius:8px;overflow:hidden;background:#fff;">
+                      <div style="padding:7px 10px;border-bottom:1px solid #bbf7d0;font-weight:700;background:#f0fdf4;color:#15803d;">Status Dropdown ▾</div>
+                      <div style="padding:6px 10px;color:#94a3b8;text-decoration:line-through;font-size:12px;">Paid — REMOVED</div>
+                      <div style="padding:6px 10px;color:#94a3b8;text-decoration:line-through;font-size:12px;">Unpaid — REMOVED</div>
+                      <div style="padding:8px 10px;color:#15803d;font-weight:800;background:#dcfce7;">✅ Waived Off (PENALTY_WAIVED) — Only Option</div>
+                    </div>
+                    <div style="margin-top:8px;font-size:11.5px;color:#15803d;">
+                      <strong>Single Payment Path:</strong> Penalties are paid <strong>only</strong> through normal <strong>Collect Payment / Agent Collection</strong> (<code>PAYMENT_ADDED</code> waterfall), so cash, agent &amp; dates always stay 100% accurate.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="explain-box">
+            <strong>Explanation &amp; Why This Fixes Date/Agent Reports:</strong> Previously Business Loan collected penalties from <strong>2 places</strong> (Payment Collection + Manual Edit <code>Paid</code>), which broke date-wise Dashboard totals and Agent Efficiency (<code>PENALTY_PAID</code> rows had no <code>penalty_applied_amount</code> or agent ID). Removing <strong>Paid</strong> and <strong>Unpaid</strong> from Edit Penalty ensures every rupee of penalty collection comes through one auditable payment screen, while Managers can still use Edit (✏️) strictly for <strong>Waived Off</strong> (<code>PENALTY_WAIVED</code>) with remarks.
+          </div>
+        </div>
+      </article>
+
+      <!-- SECTION 10: AGENT COLLECTION — COLLECT PAYMENT MODAL LABELS -->
+      <article id="sec-10" class="section-card">
+        <div class="section-head">
+          <div class="section-head-left">
+            <span class="sec-num">10</span>
+            <span class="sec-title">Agent Collection — Collect Payment Modal (<code>Total Due</code> &amp; <code>Total Due Today</code> Labels)</span>
+          </div>
+          <span class="sec-kind kind-screen">UI Screen • Label Clarity Fix</span>
+        </div>
+        <div class="section-body">
+          <div class="click-path">Where to go: Agent Collection (/app/AgentCollection) → Collect Payment Modal (e.g. Md Samshad • #76)</div>
+          <div class="compare-grid">
+            <div class="pane pane-old">
+              <div class="pane-hdr">❌ Previously (Swapped / Confusing Labels)</div>
+              <div class="pane-content">
+                <div class="ui-box">
+                  <div class="ui-bar"><span>Collect Payment — Payment Details</span><span>Md Samshad (#76)</span></div>
+                  <div class="ui-inner">
+                    <div style="border:1px solid #fecaca;border-radius:8px;padding:10px;background:#fef2f2;margin-bottom:8px;">
+                      <div style="font-size:10px;font-weight:800;color:#b91c1c;text-transform:uppercase;">❌ AMOUNT DUE TODAY *(Misleading)*</div>
+                      <div style="font-size:20px;font-weight:900;color:#1e3a8a;">₹21,308</div>
+                    </div>
+                    <table>
+                      <tbody>
+                        <tr><td>Penalty Due</td><td style="text-align:right;color:#b91c1c;font-weight:700;">₹6,400</td></tr>
+                        <tr><td>EMI Due</td><td style="text-align:right;font-weight:700;">₹11,792</td></tr>
+                        <tr style="background:#fef2f2;"><td><strong>❌ Total Due</strong> *(Misleading)*</td><td style="text-align:right;font-weight:800;">₹18,192</td></tr>
+                      </tbody>
+                    </table>
+                    <div style="margin-top:8px;font-size:11.5px;color:#b91c1c;">
+                      <code>₹21,308</code> is the full loan balance (including future EMIs), not today's due — while <code>₹18,192</code> (<code>₹6,400 + ₹11,792</code>) is actually today's due!
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pane pane-new">
+              <div class="pane-hdr">✅ Newly Updated (Clear Labels)</div>
+              <div class="pane-content">
+                <div class="ui-box">
+                  <div class="ui-bar"><span>Collect Payment — Payment Details</span><span>Md Samshad (#76)</span></div>
+                  <div class="ui-inner">
+                    <div style="border:1.5px solid #22c55e;border-radius:8px;padding:10px;background:#f0fdf4;margin-bottom:8px;">
+                      <div style="font-size:10px;font-weight:800;color:#15803d;text-transform:uppercase;">✅ TOTAL DUE</div>
+                      <div style="font-size:20px;font-weight:900;color:#15803d;">₹21,308</div>
+                    </div>
+                    <table>
+                      <tbody>
+                        <tr><td>Penalty Due</td><td style="text-align:right;color:#b91c1c;font-weight:700;">₹6,400</td></tr>
+                        <tr><td>EMI Due</td><td style="text-align:right;font-weight:700;">₹11,792</td></tr>
+                        <tr class="new-col"><td class="new-col"><strong>✅ Total Due Today</strong> *(Penalty + EMI Today)*</td><td class="new-col" style="text-align:right;font-weight:800;color:#15803d;">₹18,192</td></tr>
+                      </tbody>
+                    </table>
+                    <div style="margin-top:8px;font-size:11.5px;color:#15803d;">
+                      Agents clearly see: <strong>Total Due (₹21,308)</strong> to close the whole loan vs <strong>Total Due Today (₹18,192)</strong> payable up to today.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="explain-box">
+            <strong>Explanation:</strong> In <code>Collect Payment</code> (<code>AgentCollection</code>), the top hero amount (<code>totalOutstandingAmount</code>, e.g. <strong>₹21,308</strong>) is renamed from <em>"Amount Due Today"</em> to <strong>"Total Due"</strong>, and the breakdown sum below it (<code>Penalty Due + EMI Due</code>, e.g. <strong>₹18,192</strong>) is renamed from <em>"Total Due"</em> to <strong>"Total Due Today"</strong>. Same amounts, zero agent confusion.
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ==================== TAB 2: INTERACTIVE CALCULATOR ==================== -->
+    <section id="tab-calculator" class="tab-panel">
+      <div class="card">
+        <h2 style="font-size:18px;margin-bottom:6px;">Interactive Example: Remaining Principal ₹10,000 + Penalty vs After-End Interest</h2>
+        <p style="color:#475569;margin-bottom:10px;">
+          Customer <strong>Ramesh</strong> • Loan Disbursed: <strong>₹1,00,000</strong> • End Date: <strong>31-10-2026</strong>. Test how <strong>Remaining Unpaid Principal</strong> penalty + <strong>Simple vs Monthly Compound Interest</strong> behave after the loan end date:
+        </p>
+
+        <div class="sim-controls" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+          <div class="sim-field">
+            <label>Remaining Unpaid Principal (₹)</label>
+            <input id="simPrincipal" type="number" min="0" step="500" value="10000" oninput="updateSimulator()" />
+          </div>
+          <div class="sim-field">
+            <label>Post-Maturity Penalty Mode</label>
+            <select id="simMode" onchange="updateSimulator()">
+              <option value="PERCENT_PRIN" selected>% of Unpaid Principal</option>
+              <option value="FLAT">Flat ₹ per Month</option>
+              <option value="NONE">No Penalty (Interest Only)</option>
+            </select>
+          </div>
+          <div class="sim-field">
+            <label>Penalty Value (% or ₹)</label>
+            <input id="simValue" type="number" min="0" step="0.25" value="1.5" oninput="updateSimulator()" />
+          </div>
+          <div class="sim-field">
+            <label>After-End Interest Mode</label>
+            <select id="simIntMode" onchange="updateSimulator()">
+              <option value="COMPOUND" selected>Monthly Compound Interest (e.g. 10,000 → 10,150 → 10,302.25)</option>
+              <option value="SIMPLE">Simple Interest (Flat on Unpaid Principal)</option>
+              <option value="NONE">None (0%)</option>
+            </select>
+          </div>
+          <div class="sim-field">
+            <label>After-End Interest Rate (% Monthly)</label>
+            <input id="simIntRate" type="number" min="0" step="0.25" value="1.5" oninput="updateSimulator()" />
+          </div>
+          <div class="sim-field">
+            <label>Grace Days &amp; Stop Limit</label>
+            <div style="display:flex;gap:6px;">
+              <input id="simGrace" type="number" min="0" max="60" value="0" title="Grace Days" oninput="updateSimulator()" style="width:45%;" />
+              <select id="simCapMonths" onchange="updateSimulator()" style="width:55%;">
+                <option value="2">Cap: 2 mo</option>
+                <option value="3" selected>Cap: 3 mo</option>
+                <option value="6">Cap: 6 mo</option>
+                <option value="99">No cap</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="sim-kpis">
+          <div class="kpi-mini">
+            <div class="k-label">Total Penalty (Separate Row)</div>
+            <div class="k-val" id="kpiTotalPen" style="color:#7c3aed;">₹450</div>
+          </div>
+          <div class="kpi-mini">
+            <div class="k-label">Total After-End Interest</div>
+            <div class="k-val" id="kpiTotalInt" style="color:#1d4ed8;">₹456.78</div>
+          </div>
+          <div class="kpi-mini">
+            <div class="k-label">Simple vs Compound Diff</div>
+            <div class="k-val" id="kpiDiff" style="color:#d97706;">+₹6.78</div>
+          </div>
+          <div class="kpi-mini">
+            <div class="k-label">Ending Interest-Bearing Bal</div>
+            <div class="k-val" id="kpiTotal" style="color:#15803d;">₹10,456.78</div>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th>Opening Balance</th>
+              <th>After-End Interest</th>
+              <th>Closing Interest Bal</th>
+              <th>Separate Penalty (<code>POST_MATURITY</code>)</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="simTableBody"></tbody>
+        </table>
+
+        <div class="explain-box" style="border-left-color:#d97706;background:#fffbeb;margin-top:14px;">
+          <strong>RBI Compliance Note on Compound vs Penalty:</strong>
+          Under RBI Penal-Charges guidelines, <strong>penalties (<code>POST_MATURITY</code>) are NEVER added to principal</strong> and NEVER earn interest or penalty-on-penalty.
+          In the client's <strong>Monthly Compound Interest</strong> example on <code>₹10,000 @ 1.5%</code>: Month 1 interest = <code>₹150.00</code> (Bal <code>₹10,150.00</code>), Month 2 = <code>₹152.25</code> (Bal <strong><code>₹10,302.25</code></strong>), Month 3 = <code>₹154.53</code> (Bal <code>₹10,456.78</code>) — <strong>₹6.78 higher</strong> than Simple Interest (<code>₹10,450.00</code>). Enable <strong>Compound</strong> mode only after legal/KFS disclosure sign-off.
+        </div>
+
+        <hr style="border:none;border-top:1px solid #cbd5e1;margin:18px 0;" />
+        <h3 style="font-size:15.5px;margin-bottom:6px;">Settlement &amp; Management Waiver Preview (e.g. Customer Pays ₹8,000, Waive Rest)</h3>
+        <div class="sim-controls" style="grid-template-columns: repeat(4, minmax(0, 1fr));margin-top:8px;">
+          <div class="sim-field">
+            <label>Customer Cash Paid (₹)</label>
+            <input id="simSettlePaid" type="number" min="0" step="100" value="8000" oninput="updateSimulator()" />
+          </div>
+          <div class="sim-field">
+            <label>Total Due (Prin + Int + Pen)</label>
+            <div id="simSettleDue" style="font-size:15px;font-weight:800;color:#0f172a;padding-top:6px;">₹10,906.78</div>
+          </div>
+          <div class="sim-field">
+            <label>Management Waiver Needed</label>
+            <div id="simSettleWaive" style="font-size:15px;font-weight:800;color:#b91c1c;padding-top:6px;">₹2,906.78</div>
+          </div>
+          <div class="sim-field">
+            <label>Waiver Split Stored</label>
+            <div id="simSettleSplit" style="font-size:12px;font-weight:700;color:#15803d;padding-top:4px;">Charges: ₹906.78 + Prin: ₹2,000.00</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: CLIENT DECISIONS ==================== -->
+    <section id="tab-decisions" class="tab-panel">
+      <div class="card">
+        <h2 style="font-size:18px;margin-bottom:8px;">6 Business Policy Choices to Confirm Before Build</h2>
+        <p style="color:#475569;margin-bottom:12px;">
+          Confirm these policy rules once for Business Loan so we can configure <code>Loan Settings</code> and the Flyway migration:
+        </p>
+        <table>
+          <thead>
+            <tr><th>#</th><th>Question</th><th>Available Options</th><th>Recommended / Compliance Note</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1</strong></td>
+              <td><strong>Post-Maturity Penalty Base &amp; Rate?</strong></td>
+              <td><code>%</code> of remaining unpaid principal (e.g. <code>1.5%</code>), <code>%</code> of unpaid EMI, or Flat ₹</td>
+              <td><span class="pill pill-green">% of unpaid principal</span> (auto + optional Manual <code>%</code> by Admin/Manager)</td>
+            </tr>
+            <tr>
+              <td><strong>2</strong></td>
+              <td><strong>After-End-Date Interest Rate &amp; Type?</strong></td>
+              <td><code>0%</code>, <strong>Simple Interest</strong> (<code>₹150/mo</code> on ₹10k), or <strong>Monthly Compound Interest</strong> (<code>₹150 → ₹152.25 → ₹154.53</code>)</td>
+              <td><span class="pill pill-amber">Simple Interest recommended</span>; Compound needs KFS/Compliance sign-off</td>
+            </tr>
+            <tr>
+              <td><strong>3</strong></td>
+              <td><strong>Manual % Penalty &amp; End-Tenure Waiver?</strong></td>
+              <td>Admin/Manager manual <code>%</code> entry on overdue loan; Waive allowed on <code>POST_MATURITY</code> rows</td>
+              <td><span class="pill pill-green">Enabled with Reason + Audit Trail</span> (identified by <code>POST_MATURITY</code> + <code>WAIVED</code>)</td>
+            </tr>
+            <tr>
+              <td><strong>4</strong></td>
+              <td><strong>Grace days after loan end date?</strong></td>
+              <td>0 days, 7 days, 15 days, or custom</td>
+              <td><span class="pill pill-green">7–15 days</span> before first post-maturity charge</td>
+            </tr>
+            <tr>
+              <td><strong>5</strong></td>
+              <td><strong>Stop limit (cap) &amp; Waived cap rule?</strong></td>
+              <td>Max Months (e.g. 3 or 6), Max Amount (₹), Max % of Principal; whether waived months count toward cap</td>
+              <td><span class="pill pill-green">Max Months / % Principal</span> (waived rows still tracked separately)</td>
+            </tr>
+            <tr>
+              <td><strong>6</strong></td>
+              <td><strong>Loans already past end date today?</strong></td>
+              <td>Charge from go-live month forward only, or back-charge past months too</td>
+              <td><span class="pill pill-green">From go-live forward only</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function showTab(tabId, btn) {
+      document.querySelectorAll(".tab-panel").forEach(function (el) { el.classList.remove("active"); });
+      document.querySelectorAll(".tab-btn").forEach(function (el) { el.classList.remove("active"); });
+      document.getElementById("tab-" + tabId).classList.add("active");
+      btn.classList.add("active");
+    }
+
+    function formatInr(num) {
+      return "₹" + Number(num).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function round2(n) {
+      return Math.round(n * 100) / 100;
+    }
+
+    function updateSimulator() {
+      var principal = parseFloat(document.getElementById("simPrincipal").value);
+      if (isNaN(principal) || principal < 0) principal = 0;
+
+      var mode = document.getElementById("simMode").value;
+      var rawVal = parseFloat(document.getElementById("simValue").value);
+      if (isNaN(rawVal) || rawVal < 0) rawVal = 0;
+
+      var intMode = document.getElementById("simIntMode").value;
+      var intRate = parseFloat(document.getElementById("simIntRate").value);
+      if (isNaN(intRate) || intRate < 0) intRate = 0;
+
+      var grace = parseInt(document.getElementById("simGrace").value, 10);
+      if (isNaN(grace) || grace < 0) grace = 0;
+
+      var capMonths = parseInt(document.getElementById("simCapMonths").value, 10);
+
+      var monthlyPenalty = 0;
+      if (mode === "PERCENT_PRIN") {
+        monthlyPenalty = round2(principal * (rawVal / 100));
+      } else if (mode === "FLAT") {
+        monthlyPenalty = round2(rawVal);
+      }
+
+      var endDate = new Date(2026, 9, 31);
+      var graceEnd = new Date(endDate.getTime());
+      graceEnd.setDate(graceEnd.getDate() + grace);
+
+      var months = [
+        { name: "Nov 2026 (Mo 1)", runDate: new Date(2026, 11, 5) },
+        { name: "Dec 2026 (Mo 2)", runDate: new Date(2027, 0, 5) },
+        { name: "Jan 2027 (Mo 3)", runDate: new Date(2027, 1, 5) },
+        { name: "Feb 2027 (Mo 4)", runDate: new Date(2027, 2, 5) }
+      ];
+
+      var tbody = document.getElementById("simTableBody");
+      tbody.innerHTML = "";
+      var chargedMonths = 0;
+      var totalPenalty = 0;
+      var totalInterest = 0;
+      var simpleInterestTotal = 0;
+      var bal = principal;
+
+      months.forEach(function (m) {
+        var inGrace = m.runDate <= graceEnd;
+        var hitCap = chargedMonths >= capMonths;
+        var pen = 0;
+        var interest = 0;
+        var openBal = bal;
+        var note = "";
+
+        if (inGrace) {
+          note = '<span class="pill pill-amber">In Grace Window</span>';
+        } else if (hitCap) {
+          note = '<span class="pill pill-green">Stopped — Cap Reached</span>';
+        } else {
+          pen = monthlyPenalty;
+          chargedMonths += 1;
+          totalPenalty = round2(totalPenalty + pen);
+
+          var simpleStep = round2(principal * (intRate / 100));
+          simpleInterestTotal = round2(simpleInterestTotal + simpleStep);
+
+          if (intMode === "COMPOUND") {
+            interest = round2(openBal * (intRate / 100));
+            bal = round2(openBal + interest);
+          } else if (intMode === "SIMPLE") {
+            interest = simpleStep;
+            bal = round2(openBal + interest);
+          }
+          totalInterest = round2(totalInterest + interest);
+          note = '<span class="pill pill-red">OVERDUE_AFTER_END</span> <span class="pill pill-purple">POST_MATURITY</span>';
+        }
+
+        var tr = document.createElement("tr");
+        tr.innerHTML =
+          "<td><strong>" + m.name + "</strong></td>" +
+          "<td>" + formatInr(openBal) + "</td>" +
+          '<td style="color:#1d4ed8;font-weight:700;">' + formatInr(interest) + "</td>" +
+          "<td><strong>" + formatInr(bal) + "</strong></td>" +
+          '<td style="color:#7c3aed;font-weight:700;">' + formatInr(pen) + "</td>" +
+          "<td>" + note + "</td>";
+        tbody.appendChild(tr);
+      });
+
+      var diff = intMode === "COMPOUND" ? round2(totalInterest - simpleInterestTotal) : 0;
+      document.getElementById("kpiTotalPen").textContent = formatInr(totalPenalty);
+      document.getElementById("kpiTotalInt").textContent = formatInr(totalInterest);
+      document.getElementById("kpiDiff").textContent = (diff >= 0 ? "+" : "") + formatInr(diff);
+      document.getElementById("kpiTotal").textContent = formatInr(bal);
+
+      var settlePaidEl = document.getElementById("simSettlePaid");
+      if (settlePaidEl) {
+        var cashPaid = parseFloat(settlePaidEl.value);
+        if (isNaN(cashPaid) || cashPaid < 0) cashPaid = 0;
+        var totalCharges = round2(totalInterest + totalPenalty);
+        var grandDue = round2(principal + totalCharges);
+        var totalWaive = Math.max(0, round2(grandDue - cashPaid));
+        var waivedPrin = Math.max(0, round2(principal - cashPaid));
+        var remainingWaive = Math.max(0, round2(totalWaive - waivedPrin));
+        var waivedInt = Math.min(totalInterest, remainingWaive);
+        var waivedPen = Math.max(0, round2(remainingWaive - waivedInt));
+        document.getElementById("simSettleDue").textContent = formatInr(grandDue);
+        document.getElementById("simSettleWaive").textContent = formatInr(totalWaive);
+        document.getElementById("simSettleSplit").textContent =
+          "Int: " + formatInr(waivedInt) + " | Pen: " + formatInr(waivedPen) + " | Prin: " + formatInr(waivedPrin);
+      }
+    }
+
+    updateSimulator();
+  </script>
+</body>
+</html>
