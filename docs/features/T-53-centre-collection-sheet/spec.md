@@ -2,13 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Status | DRAFT |
+| Status | APPROVED |
 | Phase | F. Group loans |
 | Loan type | Group |
 | Branch | `feature/T-53-centre-collection-sheet` |
-| PR | — |
+| PR | #144 |
 | Depends on | T-42 (MERGED), T-20 (MERGED) |
-| Approved by / date | Pending owner review (`SPEC + CODE` combined approval per task instruction) |
+| Approved by / date | S Banerjee (owner), 2026-12-31 (spec and code reviewed together at the owner's request) |
 
 ## 1. Requirement
 
@@ -167,6 +167,7 @@ Data from legacy: N/A — migrated centres (`03b-group-masters`) and loans (`04b
 | `CentreCollectionPermissions` | `com.shreenidhi.microfin.group.collection` | New | `@PermissionDef` constant `VIEW = "collection.centre_sheet.view"` |
 | `GroupLoanOwnership` | `com.shreenidhi.microfin.group.centres` | New | `implements LoanTypeOwnership` (`LoanType.GROUP`), backed by `sn_group.loan_account` -> `member_loan_application.centre_id` -> `centre_agent` |
 | `CollectionQueryService` | `com.shreenidhi.microfin.ledger.collection` | Changed | Adds `dueRowsForLoans(LoanType, List<? extends LoanAccountBase>, LocalDate)` reusing `evaluateLoans` and `hydrateDueRows` so T-53 matches T-20 dues and status derivation without duplicating logic |
+| `CollectionFilterSupport` | `com.shreenidhi.microfin.ledger.collection` | Changed | Class and `validateSearchQuery`, `validatePageParams`, `likeContainsPattern` made `public` so the centre list reuses T-20's `q` / page / size validation (behaviour unchanged) |
 | `CentreCollectionService` | `com.shreenidhi.microfin.group.collection` | New | Read list/sheet queries + atomic bulk `collect(...)` delegating each row to `PostingService.postReceipt` |
 | `CentreCollectionController` | `com.shreenidhi.microfin.group.collection.api` | New | REST endpoints under `/api/group/centre-collections` |
 | `CentreCollectionSummaryRow` | `com.shreenidhi.microfin.group.collection.api` | New | `centreId`, `centreNumber`, `centreName`, `branchId`, `branchName`, `meetingDay`, `meetingTime`, `meetingPlace`, `status`, `currentAgentUserId`, `currentAgentName`, `activeMemberCount`, `openLoanCount`, `dueLoanCount`, `collectedTodayCount`, `todayEmiDue`, `overdueEarlierDue`, `penaltyDue`, `totalDue`, `collectedToday` |
@@ -187,7 +188,7 @@ Acting user and workspace come from `CurrentUsers.require()`, never from headers
 |---|---|---|---|---|---|
 | `GET` | `/api/group/centre-collections` | `collection.centre_sheet.view` | `q?`, `branchId?`, `meetingDay?` (`MON..SUN\|DAILY\|TODAY`), `includeInactive?` (`false`), `page=0`, `size=20` | `200 Page<CentreCollectionSummaryRow>` | `400 INVALID_FILTER` / `INVALID_PAGE_SIZE`, `401 UNAUTHENTICATED`, `403 FORBIDDEN` / `SCOPE_NOT_ALLOWED` |
 | `GET` | `/api/group/centre-collections/{centreId}` | `collection.centre_sheet.view` | Path `centreId` | `200 CentreCollectionSheetResponse` | `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 CENTRE_NOT_FOUND` |
-| `POST` | `/api/group/centre-collections/{centreId}` | `collection.record` | Path `centreId`, JSON `CentreCollectionRequest` | `201 CentreCollectionSubmitResponse` (`200` when `replayed == true`) | `400 VALIDATION_FAILED` / `INVALID_WORKSPACE` / `LOAN_NOT_IN_CENTRE` / `AMOUNT_EXCEEDS_DUE` / `BACKDATE_REASON_REQUIRED` / `RECEIPT_BACKDATED_TOO_FAR` / `MODE_INVALID` / `REFERENCE_REQUIRED`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 CENTRE_NOT_FOUND`, `409 LOAN_NOT_OPEN` / `CASH_LIMIT_EXCEEDED` / `REFERENCE_ALREADY_USED` / `REQUEST_ID_REUSED` |
+| `POST` | `/api/group/centre-collections/{centreId}` | `collection.record` | Path `centreId`, JSON `CentreCollectionRequest` | `201 CentreCollectionSubmitResponse` (`200` when `replayed == true`) | `400 VALIDATION_FAILED` / `LOAN_NOT_IN_CENTRE` / `AMOUNT_EXCEEDS_DUE` / `BACKDATE_REASON_REQUIRED` / `RECEIPT_BACKDATED_TOO_FAR` / `MODE_INVALID` / `REFERENCE_REQUIRED`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 CENTRE_NOT_FOUND`, `409 LOAN_NOT_OPEN` / `CASH_LIMIT_EXCEEDED` / `REFERENCE_ALREADY_USED` / `REQUEST_ID_REUSED` |
 
 ---
 

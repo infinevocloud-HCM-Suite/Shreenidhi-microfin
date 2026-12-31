@@ -27,6 +27,7 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { Link as RouterLink } from 'react-router';
@@ -734,7 +735,7 @@ export function CentreSheetView({ centreId, onBack }: CentreSheetViewProps) {
                     key={row.loanId}
                     data-testid={`sheet-row-${row.loanId}`}
                     data-row-error={isRowError ? 'true' : undefined}
-                    sx={{ bgcolor: isRowError ? 'error.lighter' : undefined }}
+                    sx={{ bgcolor: isRowError ? (theme) => alpha(theme.palette.error.main, 0.08) : undefined }}
                   >
                     <TableCell>
                       <Stack direction="row" spacing={0.5} alignItems="center">

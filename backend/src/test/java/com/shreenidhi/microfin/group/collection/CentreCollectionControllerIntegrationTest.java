@@ -302,6 +302,26 @@ class CentreCollectionControllerIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.totalElements").value(2));
 
+        // I3: heldPeriods (what CollectionQueryService uses) tracks each agent's own segment
+        assertThat(groupLoanOwnership.heldPeriods(agent1.getId(), TODAY.minusDays(5), TODAY))
+            .containsExactly(new LoanOwnership.HeldPeriod(loan1.getId(), TODAY.minusDays(5), TODAY.minusDays(1)));
+        assertThat(groupLoanOwnership.heldPeriods(agent2.getId(), TODAY.minusDays(5), TODAY))
+            .containsExactlyInAnyOrder(
+                new LoanOwnership.HeldPeriod(loan1.getId(), TODAY, TODAY),
+                new LoanOwnership.HeldPeriod(loan2.getId(), TODAY.minusDays(5), TODAY));
+
+        // U1: holdersOf over more than one 500-id chunk still resolves the real loans
+        List<Long> manyIds = new java.util.ArrayList<>();
+        for (long i = 1; i <= 1200; i++) {
+            manyIds.add(1_000_000L + i);
+        }
+        manyIds.add(loan1.getId());
+        manyIds.add(loan2.getId());
+        Map<Long, LoanOwnership.LoanHolder> chunked = groupLoanOwnership.holdersOf(manyIds, TODAY.minusDays(1));
+        assertThat(chunked).hasSize(2);
+        assertThat(chunked.get(loan1.getId()).agentUserId()).isEqualTo(agent1.getId());
+        assertThat(chunked.get(loan2.getId()).agentUserId()).isEqualTo(agent2.getId());
+
         // Historical holdersBetween reflects both segments cleanly
         List<LoanOwnership.AgentHeldPeriod> periods = groupLoanOwnership.holdersBetween(
             List.of(loan1.getId()), TODAY.minusDays(5), TODAY);
@@ -444,9 +464,13 @@ class CentreCollectionControllerIntegrationTest {
 
         GroupLoanAccount loanA = createGroupLoan("G01-B01", m1, centre.getId(), branch1.getId(), LoanStatus.ACTIVE);
         saveInst(loanA.getId(), 1, TODAY, "500.00", "0.00", InstallmentStatus.PENDING);
+        // A future instalment keeps the loan open after today's full payment (a loan with nothing left is
+        // closed by the status listener, and a replay against a CLOSED loan is LOAN_NOT_OPEN, KNOWN_GAPS 74).
+        saveInst(loanA.getId(), 2, TODAY.plusDays(7), "500.00", "0.00", InstallmentStatus.PENDING);
 
         GroupLoanAccount loanB = createGroupLoan("G01-B02", m2, centre.getId(), branch1.getId(), LoanStatus.OVERDUE);
         saveInst(loanB.getId(), 1, TODAY.minusDays(7), "600.00", "0.00", InstallmentStatus.OVERDUE);
+        saveInst(loanB.getId(), 2, TODAY.plusDays(7), "600.00", "0.00", InstallmentStatus.PENDING);
         saveCharge(loanB.getId(), ChargeType.PENALTY, "50.00", TODAY.minusDays(1), null);
 
         // Send items with loanB (higher id) first + mixed UPI/CASH + emiOnly on loanB
@@ -506,6 +530,29 @@ class CentreCollectionControllerIntegrationTest {
             """);
         assertThat(imbalances).isEmpty();
         assertThat(grpReceipts.count()).isEqualTo(2);
+
+        // I6: instalments updated, penalty charge untouched by the emiOnly row, loans still open
+        assertThat(jdbc.queryForObject(
+            "SELECT paid_amount FROM sn_group.loan_installment WHERE loan_id = ? AND seq_no = 1",
+            BigDecimal.class, loanA.getId())).isEqualByComparingTo("500.00");
+        assertThat(jdbc.queryForObject(
+            "SELECT status FROM sn_group.loan_installment WHERE loan_id = ? AND seq_no = 1",
+            String.class, loanA.getId())).isEqualTo("PAID");
+        assertThat(jdbc.queryForObject(
+            "SELECT paid_amount FROM sn_group.loan_installment WHERE loan_id = ? AND seq_no = 1",
+            BigDecimal.class, loanB.getId())).isEqualByComparingTo("600.00");
+        assertThat(jdbc.queryForObject(
+            "SELECT COUNT(*) FROM sn_group.loan_allocation al JOIN sn_group.loan_receipt r ON r.id = al.receipt_id "
+                + "WHERE r.loan_id = ? AND al.kind = 'PENALTY' AND al.amount > 0",
+            Integer.class, loanB.getId())).isZero();
+        assertThat(grpAccounts.findById(loanA.getId()).orElseThrow().getStatus()).isIn(LoanStatus.ACTIVE, LoanStatus.OVERDUE);
+
+        // I6: sheet header reflects the posted batch
+        mockMvc.perform(get("/api/group/centre-collections/{id}", centre.getId()).with(authentication(fullCollector)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.collectedToday").value(1100.00))
+            .andExpect(jsonPath("$.loansCollectedTodayCount").value(2))
+            .andExpect(jsonPath("$.penaltyDue").value(50.00));
 
         // I8: Idempotent replay -> 200 OK, replayed = true, no duplicate receipts
         mockMvc.perform(post("/api/group/centre-collections/{id}", centre.getId())

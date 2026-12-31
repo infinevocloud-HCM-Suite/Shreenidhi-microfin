@@ -535,6 +535,7 @@ public class CentreCollectionService {
                                FROM sn_group.loan_receipt r
                               WHERE r.loan_id = la.id
                                 AND r.status = 'POSTED'
+                                AND r.reverses_receipt_id IS NULL
                                 AND r.receipt_date = :today
                            )
                          )

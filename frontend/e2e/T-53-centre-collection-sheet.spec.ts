@@ -516,6 +516,17 @@ test.describe('T-53 Group Centre Collection Sheet', () => {
     await page.goto('/app/collection/centre-sheet');
     await expect(page).toHaveURL(/\/unauthorized/);
 
+    // P4c: BUSINESS workspace shows the workspace notice and no centre finder or sheet
+    await seedSession(
+      page,
+      ['home.view', 'collection.centre_sheet.view', 'collection.record'],
+      { workspace: 'BUSINESS' },
+    );
+    await page.goto('/app/collection/centre-sheet?centreId=10');
+    await expect(page.getByTestId('centre-workspace-warning')).toBeVisible();
+    await expect(page.getByTestId('submit-centre-collection-btn')).toHaveCount(0);
+    await expect(page.getByTestId('centre-sheet-card-list')).toHaveCount(0);
+
     // P5 & P6: Phone viewport (390x844) + Kannada locale renders mobile card layout without overflow
     await page.setViewportSize({ width: 390, height: 844 });
     await seedSession(
@@ -530,6 +541,16 @@ test.describe('T-53 Group Centre Collection Sheet', () => {
     await expect(page.getByTestId('centre-sheet-card-list')).toBeVisible();
     await expect(page.getByTestId('centre-sheet-table')).toHaveCount(0);
     await expect(page.getByTestId('centre-collection-page')).toContainText('ಕೇಂದ್ರ ವಸೂಲಾತಿ');
+    // P6: labels and chips in Kannada (leader badge, submit button)
+    await expect(page.getByTestId('centre-sheet-card-list')).toContainText('ನಾಯಕ');
+    await expect(page.getByTestId('submit-centre-collection-btn')).toHaveText('ವಸೂಲಾತಿ ಸಲ್ಲಿಸಿ');
+
+    // P5: tap targets at least 44px high (submit button and a row amount input)
+    for (const testId of ['submit-centre-collection-btn', 'row-amount-101']) {
+      const box = await page.getByTestId(testId).boundingBox();
+      expect(box, testId).not.toBeNull();
+      expect(box!.height, testId).toBeGreaterThanOrEqual(44);
+    }
 
     const overflowPx = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,

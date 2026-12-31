@@ -9,13 +9,14 @@ Status values: NOT-STARTED · SPEC-DRAFT · APPROVED · IN-BUILD · PR-OPEN · M
 Working days count Monday to Saturday.
 
 <!-- summary:start -->
-## Summary _(generated 2026-12-30)_
+## Summary _(generated 2026-12-31)_
 
 | Status | Tickets |
 | --- | --- |
 | NOT-STARTED | 5 |
 | APPROVED | 1 |
-| IN-BUILD | 3 |
+| IN-BUILD | 2 |
+| PR-OPEN | 1 |
 | MERGED | 41 |
 | ABANDONED | 9 |
 | **Total** | **59** |
@@ -81,7 +82,7 @@ Progress: 332 of 380 estimated days merged (87%).
 | T-31a | Business switch: trial, legacy read-only, final copy, checks, users move | Business | High | E. Business go-live | M | 4 | C and D complete; N4-N7 | NOT-STARTED |  |  |  |  |  |  |  |  |  | T-31 split |
 | T-41 | Members and nominees: rules, validation, files, screens | Group | High | F. Group loans | L | 8 | T-33, T-25 | MERGED | Sarthak | S Banerjee (owner) | 2026-12-29 | 2026-12-24 | #117 | 2026-12-29 | 2026-12-29 |  | 1 | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs; the group loan_account link to member is also in T-54, no ALTER needed here; spec drafted 2026-12-24 by Sarthak on `spec/T-41-members-nominees` (DRAFT, owner review decisions incorporated, not approved); **code already pushed on `feature/T-41-members-nominees-v2` before approval**: spec approved by the owner 2026-12-29 (same content as the feature branch, Flyway V30); code review in progress on the owner side (integration PR #117 with T-26 and T-45 B); **owner review 2026-12-29: code clean against the spec, tests deepened, migration renumbered `V28` → `V30`, BIT(1)/JPEG test fixes; merged through integration PR #117 with T-26 and T-45 Part B, resolves KNOWN_GAPS 35; duplicate branch `feature/T-41-menber-nominees` to delete** |
 | T-42 | Centres: meeting day, agent history, members, leader, size requests | Group | High | F. Group loans | L | 8 | T-41, T-36 | IN-BUILD | Sarthak |  | 2026-12-29 | 2026-12-29 |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds; spec [T-42](features/T-42-centres/spec.md) drafted and approved 2026-12-29 |
-| T-53 | Group centre collection sheet (B5): bulk collection per centre | Group | Medium | F. Group loans | L | 8 | T-42, T-20 | IN-BUILD | Mohit | S Banerjee (owner) |  | 2026-12-30 |  |  |  |  |  | new (owner 2026-12-22, moved out of T-20); spec [T-53](features/T-53-centre-collection-sheet/spec.md) drafted 2026-12-30 (combined spec+code review pending); Flyway V38 |
+| T-53 | Group centre collection sheet (B5): bulk collection per centre | Group | Medium | F. Group loans | L | 8 | T-42, T-20 | PR-OPEN | Mohit | S Banerjee (owner) | 2026-12-31 | 2026-12-30 | #144 |  |  |  |  | new (owner 2026-12-22, moved out of T-20); spec [T-53](features/T-53-centre-collection-sheet/spec.md) drafted 2026-12-30 by Mohit, spec and code reviewed together and spec approved by the owner 2026-12-31; Flyway V38; owner review 2026-12-31: 0 LARGE, 7 SMALL fixed in session (replay test data, spec §6/§7, non-reversal predicate on closed-today loans, row highlight colour, test gaps U1/I3/I6/P4/P5/P6, KNOWN_GAPS 74) |
 | T-43 | Group application, documents, tele-verification with attempts | Group | High | F. Group loans | L | 8 | T-42, T-47 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs; the group loan_account link to the application is also in T-54, no ALTER needed here |
 | T-44 | Group fee and disbursement on meeting day; schedule by frequency | Group | High | F. Group loans | M | 4 | T-43, T-09, T-08 | NOT-STARTED |  |  |  |  |  |  |  |  |  | new; tables exist from T-54 (schema first, owner 2026-12-23): Flyway holds only seeds and small ALTERs |
 | T-14 | Copy group loans and members; comparison | Group | High | F. Group loans | L | 8 | T-45, T-54; decision 9 | MERGED | Mohit | S Banerjee (owner) | 2026-12-23 | 2026-12-24 | #115, #125 | 2026-12-29 | 2026-12-30 |  | 2 | smaller: no nightly job; copies into the T-54 tables (schema first, owner 2026-12-23); copy order: members, applications, then loan accounts (links enforced by T-54); developer Mohit (owner 2026-12-23, first Aishwariya); depends on T-45 and T-54 only, since T-54 creates the group tables that T-42 and T-44 used to provide; spec [T-14](features/T-14-group-migration/spec.md) drafted 2026-12-23 against the approved, unmerged T-45 and T-54; no Flyway, no endpoint; open questions answered by the owner 2026-12-23; **Part 1 merged 2026-12-29 (PR #115)**: `03b-group-masters` step, `--loan-type`, normalisers, fixtures, N1-N3/N5/N6, built by Mohit; owner review 2026-12-29: 0 LARGE, SMALL fixed in session (rule 4/6/7 assertions, `CENTRE_SKIPPED` vs `MISSING_CENTRE`, skipped agent and defaulted remark listed, KNOWN_GAPS 64), CI all green; **Part 2 merged 2026-12-30 (PR #125)**: `04b-group-loans-replay` (`group.migration` under the `migration` profile, `app.migration.scope=group`), shared `common.migration` / `ledger.migration` helpers, preflight and compare group parts, G1-G11, N4-N6, built by Mohit; owner review round 1 (2026-12-29) sent back 10 items (missing columns, `common -> ledger` imports, rule 18 outstanding and book totals, fully-paid status, rule 10 non-disbursed apps, §10 edge tests, duplicate open application, preflight stop, docs), all fixed by the developer; round 2 (2026-12-30): 1 LARGE (receiptless `loan_collection` and stray foreclosure untested) and 7 SMALL fixed in session by the owner (`STAFF_UNMAPPED` assertion, `BL_PRODUCT_MISSING` kept, `FORECLOSURE_EXTRA` listed, compare foreclosure filter and EMI split for receiptless loans, preflight stops unless `--loan-type business`, KNOWN_GAPS 71, spec §4 row 8), CI all green |
@@ -112,7 +113,7 @@ Bugs found in a ticket after its PR was merged (UAT, another ticket, production)
 | --- | --- | --- | --- | --- | --- | --- |
 
 <!-- perf:start -->
-## Developer performance _(generated 2026-12-30)_
+## Developer performance _(generated 2026-12-31)_
 
 Counts only merged tickets for delivery figures. Actual days = working days from Build start to Merged, minus blocked
 days. On-estimate = estimated ÷ actual (100% = as estimated, above 100% = faster). Blocked days are shown separately and
