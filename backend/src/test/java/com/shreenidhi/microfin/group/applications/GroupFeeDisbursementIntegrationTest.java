@@ -276,6 +276,11 @@ class GroupFeeDisbursementIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"version\":0,\"action\":\"PAY\",\"otherFeeAmount\":50.00,\"amountPaid\":345.00,\"paidOn\":\"2026-12-23\",\"paymentMode\":\"CASH\"}"))
             .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/group/applications/{id}/disbursement", app.getId())
+                .with(authentication(feeOnly))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"version\":0,\"disbursedAmount\":25000.00,\"disbursedOn\":\"2026-12-23\",\"mode\":\"CASH\"}"))
+            .andExpect(status().isForbidden());
     }
 
     @Test // I5
@@ -333,7 +338,7 @@ class GroupFeeDisbursementIntegrationTest {
         assertThat(afterPay.getStageStatus()).isEqualTo(StageStatus.PENDING);
 
         Map<String, Object> feeRow = appJdbc.queryForMap(
-            "SELECT status, fee_amount, gst_amount, other_fee_amount, amount_paid, charge_id, receipt_id "
+            "SELECT id, status, fee_amount, gst_amount, other_fee_amount, amount_paid, charge_id, receipt_id "
                 + "FROM sn_group.processing_fee WHERE application_id = ?",
             payApp.getId());
         assertThat(feeRow.get("status")).isEqualTo("PAID");
@@ -343,6 +348,28 @@ class GroupFeeDisbursementIntegrationTest {
         assertThat(new BigDecimal(feeRow.get("amount_paid").toString())).isEqualByComparingTo("740.00");
         assertThat(feeRow.get("charge_id")).isNull();
         assertThat(feeRow.get("receipt_id")).isNull();
+
+        Map<String, Object> feeAudit = appJdbc.queryForMap(
+            "SELECT user_id, action, CAST(after_json AS CHAR) AS after_text FROM sn_core.audit_log "
+                + "WHERE schema_name = 'sn_group' AND table_name = 'processing_fee' AND row_id = ? ORDER BY id DESC LIMIT 1",
+            feeRow.get("id"));
+        assertThat(((Number) feeAudit.get("user_id")).longValue()).isEqualTo(staff1.getId());
+        assertThat(feeAudit.get("action")).isEqualTo("INSERT");
+        assertThat(feeAudit.get("after_text").toString()).contains("PAID");
+
+        // Rule 4: re-settling an already PAID fee even if stage is reset back to FEE -> 409 FEE_ALREADY_SETTLED
+        appJdbc.update(
+            "UPDATE sn_group.member_loan_application SET status = 'IN_PROGRESS', current_stage = 'FEE', stage_status = 'PENDING' WHERE id = ?",
+            payApp.getId());
+        GroupApplication resetFeeApp = applicationRepository.findById(payApp.getId()).orElseThrow();
+        mockMvc.perform(post("/api/group/applications/{id}/fee", payApp.getId())
+                .with(authentication(actor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":%d,"action":"PAY","amountPaid":740.00,"paidOn":"2026-12-23","paymentMode":"CASH"}
+                    """.formatted(resetFeeApp.getVersion())))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("FEE_ALREADY_SETTLED"));
 
         GroupApplication waiveApp = createApplicationForMember(
             createMember("G01/26-27/M00002", "922345678902", "9876543212"),
@@ -363,6 +390,24 @@ class GroupFeeDisbursementIntegrationTest {
         GroupApplication afterWaive = applicationRepository.findById(waiveApp.getId()).orElseThrow();
         assertThat(afterWaive.getCurrentStage()).isEqualTo("DISBURSEMENT");
         assertThat(afterWaive.getStageStatus()).isEqualTo(StageStatus.PENDING);
+
+        Map<String, Object> waiveRow = appJdbc.queryForMap(
+            "SELECT id, status, amount_paid, other_fee_amount, paid_on, payment_mode, collected_by "
+                + "FROM sn_group.processing_fee WHERE application_id = ?",
+            waiveApp.getId());
+        assertThat(waiveRow.get("status")).isEqualTo("WAIVED");
+        assertThat(new BigDecimal(waiveRow.get("amount_paid").toString())).isEqualByComparingTo("0.00");
+        assertThat(new BigDecimal(waiveRow.get("other_fee_amount").toString())).isEqualByComparingTo("0.00");
+        assertThat(waiveRow.get("paid_on")).isNull();
+        assertThat(waiveRow.get("payment_mode")).isNull();
+        assertThat(((Number) waiveRow.get("collected_by")).longValue()).isEqualTo(staff1.getId());
+
+        Map<String, Object> waiveAudit = appJdbc.queryForMap(
+            "SELECT user_id, action FROM sn_core.audit_log "
+                + "WHERE schema_name = 'sn_group' AND table_name = 'processing_fee' AND row_id = ? ORDER BY id DESC LIMIT 1",
+            waiveRow.get("id"));
+        assertThat(((Number) waiveAudit.get("user_id")).longValue()).isEqualTo(staff1.getId());
+        assertThat(waiveAudit.get("action")).isEqualTo("INSERT");
     }
 
     @Test // I6
@@ -473,10 +518,17 @@ class GroupFeeDisbursementIntegrationTest {
         assertThat(chargeAmt).isEqualByComparingTo("690.00");
         assertThat(receiptAmt).isEqualByComparingTo("690.00");
 
-        Integer disbCount = appJdbc.queryForObject(
-            "SELECT COUNT(*) FROM sn_group.disbursement WHERE application_id = ? AND loan_id = ?",
-            Integer.class, app.getId(), loanId);
-        assertThat(disbCount).isEqualTo(1);
+        Long disbId = appJdbc.queryForObject(
+            "SELECT id FROM sn_group.disbursement WHERE application_id = ? AND loan_id = ?",
+            Long.class, app.getId(), loanId);
+        assertThat(disbId).isNotNull();
+
+        Map<String, Object> disbAudit = appJdbc.queryForMap(
+            "SELECT user_id, action FROM sn_core.audit_log "
+                + "WHERE schema_name = 'sn_group' AND table_name = 'disbursement' AND row_id = ? ORDER BY id DESC LIMIT 1",
+            disbId);
+        assertThat(((Number) disbAudit.get("user_id")).longValue()).isEqualTo(staff1.getId());
+        assertThat(disbAudit.get("action")).isEqualTo("INSERT");
     }
 
     @Test // I7
@@ -531,6 +583,90 @@ class GroupFeeDisbursementIntegrationTest {
             "SELECT COUNT(*) FROM sn_group.loan_charge WHERE loan_id = ?", Integer.class, fortLoanId)).isZero();
         assertThat(appJdbc.queryForObject(
             "SELECT COUNT(*) FROM sn_group.loan_receipt WHERE loan_id = ?", Integer.class, fortLoanId)).isZero();
+
+        // DAILY centre + DAILY loan happy path (firstDueDate = null)
+        Centre dailyCentre = new Centre();
+        dailyCentre.setCentreNumber("G01/26-27/00002");
+        dailyCentre.setName("Daily Centre");
+        dailyCentre.setBranchId(branch1.getId());
+        dailyCentre.setMeetingDay(MeetingDay.DAILY);
+        dailyCentre.setMinMembers(1);
+        dailyCentre.setMaxMembers(10);
+        dailyCentre.setStatus(CentreStatus.ACTIVE);
+        dailyCentre = centreRepository.saveAndFlush(dailyCentre);
+
+        CentreAgent dailyAgent = new CentreAgent();
+        dailyAgent.setCentreId(dailyCentre.getId());
+        dailyAgent.setAgentUserId(agent1.getId());
+        dailyAgent.setStartDate(LocalDate.of(2026, 12, 1));
+        centreAgentRepository.saveAndFlush(dailyAgent);
+
+        Member dailyMember = new Member();
+        dailyMember.setMemberNumber("G01/26-27/M00009");
+        dailyMember.setAadhaarNumber("922345678909");
+        dailyMember.setFirstName("Daily");
+        dailyMember.setLastName("Member");
+        dailyMember.setDateOfBirth(LocalDate.of(1992, 5, 10));
+        dailyMember.setPhone("9876543219");
+        dailyMember.setBranchId(branch1.getId());
+        dailyMember.setStatus(MemberStatus.ACTIVE);
+        dailyMember = memberRepository.saveAndFlush(dailyMember);
+
+        Nominee dailyNom = new Nominee();
+        dailyNom.setMemberId(dailyMember.getId());
+        dailyNom.setName("Nominee");
+        dailyNom.setRelation("SPOUSE");
+        nomineeRepository.saveAndFlush(dailyNom);
+
+        CentreMember dailyCm = new CentreMember();
+        dailyCm.setCentreId(dailyCentre.getId());
+        dailyCm.setMemberId(dailyMember.getId());
+        dailyCm.setJoinedOn(LocalDate.of(2026, 12, 1));
+        centreMemberRepository.saveAndFlush(dailyCm);
+
+        GroupApplication dailyApp = new GroupApplication();
+        dailyApp.setApplicationNumber("G01/26-27/TD1");
+        dailyApp.setMemberId(dailyMember.getId());
+        dailyApp.setCentreId(dailyCentre.getId());
+        dailyApp.setBranchId(branch1.getId());
+        dailyApp.setProductId(glStdId);
+        dailyApp.setRequestedAmount(new BigDecimal("25000.00"));
+        dailyApp.setSanctionedAmount(new BigDecimal("25000.00"));
+        dailyApp.setInterestRate(new BigDecimal("1.5000"));
+        dailyApp.setRateBasis(RateBasis.MONTHLY);
+        dailyApp.setInterestMethod(InterestMethod.FLAT);
+        dailyApp.setRepaymentFrequency(RepaymentFrequency.DAILY);
+        dailyApp.setTenureMonths(1);
+        dailyApp.setLoanPurpose("Vendor");
+        dailyApp.setCurrentStage("FEE");
+        dailyApp.setStageStatus(StageStatus.PENDING);
+        dailyApp.setStatus(ApplicationStatus.IN_PROGRESS);
+        dailyApp.setAppliedOn(TODAY);
+        dailyApp = applicationRepository.saveAndFlush(dailyApp);
+
+        mockMvc.perform(post("/api/group/applications/{id}/fee", dailyApp.getId())
+                .with(authentication(actor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":%d,"action":"WAIVE","remarks":"Waived for daily test"}
+                    """.formatted(dailyApp.getVersion())))
+            .andExpect(status().isOk());
+        dailyApp = applicationRepository.findById(dailyApp.getId()).orElseThrow();
+
+        mockMvc.perform(get("/api/group/applications/{id}/disbursement", dailyApp.getId())
+                .with(authentication(actor)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.defaultFirstDueDate").isEmpty());
+
+        mockMvc.perform(post("/api/group/applications/{id}/disbursement", dailyApp.getId())
+                .with(authentication(actor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":%d,"disbursedAmount":25000.00,"disbursedOn":"2026-12-23","mode":"CASH"}
+                    """.formatted(dailyApp.getVersion())))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.firstDueDate").value("2026-12-24"))
+            .andExpect(jsonPath("$.status").value("DISBURSED"));
     }
 
     @Test // I8
@@ -550,6 +686,18 @@ class GroupFeeDisbursementIntegrationTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("PROCESSING_FEE_NOT_SETTLED"));
 
+        GroupApplication mismatchApp = waiveAndMoveToDisbursement(
+            createMember("G01/26-27/M00005", "922345678905", "9876543215"),
+            RepaymentFrequency.DAILY, 3, actor);
+        mockMvc.perform(post("/api/group/applications/{id}/disbursement", mismatchApp.getId())
+                .with(authentication(actor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":%d,"disbursedAmount":25000.00,"disbursedOn":"2026-12-23","mode":"CASH"}
+                    """.formatted(mismatchApp.getVersion())))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("MEETING_DAY_FREQUENCY_MISMATCH"));
+
         GroupApplication app = waiveAndMoveToDisbursement(member.getId(), RepaymentFrequency.WEEKLY, 6, actor);
 
         // Stale version -> 409 STALE_VERSION
@@ -561,6 +709,18 @@ class GroupFeeDisbursementIntegrationTest {
                     """.formatted(app.getVersion() + 99)))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("STALE_VERSION"));
+
+        // Inactive centre -> 409 CENTRE_NOT_ACTIVE
+        appJdbc.update("UPDATE sn_group.centre SET status = 'INACTIVE' WHERE id = ?", wedCentre.getId());
+        mockMvc.perform(post("/api/group/applications/{id}/disbursement", app.getId())
+                .with(authentication(actor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"version":%d,"disbursedAmount":25000.00,"disbursedOn":"2026-12-23","mode":"CASH"}
+                    """.formatted(app.getVersion())))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("CENTRE_NOT_ACTIVE"));
+        appJdbc.update("UPDATE sn_group.centre SET status = 'ACTIVE' WHERE id = ?", wedCentre.getId());
 
         // Inactive member -> 409 MEMBER_NOT_ACTIVE
         member.setStatus(MemberStatus.INACTIVE);
@@ -578,8 +738,8 @@ class GroupFeeDisbursementIntegrationTest {
         member.setStatusReason(null);
         member = memberRepository.saveAndFlush(member);
 
-        // Below min members -> 409 CENTRE_BELOW_MIN_MEMBERS (wedCentre has 2 members: member + guardMember)
-        appJdbc.update("UPDATE sn_group.centre SET min_members = 3 WHERE id = ?", wedCentre.getId());
+        // Below min members -> 409 CENTRE_BELOW_MIN_MEMBERS (wedCentre has 3 members: member, guardMember, M00005)
+        appJdbc.update("UPDATE sn_group.centre SET min_members = 10 WHERE id = ?", wedCentre.getId());
         mockMvc.perform(post("/api/group/applications/{id}/disbursement", app.getId())
                 .with(authentication(actor))
                 .contentType(MediaType.APPLICATION_JSON)

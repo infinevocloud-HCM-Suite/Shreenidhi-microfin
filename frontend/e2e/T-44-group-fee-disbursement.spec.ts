@@ -30,7 +30,7 @@ async function seedSession(page: Page, actions: string[]) {
 interface MockState {
   currentStage: 'FEE' | 'DISBURSEMENT';
   stageStatus: 'PENDING' | 'DONE';
-  status: 'IN_PROGRESS' | 'DISBURSED';
+  status: 'IN_PROGRESS' | 'APPROVED' | 'DISBURSED';
   feeStatus: 'DUE' | 'PAID' | 'WAIVED';
   disbursed: boolean;
   feePosts: Array<Record<string, unknown>>;
@@ -205,6 +205,7 @@ async function setupRoutes(page: Page, state: MockState) {
       state.feeStatus = body.action === 'WAIVE' ? 'WAIVED' : 'PAID';
       state.currentStage = 'DISBURSEMENT';
       state.stageStatus = 'PENDING';
+      state.status = 'APPROVED';
       return route.fulfill({
         json: {
           applicationId: 101,
@@ -353,6 +354,8 @@ test('P2: approver sees override inputs, waives fee with remarks, and moves stag
   await page.getByText('G01/26-27/00001').click();
 
   await expect(page.getByLabel('Other Fee (₹)')).toBeVisible();
+  await page.getByLabel('Other Fee (₹)').fill('100');
+  await expect(page.getByText(/Total Due:\s*₹395/)).toBeVisible();
   await page.getByLabel('Waive Fee').check();
   await page.getByLabel('Remarks').fill('Approved hardship waiver');
   await page.getByRole('button', { name: 'Waive Fee' }).click();

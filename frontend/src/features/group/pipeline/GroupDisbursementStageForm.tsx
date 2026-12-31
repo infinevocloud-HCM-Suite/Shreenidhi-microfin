@@ -38,6 +38,20 @@ function isoDaysAgo(days?: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+function isoDaysAfter(isoDate: string, days: number): string {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function addMonthsIso(isoDate: string, months: number): string {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  d.setUTCMonth(d.getUTCMonth() + months);
+  return d.toISOString().slice(0, 10);
+}
+
 export function GroupDisbursementStageForm({
   application,
   disbursement,
@@ -211,7 +225,10 @@ export function GroupDisbursementStageForm({
                 label={t('pipeline:disbursement.firstDueDate')}
                 type="date"
                 InputLabelProps={{ shrink: true }}
-                inputProps={{ min: disbursedOn }}
+                inputProps={{
+                  min: isoDaysAfter(disbursedOn, 1),
+                  max: addMonthsIso(disbursedOn, application.tenureMonths),
+                }}
                 value={firstDueDate}
                 onChange={(e) => setFirstDueDate(e.target.value)}
               />

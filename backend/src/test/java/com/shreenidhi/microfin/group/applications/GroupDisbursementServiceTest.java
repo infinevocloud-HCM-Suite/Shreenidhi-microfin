@@ -123,6 +123,16 @@ class GroupDisbursementServiceTest {
         assertThatThrownBy(() -> GroupDisbursementService.resolveFirstDueDate(
             MeetingDay.WED, RepaymentFrequency.WEEKLY, LocalDate.of(2026, 4, 10), 12, LocalDate.of(2026, 4, 10)))
             .isInstanceOf(FieldValidationException.class);
+
+        // Explicit firstDueDate > disbursedOn.plusMonths(tenureMonths) -> 400 FIRST_DUE_INVALID
+        assertThatThrownBy(() -> GroupDisbursementService.resolveFirstDueDate(
+            MeetingDay.WED, RepaymentFrequency.WEEKLY, LocalDate.of(2026, 4, 10), 12, LocalDate.of(2027, 4, 11)))
+            .isInstanceOf(FieldValidationException.class);
+
+        // Valid custom firstDueDate within (disbursedOn, endDate]
+        assertThat(GroupDisbursementService.resolveFirstDueDate(
+            MeetingDay.WED, RepaymentFrequency.WEEKLY, LocalDate.of(2026, 4, 10), 12, LocalDate.of(2026, 4, 17)))
+            .isEqualTo(LocalDate.of(2026, 4, 17));
     }
 
     @Test // U2: lower amount requires loan.override_terms; higher throws 400

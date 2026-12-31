@@ -68,13 +68,21 @@ export function GroupFeeStageForm({ application, fee, onUpdated, onConflict }: P
   const [error, setError] = useState<string | null>(null);
 
   const parsedFeePct = Number(feePercent);
+  const feePercentInvalid =
+    canOverride &&
+    action === 'PAY' &&
+    (feePercent.trim() === '' || !Number.isFinite(parsedFeePct) || parsedFeePct < 0 || parsedFeePct > 100);
   const effectiveFeePct =
-    canOverride && Number.isFinite(parsedFeePct) && parsedFeePct >= 0 && parsedFeePct <= 100
+    canOverride && !feePercentInvalid && Number.isFinite(parsedFeePct) && parsedFeePct >= 0 && parsedFeePct <= 100
       ? parsedFeePct
       : Number(fee.feePercent);
   const parsedOtherFee = Number(otherFeeAmount);
+  const otherFeeInvalid =
+    canOverride &&
+    action === 'PAY' &&
+    (otherFeeAmount.trim() === '' || !Number.isFinite(parsedOtherFee) || parsedOtherFee < 0);
   const effectiveOtherFee =
-    canOverride && Number.isFinite(parsedOtherFee) && parsedOtherFee >= 0
+    canOverride && !otherFeeInvalid && Number.isFinite(parsedOtherFee) && parsedOtherFee >= 0
       ? round2(parsedOtherFee)
       : Number(fee.otherFeeAmount ?? 0);
 
@@ -211,6 +219,7 @@ export function GroupFeeStageForm({ application, fee, onUpdated, onConflict }: P
                       inputProps={{ step: '0.01', min: '0', max: '100' }}
                       value={feePercent}
                       onChange={(e) => setFeePercent(e.target.value)}
+                      error={feePercentInvalid}
                     />
                     <TextField
                       size="small"
@@ -219,6 +228,7 @@ export function GroupFeeStageForm({ application, fee, onUpdated, onConflict }: P
                       inputProps={{ step: '0.01', min: '0' }}
                       value={otherFeeAmount}
                       onChange={(e) => setOtherFeeAmount(e.target.value)}
+                      error={otherFeeInvalid}
                     />
                   </Stack>
                 )}
@@ -289,6 +299,8 @@ export function GroupFeeStageForm({ application, fee, onUpdated, onConflict }: P
               disabled={
                 submitting ||
                 waiveRemarksInvalid ||
+                feePercentInvalid ||
+                otherFeeInvalid ||
                 amountMismatch ||
                 (action === 'PAY' && !paymentMode)
               }

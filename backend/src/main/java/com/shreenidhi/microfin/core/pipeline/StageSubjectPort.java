@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.core.pipeline;
 
 import com.shreenidhi.microfin.common.LoanType;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -42,6 +43,6 @@ public interface StageSubjectPort {
      * Defaults to matching {@link StageState#assignedUserId()}.
      */
     default boolean isInOwnScope(Long applicationId, Long userId, StageState state) {
-        return userId.equals(state.assignedUserId());
+        return Objects.equals(userId, state.assignedUserId());
     }
 }

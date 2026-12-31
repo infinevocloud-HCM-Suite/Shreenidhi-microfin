@@ -105,6 +105,9 @@ public class GroupFeeService {
         GroupApplication app = applicationRepository.findByIdForUpdate(applicationId)
             .orElseThrow(() -> new NotFoundException("GroupApplication", applicationId));
         queryService.assertScope(user, PipelinePermissions.PIPELINE_FEE_ACT, app);
+        if (req != null && req.action() == GroupFeeAction.WAIVE) {
+            queryService.assertScope(user, PipelinePermissions.PIPELINE_FEE_WAIVE, app);
+        }
 
         if (req == null || req.version() == null || req.action() == null) {
             throw new FieldValidationException(List.of(
@@ -164,7 +167,6 @@ public class GroupFeeService {
 
         String cleanedRemarks = normalizeOptionalRemarks(req.remarks());
         if (req.action() == GroupFeeAction.WAIVE) {
-            queryService.assertScope(user, PipelinePermissions.PIPELINE_FEE_WAIVE, app);
             if (cleanedRemarks == null || cleanedRemarks.length() < 5) {
                 throw new FieldValidationException(List.of(
                     new FieldValidationError("remarks", "REMARKS_REQUIRED", "Remarks (5-500 chars) required to waive")));
@@ -253,14 +255,14 @@ public class GroupFeeService {
         if (sanctioned == null || feePercent == null) {
             return Money.scale(BigDecimal.ZERO);
         }
-        return Money.scale(sanctioned.multiply(feePercent).divide(ONE_HUNDRED, 6, RoundingMode.HALF_UP));
+        return sanctioned.multiply(feePercent).divide(ONE_HUNDRED, 2, RoundingMode.HALF_UP);
     }
 
     static BigDecimal computeGst(BigDecimal feeAmount, BigDecimal gstPercent) {
         if (feeAmount == null || gstPercent == null || gstPercent.compareTo(BigDecimal.ZERO) <= 0) {
             return Money.scale(BigDecimal.ZERO);
         }
-        return Money.scale(feeAmount.multiply(gstPercent).divide(ONE_HUNDRED, 6, RoundingMode.HALF_UP));
+        return feeAmount.multiply(gstPercent).divide(ONE_HUNDRED, 2, RoundingMode.HALF_UP);
     }
 
     private static BigDecimal scalePercent(BigDecimal value) {

@@ -3,17 +3,21 @@ package com.shreenidhi.microfin.group.applications;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.error.ConflictException;
 import com.shreenidhi.microfin.common.error.FieldValidationException;
 import com.shreenidhi.microfin.common.error.ForbiddenException;
 import com.shreenidhi.microfin.common.error.RuleViolationException;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
+import com.shreenidhi.microfin.common.security.CurrentUser;
 import com.shreenidhi.microfin.common.security.DataScope;
 import com.shreenidhi.microfin.core.audit.AuditLogService;
 import com.shreenidhi.microfin.core.pipeline.ApplicationStatus;
@@ -70,6 +74,14 @@ class GroupFeeServiceTest {
         when(lookupService.exists("PAYMENT_MODE", "CASH")).thenReturn(true);
         when(feeRepository.saveAndFlush(any(GroupProcessingFee.class)))
             .thenAnswer(inv -> inv.getArgument(0));
+        doAnswer(inv -> {
+            CurrentUser user = inv.getArgument(0);
+            String permission = inv.getArgument(1);
+            if (!user.hasAction(permission)) {
+                throw new ForbiddenException("Missing permission: " + permission);
+            }
+            return null;
+        }).when(queryService).assertScope(any(), anyString(), any());
     }
 
     @AfterEach
@@ -111,11 +123,27 @@ class GroupFeeServiceTest {
             .isInstanceOf(RuleViolationException.class)
             .satisfies(ex -> assertThat(((RuleViolationException) ex).getCode()).isEqualTo("FEE_AMOUNT_MISMATCH"));
 
+        // WAIVE without pipeline.fee.waive -> 403
+        assertThatThrownBy(() -> service.act(11L, new GroupFeeActionRequest(
+            2L, GroupFeeAction.WAIVE, null, null, null, null, null, null, "No waive perm")))
+            .isInstanceOf(ForbiddenException.class);
+
         // WAIVE without remarks -> 400 REMARKS_REQUIRED
         setAuth(Set.of(PipelinePermissions.PIPELINE_FEE_ACT, PipelinePermissions.PIPELINE_FEE_WAIVE));
         assertThatThrownBy(() -> service.act(11L, new GroupFeeActionRequest(
             2L, GroupFeeAction.WAIVE, null, null, null, null, null, null, "ok")))
             .isInstanceOf(FieldValidationException.class);
+
+        // Already settled fee -> 409 FEE_ALREADY_SETTLED
+        GroupProcessingFee settled = new GroupProcessingFee();
+        settled.setStatus(GroupFeeStatus.PAID);
+        when(feeRepository.findByApplicationId(11L)).thenReturn(Optional.of(settled));
+        assertThatThrownBy(() -> service.act(11L, new GroupFeeActionRequest(
+            2L, GroupFeeAction.PAY, null, null,
+            new BigDecimal("177.06"), LocalDate.of(2026, 4, 10), "CASH", null, null)))
+            .isInstanceOf(ConflictException.class)
+            .satisfies(ex -> assertThat(((ConflictException) ex).getCode()).isEqualTo("FEE_ALREADY_SETTLED"));
+        when(feeRepository.findByApplicationId(11L)).thenReturn(Optional.empty());
 
         // PAY with loan.override_terms + otherFeeAmount succeeds and completes FEE stage
         setAuth(Set.of(PipelinePermissions.PIPELINE_FEE_ACT, LoanPermissions.LOAN_OVERRIDE_TERMS));
