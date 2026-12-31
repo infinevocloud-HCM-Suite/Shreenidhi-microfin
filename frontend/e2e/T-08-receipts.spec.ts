@@ -270,6 +270,10 @@ test.describe('T-08 Collection receipts and trial balance', () => {
       postedBodies.push(route.request().postDataJSON() as Record<string, unknown>);
       await route.fulfill({ status: 201, json: makeReceiptResponse() });
     });
+    // T-48: the receipt page also loads the delivery history; keep it empty here.
+    await page.route('**/api/receipts/*/messages', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
     await page.route('**/api/receipts/7', async (route) => {
       await route.fulfill({ json: makeReceiptResponse() });
     });
@@ -322,6 +326,10 @@ test.describe('T-08 Collection receipts and trial balance', () => {
       }
       await route.fulfill({ status: 200, json: makeReceiptResponse({ replayed: true }) });
     });
+    // T-48: the receipt page also loads the delivery history; keep it empty here.
+    await page.route('**/api/receipts/*/messages', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
     await page.route('**/api/receipts/7', async (route) => {
       await route.fulfill({ json: makeReceiptResponse() });
     });
@@ -350,6 +358,10 @@ test.describe('T-08 Collection receipts and trial balance', () => {
     });
 
     await seedSession(page, ['collection.view']);
+    // T-48: the receipt page also loads the delivery history; keep it empty here.
+    await page.route('**/api/receipts/*/messages', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
     await page.route('**/api/receipts/7', async (route) => {
       await route.fulfill({ json: makeReceiptResponse() });
     });

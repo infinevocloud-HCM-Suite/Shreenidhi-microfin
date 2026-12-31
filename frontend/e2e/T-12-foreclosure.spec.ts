@@ -363,6 +363,14 @@ test.describe('T-12 Foreclosure settlement and rebate cap', () => {
       });
     });
 
+    // T-48: the receipt page also loads the delivery history; keep it empty here.
+
+    await page.route('**/api/receipts/*/messages', (route) =>
+
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+
+    );
+
     await page.route('**/api/receipts/88', async (route) => {
       await route.fulfill({
         json: {
