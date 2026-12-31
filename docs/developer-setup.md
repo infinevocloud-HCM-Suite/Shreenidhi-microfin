@@ -258,7 +258,7 @@ owner confirms, merge to develop and main  →  /docs-sync T-xx
 | `docs/` | `architecture.md`, `order-of-work.md`, `decisions.md`, `legacy-reference.md`, `features/T-xx-*/spec.md` |
 | `infra/` | `docker-compose.yml` (local MySQL), schema init |
 | `.claude/` | skills (design/deliver/review + build/test/fix/ship/docs-sync), agents (reviewer, test-runner), hooks (guards), scripts |
-| `.github/` | `workflows/pr-checks.yml` (backend verify, frontend lint/Vitest/build/Playwright, frozen migrations, gitleaks; known non-secrets in `.gitleaksignore`), PR template |
+| `.github/` | `workflows/pr-checks.yml` (a `changes` job skips the heavy jobs when only `docs/**` or `*.md` changed; backend verify, frontend lint/Vitest/build/Playwright, frozen migrations, gitleaks; known non-secrets in `.gitleaksignore`), PR template |
 
 Backend packages (one app, split by area; an ArchUnit test enforces the boundaries):
 `core/` (login, users, roles, actions, branches, settings, audit) · `ledger/` (5 money tables + posting service,
