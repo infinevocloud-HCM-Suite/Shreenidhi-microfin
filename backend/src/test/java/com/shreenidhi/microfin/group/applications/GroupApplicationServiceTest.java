@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.shreenidhi.microfin.common.LoanType;
@@ -12,13 +13,16 @@ import com.shreenidhi.microfin.common.error.RuleViolationException;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
 import com.shreenidhi.microfin.common.security.DataScope;
+import com.shreenidhi.microfin.core.audit.AuditEvent;
 import com.shreenidhi.microfin.core.audit.AuditLogService;
+import com.shreenidhi.microfin.core.audit.domain.AuditAction;
 import com.shreenidhi.microfin.core.files.FileLinks;
 import com.shreenidhi.microfin.core.numbers.NumberGenerator;
 import com.shreenidhi.microfin.core.numbers.domain.NumberKind;
 import com.shreenidhi.microfin.core.pipeline.ApplicationStatus;
 import com.shreenidhi.microfin.core.pipeline.PipelinePermissions;
 import com.shreenidhi.microfin.core.pipeline.StageEngine;
+import com.shreenidhi.microfin.core.pipeline.StageStatus;
 import com.shreenidhi.microfin.core.products.ProductCatalog;
 import com.shreenidhi.microfin.core.products.ProductCatalog.DocumentRequirement;
 import com.shreenidhi.microfin.core.products.ProductCatalog.ProductTerms;
@@ -27,6 +31,7 @@ import com.shreenidhi.microfin.core.products.api.InterestMethod;
 import com.shreenidhi.microfin.core.products.api.RateBasis;
 import com.shreenidhi.microfin.core.products.api.RepaymentFrequency;
 import com.shreenidhi.microfin.group.applications.api.GroupApplicationCreateRequest;
+import com.shreenidhi.microfin.group.applications.api.GroupApplicationUpdateRequest;
 import com.shreenidhi.microfin.group.applications.domain.GroupApplication;
 import com.shreenidhi.microfin.group.applications.domain.GroupApplicationRepository;
 import com.shreenidhi.microfin.group.applications.domain.GroupLoanDocumentRepository;
@@ -51,6 +56,7 @@ import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 /** Unit tests U1 for {@link GroupApplicationService}. */
@@ -91,7 +97,7 @@ class GroupApplicationServiceTest {
     }
 
     @Test
-    void createRejectsInactiveMemberAndMissingNomineeAndMissingCentre() {
+    void createRejectsInactiveMemberMissingNomineeMissingCentreAndInactiveCentre() {
         var req = new GroupApplicationCreateRequest(
             1L, 2L, new BigDecimal("25000.00"), 12, RepaymentFrequency.WEEKLY, null, "Dairy");
 
@@ -111,10 +117,17 @@ class GroupApplicationServiceTest {
         assertThatThrownBy(() -> service.create(req))
             .isInstanceOf(ConflictException.class)
             .extracting("code").isEqualTo("MEMBER_NOT_IN_CENTRE");
+
+        when(centreReadService.activeCentreIdForMember(1L)).thenReturn(Optional.of(5L));
+        when(centreReadService.summary(5L)).thenReturn(Optional.of(
+            new CentreSummary(5L, "G01/26-27/C00001", "C1", 1L, MeetingDay.MON, CentreStatus.INACTIVE)));
+        assertThatThrownBy(() -> service.create(req))
+            .isInstanceOf(ConflictException.class)
+            .extracting("code").isEqualTo("CENTRE_NOT_ACTIVE");
     }
 
     @Test
-    void createRejectsCentreBelowMinAndMissingMandatoryDocs() {
+    void createRejectsCentreBelowMinOpenAppMaxLoansAndMissingDocs() {
         var req = new GroupApplicationCreateRequest(
             1L, 2L, new BigDecimal("25000.00"), 12, RepaymentFrequency.WEEKLY, null, "Dairy");
         when(memberReadService.canApply(1L)).thenReturn(true);
@@ -130,9 +143,20 @@ class GroupApplicationServiceTest {
 
         when(centreReadService.meetsMinMembers(5L)).thenReturn(true);
         when(applicationRepository.existsByMemberIdAndStatusIn(1L,
+            Set.of(ApplicationStatus.IN_PROGRESS, ApplicationStatus.APPROVED))).thenReturn(true);
+        assertThatThrownBy(() -> service.create(req))
+            .isInstanceOf(ConflictException.class)
+            .extracting("code").isEqualTo("OPEN_APPLICATION_EXISTS");
+
+        when(applicationRepository.existsByMemberIdAndStatusIn(1L,
             Set.of(ApplicationStatus.IN_PROGRESS, ApplicationStatus.APPROVED))).thenReturn(false);
         when(productCatalog.termsOf(2L)).thenReturn(groupTerms());
         when(productCatalog.tenuresFor(2L, new BigDecimal("25000.00"))).thenReturn(List.of(12));
+        when(loanAccountRepository.countByBorrowerIdAndStatusIn(any(), any())).thenReturn(1L);
+        assertThatThrownBy(() -> service.create(req))
+            .isInstanceOf(ConflictException.class)
+            .extracting("code").isEqualTo("MAX_ACTIVE_LOANS_REACHED");
+
         when(loanAccountRepository.countByBorrowerIdAndStatusIn(any(), any())).thenReturn(0L);
         when(productCatalog.documentsFor(2L, "APPLY")).thenReturn(List.of(
             new DocumentRequirement("APPLY", "AADHAAR", DocumentAppliesTo.APPLICANT, true)));
@@ -144,7 +168,35 @@ class GroupApplicationServiceTest {
     }
 
     @Test
-    void createSavesDraftInApplyPending() {
+    void updateAndSubmitEnforceStaleVersionAndStageNotEditable() {
+        GroupApplication app = new GroupApplication();
+        app.setId(42L);
+        app.setBranchId(1L);
+        app.setVersion(3L);
+        app.setStatus(ApplicationStatus.IN_PROGRESS);
+        app.setCurrentStage("DOCUMENTS");
+        app.setStageStatus(StageStatus.PENDING);
+        when(applicationRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(app));
+
+        var staleReq = new GroupApplicationUpdateRequest(
+            2L, new BigDecimal("25000.00"), 12, RepaymentFrequency.WEEKLY, null, "Dairy", 2L);
+        assertThatThrownBy(() -> service.update(42L, staleReq))
+            .isInstanceOf(ConflictException.class)
+            .extracting("code").isEqualTo("STALE_VERSION");
+
+        var wrongStageReq = new GroupApplicationUpdateRequest(
+            2L, new BigDecimal("25000.00"), 12, RepaymentFrequency.WEEKLY, null, "Dairy", 3L);
+        assertThatThrownBy(() -> service.update(42L, wrongStageReq))
+            .isInstanceOf(ConflictException.class)
+            .extracting("code").isEqualTo("STAGE_NOT_EDITABLE");
+
+        assertThatThrownBy(() -> service.submit(42L))
+            .isInstanceOf(ConflictException.class)
+            .extracting("code").isEqualTo("STAGE_NOT_EDITABLE");
+    }
+
+    @Test
+    void createSavesDraftAndRecordsAuditInsert() {
         var req = new GroupApplicationCreateRequest(
             1L, 2L, new BigDecimal("25000.00"), 12, RepaymentFrequency.WEEKLY, null, "Dairy");
         when(memberReadService.canApply(1L)).thenReturn(true);
@@ -171,7 +223,23 @@ class GroupApplicationServiceTest {
         });
 
         service.create(req);
-        assertThat(req.memberId()).isEqualTo(1L);
+
+        ArgumentCaptor<GroupApplication> appCaptor = ArgumentCaptor.forClass(GroupApplication.class);
+        verify(applicationRepository).saveAndFlush(appCaptor.capture());
+        GroupApplication saved = appCaptor.getValue();
+        assertThat(saved.getApplicationNumber()).isEqualTo("G01/26-27/00001");
+        assertThat(saved.getCentreId()).isEqualTo(5L);
+        assertThat(saved.getBranchId()).isEqualTo(1L);
+        assertThat(saved.getInterestRate()).isEqualByComparingTo("1.5000");
+        assertThat(saved.getRateOverriddenBy()).isNull();
+        assertThat(saved.getAppliedOn()).isEqualTo(LocalDate.of(2026, 4, 10));
+        assertThat(saved.getCurrentStage()).isNull();
+        assertThat(saved.getStageStatus()).isEqualTo(StageStatus.PENDING);
+
+        ArgumentCaptor<AuditEvent> auditCaptor = ArgumentCaptor.forClass(AuditEvent.class);
+        verify(auditLogService).record(auditCaptor.capture());
+        assertThat(auditCaptor.getValue().action()).isEqualTo(AuditAction.INSERT);
+        assertThat(auditCaptor.getValue().table()).isEqualTo("member_loan_application");
     }
 
     private static ProductTerms groupTerms() {

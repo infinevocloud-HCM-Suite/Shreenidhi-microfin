@@ -1,10 +1,14 @@
 package com.shreenidhi.microfin.group.applications;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.shreenidhi.microfin.common.LoanType;
+import com.shreenidhi.microfin.common.error.ConflictException;
 import com.shreenidhi.microfin.common.error.FieldValidationException;
 import com.shreenidhi.microfin.common.error.RuleViolationException;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
@@ -20,6 +24,7 @@ import com.shreenidhi.microfin.group.applications.api.GroupTeleVerificationReque
 import com.shreenidhi.microfin.group.applications.domain.GroupApplication;
 import com.shreenidhi.microfin.group.applications.domain.GroupApplicationRepository;
 import com.shreenidhi.microfin.group.applications.domain.GroupTeleAction;
+import com.shreenidhi.microfin.group.applications.domain.GroupTelePerson;
 import com.shreenidhi.microfin.group.applications.domain.GroupTeleResult;
 import com.shreenidhi.microfin.group.applications.domain.GroupTeleVerification;
 import com.shreenidhi.microfin.group.applications.domain.GroupTeleVerificationRepository;
@@ -35,6 +40,7 @@ import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 /** Unit tests U2 for {@link GroupTeleVerificationService}. */
@@ -68,13 +74,8 @@ class GroupTeleVerificationServiceTest {
     }
 
     @Test
-    void enforcesMaxAttemptsAndNextCallDate() {
-        GroupApplication app = new GroupApplication();
-        app.setId(10L);
-        app.setMemberId(1L);
-        app.setBranchId(1L);
-        app.setCurrentStage("TELE_VERIFICATION");
-        app.setStatus(ApplicationStatus.IN_PROGRESS);
+    void enforcesMaxAttemptsNextCallDateAndCompleteRequiresVerified() {
+        GroupApplication app = teleStageApp();
 
         when(applicationRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(app));
         when(appSettings.getLong(PipelineSettings.KEY_TELE_MAX_ATTEMPTS)).thenReturn(2L);
@@ -97,7 +98,7 @@ class GroupTeleVerificationServiceTest {
             new GroupTeleAttemptInput(GroupTeleResult.NOT_VERIFIED, null, "still wrong"),
             null, null);
         assertThatThrownBy(() -> service.act(10L, thirdFailed))
-            .isInstanceOf(RuleViolationException.class)
+            .isInstanceOf(ConflictException.class)
             .extracting("code").isEqualTo("MAX_TELE_ATTEMPTS_REACHED");
 
         var pastDate = new GroupTeleVerificationRequest(
@@ -106,5 +107,62 @@ class GroupTeleVerificationServiceTest {
             null, null);
         assertThatThrownBy(() -> service.act(10L, pastDate))
             .isInstanceOf(FieldValidationException.class);
+
+        var completeUnverified = new GroupTeleVerificationRequest(
+            GroupTeleAction.COMPLETE, null, null, null);
+        assertThatThrownBy(() -> service.act(10L, completeUnverified))
+            .isInstanceOf(RuleViolationException.class)
+            .extracting("code").isEqualTo("TELE_NOT_VERIFIED");
+    }
+
+    @Test
+    void logAttemptPersistsServerFieldsAndRejectsMissingPhoneAndShortRemarks() {
+        GroupApplication app = teleStageApp();
+        when(applicationRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(app));
+        when(appSettings.getLong(PipelineSettings.KEY_TELE_MAX_ATTEMPTS)).thenReturn(3L);
+
+        GroupTeleVerification prev = new GroupTeleVerification();
+        prev.setResult(GroupTeleResult.CALL_BACK);
+        when(teleRepository.findByApplicationIdOrderByAttemptNoAsc(10L)).thenReturn(List.of(prev));
+        when(memberReadService.phoneOf(1L)).thenReturn(Optional.empty());
+
+        var logReq = new GroupTeleVerificationRequest(
+            GroupTeleAction.LOG_ATTEMPT,
+            new GroupTeleAttemptInput(GroupTeleResult.VERIFIED, null, "All confirmed"),
+            null, null);
+        assertThatThrownBy(() -> service.act(10L, logReq))
+            .isInstanceOf(ConflictException.class)
+            .extracting("code").isEqualTo("MEMBER_PHONE_MISSING");
+
+        when(memberReadService.phoneOf(1L)).thenReturn(Optional.of("9876543210"));
+        when(teleRepository.saveAndFlush(any(GroupTeleVerification.class))).thenAnswer(inv -> inv.getArgument(0));
+        service.act(10L, logReq);
+
+        ArgumentCaptor<GroupTeleVerification> captor = ArgumentCaptor.forClass(GroupTeleVerification.class);
+        verify(teleRepository).saveAndFlush(captor.capture());
+        GroupTeleVerification saved = captor.getValue();
+        assertThat(saved.getPerson()).isEqualTo(GroupTelePerson.MEMBER);
+        assertThat(saved.getAttemptNo()).isEqualTo(2);
+        assertThat(saved.getPhoneCalled()).isEqualTo("9876543210");
+        assertThat(saved.getCalledBy()).isEqualTo(30L);
+        assertThat(saved.getCallDate()).isEqualTo(LocalDate.of(2026, 4, 10));
+
+        var shortSendBack = new GroupTeleVerificationRequest(GroupTeleAction.SEND_BACK, null, "DOCUMENTS", "bad");
+        assertThatThrownBy(() -> service.act(10L, shortSendBack))
+            .isInstanceOf(FieldValidationException.class);
+
+        var shortReject = new GroupTeleVerificationRequest(GroupTeleAction.REJECT, null, null, "no");
+        assertThatThrownBy(() -> service.act(10L, shortReject))
+            .isInstanceOf(FieldValidationException.class);
+    }
+
+    private static GroupApplication teleStageApp() {
+        GroupApplication app = new GroupApplication();
+        app.setId(10L);
+        app.setMemberId(1L);
+        app.setBranchId(1L);
+        app.setCurrentStage("TELE_VERIFICATION");
+        app.setStatus(ApplicationStatus.IN_PROGRESS);
+        return app;
     }
 }

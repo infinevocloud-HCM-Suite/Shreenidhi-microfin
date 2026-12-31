@@ -7,6 +7,4 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface GroupTeleVerificationRepository extends JpaRepository<GroupTeleVerification, Long> {
 
     List<GroupTeleVerification> findByApplicationIdOrderByAttemptNoAsc(Long applicationId);
-
-    int countByApplicationId(Long applicationId);
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import CloseIcon from '@mui/icons-material/Close';
 import {
   Alert,
   Box,
@@ -6,6 +7,7 @@ import {
   Chip,
   Divider,
   Drawer,
+  IconButton,
   LinearProgress,
   Stack,
   Typography,
@@ -100,10 +102,13 @@ export function GroupApplicationDetailDrawer({
                   .join(' • ')}
               </Typography>
             </Box>
-            <Stack direction="row" spacing={1}>
-              <Chip size="small" label={detail.currentStage ?? '—'} />
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Chip size="small" label={detail.currentStage ?? 'APPLY'} />
               <Chip size="small" label={detail.stageStatus} color="primary" variant="outlined" />
               <Chip size="small" label={detail.status} />
+              <IconButton size="small" aria-label={t('pipeline:actions.closeDrawer', 'Close drawer')} onClick={onClose}>
+                <CloseIcon fontSize="small" />
+              </IconButton>
             </Stack>
           </Stack>
 
@@ -148,6 +153,7 @@ export function GroupApplicationDetailDrawer({
               {t('pipeline:stages.DOCUMENTS', 'Document Verification')}
             </Typography>
             <GroupDocumentsStageForm
+              key={`${detail.id}-${detail.version}`}
               application={detail}
               onUpdated={(updated) => {
                 setDetail(updated);

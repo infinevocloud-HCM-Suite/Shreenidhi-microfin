@@ -79,7 +79,7 @@ public class GroupTeleVerificationService {
             if (req.action() == GroupTeleAction.LOG_ATTEMPT
                     && req.attempt().result().isFailed()
                     && failedCount >= maxAttempts) {
-                throw new RuleViolationException("MAX_TELE_ATTEMPTS_REACHED",
+                throw new ConflictException("MAX_TELE_ATTEMPTS_REACHED",
                     "Maximum failed tele-verification attempts (" + maxAttempts + ") reached");
             }
             String phone = memberReadService.phoneOf(app.getMemberId())

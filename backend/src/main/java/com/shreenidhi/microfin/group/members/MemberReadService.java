@@ -106,6 +106,22 @@ public class MemberReadService {
                 f.getFileName(), f.getContentType()));
     }
 
+    @Transactional(readOnly = true)
+    public Map<Long, MemberBasicInfo> basicInfoOf(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return memberRepository.findAllByIdIn(ids).stream()
+            .collect(Collectors.toMap(
+                Member::getId,
+                m -> new MemberBasicInfo(m.getId(), m.getMemberNumber(), m.displayName(), m.getPhone()),
+                (a, b) -> a));
+    }
+
+    /** Lightweight member fields for list projections without per-row loan count queries. */
+    public record MemberBasicInfo(Long id, String memberNumber, String name, String phone) {
+    }
+
     /** Lightweight active member/nominee KYC file metadata for downstream modules. */
     public record MemberFileSnapshot(
         Long id,

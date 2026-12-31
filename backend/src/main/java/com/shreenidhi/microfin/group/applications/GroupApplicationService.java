@@ -157,14 +157,10 @@ public class GroupApplicationService {
             req.productId(), req.requestedAmount(), req.tenureMonths(), req.repaymentFrequency(), app.getMemberId());
         validateMandatoryDocuments(app.getMemberId(), terms.productId());
 
-        boolean rateOrProductChanged = !Objects.equals(app.getProductId(), terms.productId())
-            || (req.interestRate() != null && req.interestRate().compareTo(app.getInterestRate()) != 0);
-        if (rateOrProductChanged) {
-            EffectiveRate effectiveRate = RateResolver.resolve(terms, req.interestRate(), null, user);
-            app.setInterestRate(effectiveRate.rate());
-            app.setRateBasis(RateBasis.valueOf(effectiveRate.basis().name()));
-            app.setRateOverriddenBy(effectiveRate.source() == RateSource.OVERRIDE ? user.userId() : null);
-        }
+        EffectiveRate effectiveRate = RateResolver.resolve(terms, req.interestRate(), null, user);
+        app.setInterestRate(effectiveRate.rate());
+        app.setRateBasis(RateBasis.valueOf(effectiveRate.basis().name()));
+        app.setRateOverriddenBy(effectiveRate.source() == RateSource.OVERRIDE ? user.userId() : null);
 
         app.setProductId(terms.productId());
         app.setRequestedAmount(Money.scale(req.requestedAmount()));

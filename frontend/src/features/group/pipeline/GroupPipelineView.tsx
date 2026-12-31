@@ -227,7 +227,7 @@ export function GroupPipelineView() {
                 <TableCell>{r.productName ?? '—'}</TableCell>
                 <TableCell align="right">{formatMoney(r.requestedAmount)}</TableCell>
                 <TableCell>
-                  <Chip size="small" label={`${r.currentStage ?? '—'} (${r.stageStatus})`} />
+                  <Chip size="small" label={`${r.currentStage ?? 'APPLY'} (${r.stageStatus})`} />
                 </TableCell>
                 <TableCell>
                   <Chip size="small" label={r.status} />

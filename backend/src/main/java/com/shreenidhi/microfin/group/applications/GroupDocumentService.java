@@ -105,7 +105,7 @@ public class GroupDocumentService {
                     "Remarks are required when rejecting a document")));
             }
             if (check.status() == GroupDocStatus.OK && !viewedIds.contains(check.memberFileId())) {
-                throw new RuleViolationException("FILE_NOT_VIEWED",
+                throw new ConflictException("FILE_NOT_VIEWED",
                     "Cannot mark document OK without opening the file first");
             }
             GroupLoanDocument doc = docByFileId.get(check.memberFileId());
@@ -130,7 +130,7 @@ public class GroupDocumentService {
             case APPROVE -> {
                 for (MemberFileSnapshot file : activeFiles) {
                     if (!viewedIds.contains(file.id())) {
-                        throw new RuleViolationException("FILE_NOT_VIEWED",
+                        throw new ConflictException("FILE_NOT_VIEWED",
                             "Every file must be opened before approving documents");
                     }
                     GroupLoanDocument doc = docByFileId.get(file.id());

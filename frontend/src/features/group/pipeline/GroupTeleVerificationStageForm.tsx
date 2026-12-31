@@ -190,8 +190,8 @@ export function GroupTeleVerificationStageForm({
             </Button>
             <Button
               variant="contained"
-              disabled={submitting}
-              onClick={() => submitAction('COMPLETE', result === 'VERIFIED' || !tele.verified)}
+              disabled={submitting || (!tele.verified && result !== 'VERIFIED')}
+              onClick={() => submitAction('COMPLETE', result === 'VERIFIED')}
             >
               {t('pipeline:tele.complete', 'Complete Tele-Verification')}
             </Button>

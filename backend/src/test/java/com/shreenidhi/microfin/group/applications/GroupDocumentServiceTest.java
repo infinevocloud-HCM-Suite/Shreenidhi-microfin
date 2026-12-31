@@ -6,7 +6,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.shreenidhi.microfin.common.LoanType;
-import com.shreenidhi.microfin.common.error.RuleViolationException;
+import com.shreenidhi.microfin.common.error.ConflictException;
+import com.shreenidhi.microfin.common.error.FieldValidationException;
 import com.shreenidhi.microfin.common.security.AccessAuthentications;
 import com.shreenidhi.microfin.common.security.AccessClaims;
 import com.shreenidhi.microfin.common.security.DataScope;
@@ -15,6 +16,8 @@ import com.shreenidhi.microfin.core.pipeline.ApplicationStatus;
 import com.shreenidhi.microfin.core.pipeline.PipelinePermissions;
 import com.shreenidhi.microfin.core.pipeline.StageEngine;
 import com.shreenidhi.microfin.core.products.ProductCatalog;
+import com.shreenidhi.microfin.core.products.ProductCatalog.DocumentRequirement;
+import com.shreenidhi.microfin.core.products.api.DocumentAppliesTo;
 import com.shreenidhi.microfin.group.applications.api.GroupDocumentCheckInput;
 import com.shreenidhi.microfin.group.applications.api.GroupDocumentVerifyRequest;
 import com.shreenidhi.microfin.group.applications.domain.GroupApplication;
@@ -74,22 +77,13 @@ class GroupDocumentServiceTest {
 
     @Test
     void markingOkWithoutOpeningFileThrowsFileNotViewed() {
-        GroupApplication app = new GroupApplication();
-        app.setId(10L);
-        app.setMemberId(1L);
-        app.setBranchId(1L);
-        app.setProductId(2L);
-        app.setCurrentStage("DOCUMENTS");
-        app.setStatus(ApplicationStatus.IN_PROGRESS);
+        GroupApplication app = documentsStageApp();
+        GroupLoanDocument doc = doc(55L, GroupDocStatus.PENDING);
 
         when(applicationRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(app));
         when(memberReadService.activeFilesOf(1L)).thenReturn(List.of(
             new MemberFileSnapshot(55L, MemberFileAppliesTo.MEMBER, "AADHAAR", "a.pdf",
                 "application/pdf", 100L, LocalDateTime.now())));
-        GroupLoanDocument doc = new GroupLoanDocument();
-        doc.setApplicationId(10L);
-        doc.setMemberFileId(55L);
-        doc.setVerificationStatus(GroupDocStatus.PENDING);
         when(documentRepository.findByApplicationIdOrderByIdAsc(10L)).thenReturn(List.of(doc));
         when(auditLogService.viewedRowIds(any(), any(), any(), any())).thenReturn(Set.of());
 
@@ -99,7 +93,79 @@ class GroupDocumentServiceTest {
             null);
 
         assertThatThrownBy(() -> service.verify(10L, req))
-            .isInstanceOf(RuleViolationException.class)
+            .isInstanceOf(ConflictException.class)
             .extracting("code").isEqualTo("FILE_NOT_VIEWED");
+    }
+
+    @Test
+    void approveRefusesPendingOrRejectedDocAndMissingMandatoryDoc() {
+        GroupApplication app = documentsStageApp();
+        GroupLoanDocument doc = doc(55L, GroupDocStatus.PENDING);
+
+        when(applicationRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(app));
+        when(memberReadService.activeFilesOf(1L)).thenReturn(List.of(
+            new MemberFileSnapshot(55L, MemberFileAppliesTo.MEMBER, "AADHAAR", "a.pdf",
+                "application/pdf", 100L, LocalDateTime.now())));
+        when(documentRepository.findByApplicationIdOrderByIdAsc(10L)).thenReturn(List.of(doc));
+        when(auditLogService.viewedRowIds(any(), any(), any(), any())).thenReturn(Set.of(55L));
+
+        var pendingApprove = new GroupDocumentVerifyRequest(GroupDocAction.APPROVE, List.of(), null);
+        assertThatThrownBy(() -> service.verify(10L, pendingApprove))
+            .isInstanceOf(ConflictException.class)
+            .extracting("code").isEqualTo("DOCUMENTS_INCOMPLETE");
+
+        doc.setVerificationStatus(GroupDocStatus.OK);
+        when(productCatalog.documentsFor(2L, "APPLY")).thenReturn(List.of(
+            new DocumentRequirement("APPLY", "AADHAAR", DocumentAppliesTo.NOMINEE, true)));
+
+        assertThatThrownBy(() -> service.verify(10L, pendingApprove))
+            .isInstanceOf(ConflictException.class)
+            .extracting("code").isEqualTo("DOCUMENTS_INCOMPLETE");
+    }
+
+    @Test
+    void rejectRequiresStageRemarksAndPerFileRemarks() {
+        GroupApplication app = documentsStageApp();
+        GroupLoanDocument doc = doc(55L, GroupDocStatus.PENDING);
+
+        when(applicationRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(app));
+        when(memberReadService.activeFilesOf(1L)).thenReturn(List.of(
+            new MemberFileSnapshot(55L, MemberFileAppliesTo.MEMBER, "AADHAAR", "a.pdf",
+                "application/pdf", 100L, LocalDateTime.now())));
+        when(documentRepository.findByApplicationIdOrderByIdAsc(10L)).thenReturn(List.of(doc));
+        when(auditLogService.viewedRowIds(any(), any(), any(), any())).thenReturn(Set.of(55L));
+
+        var perFileNoRemarks = new GroupDocumentVerifyRequest(
+            GroupDocAction.SEND_BACK,
+            List.of(new GroupDocumentCheckInput(55L, GroupDocStatus.REJECTED, "  ")),
+            "Send back reason");
+        assertThatThrownBy(() -> service.verify(10L, perFileNoRemarks))
+            .isInstanceOf(FieldValidationException.class);
+
+        var stageNoRemarks = new GroupDocumentVerifyRequest(
+            GroupDocAction.REJECT,
+            List.of(new GroupDocumentCheckInput(55L, GroupDocStatus.REJECTED, "Blurry scan")),
+            "no");
+        assertThatThrownBy(() -> service.verify(10L, stageNoRemarks))
+            .isInstanceOf(FieldValidationException.class);
+    }
+
+    private static GroupApplication documentsStageApp() {
+        GroupApplication app = new GroupApplication();
+        app.setId(10L);
+        app.setMemberId(1L);
+        app.setBranchId(1L);
+        app.setProductId(2L);
+        app.setCurrentStage("DOCUMENTS");
+        app.setStatus(ApplicationStatus.IN_PROGRESS);
+        return app;
+    }
+
+    private static GroupLoanDocument doc(Long fileId, GroupDocStatus status) {
+        GroupLoanDocument doc = new GroupLoanDocument();
+        doc.setApplicationId(10L);
+        doc.setMemberFileId(fileId);
+        doc.setVerificationStatus(status);
+        return doc;
     }
 }

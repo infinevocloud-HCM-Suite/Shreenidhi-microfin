@@ -64,16 +64,16 @@ export function GroupApplyStageForm({
       .products()
       .then((list) => {
         setProducts(list);
-        if (!editing && list.length > 0 && productId === '') {
+        if (!editing && list.length > 0) {
           const def = list.find((p) => p.isDefault) ?? list[0];
-          setProductId(def.id);
+          setProductId((prev) => (prev === '' ? def.id : prev));
           if (def.allowedFrequencies.length > 0) {
             setRepaymentFrequency(def.allowedFrequencies[0]);
           }
         }
       })
       .catch(() => setProducts([]));
-  }, [open, editing, productId]);
+  }, [open, editing]);
 
   useEffect(() => {
     if (!open) return;

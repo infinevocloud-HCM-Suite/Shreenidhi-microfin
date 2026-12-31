@@ -31,6 +31,7 @@ import com.shreenidhi.microfin.group.applications.domain.GroupTeleVerificationRe
 import com.shreenidhi.microfin.group.centres.CentreReadService;
 import com.shreenidhi.microfin.group.centres.CentreReadService.CentreSummary;
 import com.shreenidhi.microfin.group.members.MemberReadService;
+import com.shreenidhi.microfin.group.members.MemberReadService.MemberBasicInfo;
 import com.shreenidhi.microfin.group.members.MemberReadService.MemberFileSnapshot;
 import com.shreenidhi.microfin.group.members.api.MemberSummary;
 import jakarta.persistence.criteria.Predicate;
@@ -107,7 +108,14 @@ public class GroupApplicationQueryService {
                 }
             }
             if (stage != null && !stage.isBlank() && !"ALL".equalsIgnoreCase(stage)) {
-                preds.add(cb.equal(root.get("currentStage"), stage.trim().toUpperCase(Locale.ROOT)));
+                String normalizedStage = stage.trim().toUpperCase(Locale.ROOT);
+                if ("APPLY".equals(normalizedStage)) {
+                    preds.add(cb.or(
+                        cb.isNull(root.get("currentStage")),
+                        cb.equal(root.get("currentStage"), "APPLY")));
+                } else {
+                    preds.add(cb.equal(root.get("currentStage"), normalizedStage));
+                }
             }
             if (stageStatus != null && !stageStatus.isBlank()) {
                 preds.add(cb.equal(root.get("stageStatus"),
@@ -145,10 +153,23 @@ public class GroupApplicationQueryService {
             Sort.by(Sort.Direction.DESC, "appliedOn", "id")
         );
         Page<GroupApplication> apps = applicationRepository.findAll(spec, pageable);
+        List<GroupApplication> content = apps.getContent();
         Map<Long, ProductTerms> products = productCatalog.productsFor(LoanType.GROUP).stream()
             .collect(Collectors.toMap(ProductTerms::productId, p -> p, (a, b) -> a));
+        Set<Long> memberIds = content.stream().map(GroupApplication::getMemberId).collect(Collectors.toSet());
+        Set<Long> centreIds = content.stream().map(GroupApplication::getCentreId).collect(Collectors.toSet());
+        Set<Long> branchIds = content.stream().map(GroupApplication::getBranchId).collect(Collectors.toSet());
 
-        return apps.map(a -> toListRow(a, products.get(a.getProductId())));
+        Map<Long, MemberBasicInfo> members = memberReadService.basicInfoOf(memberIds);
+        Map<Long, String> centreNames = centreReadService.namesOf(centreIds);
+        Map<Long, String> branchNames = branchReadService.namesOf(branchIds);
+
+        return apps.map(a -> toListRow(
+            a,
+            products.get(a.getProductId()),
+            members.get(a.getMemberId()),
+            centreNames.get(a.getCentreId()),
+            branchNames.get(a.getBranchId())));
     }
 
     @Transactional(readOnly = true)
@@ -256,10 +277,13 @@ public class GroupApplicationQueryService {
         return new GroupTeleVerificationView(phone, failed, maxAttempts, remaining, verified, attempts);
     }
 
-    private GroupApplicationListRow toListRow(GroupApplication app, ProductTerms product) {
-        MemberSummary member = memberReadService.find(app.getMemberId()).orElse(null);
-        CentreSummary centre = centreReadService.summary(app.getCentreId()).orElse(null);
-        String branchName = branchReadService.nameOf(app.getBranchId()).orElse(null);
+    private GroupApplicationListRow toListRow(
+        GroupApplication app,
+        ProductTerms product,
+        MemberBasicInfo member,
+        String centreName,
+        String branchName
+    ) {
         return new GroupApplicationListRow(
             app.getId(),
             app.getApplicationNumber(),
@@ -268,7 +292,7 @@ public class GroupApplicationQueryService {
             member == null ? null : member.name(),
             member == null ? null : member.phone(),
             app.getCentreId(),
-            centre == null ? null : centre.name(),
+            centreName,
             app.getBranchId(),
             branchName,
             app.getProductId(),

@@ -57,18 +57,20 @@ loan migration (`T-14`).
    "APPLY")` with `mandatory = true` must have at least one active `sn_group.member_file` matching `fileType` and
    `appliesTo` (`APPLICANT` → `MemberFileAppliesTo.MEMBER`, `NOMINEE` → `MemberFileAppliesTo.NOMINEE`)
    (`MISSING_MANDATORY_DOCUMENT`, 400).
-7. **Application number & stage start:** `application_number` is generated via
+7. **Application number & draft creation:** `application_number` is generated via
    `NumberGenerator.next(NumberKind.APPLICATION, LoanType.GROUP, branchId, today)` (`<branch>/<FY>/<seq>`).
-   `applied_on = today` (IST `Clock`). `StageEngine.start(StageRef(GROUP, id), ...)` sets `currentStage = APPLY`,
-   `stageStatus = PENDING`, `status = IN_PROGRESS`, and writes the `START` `stage_event`.
+   `applied_on = today` (IST `Clock`). `POST /api/group/applications` saves a **draft with no stage**
+   (`currentStage = NULL`, `stageStatus = PENDING`, `status = IN_PROGRESS`), so it appears on the `APPLY` tab
+   (`currentStage IS NULL OR currentStage = 'APPLY'`) without writing a `stage_event` yet.
 8. **Edit & submit (`APPLY`):**
-   - `PUT /api/group/applications/{id}` (`pipeline.apply.act`) is allowed only when `currentStage == APPLY` and
-     `stageStatus IN (PENDING, SENT_BACK)` (`STAGE_NOT_EDITABLE`, 409), checks optimistic `version` (`409`), and
-     re-validates rules 1–6.
-   - `POST /api/group/applications/{id}/submit` (`pipeline.apply.act`) is allowed only when `currentStage == APPLY`
-     and `stageStatus IN (PENDING, SENT_BACK)` and `status == IN_PROGRESS`, seeds `sn_group.loan_document` rows
-     for all active `member_file` rows of the member/nominee if not yet present, and calls `StageEngine.complete`
-     to advance `APPLY → DOCUMENTS`.
+   - `PUT /api/group/applications/{id}` (`pipeline.apply.act`) is allowed only when `status == IN_PROGRESS` and
+     (`currentStage IS NULL` or `currentStage == APPLY` with `stageStatus IN (PENDING, SENT_BACK)`)
+     (`STAGE_NOT_EDITABLE`, 409), checks optimistic `version` (`409 STALE_VERSION`), and re-validates rules 1–6
+     (including re-running `RateResolver` on every update so clearing `interestRate` removes any prior override).
+   - `POST /api/group/applications/{id}/submit` (`pipeline.apply.act`) is allowed under the same draft/`APPLY`
+     condition, seeds `sn_group.loan_document` rows for all active `member_file` rows of the member/nominee if
+     not yet present, and writes `START` (for a draft, via `StageEngine.start`) or `COMPLETE` (after `SEND_BACK`,
+     via `StageEngine.complete`) to advance to `DOCUMENTS`.
 
 **Document verification (`DOCUMENTS`)**
 9. **Actionability:** `POST /api/group/applications/{id}/documents/verify` (`pipeline.documents.act`) is allowed
@@ -87,8 +89,8 @@ loan migration (`T-14`).
       In the UI, clicking `OK` or `Approve` on a file not yet opened shows a popup telling the staff member
       they cannot proceed without opening the file.
     - `SEND_BACK`: requires `remarks` (5–500 chars). Calls `StageEngine.sendBack` to `APPLY` with
-      `CommandOrigin.DEDICATED_ENDPOINT`.
-    - `REJECT`: requires `remarks` (5–500 chars). Calls `StageEngine.reject` with `CommandOrigin.DEDICATED_ENDPOINT`.
+      `CommandOrigin.STAGE_SERVICE`.
+    - `REJECT`: requires `remarks` (5–500 chars). Calls `StageEngine.reject` with `CommandOrigin.STAGE_SERVICE`.
     - Generic `/api/pipeline/applications/{id}/send-back` and `/reject` are disabled at `DOCUMENTS`.
 
 **Tele-verification (`TELE_VERIFICATION`)**
@@ -102,11 +104,11 @@ loan migration (`T-14`).
     (default `3`, seeded in `V27`). Failed results are `{NOT_VERIFIED, UNREACHABLE, REFUSED, CALL_BACK}`.
     - `LOG_ATTEMPT`: requires `attempt` input; refused if failed attempts already `>= maxTeleAttempts` and the new
       result is not `VERIFIED` (`MAX_TELE_ATTEMPTS_REACHED`, 409). Keeps stage at `TELE_VERIFICATION`.
-    - `COMPLETE`: requires the latest attempt (or the attempt submitted with `COMPLETE`) to have `result = VERIFIED`.
-      Advances `TELE_VERIFICATION → FEE` via `StageEngine.complete`.
+    - `COMPLETE`: requires the latest attempt (or the attempt submitted with `COMPLETE`) to have `result = VERIFIED`
+      (`TELE_NOT_VERIFIED`, 400). Advances `TELE_VERIFICATION → FEE` via `StageEngine.complete`.
     - `SEND_BACK`: requires `remarks` (5–500 chars); sends back to `APPLY` or `DOCUMENTS` via
-      `StageEngine.sendBack(..., CommandOrigin.DEDICATED_ENDPOINT)`.
-    - `REJECT`: requires `remarks` (5–500 chars); rejects via `StageEngine.reject(..., CommandOrigin.DEDICATED_ENDPOINT)`.
+      `StageEngine.sendBack(..., CommandOrigin.STAGE_SERVICE)`.
+    - `REJECT`: requires `remarks` (5–500 chars); rejects via `StageEngine.reject(..., CommandOrigin.STAGE_SERVICE)`.
     - Generic `/api/pipeline/applications/{id}/send-back` and `/reject` are disabled at `TELE_VERIFICATION`.
 
 **Scope & PII**
@@ -235,7 +237,7 @@ Acting user comes from `CurrentUsers.require()`, never from the payload.
 | ID | Call | User/action | Expected |
 |---|---|---|---|
 | I1 | All 10 endpoints | User without matching permission | `403 Forbidden` |
-| I2 | `POST /api/group/applications` + `PUT` + `submit` | `pipeline.apply.act` | Creates `member_loan_application`, `START` + `COMPLETE` `stage_event`, advances to `DOCUMENTS` |
+| I2 | `POST /api/group/applications` + `PUT` + `submit` | `pipeline.apply.act` | Creates draft with no stage, `START` written on submit, then `SEND_BACK` and `COMPLETE` after resubmit |
 | I3 | `GET /files/{id}/link` + `POST /documents/verify` | `pipeline.documents.act` | Audits `FILE_VIEW`; `SEND_BACK` → `APPLY`; `APPROVE` → `TELE_VERIFICATION` |
 | I4 | `POST /tele-verification` | `pipeline.tele_verification.act` | Logs attempts 1..3, blocks 4th failed attempt, `COMPLETE` with `VERIFIED` → `FEE` |
 | I5 | `GET /api/group/applications` | `OWN` scope centre agent | Returns applications in held centres; hides other branches/centres |

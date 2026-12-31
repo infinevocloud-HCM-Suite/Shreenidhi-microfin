@@ -108,11 +108,14 @@ class GroupApplicationIntegrationTest {
     @Autowired private MemberFileRepository memberFileRepository;
 
     private Branch branch;
+    private Branch otherBranch;
     private User staff;
     private User agent;
     private Long productId;
     private Long centreId;
+    private Long otherCentreId;
     private Long memberId;
+    private Long otherMemberId;
     private Long memberAadhaarFileId;
     private Long nomineeAadhaarFileId;
 
@@ -142,22 +145,22 @@ class GroupApplicationIntegrationTest {
         branch.setActive(true);
         branch = branchRepository.saveAndFlush(branch);
 
+        otherBranch = new Branch();
+        otherBranch.setRegionId(region.getId());
+        otherBranch.setCode("G02");
+        otherBranch.setName("Other Group Branch");
+        otherBranch.setLoanType(RoleLoanType.GROUP);
+        otherBranch.setActive(true);
+        otherBranch = branchRepository.saveAndFlush(otherBranch);
+
         staff = createUser("9400000001", "GSTF01", "Group Staff", List.of(branch.getId()));
         agent = createUser("9400000002", "GAGT02", "Centre Agent", List.of(branch.getId()));
 
         productId = appJdbc.queryForObject(
             "SELECT id FROM sn_core.loan_product WHERE code = 'GL-STD'", Long.class);
 
-        Centre centre = new Centre();
-        centre.setCentreNumber("G01/26-27/00001");
-        centre.setName("Shakti Centre");
-        centre.setBranchId(branch.getId());
-        centre.setMeetingDay(MeetingDay.MON);
-        centre.setMinMembers(1);
-        centre.setMaxMembers(10);
-        centre.setStatus(CentreStatus.ACTIVE);
-        centre = centreRepository.saveAndFlush(centre);
-        centreId = centre.getId();
+        centreId = createCentre("G01/26-27/00001", "Shakti Centre", branch.getId());
+        otherCentreId = createCentre("G02/26-27/00001", "Unheld Centre", otherBranch.getId());
 
         CentreAgent ca = new CentreAgent();
         ca.setCentreId(centreId);
@@ -165,32 +168,17 @@ class GroupApplicationIntegrationTest {
         ca.setStartDate(LocalDate.of(2026, 4, 1));
         centreAgentRepository.saveAndFlush(ca);
 
-        Member member = new Member();
-        member.setMemberNumber("G01/26-27/M00001");
-        member.setAadhaarNumber("912345678901");
-        member.setFirstName("Kavitha");
-        member.setLastName("Rao");
-        member.setDateOfBirth(LocalDate.of(1992, 5, 15));
-        member.setPhone("9876543210");
-        member.setBranchId(branch.getId());
-        member.setStatus(MemberStatus.ACTIVE);
-        member = memberRepository.saveAndFlush(member);
-        memberId = member.getId();
-
-        Nominee nominee = new Nominee();
-        nominee.setMemberId(memberId);
-        nominee.setName("Ramesh Rao");
-        nominee.setRelation("SPOUSE");
-        nominee = nomineeRepository.saveAndFlush(nominee);
-
-        CentreMember cm = new CentreMember();
-        cm.setCentreId(centreId);
-        cm.setMemberId(memberId);
-        cm.setJoinedOn(LocalDate.of(2026, 4, 1));
-        centreMemberRepository.saveAndFlush(cm);
-
+        memberId = createMemberWithNomineeAndCentre(
+            "G01/26-27/M00001", "912345678901", "Kavitha", "9876543210", branch.getId(), centreId);
+        Nominee n1 = nomineeRepository.findByMemberId(memberId).orElseThrow();
         memberAadhaarFileId = insertMemberFile(memberId, null, MemberFileAppliesTo.MEMBER, "AADHAAR", "m-aadhaar.pdf");
-        nomineeAadhaarFileId = insertMemberFile(memberId, nominee.getId(), MemberFileAppliesTo.NOMINEE, "AADHAAR", "n-aadhaar.pdf");
+        nomineeAadhaarFileId = insertMemberFile(memberId, n1.getId(), MemberFileAppliesTo.NOMINEE, "AADHAAR", "n-aadhaar.pdf");
+
+        otherMemberId = createMemberWithNomineeAndCentre(
+            "G02/26-27/M00001", "912345678902", "Suma", "9876543211", otherBranch.getId(), otherCentreId);
+        Nominee n2 = nomineeRepository.findByMemberId(otherMemberId).orElseThrow();
+        insertMemberFile(otherMemberId, null, MemberFileAppliesTo.MEMBER, "AADHAAR", "m2-aadhaar.pdf");
+        insertMemberFile(otherMemberId, n2.getId(), MemberFileAppliesTo.NOMINEE, "AADHAAR", "n2-aadhaar.pdf");
     }
 
     @AfterEach
@@ -199,8 +187,8 @@ class GroupApplicationIntegrationTest {
         cleanAll();
     }
 
-    @Test // I1
-    void v38WidensMenuAndAllEndpointsEnforce403() throws Exception {
+    @Test // I1 + 404 cases
+    void v38WidensMenuAndAllEndpointsEnforce403And404() throws Exception {
         String menuLoanType = appJdbc.queryForObject(
             "SELECT loan_type FROM sn_core.menu_item WHERE item_key = 'loan-pipeline'", String.class);
         assertThat(menuLoanType).isEqualTo("BOTH");
@@ -224,18 +212,21 @@ class GroupApplicationIntegrationTest {
             .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/group/applications/1/tele-verification").with(authentication(none))
             .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
+
+        Authentication allAuth = fullAuth(staff, DataScope.ALL, Set.of(branch.getId()));
+        mockMvc.perform(get("/api/group/applications/999999").with(authentication(allAuth)))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/group/applications/999999/submit").with(authentication(allAuth)))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/group/applications/999999/files/1/link").with(authentication(allAuth)))
+            .andExpect(status().isNotFound());
     }
 
     @Test // I2, I3, I4, I5
-    void fullPipelineApplyDocumentsTeleAndOwnScope() throws Exception {
-        Authentication allAuth = auth(staff, Set.of(
-            PipelinePermissions.PIPELINE_APPLICATION_VIEW,
-            PipelinePermissions.PIPELINE_APPLY_ACT,
-            PipelinePermissions.PIPELINE_DOCUMENTS_ACT,
-            PipelinePermissions.PIPELINE_TELE_VERIFICATION_ACT
-        ), DataScope.ALL, Set.of(branch.getId()));
+    void fullPipelineApplyDocumentsTeleAndScopes() throws Exception {
+        Authentication allAuth = fullAuth(staff, DataScope.ALL, Set.of(branch.getId(), otherBranch.getId()));
 
-        // Create draft at APPLY / PENDING
+        // I2: Create draft (currentStage = null), check APPLY tab returns it, edit + STALE_VERSION 409, submit -> DOCUMENTS
         MvcResult createRes = mockMvc.perform(post("/api/group/applications")
                 .with(authentication(allAuth))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -257,6 +248,28 @@ class GroupApplicationIntegrationTest {
         long appId = created.path("id").asLong();
         long version = created.path("version").asLong();
 
+        // Draft appears on stage=APPLY filter
+        mockMvc.perform(get("/api/group/applications").param("stage", "APPLY").with(authentication(allAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1));
+
+        // Stale version rejected with 409
+        mockMvc.perform(put("/api/group/applications/" + appId)
+                .with(authentication(allAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "productId": %d,
+                      "requestedAmount": 30000.00,
+                      "tenureMonths": 12,
+                      "repaymentFrequency": "WEEKLY",
+                      "loanPurpose": "Dairy",
+                      "version": %d
+                    }
+                    """.formatted(productId, version + 99)))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("STALE_VERSION"));
+
         // Edit draft
         mockMvc.perform(put("/api/group/applications/" + appId)
                 .with(authentication(allAuth))
@@ -274,13 +287,13 @@ class GroupApplicationIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.requestedAmount").value(30000.0));
 
-        // Submit -> DOCUMENTS
+        // Submit -> DOCUMENTS (START stage_event)
         mockMvc.perform(post("/api/group/applications/" + appId + "/submit")
                 .with(authentication(allAuth)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.currentStage").value("DOCUMENTS"));
 
-        // Clicking OK without opening file fails with FILE_NOT_VIEWED
+        // I3: Clicking OK without opening file fails with 409 FILE_NOT_VIEWED
         mockMvc.perform(post("/api/group/applications/" + appId + "/documents/verify")
                 .with(authentication(allAuth))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -293,10 +306,35 @@ class GroupApplicationIntegrationTest {
                       ]
                     }
                     """.formatted(memberAadhaarFileId, nomineeAadhaarFileId)))
-            .andExpect(status().isBadRequest())
+            .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("FILE_NOT_VIEWED"));
 
-        // Open both files -> audits FILE_VIEW
+        // SEND_BACK to APPLY, then resubmit -> COMPLETE stage_event
+        mockMvc.perform(post("/api/group/applications/" + appId + "/documents/verify")
+                .with(authentication(allAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "action": "SEND_BACK",
+                      "checks": [],
+                      "remarks": "Please recheck amount"
+                    }
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.currentStage").value("APPLY"))
+            .andExpect(jsonPath("$.stageStatus").value("SENT_BACK"));
+
+        mockMvc.perform(post("/api/group/applications/" + appId + "/submit")
+                .with(authentication(allAuth)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.currentStage").value("DOCUMENTS"));
+
+        List<String> eventKinds = appJdbc.queryForList(
+            "SELECT kind FROM sn_core.stage_event WHERE loan_type = 'GROUP' AND application_id = ? ORDER BY seq",
+            String.class, appId);
+        assertThat(eventKinds).containsExactly("START", "SEND_BACK", "COMPLETE");
+
+        // Open both files -> assert FILE_VIEW rows in sn_core.audit_log
         mockMvc.perform(get("/api/group/applications/" + appId + "/files/" + memberAadhaarFileId + "/link")
                 .with(authentication(allAuth)))
             .andExpect(status().isOk());
@@ -304,7 +342,12 @@ class GroupApplicationIntegrationTest {
                 .with(authentication(allAuth)))
             .andExpect(status().isOk());
 
-        // Now APPROVE -> TELE_VERIFICATION
+        Integer fileViews = appJdbc.queryForObject(
+            "SELECT COUNT(DISTINCT row_id) FROM sn_core.audit_log WHERE schema_name = 'sn_group' AND table_name = 'member_file' AND action = 'FILE_VIEW' AND user_id = ? AND row_id IN (?, ?)",
+            Integer.class, staff.getId(), memberAadhaarFileId, nomineeAadhaarFileId);
+        assertThat(fileViews).isEqualTo(2);
+
+        // Approve -> TELE_VERIFICATION
         mockMvc.perform(post("/api/group/applications/" + appId + "/documents/verify")
                 .with(authentication(allAuth))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -320,18 +363,32 @@ class GroupApplicationIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.currentStage").value("TELE_VERIFICATION"));
 
-        // Tele-verification: log failed attempt then VERIFIED + COMPLETE -> FEE
+        // I4: Log 3 failed attempts; 4th failed attempt gets 409 MAX_TELE_ATTEMPTS_REACHED; then VERIFIED + COMPLETE -> FEE
+        for (int i = 1; i <= 3; i++) {
+            mockMvc.perform(post("/api/group/applications/" + appId + "/tele-verification")
+                    .with(authentication(allAuth))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                        {
+                          "action": "LOG_ATTEMPT",
+                          "attempt": { "result": "CALL_BACK", "nextCallOn": "2026-04-11", "remarks": "Attempt %d" }
+                        }
+                        """.formatted(i)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.failedAttempts").value(i));
+        }
+
         mockMvc.perform(post("/api/group/applications/" + appId + "/tele-verification")
                 .with(authentication(allAuth))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {
                       "action": "LOG_ATTEMPT",
-                      "attempt": { "result": "CALL_BACK", "nextCallOn": "2026-04-11", "remarks": "Busy" }
+                      "attempt": { "result": "NOT_VERIFIED", "remarks": "Attempt 4" }
                     }
                     """))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.failedAttempts").value(1));
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("MAX_TELE_ATTEMPTS_REACHED"));
 
         mockMvc.perform(post("/api/group/applications/" + appId + "/tele-verification")
                 .with(authentication(allAuth))
@@ -349,12 +406,74 @@ class GroupApplicationIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.currentStage").value("FEE"));
 
-        // I5: OWN scope centre agent sees the application in held centre
+        // I5: Create second application in unheld centre/otherBranch; verify OWN and BRANCH scopes
+        mockMvc.perform(post("/api/group/applications")
+                .with(authentication(allAuth))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "memberId": %d,
+                      "productId": %d,
+                      "requestedAmount": 20000.00,
+                      "tenureMonths": 12,
+                      "repaymentFrequency": "WEEKLY"
+                    }
+                    """.formatted(otherMemberId, productId)))
+            .andExpect(status().isCreated());
+
         Authentication ownAgent = auth(agent, Set.of(PipelinePermissions.PIPELINE_APPLICATION_VIEW),
             DataScope.OWN, Set.of(branch.getId()));
         mockMvc.perform(get("/api/group/applications").with(authentication(ownAgent)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.totalElements").value(1));
+            .andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.content[0].id").value(appId));
+
+        Authentication branchStaff = auth(staff, Set.of(PipelinePermissions.PIPELINE_APPLICATION_VIEW),
+            DataScope.BRANCH, Set.of(branch.getId()));
+        mockMvc.perform(get("/api/group/applications").with(authentication(branchStaff)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.content[0].id").value(appId));
+    }
+
+    private long createCentre(String number, String name, Long branchId) {
+        Centre c = new Centre();
+        c.setCentreNumber(number);
+        c.setName(name);
+        c.setBranchId(branchId);
+        c.setMeetingDay(MeetingDay.MON);
+        c.setMinMembers(1);
+        c.setMaxMembers(10);
+        c.setStatus(CentreStatus.ACTIVE);
+        return centreRepository.saveAndFlush(c).getId();
+    }
+
+    private long createMemberWithNomineeAndCentre(
+        String number, String aadhaar, String firstName, String phone, Long branchId, Long centreId
+    ) {
+        Member member = new Member();
+        member.setMemberNumber(number);
+        member.setAadhaarNumber(aadhaar);
+        member.setFirstName(firstName);
+        member.setLastName("Rao");
+        member.setDateOfBirth(LocalDate.of(1992, 5, 15));
+        member.setPhone(phone);
+        member.setBranchId(branchId);
+        member.setStatus(MemberStatus.ACTIVE);
+        long id = memberRepository.saveAndFlush(member).getId();
+
+        Nominee nominee = new Nominee();
+        nominee.setMemberId(id);
+        nominee.setName("Nominee " + firstName);
+        nominee.setRelation("SPOUSE");
+        nomineeRepository.saveAndFlush(nominee);
+
+        CentreMember cm = new CentreMember();
+        cm.setCentreId(centreId);
+        cm.setMemberId(id);
+        cm.setJoinedOn(LocalDate.of(2026, 4, 1));
+        centreMemberRepository.saveAndFlush(cm);
+        return id;
     }
 
     private long insertMemberFile(
@@ -400,6 +519,15 @@ class GroupApplicationIntegrationTest {
             userBranchRepository.saveAndFlush(ub);
         }
         return user;
+    }
+
+    private static Authentication fullAuth(User user, DataScope scope, Set<Long> branches) {
+        return auth(user, Set.of(
+            PipelinePermissions.PIPELINE_APPLICATION_VIEW,
+            PipelinePermissions.PIPELINE_APPLY_ACT,
+            PipelinePermissions.PIPELINE_DOCUMENTS_ACT,
+            PipelinePermissions.PIPELINE_TELE_VERIFICATION_ACT
+        ), scope, branches);
     }
 
     private static Authentication auth(User user, Set<String> actions, DataScope scope, Set<Long> branches) {

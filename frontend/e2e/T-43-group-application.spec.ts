@@ -48,7 +48,7 @@ async function seedSession(page: Page) {
 test('T-43 group pipeline: draft, submit, file-open popup, documents, tele-verification', async ({ page }) => {
   await seedSession(page);
 
-  let currentStage = 'APPLY';
+  let currentStage: string | null = null;
   const stageStatus = 'PENDING';
   let viewedFile = false;
   const teleAttempts: Array<Record<string, unknown>> = [];
@@ -215,7 +215,10 @@ test('T-43 group pipeline: draft, submit, file-open popup, documents, tele-verif
     }
     if (path.endsWith('/group/applications') && req.method() === 'GET') {
       const stageFilter = url.searchParams.get('stage');
-      const matches = !stageFilter || stageFilter === currentStage;
+      const matches =
+        !stageFilter ||
+        stageFilter === currentStage ||
+        (stageFilter === 'APPLY' && currentStage === null);
       return route.fulfill({
         json: {
           content: matches
@@ -307,23 +310,40 @@ test('T-43 group pipeline: draft, submit, file-open popup, documents, tele-verif
   await page.getByRole('combobox', { name: 'Tenure (months)' }).click();
   await page.getByRole('option', { name: '12' }).click();
   await page.getByRole('button', { name: 'Save as draft' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
 
-  // Open detail drawer and submit draft -> DOCUMENTS
+  // P1: Draft appears on APPLY tab; open detail drawer and submit -> DOCUMENTS
+  await expect(page.getByText('G01/26-27/00001')).toBeVisible();
   await page.getByText('G01/26-27/00001').click();
   await page.getByRole('button', { name: 'Submit to Documents' }).click();
+  await page.getByRole('button', { name: 'Close drawer' }).click();
 
-  // P2: Clicking OK without opening file triggers popup
+  // P2: Switch to Document verification tab, verify listed, open drawer, test file-open popup, approve
+  await page.getByRole('tab', { name: 'Document verification' }).click();
+  await expect(page.getByText('G01/26-27/00001')).toBeVisible();
+  await page.getByText('G01/26-27/00001').click();
   await page.getByRole('radio', { name: 'OK' }).click();
   await expect(page.getByText(/Cannot proceed without opening the file/)).toBeVisible();
   await page.getByRole('button', { name: 'OK', exact: true }).click();
 
-  // Open file, mark OK, and Approve -> TELE_VERIFICATION
   await page.getByRole('button', { name: 'Open file' }).click();
   await page.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('radio', { name: 'OK' }).click();
   await page.getByRole('button', { name: 'Approve Documents' }).click();
+  await page.getByRole('button', { name: 'Close drawer' }).click();
 
-  // P3: Tele-verification COMPLETE -> FEE
+  // P3: Switch to Tele-verification tab, verify listed, log failed attempt, then VERIFIED + COMPLETE -> FEE
+  await page.getByRole('tab', { name: 'Tele-verification' }).click();
+  await expect(page.getByText('G01/26-27/00001')).toBeVisible();
+  await page.getByText('G01/26-27/00001').click();
+  await page.getByRole('combobox', { name: 'Call Result' }).click();
+  await page.getByRole('option', { name: 'CALL_BACK' }).click();
+  await page.getByLabel('Next Call Date').fill('2026-04-11');
+  await page.getByRole('button', { name: 'Log Attempt' }).click();
+  await expect(page.getByText('Failed: 1 / 3')).toBeVisible();
+
+  await page.getByRole('combobox', { name: 'Call Result' }).click();
+  await page.getByRole('option', { name: 'VERIFIED', exact: true }).click();
   await page.getByRole('button', { name: 'Complete Tele-Verification' }).click();
   await expect(page.getByText('FEE', { exact: true })).toBeVisible();
 });
