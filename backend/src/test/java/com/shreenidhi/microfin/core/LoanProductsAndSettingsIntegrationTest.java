@@ -141,6 +141,8 @@ class LoanProductsAndSettingsIntegrationTest {
         assertThat(jdbcTemplate.queryForList("SELECT setting_key FROM sn_core.app_setting ORDER BY setting_key", String.class))
             .containsExactly("cash.limit_per_agent", "centre.default_max_members", "centre.default_min_members",
                 "golive.business_date", "golive.group_date",
+                "notify.receipt.auto_channel", "notify.receipt.company_name",
+                "notify.sms.max_retries", "notify.sms.retry_delay_minutes",
                 "pipeline.tele_max_attempts",
                 "receipt.bounce_charge", "receipt.bounce_window_days", "receipt.reversal_window_days",
                 "report.email_alert_recipients", "report.email_allowed_domains", "report.email_max_retries",
