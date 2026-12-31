@@ -1,6 +1,7 @@
 const { startRun, finishRun, formatLocationCode, safeErrorText } = require('../lib/db');
 const { recordDiff } = require('../lib/masters-sync');
 const { compareGroupMasters, compareGroupLoans } = require('../lib/group-compare');
+const { compareFiles } = require('../lib/file-compare');
 const { normalizeAadhaar, normalizeIndianPhone, cleanText } = require('../lib/normalize');
 
 async function compareLocationsAndSettings(pool, runId, opts, bump) {
@@ -455,6 +456,8 @@ async function run({ pool, opts }) {
       }
     }
 
+    const fileCounts = await compareFiles(pool, runId, loanType, bump);
+
     const activeSteps = [];
     if (opts.mode === 'full') {
       if (loanType !== 'group') activeSteps.push('03-masters', '04-loans-replay');
@@ -462,6 +465,9 @@ async function run({ pool, opts }) {
     } else {
       if (loanType !== 'group') activeSteps.push('03-trial-masters');
       if (loanType !== 'business') activeSteps.push('03b-group-masters');
+    }
+    if (!fileCounts.filesSkipped) {
+      activeSteps.push('06-files');
     }
     const stepPlaceholders = activeSteps.map(() => '?').join(', ');
     const [priorOpen] = await pool.query(
@@ -480,6 +486,7 @@ async function run({ pool, opts }) {
       ...loanCounts,
       ...groupMasterCounts,
       ...groupLoanCounts,
+      ...fileCounts,
       earlierDiffsResolvedByDecision: Number(resolved.affectedRows),
       openDiffsInCompare: openDiffs,
       resolvedDiffsInCompare: resolvedDiffs,

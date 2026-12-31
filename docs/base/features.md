@@ -135,7 +135,7 @@ have no ticket because the legacy app already had them. In a new build each one 
 |---|---|---|---|---|---|
 | J1 | Loan Accounts list with outstanding, overdue, status; export | Both | GL only, no export | Changed: for both | T-21 |
 | J2 | Loan statement: schedule, receipts, charges for one loan; Excel and PDF | Both | GL only (`be-gl C/groupLoans/LoanCollectionSheetController.java:15`) | Changed: for both | T-21 |
-| J3 | Dashboard: admin view and agent view | Both | 3 dashboards (+1 in `be-gl`) | Changed: one | T-22 |
+| J3 | Dashboard: admin view and agent view | Both | 3 dashboards (+1 in `be-gl`) | Changed: one | T-22 (built 2026-12-30) |
 | J4 | Loan Report (screen, Excel, PDF) | Both | BL only (`be-main C/ReportController.java:12`) | Changed: one report, as-of-date figures | T-26 |
 | J5 | Daily Collection Report (Excel by email) | Both | BL only (`be-main C/DailyCollectionController.java:13`) | Changed | T-26 |
 | J6 | Overdue EMI Report | Both | BL; the GL copy reads business data | Changed: correct for both | T-26 |

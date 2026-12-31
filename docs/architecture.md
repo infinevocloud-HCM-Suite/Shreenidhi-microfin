@@ -276,6 +276,9 @@ rule ([review/05-reports.md](review/05-reports.md), "One rule per figure"), alwa
 always limited to the user's branches. Exports (Excel, PDF) and scheduled emails use the same query as the
 screen, so they cannot disagree.
 
+The Home dashboard (`/api/dashboard/*`, `DashboardQueryService` in `reports`) is a reader of the same figure
+rules: one read-only `ReportJdbc` snapshot per section, scope by the caller's action, no download-log row _(T-22)_.
+
 ## 11. Environments, Azure and releases
 
 The full resource list is in [review/08-azure.md](review/08-azure.md). It was written for moving the legacy app;

@@ -161,7 +161,7 @@ first: they shape the database or the money rules.
 
 | # | Question | Legacy today | Suggestion | Blocks |
 |---|---|---|---|---|
-| K1 | Which **KPIs** does each role see? Does a branch manager need a dashboard different from admin's (branch scope of the same screen)? | Three dashboards with different cards (`Dashboard.jsx:68-79`; `AgentDashboard.jsx:284-412`; `GL_Dashboard.jsx:53-75`) | One dashboard, cards shown by permission, figures by data scope | T-22 |
+| K1 | Which **KPIs** does each role see? Does a branch manager need a dashboard different from admin's (branch scope of the same screen)? | Three dashboards with different cards (`Dashboard.jsx:68-79`; `AgentDashboard.jsx:284-412`; `GL_Dashboard.jsx:53-75`) | One dashboard, cards shown by permission, figures by data scope | T-22 (answered by the spec, built 2026-12-30) |
 | K2 | **Efficiency %** = collected ÷ expected for the day only, or including arrears? Credited to the agent who held the loan **on that day**? | Business: days held; group: today's holder | Collected ÷ due that day; credited by the assignment as of the date (needs F5 / I1 history) | T-26 |
 | K3 | Reports to **go-live date** only, or all history including migrated? | `go_live_date` used only by dashboards | All history; migrated loans flagged | T-26 |
 | K4 | After a **failed report email**, how many retries and who is told? | Retries every minute for ever | 3 retries, then an alert | T-26 |
