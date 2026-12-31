@@ -28,6 +28,43 @@ public interface NotificationOutboxRepository extends JpaRepository<Notification
 
     @Query(
         value = """
+            SELECT * FROM sn_core.notification_outbox
+             WHERE channel IN ('SMS', 'WHATSAPP')
+               AND status = 'PENDING'
+               AND send_after <= :now
+             ORDER BY send_after ASC, id ASC
+             LIMIT 1
+             FOR UPDATE SKIP LOCKED
+            """,
+        nativeQuery = true)
+    Optional<NotificationOutbox> claimNextDueMessage(@Param("now") LocalDateTime now);
+
+    @Query(
+        value = """
+            SELECT * FROM sn_core.notification_outbox
+             WHERE channel IN ('SMS', 'WHATSAPP')
+               AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.receiptKey')) = :receiptKey
+             ORDER BY created_at DESC, id DESC
+            """,
+        nativeQuery = true)
+    List<NotificationOutbox> findByReceiptKey(@Param("receiptKey") String receiptKey);
+
+    @Query(
+        value = """
+            SELECT COUNT(*) FROM sn_core.notification_outbox
+             WHERE channel = :channel
+               AND status IN ('PENDING', 'SENT')
+               AND created_at >= :since
+               AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.receiptKey')) = :receiptKey
+            """,
+        nativeQuery = true)
+    long countRecentByReceiptKeyAndChannel(
+        @Param("receiptKey") String receiptKey,
+        @Param("channel") String channel,
+        @Param("since") LocalDateTime since);
+
+    @Query(
+        value = """
             SELECT COUNT(*) FROM sn_core.notification_outbox
              WHERE status = 'PENDING'
                AND JSON_UNQUOTE(JSON_EXTRACT(payload_json, '$.attachment.fileKey')) = :fileKey

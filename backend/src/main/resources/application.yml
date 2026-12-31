@@ -77,6 +77,11 @@ app:
       port: ${MAIL_PORT:587}
       username: ${MAIL_USERNAME:}
       password: ${MAIL_PASSWORD:}
+  messaging:
+    sms:
+      provider: ${SMS_PROVIDER:log}
+    whatsapp:
+      provider: ${WHATSAPP_PROVIDER:log}
   reports:
     datasource:
       host: ${REPORT_DB_HOST:}

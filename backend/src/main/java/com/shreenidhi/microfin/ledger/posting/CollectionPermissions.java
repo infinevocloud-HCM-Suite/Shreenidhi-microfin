@@ -55,6 +55,16 @@ public final class CollectionPermissions {
     )
     public static final String COLLECTION_RECORD_FOR_OTHER = "collection.record_for_other";
 
+    @PermissionDef(
+        kind = PermissionKind.BUTTON,
+        parent = COLLECTION_VIEW,
+        label = "Collection: send receipt by SMS or WhatsApp",
+        loanType = RoleLoanType.BOTH,
+        sortOrder = 405,
+        scopeApplies = true
+    )
+    public static final String COLLECTION_RECEIPT_SEND = "collection.receipt.send";
+
     private CollectionPermissions() {
     }
 }

@@ -370,7 +370,7 @@ class ReportScheduleAndMailIntegrationTest {
     }
 
     @Test // I10
-    void outboxDispatchJobSendsWithAttachmentRetriesFailedMarksFailedAlertsAndPreservesSms() throws Exception {
+    void outboxDispatchJobSendsWithAttachmentRetriesFailedMarksFailedAlertsAndDispatchesSms() throws Exception {
         LocalDateTime now = AppTime.now(clock);
         StoredFile stored = fileStore.put(
             FileCategory.REPORT_EXPORT,
@@ -403,12 +403,13 @@ class ReportScheduleAndMailIntegrationTest {
         int sentTotal = f1.get() + f2.get();
         pool.shutdown();
 
-        assertThat(sentTotal).isEqualTo(2);
+        // 2 emails + 1 SMS: since T-48 the job also dispatches SMS/WHATSAPP rows (log sender by default)
+        assertThat(sentTotal).isEqualTo(3);
         verify(mailer, times(2)).send(any(MailMessage.class));
         assertThat(outboxRepository.findById(row1.getId()).orElseThrow().getStatus()).isEqualTo(OutboxStatus.SENT);
         assertThat(outboxRepository.findById(row2.getId()).orElseThrow().getStatus()).isEqualTo(OutboxStatus.SENT);
         assertThat(fileStore.exists(stored.key())).isFalse();
-        assertThat(outboxRepository.findById(smsRow.getId()).orElseThrow().getStatus()).isEqualTo(OutboxStatus.PENDING);
+        assertThat(outboxRepository.findById(smsRow.getId()).orElseThrow().getStatus()).isEqualTo(OutboxStatus.SENT);
 
         // Failing mailer -> 3 retries +15 min each, then FAILED + alert row enqueued
         String failPayloadJson = objectMapper.writeValueAsString(new OutboxMailPayload(

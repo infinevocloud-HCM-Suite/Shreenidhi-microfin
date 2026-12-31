@@ -104,6 +104,17 @@ public class StaffReadService {
         return userRepository.findActiveAdminEmails(SystemUser.ID);
     }
 
+    @Transactional(readOnly = true)
+    public String preferredLanguageOf(Long userId) {
+        if (userId == null) {
+            return "en";
+        }
+        return userRepository.findById(userId)
+            .map(User::getPreferredLanguage)
+            .map(Enum::name)
+            .orElse("en");
+    }
+
     /** Lightweight staff reference exposed across module boundaries. */
     public record StaffRef(Long id, String displayName) {
     }

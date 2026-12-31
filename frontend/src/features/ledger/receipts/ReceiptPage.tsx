@@ -1,28 +1,59 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import PrintIcon from '@mui/icons-material/Print';
+import SmsIcon from '@mui/icons-material/Sms';
 import { Alert, Button, LinearProgress, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router';
 import { toApiError } from '../../../shared/api/client';
 import { resolveErrorMessage } from '../../../shared/api/errorMessage';
 import { formatDate } from '../../../shared/format';
+import { useDispatch } from 'react-redux';
+import type { AppDispatch } from '../../../app/store';
+import { showNotification } from '../../../shared/notifications/notificationsSlice';
 import { useCan } from '../../core/auth/useCan';
 import { ReversalRequestDialog } from '../reversals/ReversalRequestDialog';
 import type { ReversalKind } from '../reversals/reversalsApi';
 import { ReceiptCard } from './ReceiptCard';
-import { receiptsApi, type ReceiptResponse } from './receiptsApi';
+import { ReceiptMessagesPanel } from './ReceiptMessagesPanel';
+import { SendReceiptDialog } from './SendReceiptDialog';
+import { receiptsApi, type ReceiptMessageDto, type ReceiptResponse } from './receiptsApi';
 import './receiptPrint.css';
 
 export function ReceiptPage() {
   const { id } = useParams<{ id: string }>();
   const { t } = useTranslation(['ledger', 'errors']);
   const navigate = useNavigate();
+  const dispatch = useDispatch<AppDispatch>();
   const canRecord = useCan('collection.record');
+  const canSendMessage = useCan('collection.receipt.send');
 
   const [receipt, setReceipt] = useState<ReceiptResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dialogKind, setDialogKind] = useState<ReversalKind | null>(null);
+  const [sendDialogOpen, setSendDialogOpen] = useState(false);
+  const [messages, setMessages] = useState<ReceiptMessageDto[]>([]);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [messagesError, setMessagesError] = useState<string | null>(null);
+
+  // Only the latest messages request may update state (a slow earlier reply is ignored).
+  const messagesSeq = useRef(0);
+  const loadMessages = useCallback((receiptId: number) => {
+    const seq = ++messagesSeq.current;
+    setMessagesLoading(true);
+    setMessagesError(null);
+    receiptsApi
+      .listMessages(receiptId)
+      .then((rows) => {
+        if (seq === messagesSeq.current) setMessages(rows);
+      })
+      .catch((err) => {
+        if (seq === messagesSeq.current) setMessagesError(resolveErrorMessage(toApiError(err), t));
+      })
+      .finally(() => {
+        if (seq === messagesSeq.current) setMessagesLoading(false);
+      });
+  }, [t]);
 
   const loadReceipt = useCallback(() => {
     const receiptId = Number(id);
@@ -40,6 +71,7 @@ export function ReceiptPage() {
       .then((res) => {
         if (!active) return;
         setReceipt(res);
+        loadMessages(res.id);
       })
       .catch((err) => {
         if (!active) return;
@@ -51,8 +83,9 @@ export function ReceiptPage() {
 
     return () => {
       active = false;
+      messagesSeq.current++;
     };
-  }, [id, t]);
+  }, [id, loadMessages, t]);
 
   useEffect(() => {
     return loadReceipt();
@@ -103,6 +136,16 @@ export function ReceiptPage() {
             >
               {t('ledger:receipt.print')}
             </Button>
+            {canSendMessage && receipt.status === 'POSTED' ? (
+              <Button
+                variant="outlined"
+                startIcon={<SmsIcon />}
+                onClick={() => setSendDialogOpen(true)}
+                data-testid="send-receipt-button"
+              >
+                {t('ledger:messages.sendButton')}
+              </Button>
+            ) : null}
             {canRecord ? (
               <Button
                 variant="outlined"
@@ -145,6 +188,25 @@ export function ReceiptPage() {
             </Typography>
           ) : null}
           <ReceiptCard receipt={receipt} />
+          <ReceiptMessagesPanel
+            messages={messages}
+            loading={messagesLoading}
+            error={messagesError}
+          />
+          {sendDialogOpen ? (
+            <SendReceiptDialog
+              open
+              receipt={receipt}
+              onClose={() => setSendDialogOpen(false)}
+              onSent={(channel) => {
+                dispatch(showNotification({
+                  message: t('ledger:messages.queuedToast', { channel }),
+                  severity: 'success',
+                }));
+                loadMessages(receipt.id);
+              }}
+            />
+          ) : null}
           {dialogKind ? (
             <ReversalRequestDialog
               open

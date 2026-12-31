@@ -38,6 +38,14 @@ public class OutboxDispatchJob {
         for (String key : filesToCheck) {
             rowProcessor.cleanupUnusedAttachment(key);
         }
+        int messagesProcessed = 0;
+        while (messagesProcessed < BATCH_LIMIT) {
+            if (!rowProcessor.processNextDueMessage()) {
+                break;
+            }
+            messagesProcessed++;
+            processed++;
+        }
         return processed;
     }
 }

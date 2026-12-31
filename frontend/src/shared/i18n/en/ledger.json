@@ -321,5 +321,27 @@
     "withdrawnToast": "Foreclosure request withdrawn",
     "receiptSettlementLine": "Foreclosure settlement · rebate {{rebate}}",
     "receiptLoanClosedLine": "Loan closed (foreclosed)"
+  },
+  "messages": {
+    "sendButton": "Send Receipt",
+    "dialogTitle": "Send Receipt to Customer",
+    "channelLabel": "Channel",
+    "channelWhatsapp": "WhatsApp",
+    "channelSms": "SMS",
+    "languageLabel": "Message Language",
+    "languageEn": "English",
+    "languageKn": "ಕನ್ನಡ (Kannada)",
+    "previewLabel": "Message Preview",
+    "send": "Send",
+    "sending": "Sending...",
+    "cancel": "Cancel",
+    "queuedToast": "{{channel}} receipt queued for delivery.",
+    "historyTitle": "Delivery History",
+    "empty": "No SMS or WhatsApp messages queued for this receipt yet.",
+    "colChannel": "Channel",
+    "colRecipient": "Recipient",
+    "colStatus": "Status",
+    "colAttempts": "Attempts",
+    "colWhen": "Sent / Scheduled"
   }
 }

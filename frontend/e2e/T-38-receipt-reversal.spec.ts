@@ -149,6 +149,14 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
     let postCount = 0;
     const capturedBodies: Array<Record<string, unknown>> = [];
 
+    // T-48: the receipt page also loads the delivery history; keep it empty here.
+
+    await page.route('**/api/receipts/*/messages', (route) =>
+
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+
+    );
+
     await page.route('**/api/receipts/7', async (route) => {
       if (requested) {
         await route.fulfill({
@@ -194,6 +202,10 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
 
   test('P2 & P4: CHEQUE receipt shows both buttons; blockedReason hides buttons with hint', async ({ page }) => {
     await seedSession(page, ['home.view', 'collection.view', 'collection.reversal.request']);
+    // T-48: the receipt page also loads the delivery history; keep it empty here.
+    await page.route('**/api/receipts/*/messages', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
     await page.route('**/api/receipts/7', async (route) => {
       await route.fulfill({
         json: makeReceipt({
@@ -214,6 +226,14 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
     await page.goto('/app/receipts/7');
     await expect(page.getByRole('button', { name: 'Request reversal' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Report cheque bounce' })).toBeVisible();
+
+    // T-48: the receipt page also loads the delivery history; keep it empty here.
+
+    await page.route('**/api/receipts/*/messages', (route) =>
+
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+
+    );
 
     await page.route('**/api/receipts/8', async (route) => {
       await route.fulfill({
@@ -331,6 +351,10 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
       byNumberUrl = route.request().url();
       await route.fulfill({ json: makeReceipt() });
     });
+    // T-48: the receipt page also loads the delivery history; keep it empty here.
+    await page.route('**/api/receipts/*/messages', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
     await page.route('**/api/receipts/7', async (route) => {
       await route.fulfill({ json: makeReceipt() });
     });
@@ -343,6 +367,10 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
 
   test('P8: Reversed receipt shows REVERSED chip, Reversed by line, and print CANCELLED stamp', async ({ page }) => {
     await seedSession(page, ['home.view', 'collection.view']);
+    // T-48: the receipt page also loads the delivery history; keep it empty here.
+    await page.route('**/api/receipts/*/messages', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
     await page.route('**/api/receipts/7', async (route) => {
       await route.fulfill({
         json: makeReceipt({
@@ -428,6 +456,10 @@ test.describe('T-38 Receipt reversal and cheque bounce', () => {
         }),
       });
     });
+    // T-48: the receipt page also loads the delivery history; keep it empty here.
+    await page.route('**/api/receipts/*/messages', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
     await page.route('**/api/receipts/55', async (route) => {
       await route.fulfill({
         json: makeReceipt({
