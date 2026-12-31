@@ -30,7 +30,8 @@ jobs:
             git fetch --no-tags origin "${{ github.base_ref }}"
             changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
           else
-            changed=$(git diff-tree --no-commit-id --name-only -r HEAD)
+            # HEAD^1..HEAD so a merge commit lists the merged files (plain diff-tree shows none for a merge)
+            changed=$(git diff --name-only HEAD^1 HEAD)
           fi
           code=$(printf '%s\n' "$changed" | grep -v -E '^docs/|\.md$' | grep -c . || true)
           echo "code=$([ "$code" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
