@@ -1,7 +1,9 @@
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { Alert, Button, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { useSelector } from 'react-redux';
+import { Link as RouterLink, useSearchParams } from 'react-router';
+import type { RootState } from '../../../app/store';
 import { NotifyContext } from '../../../shared/feedback/feedbackContext';
 import { useMyBranches } from '../../../shared/filters/useMyBranches';
 import { useCan } from '../../core/auth/useCan';
@@ -20,11 +22,13 @@ import { PenaltyDrawer } from './PenaltyDrawer';
 type CollectionTabKey = 'dues' | 'history';
 
 export function CollectionPage() {
-  const { t } = useTranslation(['collection']);
+  const { t } = useTranslation(['collection', 'shell']);
   const notify = useContext(NotifyContext);
   const [searchParams, setSearchParams] = useSearchParams();
   const canBranches = useCan('account.branches');
   const canRecord = useCan('collection.record');
+  const canCentreSheet = useCan('collection.centre_sheet.view');
+  const workspace = useSelector((state: RootState) => state.auth.workspace);
   const { branches, scope } = useMyBranches('collection.view', canBranches);
 
   const singleBranchId =
@@ -138,9 +142,22 @@ export function CollectionPage() {
 
   return (
     <Stack spacing={2.5} data-testid="collection-page">
-      <Typography variant="h5" fontWeight={700}>
-        {t('collection:title')}
-      </Typography>
+      <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={1}>
+        <Typography variant="h5" fontWeight={700}>
+          {t('collection:title')}
+        </Typography>
+        {workspace === 'GROUP' && canCentreSheet ? (
+          <Button
+            component={RouterLink}
+            to="/app/collection/centre-sheet"
+            variant="outlined"
+            data-testid="open-centre-sheet-shortcut"
+            sx={{ minHeight: 44 }}
+          >
+            {t('shell:menu.centre-collection')}
+          </Button>
+        ) : null}
+      </Stack>
 
       {canRecord ? (
         <OfflineQueueBanner

@@ -515,6 +515,22 @@ public class CollectionQueryService {
         return cb.exists(sub);
     }
 
+    @Transactional(readOnly = true)
+    public List<DueLoanRow> dueRowsForLoans(
+        LoanType loanType,
+        List<? extends LoanAccountBase> loans,
+        LocalDate today
+    ) {
+        Objects.requireNonNull(loanType, "loanType must not be null");
+        Objects.requireNonNull(today, "today must not be null");
+        if (loans == null || loans.isEmpty()) {
+            return List.of();
+        }
+        LedgerRepositorySet repos = ledgerRepositories.forType(loanType);
+        EvaluationContext eval = evaluateLoans(repos, loans, today, false);
+        return hydrateDueRows(loanType, eval.loans(), today);
+    }
+
     private EvaluationContext evaluateLoans(
         LedgerRepositorySet repos,
         List<? extends LoanAccountBase> loans,
