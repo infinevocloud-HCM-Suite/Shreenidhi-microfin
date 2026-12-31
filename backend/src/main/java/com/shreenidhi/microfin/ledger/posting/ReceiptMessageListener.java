@@ -68,6 +68,27 @@ public class ReceiptMessageListener {
             return;
         }
 
+        // Rule 3: nothing below may roll back the receipt posting. Lookups, settings and template
+        // rendering are guarded; only the outbox insert itself (Propagation.MANDATORY) is not.
+        OutboxMessagePayload payload;
+        try {
+            payload = buildPayload(event, loan);
+        } catch (RuntimeException ex) {
+            log.warn("Skipping receipt message: could not build payload for loanType={} receiptId={} cause={}",
+                event.loanType(), event.receiptId(), ex.getClass().getSimpleName());
+            return;
+        }
+
+        for (Channel channel : channels) {
+            outboxService.enqueue(
+                channel,
+                normalizedPhone.get(),
+                ReceiptMessageTemplate.TEMPLATE_RECEIPT_POSTED,
+                payload);
+        }
+    }
+
+    private OutboxMessagePayload buildPayload(ReceiptPosted event, LoanAccountBase loan) {
         String branchName = branchReadService.namesOf(Set.of(loan.getBranchId()))
             .getOrDefault(loan.getBranchId(), "");
         String companyName = defaultCompanyName(appSettings.getText(SETTING_COMPANY_NAME));
@@ -88,7 +109,7 @@ public class ReceiptMessageListener {
             outstandingAfter,
             event.settlement());
 
-        OutboxMessagePayload payload = new OutboxMessagePayload(
+        return new OutboxMessagePayload(
             receiptKey(event.loanType(), event.receiptId()),
             event.loanType().name(),
             event.receiptId(),
@@ -103,14 +124,6 @@ public class ReceiptMessageListener {
             language,
             event.settlement(),
             body);
-
-        for (Channel channel : channels) {
-            outboxService.enqueue(
-                channel,
-                normalizedPhone.get(),
-                ReceiptMessageTemplate.TEMPLATE_RECEIPT_POSTED,
-                payload);
-        }
     }
 
     static List<Channel> resolveAutoChannels(String configured) {

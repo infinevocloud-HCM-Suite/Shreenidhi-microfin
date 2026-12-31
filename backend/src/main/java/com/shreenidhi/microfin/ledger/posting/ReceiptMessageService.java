@@ -40,12 +40,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 /** Lists and manually enqueues SMS/WhatsApp receipt notifications via the outbox (T-48 §8.2). */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ReceiptMessageService {
@@ -201,8 +204,9 @@ public class ReceiptMessageService {
             if (payload.language() != null && !payload.language().isBlank()) {
                 language = payload.language();
             }
-        } catch (RuntimeException ignored) {
-            // Keep default language when legacy/malformed JSON lacks the field.
+        } catch (JacksonException ex) {
+            // Keep default language when the stored JSON is malformed; dispatch will record the failure.
+            log.debug("Outbox row {} has unreadable payload_json: {}", row.getId(), ex.getClass().getSimpleName());
         }
         return new ReceiptMessageDto(
             row.getId(),

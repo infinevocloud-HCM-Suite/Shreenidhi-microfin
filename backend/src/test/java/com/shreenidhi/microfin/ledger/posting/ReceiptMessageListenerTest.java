@@ -1,6 +1,7 @@
 package com.shreenidhi.microfin.ledger.posting;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -130,6 +131,51 @@ class ReceiptMessageListenerTest {
                 .contains("BUSINESS")
                 .contains("20")
                 .doesNotContain("Test User");
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
+    @Test
+    void neverThrowsWhenLookupFails() {
+        AppSettings settings = mock(AppSettings.class);
+        LedgerRepositories repos = mock(LedgerRepositories.class);
+        LedgerRepositorySet repoSet = mock(LedgerRepositorySet.class);
+        LoanAccountRepository accounts = mock(LoanAccountRepository.class);
+        BorrowerNamePort borrowers = mock(BorrowerNamePort.class);
+        LookupService lookups = mock(LookupService.class);
+        OutboxService outbox = mock(OutboxService.class);
+
+        BusinessLoanAccount loan = new BusinessLoanAccount();
+        loan.setId(10L);
+        loan.setBorrowerId(99L);
+        loan.setBranchId(5L);
+        when(settings.getText(ReceiptMessageListener.SETTING_AUTO_CHANNEL)).thenReturn("SMS");
+        when(repos.forType(LoanType.BUSINESS)).thenReturn(repoSet);
+        when(repoSet.accounts()).thenReturn(accounts);
+        when(accounts.findById(10L)).thenReturn(Optional.of(loan));
+        when(borrowers.detailsOf(LoanType.BUSINESS, Set.of(99L)))
+            .thenReturn(Map.of(99L, new BorrowerSummary(99L, "C-1", "Test User", "9876543210")));
+        when(lookups.values("PAYMENT_MODE", false))
+            .thenThrow(new IllegalStateException("lookup type PAYMENT_MODE missing"));
+
+        ReceiptMessageListener listener = new ReceiptMessageListener(
+            settings, repos, borrowers, mock(BranchReadService.class), lookups, outbox);
+
+        Logger logger = (Logger) LoggerFactory.getLogger(ReceiptMessageListener.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            assertThatCode(() -> listener.onReceiptPosted(sampleEvent())).doesNotThrowAnyException();
+            verify(outbox, never()).enqueue(any(), any(), any(), any());
+            assertThat(appender.list).hasSize(1);
+            ILoggingEvent event = appender.list.get(0);
+            assertThat(event.getLevel()).isEqualTo(Level.WARN);
+            assertThat(event.getFormattedMessage())
+                .contains("IllegalStateException")
+                .doesNotContain("Test User")
+                .doesNotContain("9876543210");
         } finally {
             logger.detachAppender(appender);
         }

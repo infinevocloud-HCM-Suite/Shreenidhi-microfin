@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import PrintIcon from '@mui/icons-material/Print';
 import SmsIcon from '@mui/icons-material/Sms';
 import { Alert, Button, LinearProgress, Stack, Typography } from '@mui/material';
@@ -36,14 +36,23 @@ export function ReceiptPage() {
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [messagesError, setMessagesError] = useState<string | null>(null);
 
+  // Only the latest messages request may update state (a slow earlier reply is ignored).
+  const messagesSeq = useRef(0);
   const loadMessages = useCallback((receiptId: number) => {
+    const seq = ++messagesSeq.current;
     setMessagesLoading(true);
     setMessagesError(null);
     receiptsApi
       .listMessages(receiptId)
-      .then((rows) => setMessages(rows))
-      .catch((err) => setMessagesError(resolveErrorMessage(toApiError(err), t)))
-      .finally(() => setMessagesLoading(false));
+      .then((rows) => {
+        if (seq === messagesSeq.current) setMessages(rows);
+      })
+      .catch((err) => {
+        if (seq === messagesSeq.current) setMessagesError(resolveErrorMessage(toApiError(err), t));
+      })
+      .finally(() => {
+        if (seq === messagesSeq.current) setMessagesLoading(false);
+      });
   }, [t]);
 
   const loadReceipt = useCallback(() => {
@@ -74,6 +83,7 @@ export function ReceiptPage() {
 
     return () => {
       active = false;
+      messagesSeq.current++;
     };
   }, [id, loadMessages, t]);
 

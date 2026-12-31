@@ -113,7 +113,7 @@ Data from legacy: N/A — new feature; no legacy SMS/WhatsApp history exists to 
 | `PhoneMasker` | `com.shreenidhi.microfin.common.messaging` | New | `normalizeIndianMobile(String raw) → Optional<String>` (`+91XXXXXXXXXX`), `mask(String phone) → String` (`******XXXX`) |
 | `OutboxMessagePayload` | `com.shreenidhi.microfin.core.notify` | New | `String receiptKey` (`BUSINESS:123` / `GROUP:123`), `String loanType`, `Long receiptId`, `String receiptNumber`, `String loanNumber`, `String receiptDate`, `String amount`, `String modeLabel`, `String outstandingAfter`, `String branchName`, `String companyName`, `String language`, `boolean settlement`, `String body` |
 | `ReceiptMessageTemplate` | `com.shreenidhi.microfin.core.notify` | New | Renders concise English (`en`) and Kannada (`kn`) receipt confirmation text (`<= 320` chars for SMS friendliness) |
-| `NotificationOutboxRepository` | `com.shreenidhi.microfin.core.notify.domain` | Changed | Add `claimNextDueMessage(LocalDateTime now)` (`channel IN ('SMS','WHATSAPP') ... FOR UPDATE SKIP LOCKED`), `findByReceiptKey(...)`, `existsRecentByReceiptKeyAndChannel(...)` |
+| `NotificationOutboxRepository` | `com.shreenidhi.microfin.core.notify.domain` | Changed | Add `claimNextDueMessage(LocalDateTime now)` (`channel IN ('SMS','WHATSAPP') ... FOR UPDATE SKIP LOCKED`), `findByReceiptKey(...)`, `countRecentByReceiptKeyAndChannel(...)` |
 | `OutboxRowProcessor` | `com.shreenidhi.microfin.core.notify` | Changed | Add `processNextDueMessage()` (separate from `processNextDueEmail()`) using `MessageSender` beans and `notify.sms.*` settings |
 | `OutboxDispatchJob` | `com.shreenidhi.microfin.core.notify` | Changed | After dispatching due emails (up to `BATCH_LIMIT`), also dispatch due SMS/WhatsApp rows (up to `BATCH_LIMIT`) |
 | `ReceiptMessageListener` | `com.shreenidhi.microfin.ledger.posting` | New | `@EventListener` on `ReceiptPosted`; checks `notify.receipt.auto_channel` and enqueues rows |
@@ -149,7 +149,7 @@ Acting user comes from `CurrentUsers.require()` (security context), never from t
 2. Load receipt and loan; verify scope via `PostingSupport.assertLoanInScope(..., "Receipt", receiptId)`.
 3. Validate `channel` is `SMS` or `WHATSAPP` (reject `EMAIL` with `400`). Validate optional `language` is `en` or `kn` (default `'en'`).
 4. If `receipt.getStatus() != ReceiptStatus.POSTED`, throw `422` (`RECEIPT_REVERSED`).
-5. Check cooldown: `outboxRepository.existsRecentByReceiptKeyAndChannel(receiptKey, channel.name(), now.minusSeconds(60))`. If true, throw `409` (`MESSAGE_COOLDOWN_ACTIVE`).
+5. Check cooldown: `outboxRepository.countRecentByReceiptKeyAndChannel(receiptKey, channel.name(), now.minusSeconds(60))`. If `> 0`, throw `409` (`MESSAGE_COOLDOWN_ACTIVE`).
 6. Resolve and normalise borrower phone via `borrowerNamePort.detailsOf(...)` + `PhoneMasker.normalizeIndianMobile(...)`. If empty, throw `422` (`BORROWER_PHONE_INVALID`).
 7. Build `OutboxMessagePayload` and `body` via `ReceiptMessageTemplate.render(...)`.
 8. Call `outboxService.enqueue(channel, normalizedPhone, "receipt-posted", payload)`.

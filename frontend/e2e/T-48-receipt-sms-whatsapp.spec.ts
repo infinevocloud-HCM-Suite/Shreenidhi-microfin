@@ -152,6 +152,15 @@ test('E1 & E2 & E4: ADMIN sends WhatsApp receipt, sees delivery history, hits co
   // E1: Open dialog and send WhatsApp receipt in English
   await page.getByTestId('send-receipt-button').click();
   await expect(page.getByTestId('send-receipt-preview')).toContainText('B001/25-26/00001');
+  // Exercise the controls: SMS then back to WhatsApp, Kannada then back to English.
+  await page.getByRole('radio', { name: 'SMS' }).check();
+  await page.getByRole('radio', { name: 'WhatsApp' }).check();
+  await page.getByRole('combobox').click();
+  await page.getByRole('option', { name: 'ಕನ್ನಡ (Kannada)' }).click();
+  await expect(page.getByTestId('send-receipt-preview')).toContainText('ರಶೀದಿ');
+  await page.getByRole('combobox').click();
+  await page.getByRole('option', { name: 'English' }).click();
+  await expect(page.getByTestId('send-receipt-preview')).toContainText('Receipt');
   await page.getByTestId('send-receipt-submit').click();
 
   await expect(page.getByText('WHATSAPP receipt queued for delivery.')).toBeVisible();

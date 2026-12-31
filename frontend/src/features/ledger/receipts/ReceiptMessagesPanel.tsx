@@ -3,6 +3,7 @@ import {
   Card,
   CardContent,
   Chip,
+  LinearProgress,
   Stack,
   Table,
   TableBody,
@@ -47,6 +48,7 @@ export function ReceiptMessagesPanel({
             {t('messages.historyTitle')}
           </Typography>
 
+          {loading ? <LinearProgress data-testid="receipt-messages-loading" /> : null}
           {error ? <Alert severity="error">{error}</Alert> : null}
 
           {!loading && !error && messages.length === 0 ? (

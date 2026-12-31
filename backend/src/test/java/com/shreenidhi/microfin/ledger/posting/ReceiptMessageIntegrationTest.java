@@ -232,13 +232,18 @@ class ReceiptMessageIntegrationTest {
             .andExpect(jsonPath("$.maskedRecipient").value(org.hamcrest.Matchers.startsWith("******")))
             .andReturn();
 
-        JsonNode json = objectMapper.readTree(res.getResponse().getContentAsString());
+        String responseBody = res.getResponse().getContentAsString();
+        JsonNode json = objectMapper.readTree(responseBody);
         long outboxId = json.get("id").asLong();
+        String rawPhone = migrateJdbc.queryForObject(
+            "SELECT phone FROM sn_business.customer WHERE id = ?", String.class, customer1Id);
+        assertThat(json.get("maskedRecipient").asText()).isEqualTo("******" + rawPhone.substring(6));
+        assertThat(responseBody).doesNotContain(rawPhone);
 
         NotificationOutbox row = outboxRepository.findById(outboxId).orElseThrow();
         assertThat(row.getChannel()).isEqualTo(Channel.SMS);
         assertThat(row.getStatus()).isEqualTo(OutboxStatus.PENDING);
-        assertThat(row.getToAddress()).startsWith("+91").hasSize(13);
+        assertThat(row.getToAddress()).isEqualTo("+91" + rawPhone);
         assertThat(row.getPayloadJson()).contains("BUSINESS:" + bizReceipt.getId());
 
         List<AuditLog> audits = auditLogRepository.findAll();
