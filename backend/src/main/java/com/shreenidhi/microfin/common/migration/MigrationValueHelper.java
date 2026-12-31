@@ -184,6 +184,16 @@ public final class MigrationValueHelper {
         return Long.parseLong(String.valueOf(val).trim());
     }
 
+    public static Long toNullableLong(Object val) {
+        if (val == null) {
+            return null;
+        }
+        if (val instanceof Number n) {
+            return n.longValue();
+        }
+        return tryParseLong(String.valueOf(val).trim());
+    }
+
     public static Integer toNullableInt(Object val) {
         if (val == null) {
             return null;

@@ -538,6 +538,72 @@ CREATE TABLE `loan_foreclosure` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE `loan_files` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `loan_application_id` bigint NOT NULL,
+  `file_type` varchar(60) NOT NULL,
+  `file_url` varchar(1000) NOT NULL,
+  `file_name` varchar(255) DEFAULT NULL,
+  `uploaded_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `shop_verification_files` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `loan_application_id` bigint NOT NULL,
+  `file_type` varchar(60) NOT NULL,
+  `file_url` varchar(1000) NOT NULL,
+  `file_name` varchar(255) DEFAULT NULL,
+  `uploaded_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `disbursement_files` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `loan_application_id` bigint NOT NULL,
+  `file_type` varchar(60) NOT NULL,
+  `file_url` varchar(1000) NOT NULL,
+  `file_name` varchar(255) DEFAULT NULL,
+  `uploaded_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `member_files` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `member_id` varchar(255) NOT NULL,
+  `file_type` varchar(60) NOT NULL,
+  `file_url` varchar(1000) NOT NULL,
+  `file_name` varchar(255) DEFAULT NULL,
+  `uploaded_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `nominee_files` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `nominee_id` bigint NOT NULL,
+  `file_type` varchar(60) NOT NULL,
+  `file_url` varchar(1000) NOT NULL,
+  `file_name` varchar(255) DEFAULT NULL,
+  `uploaded_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Columns as be-gl model/groupLoans/LoanDocument.java maps them (no owner column; the owner follows from the type)
+CREATE TABLE `loan_documents` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `loan_document_id` varchar(255) DEFAULT NULL,
+  `member_loan_id` varchar(255) DEFAULT NULL,
+  `document_type` varchar(60) DEFAULT NULL,
+  `document_url` varchar(1000) DEFAULT NULL,
+  `verification_status` varchar(255) DEFAULT NULL,
+  `verified_by` varchar(255) DEFAULT NULL,
+  `remarks` varchar(255) DEFAULT NULL,
+  `uploaded_at` datetime(6) DEFAULT NULL,
+  `verified_at` datetime(6) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_loan_documents_doc_id` (`loan_document_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 -- Synthetic sample rows
 INSERT INTO `states` (`id`, `created_at`, `created_by`, `state_id`, `state_name`) VALUES
   (1, '2026-01-01 00:00:00', '1', 'S01', 'Test State Alpha'),

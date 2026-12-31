@@ -6,7 +6,7 @@ import { ForgotPasswordPage } from '../features/core/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/core/auth/LoginPage';
 import { ResetPasswordPage } from '../features/core/auth/ResetPasswordPage';
 import { SelectWorkspacePage } from '../features/core/auth/SelectWorkspacePage';
-import { HomePage } from '../features/core/home/HomePage';
+import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { LandingPage } from '../features/core/home/LandingPage';
 import { LocationsPage } from '../features/core/locations/LocationsPage';
 import { SharedKitPage } from '../features/dev/SharedKitPage';
@@ -30,6 +30,7 @@ import { TrialBalancePage } from '../features/ledger/journal/TrialBalancePage';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { ReportSchedulesPage } from '../features/reports/ReportSchedulesPage';
 import { DownloadLogPage } from '../features/reports/DownloadLogPage';
+import { AuditorExportPage } from '../features/reports/AuditorExportPage';
 import { ReceiptPage } from '../features/ledger/receipts/ReceiptPage';
 import { CollectionPage } from '../features/ledger/collection/CollectionPage';
 import { RecordReceiptPage } from '../features/ledger/receipts/RecordReceiptPage';
@@ -49,7 +50,7 @@ import { RequireAction } from './routing/RequireAction';
 import { RequireAuth } from './routing/RequireAuth';
 
 const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
-  '/app/home': <HomePage />,
+  '/app/home': <DashboardPage />,
   '/app/account': <AccountPage />,
   '/app/roles': <RolesPage />,
   '/app/roles/new': <RoleFormPage mode="new" />,
@@ -84,6 +85,7 @@ const APP_ROUTE_ELEMENTS: Record<string, ReactNode> = {
   '/app/reports': <ReportsPage />,
   '/app/reports/schedules': <ReportSchedulesPage />,
   '/app/reports/downloads': <DownloadLogPage />,
+  '/app/reports/auditor-export': <AuditorExportPage />,
   ...(import.meta.env.DEV || import.meta.env.VITE_E2E === '1'
     ? { '/app/dev/shared-kit': <SharedKitPage /> }
     : {}),

@@ -223,7 +223,7 @@ test.describe('T-00 shared frontend shell', () => {
     await expect(page.getByRole('button', { name: 'Home' })).toHaveCount(0);
   });
 
-  test('P6: Home page displays formatted sample amount and date and Home menu entry', async ({
+  test('P6: Home page displays formatted amount and date and Home menu entry', async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -231,20 +231,44 @@ test.describe('T-00 shared frontend shell', () => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
 
-    await seedSession(page, { actions: ['home.view'] });
+    await seedSession(page, { actions: ['home.view', 'dashboard.portfolio.view'] });
+    await page.route('**/api/me/branches**', async (route) => {
+      await route.fulfill({ json: { scope: 'BRANCH', branches: [{ id: 3, code: 'BR03', name: 'Main', active: true }] } });
+    });
+    await page.route('**/api/dashboard/portfolio**', async (route) => {
+      await route.fulfill({
+        json: {
+          asOf: '2026-12-31',
+          activeLoans: 1,
+          inTenure: 1,
+          tenureOver: 0,
+          fundsDeployed: 100000.5,
+          outstanding: 100000.5,
+          outstandingPrincipal: 90000,
+          outstandingInterest: 10000.5,
+          overdueAmount: 0,
+          overdueLoans: 0,
+          penaltyDue: 0,
+          scopeEmpty: false,
+        },
+      });
+    });
     await page.goto('/app/home');
 
-    await expect(page.getByTestId('sample-amount')).toHaveText('₹1,00,000.50');
-    await expect(page.getByTestId('sample-date')).toHaveText('31-12-2026');
+    await expect(page.getByTestId('card-funds-deployed-value')).toHaveText('₹1,00,000.50');
+    await expect(page.getByTestId('card-funds-deployed-sub')).toContainText('31-12-2026');
     await expect(page.getByTestId('desktop-drawer')).toContainText('Home');
     expect(consoleErrors).toEqual([]);
   });
 
-  test('P7: 401 from /api/test/ping clears session and redirects to /login?returnTo=/app/home', async ({
+  test('P7: 401 from /api/dashboard/portfolio clears session and redirects to /login?returnTo=/app/home', async ({
     page,
   }) => {
-    await seedSession(page, { actions: ['home.view'] });
-    await page.route('**/api/test/ping', async (route) => {
+    await seedSession(page, { actions: ['home.view', 'dashboard.portfolio.view'] });
+    await page.route('**/api/me/branches**', async (route) => {
+      await route.fulfill({ json: { scope: 'OWN', branches: [] } });
+    });
+    await page.route('**/api/dashboard/portfolio**', async (route) => {
       await route.fulfill({
         status: 401,
         contentType: 'application/problem+json',
@@ -260,7 +284,6 @@ test.describe('T-00 shared frontend shell', () => {
     });
 
     await page.goto('/app/home');
-    await page.getByTestId('ping-button').click();
 
     await expect(page).toHaveURL(/\/login\?returnTo=%2Fapp%2Fhome$/);
     const stored = await page.evaluate(
@@ -273,8 +296,8 @@ test.describe('T-00 shared frontend shell', () => {
   test('P8: 403 problem response shows forbidden snackbar and stays on page', async ({
     page,
   }) => {
-    await seedSession(page, { actions: ['home.view'] });
-    await page.route('**/api/test/ping', async (route) => {
+    await seedSession(page, { actions: ['home.view', 'dashboard.portfolio.view'] });
+    await page.route('**/api/me/branches**', async (route) => {
       await route.fulfill({
         status: 403,
         contentType: 'application/problem+json',
@@ -288,14 +311,31 @@ test.describe('T-00 shared frontend shell', () => {
         }),
       });
     });
+    await page.route('**/api/dashboard/portfolio**', async (route) => {
+      await route.fulfill({
+        json: {
+          asOf: '2026-12-31',
+          activeLoans: 0,
+          inTenure: 0,
+          tenureOver: 0,
+          fundsDeployed: 0,
+          outstanding: 0,
+          outstandingPrincipal: 0,
+          outstandingInterest: 0,
+          overdueAmount: 0,
+          overdueLoans: 0,
+          penaltyDue: 0,
+          scopeEmpty: true,
+        },
+      });
+    });
 
     await page.goto('/app/home');
-    await page.getByTestId('ping-button').click();
 
     await expect(page).toHaveURL(/\/app\/home$/);
-    await expect(page.getByRole('alert')).toContainText(
-      'You do not have permission to perform this action.',
-    );
+    await expect(page.getByRole('alert').filter({
+      hasText: 'You do not have permission to perform this action.',
+    })).toBeVisible();
   });
 
   test('P9: reloading the page restores session from localStorage', async ({ page }) => {

@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { MIGRATION_ROOT, GuardError, createPool, startRun, finishRun, safeErrorText } = require('../lib/db');
 const { streamSqlIntoSchema } = require('../lib/mysql-cli');
+const { REHEARSAL_FILE_STORE_DIR } = require('../lib/java-runner');
 
 const WORK_DIR = path.join(MIGRATION_ROOT, 'work');
 const DECISIONS_FILE = path.join(WORK_DIR, 'decisions.json');
@@ -95,6 +96,12 @@ async function run({ pool, cfg, opts }) {
 
   await streamSqlIntoSchema(cfg, 'sn_legacy', opts.dump, { disableFkChecks: true });
   await streamSqlIntoSchema(cfg, 'sn_legacy', STAGING_SQL, { disableFkChecks: false });
+
+  // T-29 rule 18: files copied in an earlier rehearsal go when the rehearsal database is recreated.
+  // Only the default rehearsal store is cleared; a FILE_STORE_DIR chosen by the operator is theirs to manage.
+  if (!process.env.FILE_STORE_DIR) {
+    fs.rmSync(REHEARSAL_FILE_STORE_DIR, { recursive: true, force: true });
+  }
 
   const runId = await startRun(pool, '01-restore', opts.mode);
   try {

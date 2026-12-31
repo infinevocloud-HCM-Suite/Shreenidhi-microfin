@@ -106,6 +106,16 @@ public final class ReportPermissions {
     )
     public static final String PERIOD_DUE_VIEW = "report.period_due.view";
 
+    @PermissionDef(
+        kind = PermissionKind.SCREEN,
+        parent = REPORT_VIEW,
+        label = "Reports: auditor export (journal, trial balance, loan statements)",
+        loanType = RoleLoanType.BOTH,
+        sortOrder = 710,
+        scopeApplies = false
+    )
+    public static final String AUDITOR_EXPORT = "report.auditor.export";
+
     private ReportPermissions() {
     }
 }

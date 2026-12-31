@@ -105,13 +105,27 @@ node migrate.js --step 03b-group-masters --mode full   # T-14: GL-STD settings, 
 node migrate.js --step 04-loans-replay --mode full
 node migrate.js --step 04b-group-loans-replay --mode full
 node migrate.js --step 05-compare --mode full
-npm test    # M1-M7, N1-N6; database tests are SKIPPED unless FLYWAY_USER/FLYWAY_PASSWORD are set (CI fails if they are)
+node migrate.js --step 06-files --mode full          # T-29 Part B: HTTPS legacy files -> FileStore (use --mode trial for 50/type + HEAD check)
+npm test    # M1-M7, N1-N6, T-29 file tests; database tests are SKIPPED unless FLYWAY_USER/FLYWAY_PASSWORD are set (CI fails if they are)
 ```
 
 `--loan-type business|group|all` (default `all`) selects which steps `--step all` runs: `group` skips `03-masters` /
 `03-trial-masters` and `04-loans-replay`; `business` skips `03b-group-masters` and `04b-group-loans-replay`.
 The Spring Boot `migration` profile selects which Java runner executes via `app.migration.scope` /
 `APP_MIGRATION_SCOPE` (`business` default for `04-loans-replay`, `group` for `04b-group-loans-replay`, and `files` from T-29).
+
+`06-files` (T-29 Part B) runs after `04-loans-replay` / `04b-group-loans-replay` and before `05-compare` in
+`--step all`, for the chosen `--loan-type`: it
+starts the backend once under the `migration` profile (`app.migration.scope=files`, packaged jar if
+`backend/target` has one, else `mvnw spring-boot:run`), downloads every legacy file over plain HTTPS and stores it
+through the `FileStore` into the T-33 / T-34 / T-54 file tables with `migrated_from`. `--mode trial` copies
+`--file-sample-limit` files per loan type (default 50) and HEAD-checks the remaining links; `--mode full` copies
+all. Files of a local rehearsal go to `tools/migration/work/files` (git-ignored) unless `FILE_STORE_DIR` is set, and
+`01-restore` clears that folder with the database. The Java side reads `app.migration.files.*` (`mode`, `loan-type`,
+`sample-limit`, `threads` 4, `max-retries` 2, `connect-timeout-seconds`, `request-timeout-seconds`,
+`max-run-minutes`); legacy links and file names never appear in logs, `migration_run` or `migration_diff` (only
+coded keys such as `LF-812`, `SVF-3`, `DF-9`, `M-14`, `N-2`, `LD-7`). `05-compare` then reconciles counts per
+legacy table and type (`FILE_COUNT`, `FILE_TYPE_COUNT`), skipped files by reason and total bytes.
 
 Non-local `DB_HOST` values are refused unless `--target prod --mode full --confirm-backup <backup-id>` is passed
 (go-live `T-31a` only). `01-restore` is local only and needs `MYSQL_ROOT_PASSWORD` (and `MYSQL_ROOT_USER` if not

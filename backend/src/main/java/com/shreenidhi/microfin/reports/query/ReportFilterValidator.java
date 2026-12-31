@@ -34,6 +34,21 @@ public final class ReportFilterValidator {
         return new DateRange(effectiveFrom, effectiveTo);
     }
 
+    /** Validates dashboard collection/pipeline period filters (T-22 rule 4). */
+    public static DateRange validatePeriod(LocalDate from, LocalDate to, LocalDate today) {
+        if (from == null && to == null) {
+            return new DateRange(today, today);
+        }
+        if (from == null || to == null) {
+            throw new RuleViolationException("VALIDATION_FAILED", "from and to dates must both be provided");
+        }
+        try {
+            return validateEfficiencyRange(from, to, today);
+        } catch (RuleViolationException ex) {
+            throw new RuleViolationException("VALIDATION_FAILED", ex.getMessage());
+        }
+    }
+
     public static LocalDate validateAsOf(LocalDate asOf, LocalDate today) {
         LocalDate effective = asOf != null ? asOf : today;
         if (effective.isAfter(today)) {

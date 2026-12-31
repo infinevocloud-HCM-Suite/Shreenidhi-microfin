@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED — Part A MERGED (PR #103, 2026-12-24); Part B not built |
+| Status | MERGED — Part A PR #103 (2026-12-24), Part B PR #128 (2026-12-30) |
 | Phase | D. Migration and Azure (D5) — `docs/order-of-work.md` |
 | Loan type | Both |
-| Branch | `feature/T-29-private-file-storage` |
-| PR | #103 (Part A) |
+| Branch | `feature/T-29-private-file-storage` (Part A), `feature/T-29-part-b-files` (Part B) |
+| PR | #103 (Part A), #128 (Part B) |
 | Depends on | **Part A:** T-28 (code merged, PR #84), T-33, T-00 (MERGED). **Part B:** T-34, T-45, T-54 merged; group files also T-14 (all APPROVED or DRAFT, not merged). Decisions E2, N7, Q9 (DECIDED) |
 | Approved by / date | Owner, 2026-12-23 |
 
@@ -60,6 +60,8 @@ go-live, `KNOWN_GAPS`), the go-live run itself (`T-31a`).
 9. Same ground rules as `T-45` §2 rules 1 to 10: tooling under the `migration` profile, no endpoint, no Flyway
    file, re-runnable, bad rows skipped and listed, no personal data in logs or reports.
 10. One new runner step `06-files`, after `05-compare`. It runs per loan type (`--loan-type`, from T-14).
+    *Owner review 2026-12-30: in `--step all` the runner executes `06-files` before `05-compare`, so the compare
+    report (rule 19) sees the copied files; run on its own, `06-files` stays a step after the compare.*
 11. For each legacy file row whose owner (customer, application, guarantor, member, nominee) was migrated: download
     the file through its legacy link, store it through `FileStore.put`, and insert the file row with
     `migrated_from` = legacy id. Size and SHA-256 come from the downloaded bytes. Files are stored as they are
@@ -220,7 +222,7 @@ blobs are removed by their `migrated_from` rows before the backup is restored.
 - [x] `docs/architecture.md`: file storage (Blob in production, links through the application)
 - [x] `docs/KNOWN_GAPS.md`: close row 5 (temporary disk); add "legacy files at Cloudinary stay public until the
       owner has them deleted after go-live"
-- [ ] `docs/developer-setup.md`: `FILE_STORE_KIND` (done, Part A); how to run `06-files` (Part B)
+- [x] `docs/developer-setup.md`: `FILE_STORE_KIND` (done, Part A); how to run `06-files` (Part B, PR #128)
 - [x] `docs/features/T-28-azure-production/spec.md`: env table (`FILE_STORE_DIR` removed, four values added incl. `AZURE_CLIENT_ID`)
 - [x] `docs/order-of-work.md`: T-29 Part B after T-45 Part B
 - [x] `docs/base/database.md`, `api.md`, `screens.md`: no change

@@ -1,0 +1,62 @@
+{
+  "asOf": "as of {{datetime}}",
+  "refresh": "Refresh",
+  "retry": "Retry",
+  "noSections": "Your role has no dashboard figures.",
+  "availableScreens": "Available screens",
+  "now": "now",
+  "periodLabel": "{{from}} to {{to}}",
+  "invalidRange": "Choose a valid From and To date to load this section.",
+  "filters": {
+    "button": "Filters",
+    "done": "Done",
+    "today": "Today",
+    "month": "This month",
+    "custom": "Custom",
+    "from": "From",
+    "to": "To",
+    "branch": "Branch",
+    "allBranches": "All branches",
+    "rangeOrderError": "From date must be on or before To date.",
+    "rangeFutureError": "To date cannot be in the future.",
+    "rangeSpanError": "Date range cannot exceed 366 days."
+  },
+  "scopeEmpty": {
+    "loans": "No loans in your scope",
+    "applications": "No applications in your scope"
+  },
+  "sections": {
+    "portfolio": "Portfolio",
+    "collection": "Collection",
+    "collectionLink": "Open collection",
+    "pipeline": "Pipeline"
+  },
+  "portfolio": {
+    "openLoans": "Open loans",
+    "openLoansSub": "{{inTenure}} in tenure / {{tenureOver}} tenure over",
+    "fundsDeployed": "Funds deployed",
+    "outstanding": "Outstanding",
+    "outstandingSub": "{{principal}} principal / {{interest}} interest",
+    "overdueAmount": "Overdue amount",
+    "overdueLoansSub": "{{count}} loans",
+    "penaltyDue": "Penalty due",
+    "asOfSub": "As of {{date}}"
+  },
+  "collection": {
+    "expected": "Expected",
+    "collected": "Collected",
+    "collectedSub": "{{penalty}} penalty + {{other}} other",
+    "efficiency": "Efficiency",
+    "overdueAtEnd": "Overdue at end of period",
+    "loansDcp": "Loans due / collected / pending",
+    "receipts": "Receipts"
+  },
+  "pipeline": {
+    "pendingStage": "Pending {{stage}}",
+    "submitted": "Submitted",
+    "disbursed": "Disbursed",
+    "disbursedSub": "{{amount}} ({{period}})",
+    "rejected": "Rejected"
+  }
+}
+
