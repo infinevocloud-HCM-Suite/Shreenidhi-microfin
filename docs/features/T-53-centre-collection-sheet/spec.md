@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED |
+| Status | MERGED |
 | Phase | F. Group loans |
 | Loan type | Group |
 | Branch | `feature/T-53-centre-collection-sheet` |
-| PR | #144 |
+| PR | #144 (merged 2026-12-31) |
 | Depends on | T-42 (MERGED), T-20 (MERGED) |
 | Approved by / date | S Banerjee (owner), 2026-12-31 (spec and code reviewed together at the owner's request) |
 
@@ -328,11 +328,11 @@ DELETE FROM sn_core.flyway_schema_history WHERE version = '38';
 
 ## 13. Docs to update (docs-sync)
 
-- [ ] `docs/base/features.md` (`H4` / `B5` -> `T-53`)
-- [ ] `docs/base/open-questions.md` (`B5` marked resolved by `T-53`)
-- [ ] `docs/base/api.md` (`/api/group/centre-collections*`)
-- [ ] `docs/base/screens.md` (`/app/collection/centre-sheet`)
-- [ ] `docs/tracker.md` (`T-53`)
+- [x] `docs/base/features.md` (`H4` / `B5` -> `T-53`)
+- [x] `docs/base/open-questions.md` (`B5` marked resolved by `T-53`)
+- [x] `docs/base/api.md` (`/api/group/centre-collections*`)
+- [x] `docs/base/screens.md` (`/app/collection/centre-sheet`)
+- [x] `docs/tracker.md` (`T-53`)
 
 ---
 
