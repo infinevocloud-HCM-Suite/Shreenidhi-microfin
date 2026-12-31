@@ -211,9 +211,9 @@ the deployed app and there is no nightly rebuild job ([architecture.md, section 
 
 ## Not in legacy, and not planned
 
-Listed so the gap is a choice and not an oversight: SMS or WhatsApp messages to customers, online payment
+Listed so the gap is a choice and not an oversight: online payment
 collection, customer self-service login, maps / GPS for field visits, accounting (general ledger) export,
-credit-bureau checks. None exists in the legacy code. Say if any is wanted for the first release.
+credit-bureau checks. None exists in the legacy code. Say if any is wanted for the first release. SMS or WhatsApp receipt confirmations were added by T-48 (outbox, `log` sender until a gateway is chosen; opt-in auto-send) _(T-48)_.
 
 ## Questions for approval
 

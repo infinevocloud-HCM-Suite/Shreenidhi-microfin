@@ -152,7 +152,8 @@ Backend settings added in T-00 (all optional locally, listed in `.env.example`):
 or `blob` in production — when `blob`, set `FILE_STORE_BLOB_ENDPOINT` and `FILE_STORE_BLOB_CONTAINER`, default
 `loan-docs`), `FILE_STORE_DIR` (default `./data/files`, gitignored), `FILE_STORE_SIGNING_KEY` (required, ≥ 32 chars,
 outside `dev`/`test`), `MAIL_PROVIDER` (`log`; `smtp` outside `dev`/`test`), `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`,
-`MAIL_HOST`, `MAIL_PORT` (`587`), `MAIL_USERNAME`, `MAIL_PASSWORD`, `REPORT_DB_HOST` (required in `prod` unless
+`MAIL_HOST`, `MAIL_PORT` (`587`), `MAIL_USERNAME`, `MAIL_PASSWORD`, `SMS_PROVIDER` and `WHATSAPP_PROVIDER` (`log`; the only
+provider until a gateway adapter exists, startup fails on any other value _(T-48)_), `REPORT_DB_HOST` (required in `prod` unless
 `migrate`), `REPORT_DB_USER` (`sn_report`), `REPORT_DB_PASSWORD`, `JOB_STALE_AFTER` (`PT6H`), `APP_PUBLIC_BASE_URL` (default
 `http://localhost:5173`; the frontend origin used to build the password-reset link in T-40 emails). File preview and upload settings
 (`T-25`, optional; the defaults shown apply unless you set them in your `.env`): `FILE_VIEW_TTL` (`PT5M`), `FILE_MAX_IMAGE_INPUT_BYTES` (`15728640`, 15 MB),

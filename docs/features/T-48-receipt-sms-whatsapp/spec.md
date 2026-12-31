@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | G. Later (`docs/order-of-work.md`) |
 | Loan type | Both |
 | Branch | `feature/T-48-receipt-sms-whatsapp` (from `develop`) |
-| PR | — |
+| PR | #146 (merged 2026-12-31) |
 | Depends on | T-08 (MERGED #50), T-26 (MERGED #117) · Decision D6 (`docs/base/open-questions.md`) |
 | Approved by / date | Owner, 2026-12-30 |
 
@@ -241,11 +241,11 @@ DELETE FROM sn_core.app_setting
 Data impact: Any `PENDING`/`SENT`/`FAILED` rows in `sn_core.notification_outbox` with `channel IN ('SMS','WHATSAPP')` remain harmlessly in the table (older `OutboxDispatchJob` ignores non-`EMAIL` rows).
 
 ## 13. Docs to update (docs-sync)
-- [ ] `docs/base/database.md` (note `notify.*` settings and `collection.receipt.send` permission)
-- [ ] `docs/base/api.md` (add `GET` / `POST /api/receipts/{id}/messages`)
-- [ ] `docs/base/screens.md` (note Send receipt dialog and Delivery history panel on Receipt page)
-- [ ] `docs/developer-setup.md` (document `SMS_PROVIDER` / `WHATSAPP_PROVIDER`, default `log`)
-- [ ] `docs/KNOWN_GAPS.md` (note real gateway adapter deferred until vendor is chosen, if still open at merge)
+- [x] `docs/base/database.md` (note `notify.*` settings and `collection.receipt.send` permission)
+- [x] `docs/base/api.md` (add `GET` / `POST /api/receipts/{id}/messages`)
+- [x] `docs/base/screens.md` (note Send receipt dialog and Delivery history panel on Receipt page)
+- [x] `docs/developer-setup.md` (document `SMS_PROVIDER` / `WHATSAPP_PROVIDER`, default `log`)
+- [x] `docs/KNOWN_GAPS.md` (note real gateway adapter deferred until vendor is chosen, if still open at merge)
 
 ## 14. Assumptions
 - `sn_core.notification_outbox` needs no schema changes because `channel` already accepts `SMS` and `WHATSAPP` and `payload_json` holds `receiptKey`.

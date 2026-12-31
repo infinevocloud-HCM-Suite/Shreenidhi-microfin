@@ -155,7 +155,7 @@ first: they shape the database or the money rules.
 | D3 | Are a **sanction letter, loan agreement, repayment card, closure / no-dues certificate** needed? Who signs, which language? | None generated | Sanction letter and closure certificate in release 1, PDF, bilingual | NEW feature |
 | D4 | **Languages**: Kannada, Hindi, English? Per user or per branch? Which screens (agent screens, printed receipts)? | Hard-coded Hindi/English labels on the business form; no Kannada; no i18n | i18n from day one (English + Kannada), per-user choice; receipts in branch language | T-00 (frontend shell) |
 | D5 | **Formats**: Indian grouping (₹1,00,000), `dd-MM-yyyy`, 12-hour time, show paise or whole rupees? | Mixed (`en-IN` and `default` locales) | One formatter in `shared`: Indian grouping, `dd-MM-yyyy`, paise shown only where non-zero | T-00 |
-| D6 | Which **emails** beyond reports: sanction, receipt, overdue reminder to customer? **SMS / WhatsApp** to customers (features.md says not planned)? | Only the daily Excel | Overdue reminder via WhatsApp is the most asked-for; keep a `notification` outbox table so a channel can be added | L4 |
+| D6 | Which **emails** beyond reports: sanction, receipt, overdue reminder to customer? **SMS / WhatsApp** to customers (features.md says not planned)? | Only the daily Excel | Overdue reminder via WhatsApp is the most asked-for; keep a `notification` outbox table so a channel can be added. T-48 added SMS / WhatsApp receipt confirmations through that outbox (manual send plus opt-in auto-send, `log` sender until a gateway and DLT templates are chosen) _(T-48)_ | L4 |
 
 ## 11. Dashboards and reports
 
