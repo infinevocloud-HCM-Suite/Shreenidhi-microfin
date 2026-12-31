@@ -149,6 +149,9 @@
   "CONCURRENT_MODIFICATION": "This record was modified by another user. Reload and try again.",
   "RECIPIENT_DOMAIN_NOT_ALLOWED": "One or more recipient domains are not allowed by settings.",
   "SCOPE_NOT_ALLOWED": "You do not have access outside your assigned scope.",
+  "LOAN_NOT_IN_CENTRE": "Selected loan does not belong to this centre.",
+  "DUPLICATE_LOAN": "Each loan can only appear once in a centre collection submission.",
+  "DUPLICATE_REQUEST_ID": "Duplicate row submission key detected.",
   "NETWORK": "Unable to reach the server. Check your connection and try again.",
   "UNKNOWN": "Request failed. Please try again."
 }

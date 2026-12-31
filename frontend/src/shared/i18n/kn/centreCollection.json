@@ -1,0 +1,107 @@
+{
+  "title": "ಕೇಂದ್ರ ವಸೂಲಾತಿ",
+  "subtitle": "ಒಂದೇ ಕೇಂದ್ರ ಭೇಟಿಯಲ್ಲಿ ಸದಸ್ಯರಿಂದ ಮರುಪಾವತಿಗಳನ್ನು ಸಂಗ್ರಹಿಸಿ",
+  "actions": {
+    "openSheet": "ಹಾಳೆ ತೆರೆಯಿರಿ",
+    "changeCentre": "ಕೇಂದ್ರ ಬದಲಾಯಿಸಿ",
+    "backToCentres": "ಎಲ್ಲಾ ಕೇಂದ್ರಗಳು",
+    "collectSheet": "ವಸೂಲಾತಿ ಹಾಳೆ",
+    "fillTodayDue": "ಇಂದಿನ ಬಾಕಿ ತುಂಬಿಸಿ",
+    "clearAll": "ಎಲ್ಲವನ್ನೂ ತೆರವುಗೊಳಿಸಿ",
+    "applyModeAll": "ಎಲ್ಲರಿಗೂ ವಿಧಾನ ಅನ್ವಯಿಸಿ",
+    "submit": "ವಸೂಲಾತಿ ಸಲ್ಲಿಸಿ",
+    "submitting": "ರಸೀದಿಗಳನ್ನು ದಾಖಲಿಸಲಾಗುತ್ತಿದೆ...",
+    "openReceipt": "ರಸೀದಿ ನೋಡಿ",
+    "reloadSheet": "ಹಾಳೆ ಮರುಲೋಡ್ ಮಾಡಿ",
+    "retry": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ"
+  },
+  "filters": {
+    "q": "ಕೇಂದ್ರ # ಅಥವಾ ಹೆಸರು",
+    "branch": "ಶಾಖೆ",
+    "allBranches": "ಎಲ್ಲಾ ಶಾಖೆಗಳು",
+    "meetingDay": "ಸಭೆಯ ದಿನ",
+    "allDays": "ಎಲ್ಲಾ ದಿನಗಳು",
+    "today": "ಇಂದು",
+    "includeInactive": "ನಿಷ್ಕ್ರಿಯಗಳನ್ನು ಸೇರಿಸಿ"
+  },
+  "days": {
+    "MON": "ಸೋಮವಾರ",
+    "TUE": "ಮಂಗಳವಾರ",
+    "WED": "ಬುಧವಾರ",
+    "THU": "ಗುರುವಾರ",
+    "FRI": "ಶುಕ್ರವಾರ",
+    "SAT": "ಶನಿವಾರ",
+    "SUN": "ಭಾನುವಾರ",
+    "DAILY": "ಪ್ರತಿದಿನ"
+  },
+  "centresList": {
+    "columns": {
+      "centre": "ಕೇಂದ್ರ",
+      "meetingDay": "ಸಭೆ",
+      "branch": "ಶಾಖೆ",
+      "agent": "ಏಜೆಂಟ್",
+      "loans": "ಸಾಲಗಳು (ಬಾಕಿ / ತೆರೆದ)",
+      "totalDue": "ಒಟ್ಟು ಬಾಕಿ",
+      "collectedToday": "ಇಂದು ವಸೂಲಾದದ್ದು",
+      "actions": "ಕ್ರಿಯೆಗಳು"
+    },
+    "loansCount": "{{due}} ಬಾಕಿ · {{collected}} ಪಾವತಿ · {{open}} ತೆರೆದ",
+    "empty": "ನಿಮ್ಮ ಫಿಲ್ಟರ್‌ಗಳಿಗೆ ಯಾವುದೇ ಕೇಂದ್ರಗಳು ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ."
+  },
+  "summary": {
+    "todayEmiDue": "ಇಂದಿನ EMI ಬಾಕಿ",
+    "overdueEarlierDue": "ಹಿಂದಿನ ಬಾಕಿ",
+    "penaltyDue": "ದಂಡ ಬಾಕಿ",
+    "totalDue": "ಒಟ್ಟು ಬಾಕಿ",
+    "collectedToday": "ಇಂದು ವಸೂಲಾದದ್ದು",
+    "cashByMeToday": "ಇಂದಿನ ನನ್ನ ನಗದು",
+    "loansPendingCount": "{{due}} ಬಾಕಿ ಸಾಲಗಳಲ್ಲಿ {{pending}} ಬಾಕಿ ಇವೆ"
+  },
+  "batch": {
+    "defaultMode": "ಪೂರ್ವನಿಯೋಜಿತ ಪಾವತಿ ವಿಧಾನ",
+    "receiptDate": "ರಸೀದಿ ದಿನಾಂಕ",
+    "reason": "ಹಿಂದಿನ ದಿನಾಂಕದ ಕಾರಣ",
+    "reasonHint": "5 ರಿಂದ 200 ಅಕ್ಷರಗಳು",
+    "collectedBy": "ವಸೂಲಿ ಮಾಡಿದವರು",
+    "selfCollector": "{{name}} (ನಾನು)",
+    "selectedSummary": "{{count}} ಸಾಲಗಳು ಆಯ್ಕೆಯಾಗಿವೆ · ಒಟ್ಟು {{amount}}",
+    "noneSelected": "ಸಲ್ಲಿಸಲು ಕನಿಷ್ಠ ಒಂದು ಸಾಲಕ್ಕೆ ಮೊತ್ತವನ್ನು ನಮೂದಿಸಿ.",
+    "viewOnlyNotice": "ನೋಡುವ ಅನುಮತಿ ಮಾತ್ರ: ನೀವು ಕೇಂದ್ರ ಬಾಕಿಗಳನ್ನು ಪರಿಶೀಲಿಸಬಹುದು ಆದರೆ ರಸೀದಿ ದಾಖಲಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ."
+  },
+  "sheet": {
+    "columns": {
+      "member": "ಸಾಲಗಾರ",
+      "loanNumber": "ಸಾಲ #",
+      "due": "ಬಾಕಿ ವಿವರ",
+      "totalDue": "ಒಟ್ಟು ಬಾಕಿ",
+      "paidToday": "ಇಂದು ಪಾವತಿಸಿದ",
+      "status": "ಸ್ಥಿತಿ",
+      "amount": "ವಸೂಲಿ ಮೊತ್ತ",
+      "mode": "ವಿಧಾನ",
+      "reference": "ಉಲ್ಲೇಖ",
+      "emiOnly": "EMI ಮಾತ್ರ"
+    },
+    "leaderBadge": "ನಾಯಕ",
+    "pastTenure": "ಅವಧಿ ಮುಗಿದಿದೆ",
+    "dueBreakdown": "ಇಂದು: {{today}} · ಹಿಂದಿನ: {{overdue}} · ದಂಡ: {{penalty}}",
+    "maxCollectible": "ಗರಿಷ್ಠ: {{max}}",
+    "settledToday": "ಇತ್ಯರ್ಥವಾಗಿದೆ",
+    "noOpenLoans": "ಈ ಕೇಂದ್ರಕ್ಕೆ ತೆರೆದ ಅಥವಾ ಇಂದು ವಸೂಲಾದ ಸಾಲಗಳು ಕಂಡುಬಂದಿಲ್ಲ."
+  },
+  "validation": {
+    "invalidAmount": "ಮಾನ್ಯವಾದ ಧನಾತ್ಮಕ ಮೊತ್ತವನ್ನು ನಮೂದಿಸಿ (ಗರಿಷ್ಠ 2 ದಶಮಾಂಶ ಸ್ಥಾನಗಳು).",
+    "exceedsMax": "ಮೊತ್ತವು ಗರಿಷ್ಠ ವಸೂಲಿ ಮಿತಿಯನ್ನು ({{max}}) ಮೀರಿದೆ.",
+    "referenceRequired": "ನಗದು ರಹಿತ ವಿಧಾನಕ್ಕೆ ಉಲ್ಲೇಖ ಅಗತ್ಯವಿದೆ.",
+    "reasonRequired": "ಹಿಂದಿನ ದಿನಾಂಕದ ಕಾರಣವನ್ನು ನಮೂದಿಸಿ (5 ರಿಂದ 200 ಅಕ್ಷರಗಳು).",
+    "rowHighlight": "ಸಾಲು {{loanNumber}} ಪರಿಶೀಲಿಸಿ: {{message}}"
+  },
+  "result": {
+    "title": "{{count}} ರಸೀದಿಗಳನ್ನು ದಾಖಲಿಸಲಾಗಿದೆ · ಒಟ್ಟು {{amount}}",
+    "replayedTitle": "{{count}} ಅಸ್ತಿತ್ವದಲ್ಲಿರುವ ರಸೀದಿಗಳನ್ನು ಮರುಪಡೆಯಲಾಗಿದೆ · ಒಟ್ಟು {{amount}}",
+    "receiptNumber": "ರಸೀದಿ #",
+    "borrower": "ಸಾಲಗಾರ",
+    "mode": "ವಿಧಾನ",
+    "amount": "ಮೊತ್ತ"
+  },
+  "workspaceNotice": "ಕೇಂದ್ರದ ಮೂಲಕ ವಸೂಲಿ ಮಾಡಲು ಗುಂಪು ಕಾರ್ಯಕ್ಷೇತ್ರಕ್ಕೆ ಬದಲಾಯಿಸಿ."
+}

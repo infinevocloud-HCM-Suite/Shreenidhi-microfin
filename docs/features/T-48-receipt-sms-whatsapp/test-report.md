@@ -8,7 +8,7 @@ Branch: `feature/T-48-receipt-sms-whatsapp`
 | Suite / Command | Result | Details |
 |---|---|---|
 | Backend unit + ArchUnit (`PhoneMaskerTest`, `ReceiptMessageTemplateTest`, `LoggingMessageSenderTest`, `OutboxRowProcessorMessageTest`, `ReceiptMessageListenerTest`, `ArchitectureTest`) | PASS | 41 passed, 0 failed (`U1–U5`, `I11`) |
-| Backend integration (`ReceiptMessageIntegrationTest` with Testcontainers MySQL 8.4, Flyway V1–V38, `sn_app` grants) | PASS | 5 test methods passed, 0 failed (`I1–I10`) |
+| Backend integration (`ReceiptMessageIntegrationTest` with Testcontainers MySQL 8.4, Flyway V1–V39, `sn_app` grants) | PASS | 5 test methods passed, 0 failed (`I1–I10`) |
 | Frontend lint (`npm run lint`) | PASS | 0 warnings, 0 errors |
 | Frontend build (`VITE_API_BASE_URL=... npm run build`) | PASS | `tsc -b && vite build` green (`1620 modules transformed`) |
 | Playwright E2E (`npx playwright test e2e/T-48-receipt-sms-whatsapp.spec.ts`) | PASS | 2 passed (48.5s) covering `E1–E4` |

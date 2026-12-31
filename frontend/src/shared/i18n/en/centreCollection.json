@@ -1,0 +1,107 @@
+{
+  "title": "Centre collection",
+  "subtitle": "Collect repayments across members in one centre visit",
+  "actions": {
+    "openSheet": "Open sheet",
+    "changeCentre": "Change centre",
+    "backToCentres": "All centres",
+    "collectSheet": "Collect sheet",
+    "fillTodayDue": "Fill today due",
+    "clearAll": "Clear all",
+    "applyModeAll": "Apply mode to all",
+    "submit": "Submit collection",
+    "submitting": "Posting receipts...",
+    "openReceipt": "View receipt",
+    "reloadSheet": "Reload sheet",
+    "retry": "Retry"
+  },
+  "filters": {
+    "q": "Centre # or name",
+    "branch": "Branch",
+    "allBranches": "All branches",
+    "meetingDay": "Meeting day",
+    "allDays": "All days",
+    "today": "Today",
+    "includeInactive": "Include inactive"
+  },
+  "days": {
+    "MON": "Monday",
+    "TUE": "Tuesday",
+    "WED": "Wednesday",
+    "THU": "Thursday",
+    "FRI": "Friday",
+    "SAT": "Saturday",
+    "SUN": "Sunday",
+    "DAILY": "Daily"
+  },
+  "centresList": {
+    "columns": {
+      "centre": "Centre",
+      "meetingDay": "Meeting",
+      "branch": "Branch",
+      "agent": "Agent",
+      "loans": "Loans (due / open)",
+      "totalDue": "Total due",
+      "collectedToday": "Collected today",
+      "actions": "Actions"
+    },
+    "loansCount": "{{due}} due · {{collected}} paid · {{open}} open",
+    "empty": "No centres match your filters."
+  },
+  "summary": {
+    "todayEmiDue": "Today EMI due",
+    "overdueEarlierDue": "Overdue earlier",
+    "penaltyDue": "Penalty due",
+    "totalDue": "Total due",
+    "collectedToday": "Collected today",
+    "cashByMeToday": "My cash today",
+    "loansPendingCount": "{{pending}} of {{due}} due loans pending"
+  },
+  "batch": {
+    "defaultMode": "Default payment mode",
+    "receiptDate": "Receipt date",
+    "reason": "Backdate reason",
+    "reasonHint": "5 to 200 characters",
+    "collectedBy": "Collected by",
+    "selfCollector": "{{name}} (Me)",
+    "selectedSummary": "{{count}} loans selected · Total {{amount}}",
+    "noneSelected": "Enter an amount for at least one loan to submit.",
+    "viewOnlyNotice": "View-only access: you can review centre dues but cannot post receipts."
+  },
+  "sheet": {
+    "columns": {
+      "member": "Borrower",
+      "loanNumber": "Loan #",
+      "due": "Due breakdown",
+      "totalDue": "Total due",
+      "paidToday": "Paid today",
+      "status": "Status",
+      "amount": "Collect amount",
+      "mode": "Mode",
+      "reference": "Reference",
+      "emiOnly": "EMI only"
+    },
+    "leaderBadge": "Leader",
+    "pastTenure": "Past tenure",
+    "dueBreakdown": "Today: {{today}} · Overdue: {{overdue}} · Penalty: {{penalty}}",
+    "maxCollectible": "Max: {{max}}",
+    "settledToday": "Settled",
+    "noOpenLoans": "No open or collected-today loans found for this centre."
+  },
+  "validation": {
+    "invalidAmount": "Enter a valid positive amount (up to 2 decimal places).",
+    "exceedsMax": "Amount exceeds maximum collectible ({{max}}).",
+    "referenceRequired": "Reference is required for non-cash mode.",
+    "reasonRequired": "Enter a backdate reason (5 to 200 characters).",
+    "rowHighlight": "Check row {{loanNumber}}: {{message}}"
+  },
+  "result": {
+    "title": "{{count}} receipts posted · Total {{amount}}",
+    "replayedTitle": "{{count}} existing receipts replayed · Total {{amount}}",
+    "receiptNumber": "Receipt #",
+    "borrower": "Borrower",
+    "mode": "Mode",
+    "amount": "Amount"
+  },
+  "workspaceNotice": "Switch to the Group workspace to collect by centre."
+}

@@ -1,4 +1,4 @@
--- backend/src/main/resources/db/migration/V38__T-48_receipt_messaging.sql
+-- backend/src/main/resources/db/migration/V39__T-48_receipt_messaging.sql
 -- T-48: receipt SMS / WhatsApp send permission, ADMIN grant, and messaging settings.
 -- sn_core.notification_outbox already exists from V2 (T-07). created_by = 1 (system user).
 
