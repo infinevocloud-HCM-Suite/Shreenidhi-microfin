@@ -8,8 +8,10 @@ import static org.mockito.Mockito.when;
 
 import com.shreenidhi.microfin.common.files.FileStore;
 import com.shreenidhi.microfin.common.mail.Mailer;
+import com.shreenidhi.microfin.common.messaging.LoggingMessageSender;
 import com.shreenidhi.microfin.common.messaging.MessageChannelKind;
 import com.shreenidhi.microfin.common.messaging.MessageSender;
+import com.shreenidhi.microfin.common.messaging.MessagingProperties;
 import com.shreenidhi.microfin.common.time.AppTime;
 import com.shreenidhi.microfin.core.notify.domain.Channel;
 import com.shreenidhi.microfin.core.notify.domain.NotificationOutbox;
@@ -47,6 +49,27 @@ class OutboxRowProcessorMessageTest {
         assertThat(row.getStatus()).isEqualTo(OutboxStatus.SENT);
         assertThat(row.getSentAt()).isEqualTo(AppTime.now(FIXED_CLOCK));
         assertThat(row.getLastError()).isNull();
+    }
+
+    @Test
+    void sendsRowWithEmptyPayloadThroughLogSender() {
+        // Rows from other features (e.g. a due-reminder with payload {}) must still go out via the log sender.
+        NotificationOutboxRepository repo = mock(NotificationOutboxRepository.class);
+        AppSettings settings = mock(AppSettings.class);
+        NotificationOutbox row = sampleRow(0);
+        row.setToAddress("9845000000");
+        row.setTemplateCode("due-reminder");
+        row.setPayloadJson("{}");
+        when(repo.claimNextDueMessage(any())).thenReturn(Optional.of(row));
+
+        OutboxRowProcessor processor = new OutboxRowProcessor(
+            repo, mock(FileStore.class), mock(Mailer.class),
+            List.of(new LoggingMessageSender(new MessagingProperties())),
+            settings, mock(ReportAlertService.class), MAPPER, FIXED_CLOCK);
+
+        assertThat(processor.processNextDueMessage()).isTrue();
+        assertThat(row.getLastError()).isNull();
+        assertThat(row.getStatus()).isEqualTo(OutboxStatus.SENT);
     }
 
     @Test

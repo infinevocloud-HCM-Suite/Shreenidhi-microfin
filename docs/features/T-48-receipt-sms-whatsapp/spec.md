@@ -159,7 +159,7 @@ Acting user comes from `CurrentUsers.require()` (security context), never from t
 ### 8.3 Outbox dispatch (`OutboxRowProcessor.processNextDueMessage`)
 1. `REQUIRES_NEW` transaction. Call `outboxRepository.claimNextDueMessage(now)` (`SELECT ... WHERE channel IN ('SMS','WHATSAPP') AND status = 'PENDING' AND send_after <= :now ORDER BY send_after, id LIMIT 1 FOR UPDATE SKIP LOCKED`).
 2. If empty, return `false`.
-3. Parse `OutboxMessagePayload`. Select matching `MessageSender` for `channel`. If no sender bean supports the channel, throw `IllegalStateException("No MessageSender for " + channel)`.
+3. Read `language`, `body`, `receiptNumber`, `loanNumber` from `payload_json` as a JSON tree (lenient: SMS/WhatsApp rows from other features may carry a different payload shape; malformed JSON still throws). Select matching `MessageSender` for `channel`. If no sender bean supports the channel, throw `IllegalStateException("No MessageSender for " + channel)`.
 4. Invoke `sender.send(outboundMessage)`.
 5. On success: set `status = SENT`, `sent_at = now`, `last_error = null`, `saveAndFlush`.
 6. On `RuntimeException`: increment `attempts`, save `formatSafeMessageError(ex)` (simple class name + optional HTTP 3-digit status code, never response body or phone). If `attempts <= maxRetries` (`notify.sms.max_retries`), set `send_after = now.plusMinutes(retryDelayMinutes)`. Else set `status = FAILED`. `saveAndFlush`.

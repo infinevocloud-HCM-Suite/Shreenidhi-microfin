@@ -28,6 +28,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /** Claims and dispatches one due {@code EMAIL} outbox row inside its own short transaction (T-26 rule 15). */
@@ -119,7 +120,9 @@ public class OutboxRowProcessor {
         }
         NotificationOutbox row = maybe.get();
         try {
-            OutboxMessagePayload payload = objectMapper.readValue(row.getPayloadJson(), OutboxMessagePayload.class);
+            // Read only what dispatch needs: SMS/WhatsApp rows may come from features other than T-48
+            // receipts (different payload shapes). Malformed JSON still throws and counts as an attempt.
+            JsonNode payload = objectMapper.readTree(stringVal(row.getPayloadJson(), "{}"));
             MessageChannelKind kind = toChannelKind(row.getChannel());
             MessageSender sender = messageSenders.stream()
                 .filter(s -> s.supports(kind))
@@ -129,11 +132,11 @@ public class OutboxRowProcessor {
                 kind,
                 row.getToAddress(),
                 row.getTemplateCode(),
-                payload.language(),
-                payload.body(),
+                textOrNull(payload, "language"),
+                textOrNull(payload, "body"),
                 Map.of(
-                    "receiptNumber", stringVal(payload.receiptNumber(), ""),
-                    "loanNumber", stringVal(payload.loanNumber(), ""))));
+                    "receiptNumber", stringVal(textOrNull(payload, "receiptNumber"), ""),
+                    "loanNumber", stringVal(textOrNull(payload, "loanNumber"), ""))));
             row.setStatus(OutboxStatus.SENT);
             row.setSentAt(now);
             row.setLastError(null);
@@ -148,6 +151,8 @@ public class OutboxRowProcessor {
             if (nextAttempts <= maxRetries) {
                 row.setSendAfter(now.plusMinutes(delayMinutes));
                 outboxRepository.saveAndFlush(row);
+                log.warn("Message delivery attempt {} failed for outbox id={} channel={} error={}; retry at {}",
+                    nextAttempts, row.getId(), row.getChannel(), safeErr, row.getSendAfter());
             } else {
                 row.setStatus(OutboxStatus.FAILED);
                 outboxRepository.saveAndFlush(row);
@@ -238,6 +243,11 @@ public class OutboxRowProcessor {
         String className = root.getClass().getSimpleName();
         String summary = statusCode != null ? className + " " + codeLabel + " " + statusCode : className;
         return summary.length() > MAX_ERROR_LEN ? summary.substring(0, MAX_ERROR_LEN) : summary;
+    }
+
+    private static String textOrNull(JsonNode node, String field) {
+        JsonNode v = node == null ? null : node.get(field);
+        return v == null || v.isNull() ? null : v.asText();
     }
 
     private static String stringVal(Object val, String fallback) {
