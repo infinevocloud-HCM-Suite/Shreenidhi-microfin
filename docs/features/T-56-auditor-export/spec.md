@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | IN-BUILD |
+| Status | MERGED |
 | Phase | C. Business loans (`docs/order-of-work.md`; moved out of T-26 by owner 2026-12-24) |
 | Loan type | Both (`BUSINESS` and `GROUP`) |
 | Branch | `feature/T-56-auditor-export` (from `develop`) |
-| PR | — |
+| PR | #133 (merged to `develop` 2026-12-30, on `main` the same day) |
 | Depends on | `T-26` (MERGED #117), `T-08` (MERGED #50), `T-21` (MERGED #91); decisions `A1`, `A3`, `A6` (**DECIDED**) |
 | Approved by / date | Owner, 2026-12-29 |
 
@@ -109,6 +109,9 @@ Money is `BigDecimal` (scale 2, `HALF_UP`); DB `DECIMAL(15,2)`. Dates and times 
 | D1 | No journal or trial balance export | Journal, Trial Balance, and 3-sheet Loan Statements exports from `sn_report` | Decision `A1`, `A3`, `A6` |
 | D2 | No dedicated auditor permission | `report.auditor.export` (`ADMIN`-only seed, `ALL` scope) | CLAUDE.md rule 5 |
 | D3 | Download log only for Agent Efficiency | Immutable log row in `sn_core.report_download_log` for every auditor export | J9 / T-26 rule 12 |
+| D4 | Spec: Flyway `V34`, permission sort `709` | Shipped as `V36__T-56_auditor_export_seeds.sql`, sort `710` | T-42 and T-55 merged first and took `V34` / `V35` and sort `709`; the seed test orders `report.*` by `sort_order` (owner review 2026-12-30) |
+| D5 | Spec §9: Account filter as a select | Free-text account code field; unknown code → `400 INVALID_FILTER` | Build choice, accepted at review |
+| D6 | Spec §6: no shared-component change | `ReportExportButtons` gained optional `action` / `testIdPrefix` props (defaults keep T-21 / T-26 behaviour) | Lets the page reuse the export buttons under `report.auditor.export` |
 
 ## 5. Database
 
@@ -276,11 +279,11 @@ Layout:
 
 ## 13. Docs to update (docs-sync)
 
-- [ ] `docs/base/database.md` (new `V36` permission/menu seed notes)
-- [ ] `docs/base/api.md` (4 new `/api/reports/auditor/*` endpoints)
-- [ ] `docs/base/screens.md` (`/app/reports/auditor-export`)
-- [ ] `docs/architecture.md` (note `T-56` completes decision `A6` auditor export)
-- [ ] `docs/KNOWN_GAPS.md` (no change expected)
+- [x] `docs/base/database.md` (new `V36` permission/menu seed notes)
+- [x] `docs/base/api.md` (4 new `/api/reports/auditor/*` endpoints)
+- [x] `docs/base/screens.md` (`/app/reports/auditor-export`)
+- [x] `docs/architecture.md` (note `T-56` completes decision `A6` auditor export)
+- [x] `docs/KNOWN_GAPS.md` (no change expected)
 
 ## 14. Assumptions
 
